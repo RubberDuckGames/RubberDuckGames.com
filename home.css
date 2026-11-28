@@ -95,3 +95,20 @@ footer{text-align:center;color:var(--soft);font-size:.95rem;margin-top:3rem}
    syntax drop that line and use the plain one before it. */
 .game[data-building] .screen::before{content:"Still building";content:"Still building" / "";position:absolute;z-index:1;top:.7rem;right:.6rem;max-width:7.5rem;padding:.45rem .55rem .4rem;background:#ffd84a;color:#1d1430;font-family:"Press Start 2P",monospace;font-size:.7rem;line-height:1.5;text-align:center;text-transform:uppercase;border:.15rem solid #1d1430;border-radius:.3rem;box-shadow:.2rem .25rem 0 rgba(0,0,0,.45);transform:rotate(6deg);pointer-events:none}
 .game[data-building] .play .sr::after{content:", still building"}
+/* Decided 28 Nov: two cabinets to a row on wide screens, since 15 cabinets
+   one under another was a long scroll on a laptop. The page widens so each
+   cabinet keeps a good size, and inside one the picture sits above the words
+   (side by side at half width the picture was too small). Cabinets in a row
+   stretch to the taller one; Play stays at the bottom right of both. An odd
+   game out on the last row is centred. Phones and narrow windows keep the
+   one column above. index.html is unchanged: main is the grid, and the
+   header, the Dreamed up by kids part and the footer span both columns. */
+@media (min-width: 64rem){
+  main{max-width:76rem;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.8rem}
+  main > :not(.game){grid-column:1 / -1}
+  .game + .game{margin-top:0}
+  .game{display:flex;flex-direction:column}
+  .cab{flex:1;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
+  .game:nth-child(odd of .game):nth-last-child(1 of .game){grid-column:1 / -1;justify-self:center;width:calc(50% - .9rem)}
+  .good{margin-top:.4rem}
+}
