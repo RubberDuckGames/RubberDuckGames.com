@@ -85,3 +85,13 @@ a:focus-visible{outline:.25rem solid var(--ink);outline-offset:.25rem}
 footer{text-align:center;color:var(--soft);font-size:.95rem;margin-top:3rem}
 @keyframes bob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-.5rem) rotate(3deg)}}
 @media (prefers-reduced-motion: reduce){.duck{animation:none}.game,.game:hover,.game:has(:focus-visible){transition:none;transform:none}}
+/* Decided 28 Nov: one sticker, Still building, for games still growing in
+   later rounds; a card without data-building is complete, and there is no
+   Done label (no grade-like labels). It sits on the screen's top corner, so
+   it never covers the marquee's name or the Play button, and taps go through
+   it to the card. The "/ ''" alt text keeps screen readers from reading the
+   sticker as loose text; they hear it in the Play link instead (the .sr
+   line below), as "Play Ant Farm, still building". Browsers without the alt
+   syntax drop that line and use the plain one before it. */
+.game[data-building] .screen::before{content:"Still building";content:"Still building" / "";position:absolute;z-index:1;top:.7rem;right:.6rem;max-width:7.5rem;padding:.45rem .55rem .4rem;background:#ffd84a;color:#1d1430;font-family:"Press Start 2P",monospace;font-size:.7rem;line-height:1.5;text-align:center;text-transform:uppercase;border:.15rem solid #1d1430;border-radius:.3rem;box-shadow:.2rem .25rem 0 rgba(0,0,0,.45);transform:rotate(6deg);pointer-events:none}
+.game[data-building] .play .sr::after{content:", still building"}
