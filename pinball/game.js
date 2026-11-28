@@ -75,6 +75,18 @@ const STR = {
   dOver: 'GAME OVER',
   dTitle: 'PINBALL',
   dSave: 'SAVE',
+  // the rocket, on a layout that has one
+  dFuel: 'FUEL {n}/{of}',
+  dRocketReady: 'ROCKET READY!',
+  dLiftOff: 'LIFT OFF!',
+  dOrbit: 'ORBIT {v}',
+  dTouchdown: 'TOUCHDOWN',
+  liveFuel: 'Fuel {n} of {of}',
+  liveRocketReady: 'The rocket is fuelled: shoot its hatch',
+  liveLiftOff: 'Lift off',
+  liveOrbit: 'In orbit, {v} points',
+  liveTouchdown: 'Touchdown',
+  statFlights: 'Rocket flights: {n}',
 };
 const t = (k, v = {}) => ((TB && TB.str[k]) ?? STR[k]).replace(/\{(\w+)\}/g, (_, n) => v[n] ?? '');
 const fmt = n => Math.round(n).toLocaleString('en-US');
@@ -85,7 +97,7 @@ const fmt = n => Math.round(n).toLocaleString('en-US');
 // keeps a best score and counts for each table, `{ pepper: {...}, zombies:
 // {...} }`; S is the open table's. Sound is one setting per game.
 const KEY = 'pinball', SOUND = 'pinball-sound';
-const DEF = { best: 0, games: 0, ramps: 0, stash: 0, stashes: 0, secrets: 0, frenzies: 0, ducks: 0, rows: 0, tubs: 0 };
+const DEF = { best: 0, games: 0, ramps: 0, stash: 0, stashes: 0, secrets: 0, frenzies: 0, ducks: 0, rows: 0, tubs: 0, flights: 0 };
 const SND = { on: (() => { try { return localStorage.getItem(SOUND) !== 'off'; } catch (e) { return true; } })() };
 let FILE = {}, S = { ...DEF };
 let me = null, meName = null;   // the open file's number and its name and buddy
@@ -129,6 +141,13 @@ const sfx = {
   drain() { tone(420, .55, 'triangle', 0, .07, 70); },
   saved() { [659, 784, 988].forEach((f, i) => tone(f, .09, 'square', i * .08, .04)); },
   over() { [523, 440, 349, 262].forEach((f, i) => tone(f, .22, 'triangle', i * .2, .07)); },
+  fuel() { tone(440, .07, 'square', 0, .04); tone(660, .09, 'square', .08, .04); },
+  fuelFull() { [440, 554, 659, 880, 1109].forEach((f, i) => tone(f, .1, 'square', i * .07, .045)); },
+  count() { tone(660, .1, 'square', 0, .05); },
+  liftOff() { tone(80, 1.8, 'sawtooth', 0, .07, 30); for (let i = 0; i < 14; i++) tone(90 + Math.random() * 160, .09, 'square', i * .08, .025, 45); },
+  orbit() { [784, 988, 1319, 1568].forEach((f, i) => tone(f, .12, 'triangle', i * .09, .06)); },
+  descent() { tone(900, 2.2, 'triangle', 0, .035, 160); },
+  land() { tone(110, .35, 'sawtooth', 0, .08, 40); tone(70, .3, 'square', .05, .05, 35); },
 };
 
 // ---------- The table ----------
@@ -159,10 +178,25 @@ const TUNE = {
   tunnel: 230,          // pixels a second under the yard
   frenzy: 15,           // seconds of the Dinner Bell; the bowl again adds 10
   open: 8,              // seconds a squirrel hole stays open after a squirrel row
+  fuelFull: 3,          // fuel the rocket needs before its hatch opens
+  // Fuel already in it when a game starts, so the first flight is one shot
+  // away. A bot flipping 80% of the time (balls of about 12 seconds) makes
+  // about 1.6 fuel a game from the shots and 2 from the asteroids; starting
+  // with 1, it flew in a fifth of its games.
+  fuelStart: 2,
+  rockFuel: 5,          // asteroid hits that make one fuel
+  flight: 10000,        // a flight scores this, times how many this game (up to 5)
+  // seconds of each part of a flight: the countdown, going up, away off the
+  // screen, coming down, and sitting on the pad before the hatch opens
+  fly: { count: 1.5, up: 2.2, away: 1.1, down: 2.4, sit: .5 },
+  landSave: 3,          // seconds of ball save after the rocket lets the ball out
 };
 const R = TUNE.r;
 const mirror = x => 166 - x;   // the field runs from 6 to 160; its middle is 83
 
+// The cabinet every table shares: the round top, the side walls, the plunger
+// lane and its gate, the guides, the slingshots, the top lanes and the
+// flippers. What stands inside it is the table's layout (LAYOUTS, below).
 // static walls: segments a-b with a half thickness and a bounce
 const walls = [];
 const wall = (ax, ay, bx, by, o = {}) => { const w = { ax, ay, bx, by, r: 1.5, e: TUNE.wall, ...o }; walls.push(w); return w; };
@@ -183,7 +217,7 @@ wall(160, 240, 117, 279);
 // the gate at the top of the plunger lane lets the ball out and not back in;
 // it slopes into the field, so a ball that lands on it rolls off
 wall(174, 92, 160, 104, { oneWay: true });
-// top lanes T U B: four short dividers with round tops
+// top lanes: four short dividers with round tops
 const LANE_X = [63, 83, 103];
 [53, 73, 93, 113].forEach(x => wall(x, 26, x, 44, { r: 1.5 }));
 // slingshots: the long side kicks
@@ -194,27 +228,8 @@ SLING.forEach(s => {
   wall(s.ax, s.ay, s.ax, 234, { r: 1.5 });
   wall(s.ax, 234, s.bx, s.by, { r: 1.5 });
 });
-// The squirrel banks: three drop targets each, with a pocket behind them
-// against the side wall. The first draft had a backing wall right behind the
-// targets; the squirrel holes need room, so the pocket runs back to the wall,
-// closed top and bottom, and the squirrels are its door. (In the code a bank's
-// targets are still `ducks`, from the bubble bath draft.)
-const DUCK_Y = [128, 143, 158];
-const BANKS = [0, 1].map(side => {
-  const fx = side ? 146 : 20, wx = side ? 160 : 6;
-  wall(fx, 120, wx, 114);
-  wall(fx, 166, wx, 173);
-  return {
-    side, fx, x0: Math.min(fx, wx), x1: Math.max(fx, wx), open: 0, reset: 0,
-    ducks: DUCK_Y.map(y => ({ y, down: false, seg: { ax: fx, ay: y - 6, bx: fx, by: y + 6, r: 1.5, e: TUNE.post } })),
-  };
-});
-// pop bumpers: tumbleweeds
-const BUMPERS = [{ x: 58, y: 104 }, { x: 108, y: 104 }, { x: 83, y: 134 }].map(b => ({ ...b, r: 9, flash: 0, cool: 0 }));
-// the spinner: a blade on a wire between two posts, that the ball passes under
-const SPIN = { ax: 118, bx: 134, y: 80, a: 0, w: 0, acc: 0 };
-// round tops on the lane dividers, and the spinner's posts
-const POSTS = [53, 73, 93, 113].map(x => ({ x, y: 26, r: 2 })).concat([{ x: SPIN.ax, y: SPIN.y, r: 2 }, { x: SPIN.bx, y: SPIN.y, r: 2 }]);
+const CAB_WALLS = walls.length;   // the layout's walls go after these
+const LANE_POSTS = [53, 73, 93, 113].map(x => ({ x, y: 26, r: 2 }));
 // flippers
 const FLIPS = [
   { side: 0, x: 52, y: 282, rest: TUNE.flipRest, up: TUNE.flipUp, a: TUNE.flipRest, w: 0, held: false },
@@ -237,63 +252,169 @@ function along(p, s) {
   return [ax + (bx - ax) * k, ay + (by - ay) * k, (bx - ax) / L, (by - ay) / L];
 }
 
-// The fence ramp. Its mouth is on the left above the slingshot, facing the
-// right flipper; it climbs, runs over the top of the table above the lanes,
-// down the right side over the squirrel bank, and drops the ball into the right
-// inlane, so it comes back to the right flipper. It's two rails, so
-// everything under it still shows. A ball too slow for the slope rolls back out.
-const RAMP = path([[44, 188], [36, 177], [32, 160], [32, 110], [36, 64], [52, 32], [72, 18], [90, 14], [110, 18], [130, 30], [142, 52], [146, 84], [156, 118], [156, 200], [154, 232]]);
-// the way in, from the flipper: d, and n across the mouth
-const MOUTH = { x: 44, y: 188, dx: -.61, dy: -.79, nx: .79, ny: -.61, half: 7 };
-// rails either side of the mouth, reaching back toward the flipper
-[1, -1].forEach(k => {
-  const x = MOUTH.x + 8 * k * MOUTH.nx, y = MOUTH.y + 8 * k * MOUTH.ny;
-  wall(x, y, x - 12 * MOUTH.dx, y - 12 * MOUTH.dy, { r: 1.5 });
-});
+// ---------- Layouts ----------
+// Until 28 Nov both tables stood on the ranch layout, the Zombies table only
+// painted differently. Randi asked for the Zombies table to have "its own
+// layout with more pizazz! maybe a rocket shoots off the machine and lands
+// back, it's virtual, let's use the fact that we don't have to keep to the
+// bounds of an actual machine". So a table names its layout (`TB.layout`),
+// and buildLayout puts it up inside the cabinet when the table is picked.
+//
+// The ranch, the first layout. The fence ramp's mouth is on the left above
+// the slingshot, facing the right flipper; it climbs, runs over the top of
+// the table above the lanes, down the right side over the squirrel bank, and
+// drops the ball into the right inlane, so it comes back to the right
+// flipper. It's two rails, so everything under it still shows. A ball too
+// slow for the slope rolls back out.
+const RANCH_RAMP = [[44, 188], [36, 177], [32, 160], [32, 110], [36, 64], [52, 32], [72, 18], [90, 14], [110, 18], [130, 30], [142, 52], [146, 84], [156, 118], [156, 200], [154, 232]];
+const LAYOUTS = {
+  ranch: {
+    bumpers: [[58, 104], [108, 104], [83, 134]],
+    spin: [118, 134, 80],
+    ramp: RANCH_RAMP,
+    // the way in, from the flipper: d, and n across the mouth
+    mouth: { x: 44, y: 188, dx: -.61, dy: -.79, nx: .79, ny: -.61, half: 7 },
+    // The house's porch fills the top left corner (Randi, 27 Nov: "under the
+    // house deck and past the lost shoes and socks"). It's solid to the ball
+    // on the table. Under its deck is a dark crawl space behind the lattice,
+    // where Pepper's lost things lie; only the barn's tunnel gets in there.
+    // Its edge was at x 46 at first, which left a gap narrower than the ball
+    // beside the first lane post, where a ball could sit wedged; at 40 the
+    // ball fits through.
+    porch: { x0: 6, x1: 40, y1: 100, under: 86, house: 50 },
+    // The barn, right of the middle, its door open at the bottom toward the
+    // left flipper. Shot through the door, the ball drops into the hayloft
+    // hole. The first barn was 22 wide with a flat roof: in bot play balls
+    // sat on the roof, and in the gap between it and the squirrels, narrower
+    // than the ball. Now the roof peaks and the barn is 18 wide, so a ball
+    // rolls off and through.
+    barn: { x0: 116, x1: 134, y0: 170, y1: 192, peak: 165 },
+    // Every hole drains into a squirrel tunnel under the yard. The bowl's and
+    // the squirrel holes' come back up at the mound below the lanes (POP), so
+    // the ball goes back into the tumbleweeds; the barn's runs under the
+    // porch, past the lost things, and lets the ball out at its left end,
+    // onto the squirrel bank's roof (13, 106).
+    pop: [83, 72],
+    holes: [
+      { id: 'barn', x: 125, y: 183, r: 6, way: [[125, 183], [112, 150], [80, 124], [50, 100], [40, 93], [8, 93], [13, 106]] },
+      { id: 'dish', x: 56, y: 150, r: 6, way: [[56, 150], [66, 120], [76, 92], [83, 72]] },
+      // A squirrel hole is in the pocket's back corner, where the sloping
+      // floor takes the ball. Halfway up the pocket at first, balls in bot
+      // play sat in the corner under it until the stuck-ball nudge.
+      { id: 'secret', bank: 0, x: 12, y: 162, r: 5, way: [[12, 162], [13, 143], [26, 118], [44, 96], [66, 80], [83, 72]] },
+      { id: 'secret', bank: 1, x: 154, y: 162, r: 5, way: [[154, 162], [153, 143], [140, 118], [122, 96], [100, 80], [83, 72]] },
+    ],
+    // lit arrows on the field: where each shot is
+    arrows: [['ramp', 56, 205, -.61, -.79], ['barn', 123, 206, .1, -.99], ['dish', 66, 166, -.5, -.87]],
+    mult: [74, 168],
+  },
+  // The launch pad, the Zombies table's own (28 Nov). Ship Seven stands in
+  // the middle where the ranch has its third bumper, and the asteroids sit
+  // higher, round its nose. The launch rail is the fence ramp mirrored: in on
+  // the right, facing the left flipper, out into the left inlane. No house
+  // in the corner and no silo; the Jackpot crate is where the ramp's mouth
+  // is on the ranch, the spinner is across the left orbit, and the holes'
+  // tunnels come up on the right, under the arc. Fill the rocket's fuel (the launch
+  // rail, a bud row, Z A P, a secret hatch, the Jackpot crate, every fifth
+  // asteroid: one each) and its hatch opens;
+  // shoot it in and the rocket takes the ball up off the table, past the
+  // edge of the screen, to the colony and back (rocketStep).
+  launch: {
+    bumpers: [[48, 98], [118, 98], [83, 70]],
+    spin: [8, 26, 74],
+    ramp: RANCH_RAMP.map(([x, y]) => [mirror(x), y]),
+    mouth: { x: mirror(44), y: 188, dx: .61, dy: -.79, nx: -.79, ny: -.61, half: 7 },
+    // The tunnels come up on the right, under the arc. By the left wall at
+    // first (28, 96), a ball let out there rolled straight down into the
+    // Jackpot crate, round and round: in bot play the crate caught nearly
+    // five times a ball.
+    pop: [140, 70],
+    // the rocket's sprite stands with its top left here; its walls are below
+    rocket: { x: 76, y: 96 },
+    holes: [
+      { id: 'dish', x: 42, y: 183, r: 6, way: [[42, 183], [50, 150], [66, 116], [104, 112], [128, 96], [140, 70]] },
+      { id: 'secret', bank: 0, x: 12, y: 162, r: 5, way: [[12, 162], [14, 132], [34, 114], [66, 116], [104, 112], [128, 96], [140, 70]] },
+      { id: 'secret', bank: 1, x: 154, y: 162, r: 5, way: [[154, 162], [152, 124], [146, 96], [140, 70]] },
+      // The hatch takes a ball anywhere along the rocket's foot (grab), not
+      // only one in the middle of it: with the hole's own 5, a bot flipping
+      // 80% of the time flew in 18 of 80 games, and with 8 in 30 of 80 (one
+      // flipping 95%, 30 of 40).
+      { id: 'rocket', x: 83, y: 137, r: 6, grab: 8 },
+    ],
+    arrows: [['ramp', 110, 205, .61, -.79], ['dish', 47, 204, -.1, -.99], ['rocket', 83, 158, 0, -1]],
+    mult: [74, 172],
+  },
+};
 
-// The house's porch fills the top left corner (Randi, 27 Nov: "under the
-// house deck and past the lost shoes and socks"). It's solid to the ball on
-// the table. Under its deck is a dark crawl space behind the lattice, where
-// Pepper's lost things lie; only the barn's tunnel gets in there.
-// Its edge was at x 46 at first, which left a gap narrower than the ball
-// beside the first lane post, where a ball could sit wedged; at 40 the ball
-// fits through.
-const PORCH = { x0: 6, x1: 40, y1: 100, under: 86, house: 50 };
-wall(PORCH.x0, PORCH.y1, PORCH.x1, PORCH.y1);
-wall(PORCH.x1, PORCH.y1, PORCH.x1, 16);
-// The barn, right of the middle, its door open at the bottom toward the left
-// flipper. Shot through the door, the ball drops into the hayloft hole. The
-// first barn was 22 wide with a flat roof: in bot play balls sat on the
-// roof, and in the gap between it and the squirrels, narrower than the ball.
-// Now the roof peaks and the barn is 18 wide, so a ball rolls off and through.
-const BARN = { x0: 116, x1: 134, y0: 170, y1: 192, peak: 165 };
-wall(BARN.x0, BARN.y0 + 2, (BARN.x0 + BARN.x1) / 2, BARN.peak);
-wall((BARN.x0 + BARN.x1) / 2, BARN.peak, BARN.x1, BARN.y0 + 2);
-wall(BARN.x0, BARN.y0 + 2, BARN.x0, BARN.y1);
-wall(BARN.x1, BARN.y0 + 2, BARN.x1, BARN.y1);
-// Where the lost things lie under the corner, in the order the ball passes
+// What the open layout put up. buildLayout fills these in.
+let LAY = null, BANKS = [], BUMPERS = [], SPIN = null, POSTS = [], RAMP = null, MOUTH = null;
+let PORCH = null, BARN = null, POP = null, HOLES = [], ROCKET = null;
+// The squirrel banks: three drop targets each, with a pocket behind them
+// against the side wall. The first draft had a backing wall right behind the
+// targets; the squirrel holes need room, so the pocket runs back to the wall,
+// closed top and bottom, and the squirrels are its door. (In the code a bank's
+// targets are still `ducks`, from the bubble bath draft.) Both layouts have
+// both banks.
+const DUCK_Y = [128, 143, 158];
+// Where the lost things lie under the porch, in the order the ball passes
 // them; each trip from the barn finds the next one. What they are is the
 // table's (TB.STASH).
 const STASH_X = [35, 29, 22, 16, 12, 7];
-
-// The holes. The barn and the dinner bowl are out in the open; each squirrel
-// hole is in the pocket behind a squirrel bank, reached through the gap
-// a knocked-down squirrel leaves. Every hole drains into a squirrel tunnel under the
-// yard. The bowl's and the squirrel holes' come back up at the mound below
-// the lanes, so the ball goes back into the tumbleweeds; the barn's runs
-// under the porch, past the lost things, and lets the ball out at its left
-// end, onto the squirrel bank's roof.
-const POP = { x: 83, y: 72, flash: 0 };
-const PORCH_OUT = { x: 13, y: 106 };
-const HOLES = [
-  { id: 'barn', x: 125, y: 183, r: 6, way: [[125, 183], [112, 150], [80, 124], [50, 100], [40, 93], [8, 93], [PORCH_OUT.x, PORCH_OUT.y]] },
-  { id: 'dish', x: 56, y: 150, r: 6, way: [[56, 150], [66, 120], [76, 92], [83, 72]] },
-  // A squirrel hole is in the pocket's back corner, where the sloping floor
-  // takes the ball. Halfway up the pocket at first, balls in bot play sat
-  // in the corner under it until the stuck-ball nudge.
-  { id: 'secret', bank: 0, x: 12, y: 162, r: 5, way: [[12, 162], [13, 143], [26, 118], [44, 96], [66, 80], [83, 72]] },
-  { id: 'secret', bank: 1, x: 154, y: 162, r: 5, way: [[154, 162], [153, 143], [140, 118], [122, 96], [100, 80], [83, 72]] },
-].map(h => ({ ...h, way: path(h.way), cool: 0, flash: 0 }));
+function buildLayout(id) {
+  const L = LAY = LAYOUTS[id] || LAYOUTS.ranch;
+  walls.length = CAB_WALLS;
+  BANKS = [0, 1].map(side => {
+    const fx = side ? 146 : 20, wx = side ? 160 : 6;
+    wall(fx, 120, wx, 114);
+    wall(fx, 166, wx, 173);
+    return {
+      side, fx, x0: Math.min(fx, wx), x1: Math.max(fx, wx), open: 0, reset: 0,
+      ducks: DUCK_Y.map(y => ({ y, down: false, seg: { ax: fx, ay: y - 6, bx: fx, by: y + 6, r: 1.5, e: TUNE.post } })),
+    };
+  });
+  // pop bumpers
+  BUMPERS = L.bumpers.map(([x, y]) => ({ x, y, r: 9, flash: 0, cool: 0 }));
+  // the spinner: a blade on a wire between two posts, that the ball passes under
+  SPIN = { ax: L.spin[0], bx: L.spin[1], y: L.spin[2], a: 0, w: 0, acc: 0 };
+  // round tops on the lane dividers, and the spinner's posts
+  POSTS = LANE_POSTS.concat([{ x: SPIN.ax, y: SPIN.y, r: 2 }, { x: SPIN.bx, y: SPIN.y, r: 2 }]);
+  RAMP = path(L.ramp);
+  MOUTH = L.mouth;
+  // rails either side of the mouth, reaching back toward the flipper
+  [1, -1].forEach(k => {
+    const x = MOUTH.x + 8 * k * MOUTH.nx, y = MOUTH.y + 8 * k * MOUTH.ny;
+    wall(x, y, x - 12 * MOUTH.dx, y - 12 * MOUTH.dy, { r: 1.5 });
+  });
+  PORCH = L.porch || null;
+  if (PORCH) { wall(PORCH.x0, PORCH.y1, PORCH.x1, PORCH.y1); wall(PORCH.x1, PORCH.y1, PORCH.x1, 16); }
+  BARN = L.barn || null;
+  if (BARN) {
+    wall(BARN.x0, BARN.y0 + 2, (BARN.x0 + BARN.x1) / 2, BARN.peak);
+    wall((BARN.x0 + BARN.x1) / 2, BARN.peak, BARN.x1, BARN.y0 + 2);
+    wall(BARN.x0, BARN.y0 + 2, BARN.x0, BARN.y1);
+    wall(BARN.x1, BARN.y0 + 2, BARN.x1, BARN.y1);
+  }
+  // Ship Seven on its pad: 15 pixels wide and 35 tall (the sprite, before its
+  // outline), the body 7 wide in the middle and fins at the foot. Its walls
+  // follow that shape, so the ball bounces off the nose, the sides and the
+  // fins; the hatch at its foot is the hole.
+  ROCKET = L.rocket ? { ...L.rocket } : null;
+  if (ROCKET) {
+    // (not drawn as rails: the sprite is the rocket, and while it's away
+    // there's nothing there to see)
+    const x = ROCKET.x, y = ROCKET.y, l = x + 4, r = x + 10, mid = x + 7, o = { unseen: true };
+    ROCKET.tail = [mid, y + 35];
+    wall(l, y + 5, mid, y, o);
+    wall(mid, y, r, y + 5, o);
+    wall(l, y + 5, l, y + 29, o);
+    wall(r, y + 5, r, y + 29, o);
+    wall(l, y + 29, x, y + 34, o);
+    wall(r, y + 29, x + 14, y + 34, o);
+    wall(x, y + 35, x + 14, y + 35, o);
+  }
+  POP = { x: L.pop[0], y: L.pop[1], flash: 0 };
+  HOLES = L.holes.map(h => ({ ...h, way: h.way && path(h.way), cool: 0, flash: 0 }));
+}
 
 // ---------- Game state ----------
 // G is one game; B the ball. state: 'menu' (a card is up), 'play', 'over'.
@@ -302,7 +423,8 @@ const HOLES = [
 let state = 'menu', G = null, B = null;
 const LANES = [false, false, false];
 function newGame() {
-  G = { score: 0, ball: 1, mult: 1, bonus: 0, saveT: 0, saved: false, pull: 0, pulling: false, msg: null, msgT: 0, stillT: 0, combo: 0, comboT: 0, frenzy: 0, stash: [] };
+  RK = null; SMOKE.length = 0;
+  G = { fuel: TUNE.fuelStart, flights: 0, rocks: 0, score: 0, ball: 1, mult: 1, bonus: 0, saveT: 0, saved: false, pull: 0, pulling: false, msg: null, msgT: 0, stillT: 0, combo: 0, comboT: 0, frenzy: 0, stash: [] };
   LANES.fill(false);
   BANKS.forEach(b => { b.ducks.forEach(d => d.down = false); b.reset = 0; b.open = 0; });
   newBall();
@@ -375,6 +497,7 @@ function step(dt) {
   if (B.mode === 'ramp') return rampStep(dt);
   if (B.mode === 'hole') { if ((B.t -= dt) <= 0) { B.mode = 'tunnel'; B.s = 0; sfx.gurgle(); } return; }
   if (B.mode === 'tunnel') return tunnelStep(dt);
+  if (B.mode === 'rocket') return rocketStep(dt);
 
   const px = B.x, py = B.y, before = mouthAlong();
   B.vy += TUNE.gravity * dt;
@@ -389,7 +512,10 @@ function step(dt) {
   for (const p of POSTS) hitAt(p.x, p.y, p.r, TUNE.post);
   for (const b of BUMPERS) {
     const hit = hitAt(b.x, b.y, b.r, TUNE.rubber, 0, 0, TUNE.bumperKick);
-    if (hit && b.cool <= 0) { b.cool = .08; b.flash = .1; add(G.frenzy > 0 ? 1000 : 100); sfx.bumper(); }
+    if (hit && b.cool <= 0) {
+      b.cool = .08; b.flash = .1; add(G.frenzy > 0 ? 1000 : 100); sfx.bumper();
+      if (ROCKET && ++G.rocks % TUNE.rockFuel === 0) fuel(0);
+    }
   }
   for (const bank of BANKS) for (const d of bank.ducks) {
     if (d.down) continue;
@@ -422,10 +548,14 @@ function step(dt) {
     // down. It needed all three at first, but with two down and the middle
     // one up a ball can slip in through a gap, and it sat in the pocket
     // until the stuck-ball nudge.
-    if (h.cool > 0 || (h.bank !== undefined && !BANKS[h.bank].ducks.some(d => d.down))) continue;
+    // The rocket's hatch is open only once it's fuelled, and then it pulls
+    // like a squirrel hole: it's the shot the fuel was for.
+    if (h.cool > 0 || (h.bank !== undefined && !BANKS[h.bank].ducks.some(d => d.down)) || (h.id === 'rocket' && !rocketReady())) continue;
+    const pulls = h.bank !== undefined || h.id === 'rocket';
     const dx = h.x - B.x, dy = h.y - B.y, d = Math.hypot(dx, dy);
-    if (h.bank !== undefined && d < h.r + 3) { B.vx += dx * 40 * dt; B.vy += dy * 40 * dt; }
-    if (d < h.r - 1 && Math.hypot(B.vx, B.vy) < (h.bank === undefined ? TUNE.bowlGrab : TUNE.holeGrab)) { intoHole(h); return; }
+    const grab = h.grab || h.r - 1;
+    if (pulls && d < grab + 4) { B.vx += dx * 40 * dt; B.vy += dy * 40 * dt; }
+    if (d < grab && Math.hypot(B.vx, B.vy) < (pulls ? TUNE.holeGrab : TUNE.bowlGrab)) { intoHole(h); return; }
   }
   // top lanes: rolling through one lights its letter
   LANE_X.forEach((x, i) => {
@@ -494,13 +624,15 @@ function findThing(it) {
 function intoHole(h) {
   B.mode = 'hole'; B.hole = h; B.x = h.x; B.y = h.y; B.vx = B.vy = 0; B.t = .9; B.found = false;
   h.cool = 2; h.flash = .9; sfx.plop();
+  if (h.id === 'rocket') return liftOff(h);
   if (h.id === 'barn') { add(1000); say(t('dBarn')); return; }
   if (h.id === 'dish') {
     add(1500);
     if (G.frenzy > 0) { G.frenzy += 10; say(t('dFrenzyMore')); }
     else { G.frenzy = TUNE.frenzy; S.frenzies++; say(t('dFrenzy'), 2); live(t('liveFrenzy')); setTimeout(sfx.frenzy, 150); }
+    fuel(2.2);
   } else {
-    add(10000); G.bonus += 2000; S.secrets++; say(t('dSecret'), 2); live(t('liveSecret')); B.t = 1.4;
+    add(10000); G.bonus += 2000; S.secrets++; say(t('dSecret'), 2); live(t('liveSecret')); B.t = 1.4; fuel(2.2);
     setTimeout(sfx.secret, 150);
     const bank = BANKS[h.bank]; bank.open = 0; bank.reset = 1.5;
   }
@@ -509,7 +641,167 @@ function rampMade() {
   if (G.comboT <= 0) G.combo = 0;
   const v = 2000 + 1000 * Math.min(G.combo, 5);
   G.combo++; G.comboT = TUNE.rampCombo; S.ramps++; G.bonus += 500;
-  add(v); say(t('dRamp', { v: fmt(v) })); live(t('liveRamp', { v: fmt(v) })); sfx.ramp(G.combo);
+  add(v); say(t('dRamp', { v: fmt(v) })); live(t('liveRamp', { v: fmt(v) })); sfx.ramp(G.combo); fuel(1.7);
+}
+// ---------- The rocket ----------
+// On the launch pad layout (28 Nov, Randi: "maybe a rocket shoots off the
+// machine and lands back ... let's use the fact that we don't have to keep to
+// the bounds of an actual machine"). The launch rail, a bud row, Z A P, a
+// secret hatch, the Jackpot crate and every fifth asteroid hit each put one
+// fuel in Ship Seven, and a game starts with two of its three in it, so the
+// first flight is a shot away (TUNE.fuelStart, rockFuel). Shot in,
+// the ball rides it: a countdown, then the rocket leaves the table and flies up
+// over everything, off the top of the screen (drawn on #sky, a see-through
+// canvas over the whole page), is away long enough to deliver the next lost
+// thing to the colony, and comes down tail first onto its pad, 1950s style.
+// The hatch lets the ball out toward a flipper with a few seconds of ball save.
+// With reduced motion the rocket only goes and comes back, without the flight.
+let RK = null;   // the flight under way: { t, dir, v, h }
+const SMOKE = [];   // flame and smoke, in #sky's pixels
+const rocketReady = () => !!(ROCKET && G && G.fuel >= TUNE.fuelFull && !RK);
+function flyTimes() { const F = TUNE.fly; return calm ? { ...F, up: .4, down: .4 } : F; }
+function fuel(wait) {
+  if (!ROCKET || !G || RK || G.fuel >= TUNE.fuelFull) return;
+  const n = ++G.fuel, full = n >= TUNE.fuelFull;
+  // after the shot's own message on the score screen
+  setTimeout(() => {
+    if (!G || state !== 'play' || RK) return;
+    if (full) { say(t('dRocketReady'), 2); live(t('liveRocketReady')); sfx.fuelFull(); }
+    else { say(t('dFuel', { n, of: TUNE.fuelFull })); live(t('liveFuel', { n, of: TUNE.fuelFull })); sfx.fuel(); }
+  }, wait * 1000);
+}
+function liftOff(h) {
+  B.mode = 'rocket';
+  G.fuel = 0; G.flights++; S.flights++;
+  RK = { t: 0, h, dir: skySide(), v: TUNE.flight * Math.min(G.flights, 5) };
+  add(1000); say('3', .6); sfx.count();
+}
+function rocketStep(dt) {
+  const F = flyTimes(), t0 = RK.t, t1 = (RK.t += dt);
+  const up = F.count, away = up + F.up, down = away + F.away, land = down + F.down;
+  const at = s => t0 < s && t1 >= s;
+  if (at(F.count / 3)) { say('2', .6); sfx.count(); }
+  if (at(F.count * 2 / 3)) { say('1', .6); sfx.count(); }
+  if (at(up)) { say(t('dLiftOff'), F.up); live(t('liveLiftOff')); sfx.liftOff(); puff(28); }
+  if (at(away)) { add(RK.v); say(t('dOrbit', { v: fmt(RK.v) }), F.away / 2); live(t('liveOrbit', { v: fmt(RK.v) })); sfx.orbit(); }
+  // half way through being away, the next lost thing is delivered
+  if (at(away + F.away / 2)) { const it = TB.STASH.find(i => !G.stash.includes(i.id)); if (it) findThing(it); }
+  if (at(down)) sfx.descent();
+  if (at(land)) { say(t('dTouchdown')); live(t('liveTouchdown')); sfx.land(); puff(36); }
+  if (t1 >= land + F.sit) {
+    // out of the hatch, down toward one flipper or the other
+    const k = Math.random() < .5 ? -1 : 1;
+    B.mode = null; B.x = ROCKET.tail[0]; B.y = ROCKET.tail[1] + 7;
+    B.vx = k * (170 + Math.random() * 60); B.vy = 60;
+    RK.h.cool = 1; RK = null;
+    G.saveT = Math.max(G.saveT, TUNE.landSave); G.saved = false;
+  }
+}
+// where the rocket is while it flies: its tail on #sky and which way its nose
+// points; null while it's on the pad or out of sight
+function rocketPose() {
+  if (!RK || calm) return null;
+  const F = flyTimes(), t = RK.t, up = F.count, away = up + F.up, down = away + F.away, land = down + F.down;
+  if (t < up || (t >= away && t < down) || t >= land) return null;
+  const [px, py] = toSky(ROCKET.tail[0], ROCKET.tail[1]);
+  if (t < away) {
+    // up and away along a curve, faster and faster, out past the top
+    const u = (t - up) / F.up, e = u * u, d = RK.dir;
+    const P = [[px, py], [px, py - .6 * (py + 90)], [px + d * 80, 0], [px + d * 110, -90]];
+    const bez = (k, i) => (1 - k) ** 3 * P[0][i] + 3 * (1 - k) ** 2 * k * P[1][i] + 3 * (1 - k) * k * k * P[2][i] + k ** 3 * P[3][i];
+    const x = bez(e, 0), y = bez(e, 1), x2 = bez(Math.min(1, e + .01), 0), y2 = bez(Math.min(1, e + .01), 1);
+    return { x, y, a: Math.atan2(x2 - x, y - y2), burn: 1, up: true };
+  }
+  // straight back down onto the pad, slowing all the way, swaying a little
+  const u = (t - down) / F.down, e = 1 - (1 - u) ** 2.2;
+  return { x: px + Math.sin(u * Math.PI * 1.5) * 6 * (1 - u), y: -60 + (py + 60) * e, a: Math.cos(u * 9) * .06 * (1 - u), burn: .5 + u, up: false };
+}
+// how far through being away, 0 to 1, for the backbox; -1 when it isn't
+function rocketAway() {
+  if (!RK) return -1;
+  const F = flyTimes(), a = F.count + F.up, u = (RK.t - a) / F.away;
+  return u >= 0 && u < 1 ? u : -1;
+}
+const onPad = () => {
+  if (!RK) return true;
+  const F = flyTimes();
+  return RK.t < F.count || RK.t >= F.count + F.up + F.away + F.down;
+};
+// a burst of smoke round the pad, at lift-off and landing
+function puff(n) {
+  if (calm) return;
+  const [px, py] = toSky(ROCKET.tail[0], ROCKET.tail[1]);
+  for (let i = 0; i < n; i++) {
+    const a = Math.PI * (i / n) + Math.PI, s = 20 + Math.random() * 40;
+    SMOKE.push({ x: px, y: py, vx: Math.cos(a) * s * 1.6, vy: Math.sin(a) * s * .4 - 5, life: 0, max: .9 + Math.random() * .8, smoke: true });
+  }
+}
+
+// #sky: a canvas over the whole page, in the table's own pixel size, so the
+// rocket stays the same pixels when it leaves the table
+const sky = $('#sky'), sg = sky.getContext('2d');
+let SCALE = 1, skyUsed = false;
+function fitSky() {
+  sky.width = Math.ceil(innerWidth / SCALE); sky.height = Math.ceil(innerHeight / SCALE);
+  sky.style.width = sky.width * SCALE + 'px'; sky.style.height = sky.height * SCALE + 'px';
+  sg.imageSmoothingEnabled = false;
+}
+function toSky(x, y) {
+  const r = cv.getBoundingClientRect(), k = r.width / W;
+  return [(r.left + x * k) / SCALE, (r.top + y * k) / SCALE];
+}
+// it flies out over the side of the screen with more room beside the table
+function skySide() {
+  const r = cv.getBoundingClientRect(), left = r.left, right = innerWidth - r.right;
+  return Math.abs(left - right) < 20 ? (Math.random() < .5 ? -1 : 1) : right > left ? 1 : -1;
+}
+const FLAME = ['#fff4c2', '#e8b33c', '#d9822b', '#c8423b'];
+function drawSky(dt) {
+  const pose = rocketPose();
+  if (!pose && !SMOKE.length) { if (skyUsed) { sg.clearRect(0, 0, sky.width, sky.height); skyUsed = false; } return; }
+  skyUsed = true;
+  sg.clearRect(0, 0, sky.width, sky.height);
+  const img = TB.rocket[0];
+  if (pose) {
+    // flame from the tail, against the way the nose points
+    const bx = -Math.sin(pose.a), by = Math.cos(pose.a);
+    for (let i = 0; i < 3 * pose.burn; i++) {
+      const s = 60 + Math.random() * 60;
+      SMOKE.push({ x: pose.x + (Math.random() - .5) * 4, y: pose.y, vx: bx * s + (Math.random() - .5) * 20, vy: by * s, life: 0, max: .25 + Math.random() * .2 });
+      if (Math.random() < .35) SMOKE.push({ x: pose.x, y: pose.y + 2, vx: bx * 20 + (Math.random() - .5) * 16, vy: by * 20, life: 0, max: 1 + Math.random(), smoke: true });
+    }
+  }
+  for (let i = SMOKE.length - 1; i >= 0; i--) {
+    const p = SMOKE[i];
+    p.life += dt; p.x += p.vx * dt; p.y += p.vy * dt;
+    if (p.smoke) { p.vx *= .97; p.vy = p.vy * .97 - 4 * dt; }
+    if (p.life >= p.max) { SMOKE.splice(i, 1); continue; }
+    const k = p.life / p.max;
+    if (p.smoke) {
+      const sz = 2 + Math.round(k * 4);
+      sg.globalAlpha = .7 * (1 - k); sg.fillStyle = k < .4 ? '#c9ced6' : '#8b93a3';
+      sg.fillRect(Math.round(p.x - sz / 2), Math.round(p.y - sz / 2), sz, sz);
+    } else {
+      sg.globalAlpha = 1; sg.fillStyle = FLAME[Math.min(3, k * 4 | 0)];
+      const sz = k < .5 ? 2 : 1;
+      sg.fillRect(Math.round(p.x), Math.round(p.y), sz, sz);
+    }
+  }
+  sg.globalAlpha = 1;
+  if (pose) {
+    // turned in sixteenths of a half turn, so the pixels stay pixels
+    const a = Math.round(pose.a / (Math.PI / 16)) * (Math.PI / 16);
+    sg.save(); sg.translate(Math.round(pose.x), Math.round(pose.y)); sg.rotate(a);
+    sg.drawImage(img, -(img.width >> 1), -img.height + 1);
+    sg.restore();
+  }
+}
+// Ship Seven on its pad, on the table: shaking in the countdown, its
+// portholes lit one by one as it's fuelled
+function drawRocket(now) {
+  if (!ROCKET || !onPad()) return;
+  const lit = RK ? TUNE.fuelFull : G ? G.fuel : 0, shake = RK && !calm ? (now / 40 | 0) % 2 : 0;
+  g.drawImage(TB.rocket[Math.min(lit, TB.rocket.length - 1)], ROCKET.x - 1 + shake, ROCKET.y - 1);
 }
 function duckDown(bank, d) {
   d.down = true; add(500); G.bonus += 200; S.ducks++; sfx.duck();
@@ -517,6 +809,7 @@ function duckDown(bank, d) {
     // all three down: the squirrel hole behind them is open for a while
     add(2500); S.rows++; bank.open = TUNE.open; say(t('dDuckRow')); setTimeout(sfx.row, 120);
     setTimeout(() => { if (G && bank.open > 0) say(t('dOpen')); }, 1600);
+    fuel(3.2);
   }
 }
 function laneHit(i) {
@@ -525,8 +818,8 @@ function laneHit(i) {
   LANES[i] = true; G.bonus += 100; sfx.lane();
   if (LANES.every(Boolean)) {
     LANES.fill(false); add(1000); S.tubs++;
-    if (G.mult < 5) { G.mult++; say(t('dTub', { m: G.mult })); } else say(STR.dTubMax);
-    sfx.tub();
+    if (G.mult < 5) { G.mult++; say(t('dTub', { m: G.mult })); } else say(t('dTubMax'));
+    sfx.tub(); fuel(1.7);
   }
 }
 // pressing a flipper moves the lit lanes along one, so a lane can be aimed for
@@ -738,6 +1031,7 @@ const bg = document.createElement('canvas');
 bg.width = W; bg.height = TH;
 function useTable(id) {
   TB = TABLES[id] || TABLES.pepper;
+  buildLayout(TB.layout);
   Object.keys(C).forEach(k => delete C[k]);
   Object.assign(C, BASE_C, TB.C);
   TB.paint(bg.getContext('2d'));
@@ -751,7 +1045,7 @@ const motes = Array.from({ length: 12 }, (_, i) => ({ x: 10 + Math.random() * 15
 // helpers the tables paint with
 function fieldPath(b) { b.beginPath(); b.moveTo(6, 86); b.arc(ARC.x, ARC.y, ARC.r, Math.PI, 2 * Math.PI); b.lineTo(174, TH); b.lineTo(6, TH); b.closePath(); }
 // the tunnels show faintly through the field, from each hole to where it comes up
-function paintTunnels(b) { HOLES.forEach(h => { for (let s = 0; s < h.way.len; s += 3) { const [x, y] = along(h.way, s); disc(x, y, 1, C.tunnel, b); } }); }
+function paintTunnels(b) { HOLES.forEach(h => { if (!h.way) return; for (let s = 0; s < h.way.len; s += 3) { const [x, y] = along(h.way, s); disc(x, y, 1, C.tunnel, b); } }); }
 // the aprons under the guides, in planks or plates
 function paintAprons(b, fill, line) {
   b.fillStyle = fill;
@@ -761,6 +1055,7 @@ function paintAprons(b, fill, line) {
   for (let y = 250; y < TH; y += 6) { b.fillRect(6, y, 43, 1); b.fillRect(117, y, 43, 1); }
 }
 function cornerClip() {
+  if (!PORCH) return;
   g.beginPath(); g.moveTo(6, 86); g.arc(ARC.x, ARC.y, ARC.r, Math.PI, 1.5 * Math.PI); g.lineTo(PORCH.x1, 0); g.lineTo(PORCH.x1, PORCH.y1); g.lineTo(6, PORCH.y1); g.closePath(); g.clip();
 }
 // what's been found this game, in a pile on the corner's middle band
@@ -793,7 +1088,7 @@ function drawRamp() {
 function drawStatic() {
   let i = 0;
   for (let x = 14; x < 168; x += 7) { const a = Math.acos(Math.max(-1, Math.min(1, (x - ARC.x) / ARC.r))); TB.rim(x, Math.round(ARC.y - ARC.r * Math.sin(a)), i++); }
-  walls.forEach(s => { if (!s.sling) rail(s); });
+  walls.forEach(s => { if (!s.sling && !s.unseen) rail(s); });
   POSTS.forEach(p => { disc(p.x, p.y, 2, C.railDark); disc(p.x, p.y, 1, C.rail); });
   // the slingshots, with the rubber along the kicking side
   SLING.forEach(s => {
@@ -817,22 +1112,30 @@ function drawTable(now) {
     RDG.text(g, ch, LANE_X[i] - 1, 54, lit ? C.litOn : C.text);
   });
   // the bonus multiplier lights under the bumpers
-  [2, 3, 4, 5].forEach((m, i) => RDG.text(g, m + 'X', 74 + i * 10, 168, G && G.mult >= m ? C.litOn : C.text));
-  // the ramp's arrow: blinks fast while a ramp now is worth more
-  const combo = G && G.comboT > 0;
-  arrow(56, 205, MOUTH.dx, MOUTH.dy, 5, blink(now, combo ? 120 : 600) ? C.litOn : C.litOff);
-  // the barn's arrow, and the mode hole's: on while its mode is running
-  const fr = G && G.frenzy > 0;
-  arrow(123, 206, .1, -.99, 5, blink(now, 520) ? C.litOn : C.litOff);
-  arrow(66, 166, -.5, -.87, 5, fr || blink(now, 450) ? C.litOn : C.litOff);
+  [2, 3, 4, 5].forEach((m, i) => RDG.text(g, m + 'X', LAY.mult[0] + i * 10, LAY.mult[1], G && G.mult >= m ? C.litOn : C.text));
+  // The arrows. The ramp's blinks fast while a ramp now is worth more; the
+  // barn's blinks; the mode hole's is on while its mode is running; the
+  // rocket's is dark until it's fuelled, then blinks fast.
+  const combo = G && G.comboT > 0, fr = G && G.frenzy > 0;
+  LAY.arrows.forEach(([kind, x, y, dx, dy]) => {
+    const on = kind === 'ramp' ? blink(now, combo ? 120 : 600) : kind === 'barn' ? blink(now, 520) : kind === 'dish' ? fr || blink(now, 450) : rocketReady() && blink(now, 140);
+    arrow(x, y, dx, dy, 5, on ? C.litOn : C.litOff);
+  });
   // ball save, between the flippers
   if (G && G.saveT > 0 && B && B.launched && blink(now, 250)) RDG.text(g, STR.dSave, 76, 300, C.litOn);
-  TB.corner();
+  if (TB.corner) TB.corner();
   // The holes. A secret hole is only a dent until one of the targets in
   // front of it is down, then a dark hole with a rim that blinks. The mode
   // hole has a bowl or crate round it.
   HOLES.forEach(h => {
     if (h.id === 'barn') { disc(h.x, h.y, h.r, h.flash > 0 ? C.litOn : C.barnHole); disc(h.x, h.y, h.r - 1, C.hole); return; }
+    // the rocket's hatch: shut, then open with a blinking rim once fuelled
+    if (h.id === 'rocket') {
+      if (!rocketReady()) { disc(h.x, h.y, h.r - 1, C.hatch); ring(h.x, h.y, h.r - 1, C.hatchRim); return; }
+      disc(h.x, h.y, h.r + 1, blink(now, 160) ? C.litOn : C.secretRim);
+      disc(h.x, h.y, h.r - 1, C.hole);
+      return;
+    }
     if (h.bank !== undefined) {
       if (!BANKS[h.bank].ducks.some(d => d.down)) { disc(h.x, h.y, 2, C.dent); return; }
       disc(h.x, h.y, h.r + 1, blink(now, 200) || h.flash > 0 ? C.litOn : C.secretRim);
@@ -851,6 +1154,7 @@ function drawTable(now) {
     disc(b.x, b.y, b.r - 1, f ? C.baseHi : C.base);
     g.drawImage(TB.bumper, Math.round(b.x) + TB.bumperAt[0] + (f ? 1 : 0), Math.round(b.y) + TB.bumperAt[1]);
   });
+  drawRocket(now);
   // the drop targets; a knocked-down one leaves its slot
   BANKS.forEach(bank => bank.ducks.forEach(d => {
     if (d.down) { pline(bank.fx, d.y - 5, bank.fx, d.y + 5, 2, C.slot); return; }
@@ -883,10 +1187,10 @@ function drawTable(now) {
   if (B && B.live && !B.mode) g.drawImage(BALL, bx - 4, by - 4);
   if (B && B.live && B.mode === 'hole') { g.globalAlpha = .6; g.drawImage(BALL, bx - 4, by - 4); g.globalAlpha = 1; }
   if (B && B.live && B.mode === 'tunnel') {
-    if (B.hole.id === 'barn' && by > PORCH.under && bx < PORCH.x1 + 2) g.drawImage(BALL, bx - 4, by - 4);
+    if (PORCH && B.hole.id === 'barn' && by > PORCH.under && bx < PORCH.x1 + 2) g.drawImage(BALL, bx - 4, by - 4);
     else { disc(bx, by, 3, C.bump); disc(bx, by - 1, 2, C.bumpHi); }
   }
-  TB.front();
+  if (TB.front) TB.front();
   drawRamp();
   if (B && B.live && B.mode === 'ramp') {
     g.globalAlpha = .3; disc(bx + 3, by + 4, 3, C.hole); g.globalAlpha = 1;
@@ -944,6 +1248,7 @@ function fit() {
   cv.style.width = Math.floor(W * s) + 'px'; cv.style.height = Math.floor(TH * s) + 'px';
   box.style.width = Math.floor(W * s) + 'px'; box.style.height = Math.floor(BOX * s) + 'px';
   wrap.style.paddingTop = wide ? '0' : bar + 'px';
+  SCALE = Math.max(1, s); fitSky();
 }
 addEventListener('resize', fit);
 
@@ -958,7 +1263,7 @@ function showCard(html) {
 const home = () => `<p class="home"><a href="../">${STR.allGames}</a></p>`;
 const tableName = id => TABLES[id].str.name;
 function showFiles() {
-  state = 'menu'; G = null; B = null; letGoAll();
+  state = 'menu'; G = null; B = null; RK = null; SMOKE.length = 0; letGoAll();
   $('#whoBtn').hidden = true;
   showCard(`<h2 id="cardTitle">${STR.title}</h2><p>${STR.intro}</p><p><b>${STR.pickFile}</b></p><div id="who"></div>${home()}`);
   SaveFiles.mount($('#who'), {
@@ -979,7 +1284,7 @@ function how() {
 // Pick a table: each is a big button with its name, a line about it and
 // this file's best score on it
 function showTables() {
-  state = 'menu'; G = null; B = null;
+  state = 'menu'; G = null; B = null; RK = null; SMOKE.length = 0;
   $('#whoBtn').hidden = false;
   const btns = Object.keys(TABLES).map(id => {
     const st = FILE[id], tb = TABLES[id].str;
@@ -990,7 +1295,7 @@ function showTables() {
 }
 function showOver(wasBest) {
   $('#whoBtn').hidden = false;
-  const rows = [['statGames', S.games], ['statRamps', S.ramps], ['statStash', S.stash], ['statStashes', S.stashes], ['statSecrets', S.secrets], ['statFrenzies', S.frenzies], ['statDucks', S.ducks], ['statRows', S.rows], ['statTubs', S.tubs]];
+  const rows = [['statGames', S.games], ['statRamps', S.ramps], ['statStash', S.stash], ['statStashes', S.stashes], ['statSecrets', S.secrets], ['statFrenzies', S.frenzies], ['statDucks', S.ducks], ['statRows', S.rows], ['statTubs', S.tubs]].concat(ROCKET ? [['statFlights', S.flights]] : []);
   showCard(`<h2 id="cardTitle">${STR.overH}</h2>
     <p class="big">${fmt(G.score)}</p>
     <p>${wasBest ? `<span class="new">${STR.newBest}</span>` : t('best', { best: fmt(S.best) })}</p>
@@ -1022,6 +1327,7 @@ function loop(now) {
   const dt = Math.min(.1, (now - (last || now)) / 1000); last = now;
   frame(dt);
   drawTable(now);
+  drawSky(dt);
 }
 // the table files load after this one, so start once they're in
 addEventListener('DOMContentLoaded', () => {

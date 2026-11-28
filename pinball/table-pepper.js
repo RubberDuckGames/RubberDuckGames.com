@@ -1,5 +1,5 @@
 // The Mighty Pepper table: Pepper's ranch. Loaded after game.js, which has
-// the engine, the shared layout and the drawing every table uses; this file
+// the engine, the ranch layout and the drawing every table uses; this file
 // is only what makes it the ranch: its words, colours, sprites, the painted
 // yard, the porch and the barn, and the backbox.
 //
@@ -78,7 +78,7 @@
   const clouds = [{ x: 20, y: 6, w: 22 }, { x: 110, y: 3, w: 16 }];
 
   TABLES.pepper = {
-    id: 'pepper', C, STASH,
+    id: 'pepper', layout: 'ranch', C, STASH,
     bumper: TUMBLE, bumperAt: [-6, -5],
     target: [spr(SQ_ROWS), spr(SQ_ROWS, true)], targetAt: [-3, -8, -5],   // facing right (left bank), left (right bank)
     str: {
