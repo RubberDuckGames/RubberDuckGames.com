@@ -95,7 +95,21 @@ const STR = {
   scoutGone: 'The lawn chair is empty. He\'s gone fishing.', scoutGoneSold: 'The lot is empty. The scout car is at the museum now.',
   townSwap: 'Shop the stalls, or rent a table and sell your own finds.', townShop: 'Shop (${fee})', townSell: 'Sell at a table (${fee})', townIn: 'Go in (${fee})',
   goTown: 'Go into town', notNow: 'Not now', actEnter: 'Go in', actHome: 'Go home', actLookAt: 'Look',
-  townSigns: { home: 'FLIP SHOP', sale: 'SALE', diner: 'DINER', main: 'MAIN ST', dump: 'DUMP', lot: 'USED CARS', swap: 'SWAP MEET' },
+  townSigns: { home: 'FLIP SHOP', sale: 'SALE', diner: 'DINER', main: 'MAIN ST', dump: 'DUMP', lot: 'USED CARS', swap: 'SWAP MEET', estate: 'ESTATE SALE', moving: 'MOVING SALE', curb: 'FREE STUFF' },
+  flashNews: { estate: 'Flash sale! An estate sale just opened on Oak Street. It closes in {n} seconds.', moving: 'Flash sale! A moving sale on Oak Street, everything half price. It closes in {n} seconds.', curb: 'Flash sale! Free stuff on the curb on Oak Street. Gone in {n} seconds.' },
+  miniLabels: { gas: 'GAS', food: 'FOOD', diner: 'EAT', home: 'SHOP', saleA: 'SALE', saleB: 'SALE', main: 'MAIN', dumpG: 'DUMP', lot: 'CARS', scout: 'ARMY', swapG: 'SWAP', flash: 'SALE!' },
+  fuelPill: { energy: 'Energy {n}%', gas: 'Gas {n}%' }, fuelShort: { energy: 'Energy {n}', gas: 'Gas {n}' }, fuelLow: 'low',
+  lowEnergy: 'Getting tired. The food truck in the park and the diner sell food.', noEnergy: 'Too tired to hurry. Get something to eat.',
+  lowGas: 'Low on gas. The gas station is by the park.', noGas: 'Out of gas! You get out and push.',
+  actGas: 'Gas', actFood: 'Eat',
+  townGas: 'Gas station. A full tank is about $25.', townFood: 'Food truck. Tacos, ${n}.', townDiner: 'The diner. A big breakfast is ${n}.',
+  gasTitle: 'Gas station', gasText: 'Your tank is {n}% full. Gas costs $1 for {per}%.', gasFill: 'Fill it up (${n})', gasSome: '${n} of gas', gasFull: 'Your tank is already full.',
+  gasWalk: 'You\'re not driving anything, so there\'s nothing to fill.', gasDone: 'Filled up. Gas {n}%.',
+  foodTitle: { truck: 'Food truck', diner: 'Diner' }, foodText: 'Your energy is {n}%.',
+  taco: 'Taco (${n}): a bit more energy', breakfast: 'Big breakfast (${n}): all your energy back',
+  foodDriving: 'You\'re driving, so food won\'t help. Your car needs gas.', foodDone: 'Yum. Energy {n}%.', foodFull: 'You\'re full of energy already.',
+  flashGone: 'The flash sale on Oak Street is over.', flashLeft: '{n} seconds left.',
+  tripUsed: 'You\'ve had today\'s trip. Look around all you like, and come back tomorrow.', beenYardTown: 'You\'ve had today\'s trip, but you can still walk around town.',
   goalYard: 'Look over the tables and buy what looks good. Your car takes you back to the shop.',
   goalDesk: 'Take your finds to the desk. Snap a photo to see what each one is worth, then give it a price tag.',
   goalTable: 'Put your tagged finds out on the tables.',
@@ -117,6 +131,9 @@ const STR = {
     sell: { name: 'Sell at the swap meet', line: 'Rent a table for ${fee} and bring up to 5 tagged finds. Selling takes the day, so the shop stays shut.' },
     carlot: { name: 'Oakridge Used Cars', line: 'Old cars from the 1930s to the 1970s. Some run, some don\'t. Cars are towed to your shop.' },
     downtown: { name: 'Downtown', line: 'Main Street. Some houses have yard sales out, and your rival has a shop there.' },
+    estate: { name: 'Estate sale on Oak Street', line: 'A whole house of old things, and more real finds than most sales. Flash sale!' },
+    moving: { name: 'Moving sale on Oak Street', line: 'Everything half price. They want it gone. Flash sale!' },
+    curb: { name: 'Free stuff on Oak Street', line: 'A pile on the curb. Free to whoever gets there first. Flash sale!' },
     dump: { name: 'Oakridge Dump', line: 'Sweep through the junk piles for {time} seconds. Whatever you find is yours. Entry is ${fee}.' },
   },
   // what each seller says when you talk to them
@@ -126,6 +143,9 @@ const STR = {
     dump: ['Fifty bucks, sixty seconds. Go!', 'Mind the smashed tablets.', 'Whatever you dig up is yours.'],
     carlot: ['Every one of these is a classic. Mostly.', 'She runs! Probably.', 'I\'ll throw in the fuzzy dice.', 'Kick the tires all you like.'],
     house: ['Just clearing out the attic.', 'My grandma kept everything!', 'Make me an offer.', 'Moving next week. It all goes!'],
+    estate: ['Grandma collected everything. Have a look.', 'It all has to go by tonight.', 'Some of this is very old.'],
+    moving: ['Half price! The truck comes at noon!', 'Take it, please. Less to pack.', 'Everything must go. Today.'],
+    curb: ['Free! Take it!', 'Better you than the dump.', 'Help yourself.'],
     rivalshop: ['Top quality. Top prices.', 'No haggling. Well. A little.', 'You want it? Pay for it.', 'Heh. Look who it is.'],
     cat: ['Hairball sculptures! Every one is a work of art.', 'Mittens made that one all by herself.', 'Don\'t mind the cats. They\'re the artists.', 'Each sculpture took years. Of coughing.', 'Fluffy is in her blue period.'],
   },
@@ -604,9 +624,9 @@ const rareMusket = () => Math.random() < TUNE.musket ? ['musket'] : [];
 // how you get about: what it carries, whether it takes big things, what it's
 // worth traded in, and its rank (what places it reaches)
 const RIDES = {
-  foot: { carry: 3, big: false, trade: 0, rank: 0 }, bike: { carry: 5, big: false, trade: 30, rank: 1 },
-  car: { carry: 8, big: true, trade: 200, rank: 2 }, truck: { carry: 12, big: true, trade: 300, rank: 3 }, tank: { carry: 12, big: true, trade: 0, rank: 4 },
-  scout: { carry: 10, big: true, trade: 0, rank: 4 },
+  foot: { carry: 3, big: false, trade: 0, rank: 0, use: .9 }, bike: { carry: 5, big: false, trade: 30, rank: 1, use: .45 },
+  car: { carry: 8, big: true, trade: 200, rank: 2, use: .5, gas: true }, truck: { carry: 12, big: true, trade: 300, rank: 3, use: .7, gas: true }, tank: { carry: 12, big: true, trade: 0, rank: 4, use: 1.4, gas: true },
+  scout: { carry: 10, big: true, trade: 0, rank: 4, use: .9, gas: true },
 };
 const NEED = { swap: 1, downtown: 1, dump: 2, sell: 2 };
 const CARS = ['coupe30', 'pickup50', 'wagon60', 'muscle70'];
@@ -674,6 +694,16 @@ const TUNE = {
   // the play corner: $15 a go is his; the rest ours
   play: 15, playTime: [8, 12], cornerCarts: 4, gamer: .3, gamerPerCart: .07,
   kidChance: .15,
+  // flash sales in town (Randi, 29 Nov): how often a day has one, how long
+  // after you step out it starts, and how long it stays open. All ours.
+  flashChance: .5, flashWait: [4, 10], flashTime: 40,
+  // stamina and gas in town (Randi, 29 Nov). Out of 100; what a tile of
+  // street costs on each ride is `use` in RIDES. All ours.
+  gasPer: 4,                 // points of gas a dollar buys, so a full tank is $25
+  gasSmall: 5,               // the small buy at the pump
+  taco: { cost: 4, gain: 35 }, breakfast: { cost: 9, gain: 100 },
+  tired: .4,                 // how fast you go with nothing left: walking slow, or pushing the car
+  low: 25,
   // cars parked at your shop by size, a car buyer's odds, and what a whole
   // set pays (ours)
   lotRoom: [2, 3, 4], carBuyer: .25, setBonus: 1.5,
@@ -1161,6 +1191,10 @@ const SALES = {
   toys: { house: '#d8e4f0', siding: '#b8c8d8', yes: .5, finds: () => ['junk', 'junk', 'junk', ...shuffle([...TOYS, 'train']).slice(0, 2), pick(['figure', 'duck', 'box', 'present', 'plush', 'comics', 'cart', 'cart'])] },
   cat: { house: '#f0d8e0', siding: '#d8b8c4', yes: .15, cats: true, finds: () => ['hairball', 'hairball', 'hairball', 'hairball', ...shuffle(['plate', 'lantern', 'scale', 'camera']).slice(0, 2)] },
   swap: { fee: 5 },
+  // flash sales (29 Nov): an estate sale has more real finds, a moving sale is half price, the curb pile is free
+  estate: { house: '#e0ecd0', siding: '#c4d4b0', yes: .4, flash: true, finds: () => shuffle(['shovel', 'plate', 'camera', 'grinder', 'scale', 'lantern', 'insulator', 'typewriter', 'iron', 'sharpener', 'boxcam', 'folding', 'tlr', 'shiplamp', 'radiometer', 'computer', 'train', 'robot', 'tincar', ...TOOLS]).slice(0, 6) },
+  moving: { house: '#e0ecd0', siding: '#c4d4b0', yes: .6, flash: true, finds: () => [...shuffle(['shovel', 'plate', 'camera', 'scale', 'lantern', 'insulator', 'typewriter', 'iron', 'boxcam', 'computer', 'cart', 'figure', 'duck', ...TOOLS, ...CAR_PARTS]).slice(0, 5), 'box'] },
+  curb: { house: '#e0ecd0', siding: '#c4d4b0', yes: 1, flash: true, finds: () => shuffle(['junk', 'junk', 'shovel', 'lantern', 'typewriter', 'iron', 'insulator', 'computer', 'tincar', ...TOOLS]).slice(0, 3) },
 };
 const STALLS = {
   toys: { sign: 'TOYS', canopy: '#c84a3a', finds: () => shuffle([...shuffle(TOYS).slice(0, 3), 'junk', 'junk']).slice(0, 2) },
@@ -1197,6 +1231,11 @@ function buildYard(id) {
   sale.finds().slice(0, 6).forEach((k, i) => { items[order[i]] = makeFind(k); });
   const slots = [3.7, 5, 6.3, 8.7, 10, 11.3].map(x => ({ x, y: 5.05, tagY: 5.6, vendor: 0 }));
   // now and then the owner just wants a battleship gone (his rule, 26 Nov)
+  // an estate sale gets a second chance at a real find, a moving sale is half
+  // price, and the curb pile is free
+  if (id === 'estate') items.forEach((f, i) => { if (f && !f.good && KINDS[f.kind].real > 0) { const g = makeFind(f.kind); if (g.good) items[i] = g; } });
+  if (id === 'moving') items.forEach(f => { if (f) f.ask = Math.max(1, Math.round(f.ask / 2)); });
+  if (id === 'curb') items.forEach(f => { if (f) { f.ask = 0; f.free = true; } });
   const free = id === 'garage' && shipsLeft().length && Math.random() < TUNE.giveaway;
   const M = {
     id, kind: 'yard', w: 20, top: 3, bottom: 11, sale, items, slots, bought: 0, start: { x: 3.5, y: 9.6 },
@@ -1437,8 +1476,9 @@ function stepKeeper(dt) {
   }
   P.moving = !!d;
   if (!d) return;
-  const bx = P.x, by = P.y, sp = TUNE.walk * dt * (inTown() ? TOWN_SPEED[S.ride] || 1 : 1);
+  const bx = P.x, by = P.y, sp = TUNE.walk * dt * (inTown() ? (TOWN_SPEED[S.ride] || 1) * (fuel() > 0 ? 1 : TUNE.tired) : 1);
   moveBy(P, d.x * sp, d.y * sp);
+  if (inTown()) burn(dist(P, { x: bx, y: by }));
   if (Math.abs(d.x) > .3) P.face = d.x > 0 ? 1 : -1;
   P.walkT += dt;
   if (P.route) { if (dist(P, { x: bx, y: by }) < sp * .2) { P.stuck += dt; if (P.stuck > .5) { P.route = null; P.goal = null; } } else P.stuck = 0; }
@@ -1544,6 +1584,8 @@ $('#card').addEventListener('click', e => {
   else if (a === 'lookKid') lookPick('girl', b.dataset.girl === 'true');
   else if (a === 'lookDone') lookDone();
   else if (a === 'scoutGive') scoutGive(+b.dataset.uid);
+  else if (a === 'gasBuy') gasBuy(+b.dataset.n);
+  else if (a === 'eat') eat(b.dataset.food);
   else if (a === 'dumpSwap') dumpSwap(+b.dataset.uid);
   else if (a === 'dumpSkip') dumpSkip();
   else if (a === 'scoutMuseum') scoutChoice('sold');
@@ -1605,9 +1647,9 @@ function doorCard() {
     return;
   }
   const any = S.spots.some(u => u != null);
-  const places = S.yardDone ? `<p class="soft">${t('beenYard')}</p>` : '';
+  const places = S.yardDone ? `<p class="soft">${t('beenYardTown')}</p>` : '';
   openCard(`${h2(t('doorTitle'))}<p>${t('doorText', { n: S.day })}</p><p class="soft">${t(`rideNow.${S.ride}`, { n: ride().carry })}</p>${places}${any ? '' : `<p class="soft">${t('nothingOut')}</p>`}
-    <div class="row">${btn('close', t('cancel'))}${btn('openShop', t('openShop'), S.yardDone && any)}${S.yardDone ? '' : btn('town', t('goTown'), true)}</div>`);
+    <div class="row">${btn('close', t('cancel'))}${btn('openShop', t('openShop'), S.yardDone && any)}${btn('town', t('goTown'), !S.yardDone || !any)}</div>`);
 }
 
 // ----- the yard sale -----
@@ -1996,37 +2038,53 @@ function buildTown() {
   const bot = (id, x, w, extra = {}) => M.objs.push({ id, x, y: 9, w, h: .9, stand: { x: x + w / 2, y: 8.7 }, act: 'actEnter', ...extra });
   top('home', 1, 6, { act: 'actHome' });
   top('saleA', 9, 6, { place: S.today[0] });
-  top('saleB', 25, 6, { place: S.today[1], far: true });
+  top('saleB', 25, 6, { place: S.today[1] });
   top('main', 34, 6, { place: 'downtown' });
   top('dumpG', 48, 8, { place: 'dump' });
+  top('flash', 42, 5, { place: S.flash && S.flash.kind, only: () => flashOpen() });
   bot('lot', 3, 9, { place: 'carlot' });
   bot('scout', 14, 6, { act: 'actTalk' });
   if (!S.scout) M.vendors.push({ x: 19.2, y: 10.4, look: OWNER_LOOK, rows: CUST, face: -1, walkT: 0 });
   bot('swapG', 23, 12, { place: 'swap' });
+  bot('gas', 36, 5, { act: 'actGas' });
+  bot('food', 49, 4, { act: 'actFood' });
+  top('diner', 17, 6, { act: 'actFood' });
   return M;
 }
 function goTown() {
   closeCard(); queue.length = 0;
+  // a day may have one flash sale, and it waits for you to step out
+  if (S.flashDay !== S.day) { S.flashDay = S.day; S.flash = !S.yardDone && Math.random() < TUNE.flashChance ? { kind: pick(['estate', 'moving', 'curb']), wait: randIn(TUNE.flashWait), left: TUNE.flashTime } : null; save(); }
   MK = buildTown(); scene = 'yard'; custs = []; floats = []; P.route = null;
   P.x = MK.start.x; P.y = MK.start.y; setWidth(MK.w);
   say(t('townHello')); showBar();
 }
 // why a place can't be reached on what you ride: the list's rule
+// Randi, 29 Nov: he explores all he wants, on foot too; what stops him is
+// what his ride can carry, and the one trip a day. (Before, the second yard
+// sale was too far to walk.)
 function townWhy(o) {
   const id = o.place, need = NEED[id] || 0;
+  if (S.yardDone) return t('tripUsed');
   if (ride().rank < need) return t(need === 1 ? 'needBike' : 'needCar');
-  if (!ride().rank && o.far) return t('tooFar');
   return '';
 }
+const flashOpen = () => !!(S.flash && S.flash.wait <= 0 && S.flash.left > 0 && !S.yardDone);
 function townLine(o) {
   if (o.id === 'home') return t('townHome');
+  if (o.id === 'gas') return t('townGas');
+  if (o.id === 'food') return t('townFood', { n: TUNE.taco.cost });
+  if (o.id === 'diner') return t('townDiner', { n: TUNE.breakfast.cost });
   if (o.id === 'scout') return S.scout ? t(S.scout === 'sold' ? 'scoutGoneSold' : 'scoutGone') : t('townScout');
   const fees = { swap: SALES.swap.fee, dump: TUNE.dumpFee };
-  return `${t(`sales.${o.place}.name`)}. ${townWhy(o) || t(`sales.${o.place}.line`, { fee: fees[o.place] || TUNE.tableFee, time: TUNE.dumpTime })}`;
+  const left = o.id === 'flash' ? ' ' + t('flashLeft', { n: Math.ceil(S.flash.left) }) : '';
+  return `${t(`sales.${o.place}.name`)}. ${townWhy(o) || t(`sales.${o.place}.line`, { fee: fees[o.place] || TUNE.tableFee, time: TUNE.dumpTime }) + left}`;
 }
 function useTown(o) {
   if (o.id === 'home') { enterShop(); P.x = 10; P.y = 10.4; showBar(); return say(t('townBack')); }
   if (o.id === 'scout') return scoutCard();
+  if (o.id === 'gas') return gasCard();
+  if (o.id === 'food' || o.id === 'diner') return foodCard(o.id === 'food' ? 'truck' : 'diner');
   const why = townWhy(o); if (why) return say(why);
   if (o.place === 'swap') {
     const sell = ride().rank >= NEED.sell;
@@ -2035,7 +2093,13 @@ function useTown(o) {
   if (o.place === 'dump') return openCard(`${h2(t('sales.dump.name'))}<p>${t('sales.dump.line', { fee: TUNE.dumpFee, time: TUNE.dumpTime })}</p><div class="row">${btn('close', t('notNow'))}${btn('go', t('townIn', { fee: TUNE.dumpFee }), true, 'data-sale="dump"')}</div>`);
   goBuying(o.place);
 }
-function stepTown() {
+function stepTown(dt) {
+  // the flash sale: it starts a few seconds after you step out, and runs on town time
+  const f = S.flash;
+  if (f && !S.yardDone && f.left > 0) {
+    if (f.wait > 0) { f.wait -= dt; if (f.wait <= 0) { const o = MK.objs.find(o => o.id === 'flash'); o.place = f.kind; SFX.wow(); say(t(`flashNews.${f.kind}`, { n: TUNE.flashTime })); save(); } }
+    else { f.left -= dt; if (f.left <= 0) { f.left = 0; say(t('flashGone')); save(); if (MK.near && MK.near.id === 'flash') MK.near = null; } }
+  }
   const o = inReach();
   if (o !== MK.near) { MK.near = o; if (o) say(townLine(o)); }
 }
@@ -2059,7 +2123,7 @@ function drawTown(now) {
   // your shop, with its name over the door
   px(1 * T, 0, 6 * T, 3 * T, '#6b4426'); px(1 * T, 0, 6 * T, 5, '#3a2616');
   px(1.4 * T, 16, 2 * T, 18, '#a8d8f0'); px(4.6 * T, 16, 2 * T, 18, '#a8d8f0'); px(3.5 * T, 18, 1 * T, 30, '#c8ecff');
-  townSign(t('townSigns.home'), 4 * T, 4, '#2f7a4a', '#ffffff');
+  townSign(t('townSigns.home'), 4 * T, MINI_H + 2, '#2f7a4a', '#ffffff');
   // today's two yard sales
   [['saleA', 9], ['saleB', 25]].forEach(([id, x]) => {
     const sale = SALES[MK.objs.find(o => o.id === id).place] || SALES.garage;
@@ -2070,15 +2134,16 @@ function drawTown(now) {
   px(17 * T, 0, 6 * T, 3 * T, '#e8e0d0'); px(17 * T, 0, 6 * T, 6, '#c84a3a'); for (let i = 0; i < 6; i++) px((17 + i) * T + 2, 6, 6, 4, '#ffffff');
   px(17.4 * T, 18, 5.2 * T, 14, '#a8d8f0'); townSign(t('townSigns.diner'), 20 * T, 2 * T + 4, '#c84a3a', '#ffffff');
   drawHouse(42 * T, 5 * T, '#e0ecd0', '#5e6a4a');
+  if (flashOpen()) { const on = Math.floor(now / 300) % 2; px(46.4 * T, 2.2 * T, 2, 12, '#5e3a1c'); townSign(t(`townSigns.${S.flash.kind}`), 44.5 * T, 2 * T - 2, on ? '#c84a3a' : '#ffd040', on ? '#ffffff' : '#c84a3a'); }
   // Main Street: an arch over the turn
   px(34 * T, 0, 6 * T, 3 * T, '#c8c4ba'); px(34 * T, 0, 6 * T, 3, '#9a968c');
-  px(34.6 * T, 6, 4, 2.6 * T, '#5e626c'); px(39.2 * T, 6, 4, 2.6 * T, '#5e626c'); px(34.6 * T, 6, 4.8 * T, 10, '#3b4a6a'); textC(t('townSigns.main'), 37 * T, 9, '#ffffff');
+  px(34.6 * T, MINI_H + 1, 4, 3 * T - MINI_H - 1, '#5e626c'); px(39.2 * T, MINI_H + 1, 4, 3 * T - MINI_H - 1, '#5e626c'); px(34.6 * T, MINI_H + 1, 4.8 * T, 10, '#3b4a6a'); textC(t('townSigns.main'), 37 * T, MINI_H + 4, '#ffffff');
   for (let i = 0; i < 4; i++) px((35.2 + i * 1.1) * T, 22, 12, 18, ['#e8dcc4', '#d8e4f0', '#f0d8e0', '#3a3a42'][i]);
   // the dump: a fence and a gate, junk piled behind
   px(48 * T, 0, 8 * T, 3 * T, '#8a7a64');
   for (let i = 0; i < 14; i++) px((48.3 + (i * 5) % 7) * T, 6 + (i * 7) % 20, 10, 6, JUNK_C[i % JUNK_C.length]);
   px(48 * T, 2.2 * T, 8 * T, 2, '#5a6068'); for (let i = 0; i < 8 * T; i += 6) px(48 * T + i, 1.6 * T, 1, 0.8 * T, '#5a6068');
-  townSign(t('townSigns.dump'), 52 * T, 2, '#5e3a1c', '#ffffff');
+  townSign(t('townSigns.dump'), 52 * T, MINI_H + 2, '#5e3a1c', '#ffffff');
   // the car lot: three old cars under bunting
   px(3 * T, 9 * T, 9 * T, 3 * T, '#7a7a82');
   for (let i = 0; i < 9 * T; i += 8) px(3 * T + i, 9 * T + 2, 4, 3, ['#c84a3a', '#ffd040', '#3b6ea8'][(i / 8) % 3]);
@@ -2097,7 +2162,105 @@ function drawTown(now) {
   for (let i = 0; i < 5; i++) px((24 + i * 2.2) * T, 9 * T + 14, 22, 8, ['#c84a3a', '#3b6ea8', '#2f7a4a', '#e8a030', '#8a4ab0'][i]);
   townSign(t('townSigns.swap'), 29 * T, 9 * T + 2, '#c84a3a', '#ffffff');
   // a little park at the far end
-  for (let i = 0; i < 5; i++) { const x = (38 + i * 3.6) * T; px(x + 6, 9 * T + 14, 4, 12, '#6b4426'); px(x, 9 * T + 2, 16, 14, '#4f8f46'); px(x + 3, 9 * T + 4, 6, 4, '#7fbf68'); }
+  // the gas station by the park, and the food truck in it
+  px(36 * T, 9 * T, 5 * T, 3 * T, '#8a8a90'); px(36 * T, 9 * T + 2, 5 * T, 6, '#c84a3a'); px(36.3 * T, 9 * T + 8, 3, 2 * T, '#5e626c'); px(40.6 * T, 9 * T + 8, 3, 2 * T, '#5e626c');
+  for (const x of [37.2, 39.2]) { px(x * T, 9 * T + 16, 10, 18, '#e8e0d0'); px(x * T + 2, 9 * T + 19, 6, 5, '#2a2a2a'); px(x * T + 10, 9 * T + 22, 3, 8, '#1a1a1a'); }
+  townSign(t('miniLabels.gas'), 38.5 * T, 9 * T + 1, '#c84a3a', '#ffffff');
+  for (let i = 0; i < 2; i++) { const x = (42.5 + i * 3.4) * T; px(x + 6, 9 * T + 14, 4, 12, '#6b4426'); px(x, 9 * T + 2, 16, 14, '#4f8f46'); px(x + 3, 9 * T + 4, 6, 4, '#7fbf68'); }
+  px(49.2 * T, 9 * T + 10, 3.6 * T, 24, '#f0f0e8'); px(49.2 * T, 9 * T + 10, 3.6 * T, 4, '#f08ab0'); px(49.6 * T, 9 * T + 17, 2 * T, 9, '#3a3a42'); px(49.8 * T, 9 * T + 19, 2 * T - 6, 5, '#ffd040');
+  px(49.6 * T, 9 * T + 34, 7, 7, '#1a1a1a'); px(52 * T, 9 * T + 34, 7, 7, '#1a1a1a'); townSign(t('miniLabels.food'), 51 * T, 9 * T + 1, '#f08ab0', '#2a1a10');
+  for (let i = 0; i < 1; i++) { const x = (54 + i * 3.6) * T; px(x + 6, 9 * T + 14, 4, 12, '#6b4426'); px(x, 9 * T + 2, 16, 14, '#4f8f46'); px(x + 3, 9 * T + 4, 6, 4, '#7fbf68'); }
+}
+// ----- stamina and gas (Randi, 29 Nov) -----
+// Town is free to explore, so getting about is what costs: walking or biking
+// uses energy, driving uses gas, by the tile (`use` in RIDES). Energy comes
+// back overnight, or from the food truck in the park or the diner; gas only
+// comes from the gas station by the park. Both are paid from your pocket, so
+// it comes out of what rent may need. With nothing left you still get there,
+// slowly: walking tired, or pushing the car. All the numbers are ours.
+const usesGas = () => !!ride().gas;
+const fuelKey = () => usesGas() ? 'gas' : 'energy';
+function fuel() {
+  // a ride you've just got comes with a full tank
+  if (usesGas() && S.gasFor !== S.ride) { S.gasFor = S.ride; S.gas = 100; }
+  const v = S[fuelKey()]; return v == null ? 100 : v;
+}
+function burn(d) {
+  const before = fuel(), after = Math.max(0, before - d * (ride().use || .5));
+  S[fuelKey()] = after;
+  if (before > TUNE.low && after <= TUNE.low) say(t(usesGas() ? 'lowGas' : 'lowEnergy'));
+  if (before > 0 && after <= 0) say(t(usesGas() ? 'noGas' : 'noEnergy'));
+  if (Math.ceil(before) !== Math.ceil(after)) { showFuel(); if (Math.ceil(after) % 10 === 0) save(); }
+}
+function showFuel() {
+  const p = $('#fuelPill'); p.hidden = !(mode === 'play' && inTown()); if (p.hidden) return;
+  const n = Math.ceil(fuel()), k = fuelKey(), low = n <= TUNE.low;
+  p.classList.toggle('low', low);
+  p.innerHTML = `<span class="long">${t(`fuelPill.${k}`, { n })}${low ? ' ' + t('fuelLow') : ''}</span><span class="short">${t(`fuelShort.${k}`, { n })}${low ? '!' : ''}</span>`;
+}
+function pay(n) { if (S.pocket < n) { say(t('tooPoor')); return false; } S.pocket -= n; SFX.coin(); return true; }
+function gasCard() {
+  if (!usesGas()) return say(t('gasWalk'));
+  const n = Math.ceil(fuel()), need = Math.ceil((100 - fuel()) / TUNE.gasPer);
+  if (need <= 0) return say(t('gasFull'));
+  const some = Math.min(TUNE.gasSmall, need);
+  openCard(`${h2(t('gasTitle'))}<p>${t('gasText', { n, per: TUNE.gasPer })}</p><p class="soft">${t('yourPocket', { n: S.pocket })}</p>
+    <div class="row">${btn('close', t('notNow'))}${some < need ? btn('gasBuy', t('gasSome', { n: some }), false, `data-n="${some}" ${S.pocket < some ? 'disabled' : ''}`) : ''}${btn('gasBuy', t('gasFill', { n: need }), true, `data-n="${need}" ${S.pocket < need ? 'disabled' : ''}`)}</div>`);
+}
+function gasBuy(n) {
+  if (!pay(n)) return;
+  S.gas = Math.min(100, fuel() + n * TUNE.gasPer); save(); closeCard(); showBar(); say(t('gasDone', { n: Math.ceil(S.gas) }));
+}
+function foodCard(where) {
+  if (usesGas()) return say(t('foodDriving'));
+  const n = Math.ceil(fuel()); if (n >= 100) return say(t('foodFull'));
+  const tc = TUNE.taco, bf = TUNE.breakfast;
+  const opt = where === 'truck' ? btn('eat', t('taco', { n: tc.cost }), true, `data-food="taco" ${S.pocket < tc.cost ? 'disabled' : ''}`) : btn('eat', t('breakfast', { n: bf.cost }), true, `data-food="breakfast" ${S.pocket < bf.cost ? 'disabled' : ''}`);
+  openCard(`${h2(t(`foodTitle.${where}`))}<p>${t('foodText', { n })}</p><p class="soft">${t('yourPocket', { n: S.pocket })}</p><div class="row">${btn('close', t('notNow'))}${opt}</div>`);
+}
+function eat(what) {
+  const f = TUNE[what]; if (!pay(f.cost)) return;
+  S.energy = Math.min(100, fuel() + f.gain); save(); closeCard(); showBar(); say(t('foodDone', { n: Math.ceil(S.energy) }));
+}
+// ----- the town map (Randi, 29 Nov: "where things are and where we are") -----
+// A strip across the top of the screen in town: the whole street as one line,
+// the places above and below it where they stand, a dot for you, and a
+// bracket for what's on screen. A place you can't go in is drawn hollow, not
+// only grey, so colour isn't the only sign. A flash sale blinks with its
+// seconds left. It's drawn on its own little canvas and laid over the view,
+// so it stays put while the street scrolls under it.
+const MINI_H = 20;
+const mini = document.createElement('canvas');
+const MINI_C = { gas: '#e8e0d0', food: '#f08ab0', diner: '#e8e0d0', home: '#2f7a4a', saleA: '#ffd040', saleB: '#ffd040', main: '#6a8ad0', dumpG: '#a8784a', lot: '#e8a030', scout: '#a8985a', swapG: '#d85a4a', flash: '#ffffff' };
+function drawMini(now) {
+  const w = VW * T; if (mini.width !== w) { mini.width = w; mini.height = MINI_H; }
+  const keep = cx; cx = mini.getContext('2d'); cx.imageSmoothingEnabled = false;
+  try {
+    cx.clearRect(0, 0, w, MINI_H);
+    px(0, 0, w, MINI_H, '#241a10'); px(0, MINI_H - 1, w, 1, 'rgba(0,0,0,.5)');
+    const at = x => 3 + x / W * (w - 6);
+    px(at(0), 9, at(W) - at(0), 2, '#8a8478');
+    for (const o of MK.objs) {
+      if (!here(o) || !MINI_C[o.id]) continue;
+      const x = Math.round(at(o.x)), ww = Math.max(3, Math.round(at(o.x + o.w) - x) - 1), y = o.y < 5 ? 1 : 12, c = MINI_C[o.id];
+      const blocked = o.place && townWhy(o), label = t(`miniLabels.${o.id}`), lw = RDG.textWidth(label);
+      if (o.id === 'flash' && Math.floor(now / 300) % 2) px(x - 1, y - 1, ww + 2, 9, '#c84a3a');
+      if (blocked) { px(x, y, ww, 1, c); px(x, y + 6, ww, 1, c); px(x, y, 1, 7, c); px(x + ww - 1, y, 1, 7, c); }
+      else px(x, y, ww, 7, c);
+      // too narrow for the word (a phone held upright): the flash sale still gets its !
+      const lab = lw + 2 <= ww ? label : o.id === 'flash' ? '!' : '';
+      if (lab) text(lab, x + Math.round((ww - RDG.textWidth(lab)) / 2), y + 1, blocked ? c : '#1a1208');
+    }
+    // what's on screen, and you
+    const v0 = Math.round(at(camX)), v1 = Math.round(at(camX + VW));
+    px(v0, 0, 1, MINI_H - 1, 'rgba(255,255,255,.5)'); px(v1 - 1, 0, 1, MINI_H - 1, 'rgba(255,255,255,.5)');
+    const me = Math.round(at(P.x));
+    px(me - 3, 7, 7, 6, '#1a1a1a'); px(me - 2, 8, 5, 4, meCol().W);
+    if (flashOpen()) { const s = String(Math.ceil(S.flash.left)), fx = Math.round(at(44.5)); textC(s + 's', fx, 13, '#ffd040'); }
+  } finally { cx = keep; }
+  const k = cv.width / w;
+  out.imageSmoothingEnabled = false;
+  out.drawImage(mini, 0, 0, w, MINI_H, 0, 0, cv.width, Math.round(MINI_H * k));
 }
 // ----- winning the scout car (Randi, 28 Nov: "let him win the armored car") -----
 // Its owner sits in a lawn chair by it. He drove it in the Guard and won't
@@ -2755,7 +2918,7 @@ function rentCard() {
   showBar();
 }
 function nextDay() {
-  closeCard(); S.day++; S.phase = 'morning'; S.clock = 0; S.yardDone = false;
+  closeCard(); S.day++; S.phase = 'morning'; S.clock = 0; S.yardDone = false; S.energy = 100;   // a night's sleep; gas doesn't come back by itself
   const was = [...S.today].sort().join(); do S.today = pickToday(); while ([...S.today].sort().join() === was); save();
   P.x = 10; P.y = 9.5; say(t('morning', { n: S.day })); mailMorning(); showBar();
   if (S.catLove && !S.catLove.sent && S.day > S.catLove.day) {
@@ -3054,6 +3217,7 @@ function showBar() {
   $('#dayPill').textContent = scene !== 'shop' && MK && MK.kind === 'dump' ? t('dumpLeft', { s: Math.max(0, Math.ceil(MK.dumpT)) })
     : S.phase === 'open' ? t('dayClock', { n: S.day, clock: clockText() }) : t('day', { n: S.day });
   $('#cashPill').innerHTML = `<span class="long">${t('pocket', { n: S.pocket })}</span><span class="short">${t('pocketShort', { n: S.pocket })}</span>`;
+  showFuel();
   $('#poolPill').innerHTML = `<span class="long">${t('pool', { n: S.pool, rent: S.rent + S.owed })}</span><span class="short">${t('poolShort', { n: S.pool, rent: S.rent + S.owed })}</span>`;
 }
 function nextThing() {
@@ -3533,6 +3697,7 @@ function draw(now) {
   camX = Math.abs(want - camX) > 4 ? want : camX + (want - camX) * .15;
   out.imageSmoothingEnabled = false;
   out.drawImage(lo, Math.round(camX * T), 0, VW * T, H * T, 0, 0, cv.width, cv.height);
+  if (inTown()) drawMini(now);
 }
 
 // ---------- Start ----------
@@ -3551,7 +3716,7 @@ function step(dt, now) {
   if (mode !== 'play') return;
   stepKeeper(dt);
   if (scene === 'shop') { stepDay(dt); stepCusts(dt); stepMice(dt); }
-  else { stepMarket(dt); if (MK.rival) stepRival(dt); if (MK.selling) stepMeet(dt); if (MK.kind === 'dump') stepDump(dt); if (MK.kind === 'town') stepTown(); }
+  else { stepMarket(dt); if (MK.rival) stepRival(dt); if (MK.selling) stepMeet(dt); if (MK.kind === 'dump') stepDump(dt); if (MK.kind === 'town') stepTown(dt); }
   for (const f of floats) f.t -= dt;
   floats = floats.filter(f => f.t > 0);
   const a = t(actionNow()); if ($('#actBtn').textContent !== a) $('#actBtn').textContent = a;

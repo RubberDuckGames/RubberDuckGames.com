@@ -12,11 +12,12 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .bar .grow{flex:1}
 .pill{background:var(--panel);border:2px solid var(--line);padding:.375rem .75rem;font-weight:700;white-space:nowrap;text-decoration:none;color:inherit;font-family:"Press Start 2P",monospace;font-size:.65rem;line-height:1.6;box-shadow:.25rem .25rem 0 var(--shadow)}
 #poolPill{border-color:var(--pool)}
+#fuelPill.low{border-color:#c84a3a;color:#c84a3a}
 .pill .short{display:none}
 .stats{display:flex;gap:inherit}
 /* a phone held upright has no room for the money in one row, so it drops to
    a second row over the back wall (at 375 px the sound button went off the edge) */
-@media (max-width:30rem){.bar{flex-wrap:wrap;row-gap:.35rem}.stats{order:9;flex-basis:100%;justify-content:flex-end;gap:.25rem}}
+@media (max-width:30rem){.bar{flex-wrap:wrap;row-gap:.35rem}.stats{order:9;flex-basis:100%;flex-wrap:wrap;justify-content:flex-end;gap:.25rem}}
 .card h3{margin:.8rem 0 0;font-size:1rem}
 .wrap{min-height:100vh;display:flex;align-items:center;justify-content:center}
 .stagebox{position:relative}
