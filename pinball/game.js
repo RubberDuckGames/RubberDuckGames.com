@@ -13,7 +13,7 @@
 // lost shoes and socks", then a second table, Zombies of Tomorrow. Both
 // tables play on the one layout; what makes each its own is in its file
 // (table-pepper.js, table-zombies.js), added to TABLES below. The rest of the
-// card's Later list (multiball, tilt, missions) waits.
+// card's Later list (missions) waits; multiball and the tilt came 28 Nov.
 //
 // The table is drawn 180 x 320 pixels on a small canvas and the backbox
 // 180 x 64 on another, scaled up with smoothing off, like Bread. Everything
@@ -44,10 +44,11 @@ const STR = {
   tableBest: 'Best score: {best}',
   tableNone: 'Not played yet.',
   howH: 'How to play',
-  howKeys: 'Flippers: ← and →, or Z and /. Plunger: hold Space or ↓, let go to shoot.',
-  howTouch: 'Flippers: tap the left or right side of the screen. Plunger: hold the right side, let go to shoot.',
-  howPad: 'Controller: L and R flip, hold A to pull the plunger.',
+  howKeys: 'Flippers: ← and →, or Z and /. Plunger: hold Space or ↓, let go to shoot. Nudge the table: ↑ or X.',
+  howTouch: 'Flippers: tap the left or right side of the screen. Plunger: hold the right side, let go to shoot. Nudge the table: swipe up.',
+  howPad: 'Controller: L and R flip, hold A to pull the plunger, X or Y nudges.',
   howBalls: 'You get 3 balls.',
+  howTilt: 'A nudge bumps the ball. Nudge too much and you get a tilt warning; after two, the table tilts: the flippers stop and that ball is lost, with no bonus.',
   play: 'Play {table}',
   again: 'Play again',
   changeTable: 'Change table',
@@ -70,6 +71,11 @@ const STR = {
   dReady: 'PULL PLUNGER',
   dRamp: 'RAMP {v}',
   dSaved: 'BALL SAVED',
+  dWarn: 'TILT WARNING',
+  dWarnLast: 'LAST WARNING',
+  dTilt: 'TILT',
+  liveWarn: 'Tilt warning {n} of {of}',
+  liveTilt: 'Tilt. The flippers are off until the next ball.',
   dBonus: 'BONUS {b}',
   dBonusX: 'BONUS {b} X{m}',
   dOver: 'GAME OVER',
@@ -163,6 +169,9 @@ const sfx = {
   multi() { [392, 523, 659, 784, 659, 784, 1047, 1319].forEach((f, i) => tone(f, .1, 'square', i * .08, .05)); },
   jackpot() { [1047, 1319, 1568, 2093, 1568, 2093].forEach((f, i) => tone(f, .1, 'square', i * .07, .05)); },
   clack() { tone(1800, .02, 'square', 0, .02); },
+  nudge() { tone(90, .06, 'square', 0, .05, 60); },
+  warn() { tone(330, .14, 'square', 0, .06); tone(330, .14, 'square', .2, .06); },
+  tilt() { tone(140, 1.1, 'sawtooth', 0, .07, 60); },
 };
 
 // ---------- The table ----------
@@ -184,6 +193,15 @@ const TUNE = {
   plungerY: 309, plungerDrop: 10,
   ballSave: 6,          // seconds after a launch in which a drained ball comes back
   stuck: 4,             // seconds nearly still away from the flippers before a nudge
+  // Nudging (28 Nov, Randi: "add a tilt warning"; nothing could tilt without
+  // a nudge, so the nudge came with it). A nudge bumps every ball on the
+  // table up by `nudge` and a little to one side, and adds 1 to the shake,
+  // which wears off at `shakeFade` a second. Over `shakeMax` is a tilt
+  // warning (the shake drops back to `shakeAfter`); a third is the tilt. So
+  // a nudge every 2 seconds never warns, about 4 a second-and-a-half apart
+  // do, and 3 in quick succession do. All ours.
+  nudge: 150, nudgeSide: 60, nudgeGap: .2,
+  shakeFade: .6, shakeMax: 2.5, shakeAfter: .5, warns: 2,
   rampClimb: 30,        // pixels of slope at the ramp's mouth
   rampMin: 480,         // the speed that just makes it up the slope
   rampRide: [260, 600], // slowest and fastest along the top
@@ -450,7 +468,7 @@ let state = 'menu', G = null, B = null, BALLS = [];
 const LANES = [false, false, false];
 function newGame() {
   RK = null; SMOKE.length = 0;
-  G = { fuel: TUNE.fuelStart, flights: 0, rocks: 0, score: 0, ball: 1, mult: 1, bonus: 0, saveT: 0, saved: false, pull: 0, pulling: false, msg: null, msgT: 0, stillT: 0, combo: 0, comboT: 0, frenzy: 0, stash: [], locks: 0, multi: false, jackpot: 0 };
+  G = { fuel: TUNE.fuelStart, flights: 0, rocks: 0, score: 0, ball: 1, mult: 1, bonus: 0, saveT: 0, saved: false, pull: 0, pulling: false, msg: null, msgT: 0, stillT: 0, combo: 0, comboT: 0, frenzy: 0, stash: [], locks: 0, multi: false, jackpot: 0, shake: 0, warns: 0, tilted: false, nudgeT: 0, shakeT: 0 };
   LANES.fill(false);
   BANKS.forEach(b => { b.ducks.forEach(d => d.down = false); b.reset = 0; b.open = 0; });
   newBall();
@@ -459,10 +477,13 @@ const ballAt = (x, y) => ({ x, y, vx: 0, vy: 0, live: true, launched: false, mod
 function newBall() {
   B = ballAt(167, TUNE.plungerY - R); BALLS = [B];
   G.mult = 1; G.bonus = 0; G.saved = false; G.saveT = 0; G.pull = 0; G.pulling = false; G.combo = 0; G.comboT = 0; G.frenzy = 0;
+  if (G.tilted) { G.msg = null; G.msgT = 0; }   // TILT stays up until the next ball
+  G.shake = 0; G.warns = 0; G.tilted = false;
   live(t('liveBall', { n: G.ball }));
 }
-const add = n => { G.score += n; };
-function say(text, secs = 1.6) { G.msg = text; G.msgT = secs; }
+// tilted, nothing scores and TILT stays on the score screen
+const add = n => { if (!G.tilted) G.score += n; };
+function say(text, secs = 1.6) { if (G.tilted && text !== t('dTilt')) return; G.msg = text; G.msgT = secs; }
 const live = s => { $('#live').textContent = s; };
 
 // ---------- Collisions ----------
@@ -552,20 +573,21 @@ function stepBall(dt) {
   B.x += B.vx * dt; B.y += B.vy * dt;
 
   for (const s of walls) {
-    const hit = hitSeg(s, s.sling && s.sling.cool <= 0 ? TUNE.slingKick : 0);
-    if (hit && s.sling && s.sling.cool <= 0 && hit > 40) { s.sling.cool = .15; s.sling.flash = .1; add(10); sfx.sling(); }
+    const armed = s.sling && s.sling.cool <= 0 && !G.tilted;
+    const hit = hitSeg(s, armed ? TUNE.slingKick : 0);
+    if (hit && armed && hit > 40) { s.sling.cool = .15; s.sling.flash = .1; add(10); sfx.sling(); }
   }
   for (const p of POSTS) hitAt(p.x, p.y, p.r, TUNE.post);
   for (const b of BUMPERS) {
-    const hit = hitAt(b.x, b.y, b.r, TUNE.rubber, 0, 0, TUNE.bumperKick);
-    if (hit && b.cool <= 0) {
+    const hit = hitAt(b.x, b.y, b.r, TUNE.rubber, 0, 0, G.tilted ? 0 : TUNE.bumperKick);
+    if (hit && b.cool <= 0 && !G.tilted) {
       b.cool = .08; b.flash = .1; add(G.frenzy > 0 ? 1000 : 100); sfx.bumper();
       if (ROCKET && ++G.rocks % TUNE.rockFuel === 0) fuel(0);
     }
   }
   for (const bank of BANKS) for (const d of bank.ducks) {
     if (d.down) continue;
-    if (hitSeg(d.seg) > 30) duckDown(bank, d);
+    if (hitSeg(d.seg) > 30 && !G.tilted) duckDown(bank, d);
   }
   for (const f of FLIPS) hitFlipper(f);
   // the plunger's top, lower as it's pulled
@@ -575,7 +597,7 @@ function stepBall(dt) {
   // into the ramp: across the mouth line from the front, inside its width
   const after = mouthAlong(), across = (B.x - MOUTH.x) * MOUTH.nx + (B.y - MOUTH.y) * MOUTH.ny;
   const into = B.vx * MOUTH.dx + B.vy * MOUTH.dy;
-  if (before < 0 && after >= 0 && Math.abs(across) < MOUTH.half && into > 0) {
+  if (before < 0 && after >= 0 && Math.abs(across) < MOUTH.half && into > 0 && !G.tilted) {
     B.mode = 'ramp'; B.s = 0; B.v = into; B.made = false; sfx.rampUp();
     return;
   }
@@ -596,7 +618,8 @@ function stepBall(dt) {
     // until the stuck-ball nudge.
     // The rocket's hatch is open only once it's fuelled, and then it pulls
     // like a squirrel hole: it's the shot the fuel was for.
-    if (h.cool > 0 || (h.bank !== undefined && !BANKS[h.bank].ducks.some(d => d.down)) || (h.id === 'rocket' && !rocketReady())) continue;
+    // tilted, nothing catches the ball: it rolls on down to the drain
+    if (G.tilted || h.cool > 0 || (h.bank !== undefined && !BANKS[h.bank].ducks.some(d => d.down)) || (h.id === 'rocket' && !rocketReady())) continue;
     const pulls = h.bank !== undefined || h.id === 'rocket';
     const dx = h.x - B.x, dy = h.y - B.y, d = Math.hypot(dx, dy);
     const grab = h.grab || h.r - 1;
@@ -606,7 +629,7 @@ function stepBall(dt) {
   // top lanes: rolling through one lights its letter
   LANE_X.forEach((x, i) => {
     const inside = Math.abs(B.x - x) < 7 && Math.abs(B.y - 36) < 6;
-    if (inside && !B['lane' + i]) laneHit(i);
+    if (inside && !B['lane' + i] && !G.tilted) laneHit(i);
     B['lane' + i] = inside;
   });
   if (!B.launched && B.x < 160) { B.launched = true; G.saveT = TUNE.ballSave; }
@@ -711,7 +734,7 @@ function lockOrMulti(h) {
     say(t('dLock', { n, of: TUNE.locks }), 1.8); live(t('liveLock', { n, of: TUNE.locks })); sfx.lock();
     setTimeout(() => {
       if (!G || state !== 'play') return;
-      const keep = { mult: G.mult, bonus: G.bonus, frenzy: G.frenzy, combo: G.combo, comboT: G.comboT };
+      const keep = { mult: G.mult, bonus: G.bonus, frenzy: G.frenzy, combo: G.combo, comboT: G.comboT, warns: G.warns, shake: G.shake };
       newBall(); Object.assign(G, keep);
     }, 1000);
     return;
@@ -915,6 +938,18 @@ function laneChange(dir) {
 }
 function drain() {
   B.live = false; sfx.drain();
+  if (G.tilted) {
+    // no ball save and no bonus; the next ball comes once the last is gone
+    if (BALLS.some(b => b !== B && b.live)) return;
+    G.multi = false;
+    persist();
+    setTimeout(() => {
+      if (state !== 'play') return;
+      if (G.ball >= 3) { G.tilted = false; return gameOver(); }
+      G.ball++; newBall();
+    }, 2000);
+    return;
+  }
   if (BALLS.some(b => b !== B && b.live)) {
     // one of several: the others play on. Early in multiball it comes back
     // out of the crate.
@@ -963,6 +998,8 @@ function frame(dt) {
     while (acc >= TUNE.step) { step(TUNE.step); acc -= TUNE.step; }
     if (G.saveT > 0 && BALLS.some(b => b.live && !b.mode)) G.saveT -= dt;
     if (G.comboT > 0) G.comboT -= dt;
+    if (G.nudgeT > 0) G.nudgeT -= dt;
+    G.shake = Math.max(0, G.shake - TUNE.shakeFade * dt);
     if (G.frenzy > 0) G.frenzy = Math.max(0, G.frenzy - dt);
     // a ball sitting still away from the flippers and the plunger gets a nudge
     for (const b of BALLS) {
@@ -993,6 +1030,10 @@ function frame(dt) {
   POP.flash -= dt;
   for (const bank of BANKS) if (bank.reset > 0 && (bank.reset -= dt) <= 0) { bank.reset = 0; bank.open = 0; bank.ducks.forEach(d => d.down = false); }
   if (G && G.msgT > 0) G.msgT -= dt;
+  // a nudge jolts the table up a few pixels on screen (not with reduced motion)
+  const jolt = G && G.shakeT > 0 && !calm;
+  if (G && G.shakeT > 0) G.shakeT -= dt;
+  cv.style.translate = jolt ? '0 -3px' : '';
   if (!calm) motes.forEach(m => { m.y -= m.v * dt; m.x += Math.sin(m.y / 9 + m.p) * .15; if (m.y < -2) { m.y = TH + 2; m.x = 10 + Math.random() * 150; } });
 }
 
@@ -1011,6 +1052,7 @@ function press(what, src) {
     if (ballReady()) { G.pulling = true; G.pull = 0; }
     return;
   }
+  if (G.tilted) return;   // the flippers are off
   const f = FLIPS[what === 'left' ? 0 : 1];
   f.held = true; sfx.flip(); laneChange(what === 'left' ? -1 : 1);
 }
@@ -1024,6 +1066,30 @@ function letGoAll() {
   Object.values(holds).forEach(h => h.clear());
   FLIPS.forEach(f => f.held = false);
   if (G) { G.pulling = false; G.pull = 0; }
+}
+// A nudge (TUNE.nudge): every ball loose on the table hops up a little,
+// except the one waiting on the plunger. Too many too fast is a warning,
+// and past the last warning, the tilt.
+function nudge() {
+  if (state !== 'play' || !G || G.tilted || G.nudgeT > 0) return;
+  G.nudgeT = TUNE.nudgeGap; G.shakeT = .12; sfx.nudge();
+  const waiting = onPlunger();
+  for (const b of BALLS) {
+    if (!b.live || b.mode || b === waiting) continue;
+    b.vy -= TUNE.nudge; b.vx += (Math.random() * 2 - 1) * TUNE.nudgeSide;
+  }
+  if ((G.shake += 1) > TUNE.shakeMax) warnOrTilt();
+}
+function warnOrTilt() {
+  if (G.warns >= TUNE.warns) {
+    G.tilted = true; G.saveT = 0; G.frenzy = 0; G.comboT = 0; G.multi = false; G.pulling = false; G.pull = 0;
+    FLIPS.forEach(f => f.held = false);
+    say(t('dTilt'), 1e9); live(t('liveTilt')); sfx.tilt();
+    return;
+  }
+  const n = ++G.warns;
+  G.shake = TUNE.shakeAfter;
+  say(t(n === TUNE.warns ? 'dWarnLast' : 'dWarn'), 1.6); live(t('liveWarn', { n, of: TUNE.warns })); sfx.warn();
 }
 // the ball sitting on the plunger, if one is
 const onPlunger = () => BALLS.find(b => b.live && !b.mode && b.x > 160 && b.y > TUNE.plungerY - R - 3 && Math.abs(b.vy) < 40);
@@ -1040,27 +1106,37 @@ const KEYS = {
   ArrowLeft: 'left', z: 'left', Z: 'left', ShiftLeft: 'left',
   ArrowRight: 'right', '/': 'right', '?': 'right', ShiftRight: 'right',
   ' ': 'plunger', ArrowDown: 'plunger', Enter: 'plunger',
+  ArrowUp: 'nudge', x: 'nudge', X: 'nudge',
 };
 const keyOf = e => (e.key === 'Shift' ? e.code : e.key);
 addEventListener('keydown', e => {
   const what = KEYS[keyOf(e)];
   if (!what || state !== 'play' || e.metaKey || e.ctrlKey || e.altKey) return;
   e.preventDefault();
+  if (what === 'nudge') { if (!e.repeat) nudge(); return; }
   press(what, 'k' + keyOf(e));
 });
 addEventListener('keyup', e => {
   const what = KEYS[keyOf(e)];
-  if (what) release(what, 'k' + keyOf(e));
+  if (what && what !== 'nudge') release(what, 'k' + keyOf(e));
 });
 // the screen's two halves are the flippers; the right half pulls the plunger
 // while the ball waits on it
 const wrap = $('#wrap');
 const touches = new Map();
+// a finger that moves up the screen fast is a nudge, once per finger
+const swipes = new Map();
+wrap.addEventListener('pointermove', e => {
+  const s = swipes.get(e.pointerId);
+  if (!s) return;
+  if (e.timeStamp - s.at > 300) { swipes.delete(e.pointerId); return; }
+  if (s.y - e.clientY > 30) { swipes.delete(e.pointerId); nudge(); }
+});
 wrap.addEventListener('pointerdown', e => {
   if (state !== 'play') return;
   e.preventDefault();
   const what = e.clientX < innerWidth / 2 ? 'left' : 'right';
-  touches.set(e.pointerId, what);
+  touches.set(e.pointerId, what); swipes.set(e.pointerId, { y: e.clientY, at: e.timeStamp });
   try { wrap.setPointerCapture(e.pointerId); } catch (err) { }
   press(what, 'p' + e.pointerId);
   if (what === 'right' && ballReady()) press('plunger', 'p' + e.pointerId);
@@ -1068,7 +1144,7 @@ wrap.addEventListener('pointerdown', e => {
 const lift = e => {
   const what = touches.get(e.pointerId);
   if (!what) return;
-  touches.delete(e.pointerId);
+  touches.delete(e.pointerId); swipes.delete(e.pointerId);
   release(what, 'p' + e.pointerId);
   release('plunger', 'p' + e.pointerId);
 };
@@ -1076,9 +1152,10 @@ const lift = e => {
 addEventListener('blur', letGoAll);
 document.addEventListener('visibilitychange', () => { if (document.hidden) letGoAll(); });
 RDG.noZoom(() => state === 'play', ['#wrap']);
-// a controller: the shoulder buttons flip, A (or B) pulls the plunger, and
-// the cross pad's left and right flip too (they're the arrow keys)
-RDG.pad({ a: ' ', b: ' ', l: 'z', zl: 'z', r: '/', zr: '/', start: 'Enter' });
+// a controller: the shoulder buttons flip, A (or B) pulls the plunger, X
+// (or Y) nudges, and the cross pad's left and right flip too and up nudges
+// (they're the arrow keys)
+RDG.pad({ a: ' ', b: ' ', x: 'x', y: 'x', l: 'z', zl: 'z', r: '/', zr: '/', start: 'Enter' });
 
 // ---------- Drawing ----------
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1221,6 +1298,7 @@ function drawTable(now) {
   });
   // ball save, between the flippers
   if (G && G.saveT > 0 && BALLS.some(b => b.launched) && blink(now, 250)) RDG.text(g, STR.dSave, 76, 300, C.litOn);
+  if (G && G.tilted && blink(now, 400)) RDG.text(g, t('dTilt'), 76, 300, C.litOn);
   if (TB.corner) TB.corner();
   // The holes. A secret hole is only a dent until one of the targets in
   // front of it is down, then a dark hole with a rim that blinks. The mode
@@ -1388,7 +1466,7 @@ function showFiles() {
 }
 function how() {
   const touch = matchMedia('(pointer:coarse)').matches;
-  return `<h3 class="sr">${STR.howH}</h3><ul><li>${touch ? STR.howTouch : STR.howKeys}</li><li>${STR.howPad}</li><li>${STR.howBalls}</li></ul>`;
+  return `<h3 class="sr">${STR.howH}</h3><ul><li>${touch ? STR.howTouch : STR.howKeys}</li><li>${STR.howPad}</li><li>${STR.howBalls}</li><li>${STR.howTilt}</li></ul>`;
 }
 // Pick a table: each is a big button with its name, a line about it and
 // this file's best score on it
