@@ -81,7 +81,7 @@
     str: {
       name: 'Zombies of Tomorrow',
       blurb: 'Fuel Ship Seven and fly it right off the screen. Ride the launch rail, zap the Moon-Bloom buds and mind the rocks.',
-      howBalls: 'Ship Seven stands in the middle. The launch rail, a whole row of Moon-Bloom buds, Z A P, a secret hatch, the Jackpot crate and every fifth asteroid you hit each give it one fuel, and its portholes light up. With three, shoot its hatch: the rocket takes the ball up off the table, flies a lost thing to the colony and lands back. Every flight in a game scores more. The Jackpot crate starts Jackpot. Zap a bud to get at the secret hatch behind it. Light Z A P for a bonus multiplier.',
+      howBalls: 'Ship Seven stands in the middle. The launch rail, a whole row of Moon-Bloom buds, Z A P, a secret hatch, the Jackpot crate and every fifth asteroid you hit each give it one fuel, and its portholes light up. With three, shoot its hatch: the rocket takes the ball up off the table, flies a lost thing to the colony and lands back. Every flight in a game scores more. The Jackpot crate starts Jackpot, and locks the ball: lock two and the next one into the crate lets all three loose. While they\'re out, the launch rail is the super jackpot, worth more each time. Zap a bud to get at the secret hatch behind it. Light Z A P for a bonus multiplier.',
       statStash: 'Things flown to the colony: {n}',
       statStashes: 'Everything flown up: {n}',
       statSecrets: 'Secret hatches: {n}',
@@ -105,6 +105,13 @@
       dTubMax: 'ZAP! 5X MAX',
       dFound: 'DELIVERED: {thing}',
       dStash: 'ALL DELIVERED!',
+      // multiball: the crate's Jackpot mode already has the plain word, so
+      // the multiball's is the super jackpot
+      dJackpot: 'SUPER JACKPOT {v}',
+      dMultiT: 'RAIL {v}',
+      liveMulti: 'Multiball: three balls. The launch rail is the super jackpot',
+      liveJackpot: 'Super jackpot, {v} points',
+      statJackpots: 'Super jackpots: {n}',
     },
     paint(b) {
       b.fillStyle = C.cab; b.fillRect(0, 0, W, TH);

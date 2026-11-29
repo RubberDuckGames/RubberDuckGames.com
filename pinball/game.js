@@ -87,6 +87,17 @@ const STR = {
   liveOrbit: 'In orbit, {v} points',
   liveTouchdown: 'Touchdown',
   statFlights: 'Rocket flights: {n}',
+  // multiball, on a layout that has it
+  dLock: 'BALL LOCKED {n}/{of}',
+  dMulti: 'MULTIBALL!',
+  dJackpot: 'JACKPOT {v}',
+  dMultiT: 'RAMP = {v}',
+  liveLock: 'Ball locked, {n} of {of}',
+  liveMulti: 'Multiball: three balls. The ramp is the jackpot',
+  liveJackpot: 'Jackpot, {v} points',
+  liveMultiOver: 'Multiball over',
+  statMultis: 'Multiballs: {n}',
+  statJackpots: 'Multiball jackpots: {n}',
 };
 const t = (k, v = {}) => ((TB && TB.str[k]) ?? STR[k]).replace(/\{(\w+)\}/g, (_, n) => v[n] ?? '');
 const fmt = n => Math.round(n).toLocaleString('en-US');
@@ -97,7 +108,7 @@ const fmt = n => Math.round(n).toLocaleString('en-US');
 // keeps a best score and counts for each table, `{ pepper: {...}, zombies:
 // {...} }`; S is the open table's. Sound is one setting per game.
 const KEY = 'pinball', SOUND = 'pinball-sound';
-const DEF = { best: 0, games: 0, ramps: 0, stash: 0, stashes: 0, secrets: 0, frenzies: 0, ducks: 0, rows: 0, tubs: 0, flights: 0 };
+const DEF = { best: 0, games: 0, ramps: 0, stash: 0, stashes: 0, secrets: 0, frenzies: 0, ducks: 0, rows: 0, tubs: 0, flights: 0, multis: 0, jackpots: 0 };
 const SND = { on: (() => { try { return localStorage.getItem(SOUND) !== 'off'; } catch (e) { return true; } })() };
 let FILE = {}, S = { ...DEF };
 let me = null, meName = null;   // the open file's number and its name and buddy
@@ -148,6 +159,10 @@ const sfx = {
   orbit() { [784, 988, 1319, 1568].forEach((f, i) => tone(f, .12, 'triangle', i * .09, .06)); },
   descent() { tone(900, 2.2, 'triangle', 0, .035, 160); },
   land() { tone(110, .35, 'sawtooth', 0, .08, 40); tone(70, .3, 'square', .05, .05, 35); },
+  lock() { tone(220, .12, 'square', 0, .06, 110); [330, 440].forEach((f, i) => tone(f, .1, 'square', .14 + i * .09, .045)); },
+  multi() { [392, 523, 659, 784, 659, 784, 1047, 1319].forEach((f, i) => tone(f, .1, 'square', i * .08, .05)); },
+  jackpot() { [1047, 1319, 1568, 2093, 1568, 2093].forEach((f, i) => tone(f, .1, 'square', i * .07, .05)); },
+  clack() { tone(1800, .02, 'square', 0, .02); },
 };
 
 // ---------- The table ----------
@@ -190,6 +205,12 @@ const TUNE = {
   // screen, coming down, and sitting on the pad before the hatch opens
   fly: { count: 1.5, up: 2.2, away: 1.1, down: 2.4, sit: .5 },
   landSave: 3,          // seconds of ball save after the rocket lets the ball out
+  locks: 2,             // balls locked in the crate before the next catch starts multiball
+  mbSave: 10,           // seconds at the start of multiball when a drained ball comes back
+  mbOut: [.9, 1.6],     // seconds after the start that the two extra balls leave the crate
+  jackpot: 25000,       // the first jackpot of a multiball; each one after is jackpotUp more
+  jackpotUp: 5000,
+  ballBounce: .9,       // ball on ball
 };
 const R = TUNE.r;
 const mirror = x => 166 - x;   // the field runs from 6 to 160; its middle is 83
@@ -343,12 +364,14 @@ const LAYOUTS = {
     ],
     arrows: [['ramp', 110, 205, .61, -.79], ['dish', 47, 204, -.1, -.99], ['rocket', 83, 158, 0, -1]],
     mult: [74, 172],
+    // the Jackpot crate locks balls; where its two lock lights are
+    multiball: { lights: [[30, 177], [30, 188]] },
   },
 };
 
 // What the open layout put up. buildLayout fills these in.
 let LAY = null, BANKS = [], BUMPERS = [], SPIN = null, POSTS = [], RAMP = null, MOUTH = null;
-let PORCH = null, BARN = null, POP = null, HOLES = [], ROCKET = null;
+let PORCH = null, BARN = null, POP = null, HOLES = [], ROCKET = null, MB = null;
 // The squirrel banks: three drop targets each, with a pocket behind them
 // against the side wall. The first draft had a backing wall right behind the
 // targets; the squirrel holes need room, so the pocket runs back to the wall,
@@ -413,24 +436,28 @@ function buildLayout(id) {
     wall(x, y + 35, x + 14, y + 35, o);
   }
   POP = { x: L.pop[0], y: L.pop[1], flash: 0 };
+  MB = L.multiball || null;
   HOLES = L.holes.map(h => ({ ...h, way: h.way && path(h.way), cool: 0, flash: 0 }));
 }
 
 // ---------- Game state ----------
-// G is one game; B the ball. state: 'menu' (a card is up), 'play', 'over'.
-// B.mode is null on the table, 'ramp' on the wire, 'hole' sitting in a hole,
-// 'tunnel' under the yard.
-let state = 'menu', G = null, B = null;
+// G is one game; BALLS the balls in play, and B the one being stepped or
+// drawn (every ball function works on B, so multiball steps each in turn).
+// state: 'menu' (a card is up), 'play', 'over'. B.mode is null on the table,
+// 'ramp' on the wire, 'hole' sitting in a hole, 'tunnel' under the yard,
+// 'rocket' riding Ship Seven.
+let state = 'menu', G = null, B = null, BALLS = [];
 const LANES = [false, false, false];
 function newGame() {
   RK = null; SMOKE.length = 0;
-  G = { fuel: TUNE.fuelStart, flights: 0, rocks: 0, score: 0, ball: 1, mult: 1, bonus: 0, saveT: 0, saved: false, pull: 0, pulling: false, msg: null, msgT: 0, stillT: 0, combo: 0, comboT: 0, frenzy: 0, stash: [] };
+  G = { fuel: TUNE.fuelStart, flights: 0, rocks: 0, score: 0, ball: 1, mult: 1, bonus: 0, saveT: 0, saved: false, pull: 0, pulling: false, msg: null, msgT: 0, stillT: 0, combo: 0, comboT: 0, frenzy: 0, stash: [], locks: 0, multi: false, jackpot: 0 };
   LANES.fill(false);
   BANKS.forEach(b => { b.ducks.forEach(d => d.down = false); b.reset = 0; b.open = 0; });
   newBall();
 }
+const ballAt = (x, y) => ({ x, y, vx: 0, vy: 0, live: true, launched: false, mode: null, stillT: 0 });
 function newBall() {
-  B = { x: 167, y: TUNE.plungerY - R, vx: 0, vy: 0, live: true, launched: false, mode: null };
+  B = ballAt(167, TUNE.plungerY - R); BALLS = [B];
   G.mult = 1; G.bonus = 0; G.saved = false; G.saveT = 0; G.pull = 0; G.pulling = false; G.combo = 0; G.comboT = 0; G.frenzy = 0;
   live(t('liveBall', { n: G.ball }));
 }
@@ -482,7 +509,7 @@ function hitFlipper(f) {
   return hitAt(cx, cy, rad, TUNE.flipBounce, -f.w * (cy - f.y), f.w * (cx - f.x));
 }
 const mouthAlong = () => (B.x - MOUTH.x) * MOUTH.dx + (B.y - MOUTH.y) * MOUTH.dy;
-const inPocket = bank => B && B.live && !B.mode && B.x > bank.x0 - 2 && B.x < bank.x1 + 2 && B.y > 116 && B.y < 172;
+const inPocket = bank => BALLS.some(b => b.live && !b.mode && b.x > bank.x0 - 2 && b.x < bank.x1 + 2 && b.y > 116 && b.y < 172);
 
 // ---------- One step ----------
 function step(dt) {
@@ -493,7 +520,26 @@ function step(dt) {
     f.a += turn; f.w = turn / dt;
   }
   if (G.pulling) G.pull = Math.min(1, G.pull + dt / TUNE.plungerFill);
-  if (!B || !B.live) return;
+  for (const b of BALLS) { B = b; if (B.live) stepBall(dt); }
+  if (BALLS.length > 1) { knock(); BALLS = BALLS.filter(b => b.live); B = BALLS[0] || B; }
+}
+// two balls on the table bounce off each other, the same weight both
+function knock() {
+  for (let i = 0; i < BALLS.length; i++) for (let j = i + 1; j < BALLS.length; j++) {
+    const a = BALLS[i], b = BALLS[j];
+    if (!a.live || !b.live || a.mode || b.mode) continue;
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+    if (d >= 2 * R || d === 0) continue;
+    const nx = dx / d, ny = dy / d, push = (2 * R - d) / 2;
+    a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
+    const vn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+    if (vn >= 0) continue;
+    const k = (1 + TUNE.ballBounce) / 2 * vn;
+    a.vx += k * nx; a.vy += k * ny; b.vx -= k * nx; b.vy -= k * ny;
+    if (-vn > 60) sfx.clack();
+  }
+}
+function stepBall(dt) {
   if (B.mode === 'ramp') return rampStep(dt);
   if (B.mode === 'hole') { if ((B.t -= dt) <= 0) { B.mode = 'tunnel'; B.s = 0; sfx.gurgle(); } return; }
   if (B.mode === 'tunnel') return tunnelStep(dt);
@@ -628,6 +674,7 @@ function intoHole(h) {
   if (h.id === 'barn') { add(1000); say(t('dBarn')); return; }
   if (h.id === 'dish') {
     add(1500);
+    if (MB && !G.multi) lockOrMulti(h);
     if (G.frenzy > 0) { G.frenzy += 10; say(t('dFrenzyMore')); }
     else { G.frenzy = TUNE.frenzy; S.frenzies++; say(t('dFrenzy'), 2); live(t('liveFrenzy')); setTimeout(sfx.frenzy, 150); }
     fuel(2.2);
@@ -642,6 +689,44 @@ function rampMade() {
   const v = 2000 + 1000 * Math.min(G.combo, 5);
   G.combo++; G.comboT = TUNE.rampCombo; S.ramps++; G.bonus += 500;
   add(v); say(t('dRamp', { v: fmt(v) })); live(t('liveRamp', { v: fmt(v) })); sfx.ramp(G.combo); fuel(1.7);
+  if (G.multi) {
+    const j = G.jackpot; G.jackpot += TUNE.jackpotUp; S.jackpots++;
+    setTimeout(() => { if (!G || state !== 'play') return; add(j); say(t('dJackpot', { v: fmt(j) }), 1.8); live(t('liveJackpot', { v: fmt(j) })); sfx.jackpot(); }, 700);
+  }
+}
+// ---------- Multiball ----------
+// On a layout that has it (the launch pad, 28 Nov, Randi: "add a multiball
+// to the zombies table"). The first two balls into the Jackpot crate are
+// locked in it: the ball is gone and a new one comes to the plunger, the
+// same ball of the three. The next one into the crate lets all three out:
+// it comes up out of its tunnel as usual, and the two locked ones follow
+// (TUNE.mbOut). While more than one is in play the launch rail is the
+// jackpot, more each time, and for the first few seconds a drained ball
+// comes back out of the crate. Down to one ball, multiball is over and the
+// locks start again.
+function lockOrMulti(h) {
+  if (G.locks < TUNE.locks) {
+    const n = ++G.locks;
+    B.live = false; B.locked = true;
+    say(t('dLock', { n, of: TUNE.locks }), 1.8); live(t('liveLock', { n, of: TUNE.locks })); sfx.lock();
+    setTimeout(() => {
+      if (!G || state !== 'play') return;
+      const keep = { mult: G.mult, bonus: G.bonus, frenzy: G.frenzy, combo: G.combo, comboT: G.comboT };
+      newBall(); Object.assign(G, keep);
+    }, 1000);
+    return;
+  }
+  G.locks = 0; G.multi = true; G.jackpot = TUNE.jackpot; S.multis++;
+  G.saveT = Math.max(G.saveT, TUNE.mbSave); G.saved = false;
+  TUNE.mbOut.forEach(s => crateOut(s));
+  setTimeout(() => { if (!G || state !== 'play') return; say(t('dMulti'), 1.8); live(t('liveMulti')); sfx.multi(); }, 300);   // gone before the crate's fuel message at 2.2
+}
+// a ball out of the crate: it sits in the hole for `wait` seconds, then
+// runs the crate's tunnel and comes up where every tunnel does
+function crateOut(wait) {
+  const h = HOLES.find(x => x.id === 'dish');
+  const b = ballAt(h.x, h.y); b.mode = 'hole'; b.hole = h; b.t = wait; b.launched = true;
+  BALLS.push(b);
 }
 // ---------- The rocket ----------
 // On the launch pad layout (28 Nov, Randi: "maybe a rocket shoots off the
@@ -830,6 +915,14 @@ function laneChange(dir) {
 }
 function drain() {
   B.live = false; sfx.drain();
+  if (BALLS.some(b => b !== B && b.live)) {
+    // one of several: the others play on. Early in multiball it comes back
+    // out of the crate.
+    if (G.multi && G.saveT > 0) { crateOut(.6); say(STR.dSaved, 1); return; }
+    if (BALLS.filter(b => b.live).length === 1 && G.multi) { G.multi = false; live(t('liveMultiOver')); }
+    return;
+  }
+  G.multi = false;
   G.frenzy = 0;
   if (G.saveT > 0 && !G.saved) {
     say(STR.dSaved, 1.4); live(STR.liveSaved); sfx.saved();
@@ -868,13 +961,15 @@ function frame(dt) {
   if (running) {
     acc = Math.min(acc + dt, TUNE.maxFrame);
     while (acc >= TUNE.step) { step(TUNE.step); acc -= TUNE.step; }
-    if (G.saveT > 0 && B && B.live && !B.mode) G.saveT -= dt;
+    if (G.saveT > 0 && BALLS.some(b => b.live && !b.mode)) G.saveT -= dt;
     if (G.comboT > 0) G.comboT -= dt;
     if (G.frenzy > 0) G.frenzy = Math.max(0, G.frenzy - dt);
     // a ball sitting still away from the flippers and the plunger gets a nudge
-    const still = B && B.live && !B.mode && Math.hypot(B.vx, B.vy) < 8 && B.x < 160 && B.y < 262;
-    G.stillT = still ? G.stillT + dt : 0;
-    if (G.stillT > TUNE.stuck) { B.vx = (Math.random() - .5) * 200; B.vy = -160; G.stillT = 0; }
+    for (const b of BALLS) {
+      const still = b.live && !b.mode && Math.hypot(b.vx, b.vy) < 8 && b.x < 160 && b.y < 262;
+      b.stillT = still ? b.stillT + dt : 0;
+      if (b.stillT > TUNE.stuck) { b.vx = (Math.random() - .5) * 200; b.vy = -160; b.stillT = 0; }
+    }
     // a squirrel hole closes when its time is up, unless the ball is in the
     // pocket, where the squirrels popping up would shut it in
     for (const bank of BANKS) {
@@ -930,12 +1025,15 @@ function letGoAll() {
   FLIPS.forEach(f => f.held = false);
   if (G) { G.pulling = false; G.pull = 0; }
 }
-const ballReady = () => B && B.live && !B.mode && B.x > 160 && B.y > TUNE.plungerY - R - 3 && Math.abs(B.vy) < 40;
+// the ball sitting on the plunger, if one is
+const onPlunger = () => BALLS.find(b => b.live && !b.mode && b.x > 160 && b.y > TUNE.plungerY - R - 3 && Math.abs(b.vy) < 40);
+const ballReady = () => !!onPlunger();
 function shoot() {
   if (!G || !G.pulling) return;
   const p = G.pull;
   G.pulling = false; G.pull = 0;
-  if (ballReady()) { B.vy = -(TUNE.plungerMin + (TUNE.plungerMax - TUNE.plungerMin) * p); sfx.launch(p); }
+  const b = onPlunger();
+  if (b) { b.vy = -(TUNE.plungerMin + (TUNE.plungerMax - TUNE.plungerMin) * p); sfx.launch(p); }
 }
 
 const KEYS = {
@@ -1122,7 +1220,7 @@ function drawTable(now) {
     arrow(x, y, dx, dy, 5, on ? C.litOn : C.litOff);
   });
   // ball save, between the flippers
-  if (G && G.saveT > 0 && B && B.launched && blink(now, 250)) RDG.text(g, STR.dSave, 76, 300, C.litOn);
+  if (G && G.saveT > 0 && BALLS.some(b => b.launched) && blink(now, 250)) RDG.text(g, STR.dSave, 76, 300, C.litOn);
   if (TB.corner) TB.corner();
   // The holes. A secret hole is only a dent until one of the targets in
   // front of it is down, then a dark hole with a rim that blinks. The mode
@@ -1144,6 +1242,11 @@ function drawTable(now) {
       ring(h.x, h.y, h.r + 2, C.bowlRim);
     }
     disc(h.x, h.y, h.r - 1, C.hole);
+  });
+  // the crate's lock lights: lit for each ball locked, all blinking in multiball
+  if (MB) MB.lights.forEach(([x, y], i) => {
+    disc(x, y, 3, C.bowlRim);
+    disc(x, y, 2, G && (G.multi ? blink(now, 150) : G.locks > i) ? C.litOn : C.hole);
   });
   // where the tunnels come up
   disc(POP.x, POP.y, 5, POP.flash > 0 ? C.litOn : C.mound); disc(POP.x, POP.y, 2, C.hole);
@@ -1183,16 +1286,21 @@ function drawTable(now) {
   // the ball: on the table, sunk in a hole, a bump moving under the field in
   // a tunnel (under the corner, the ball itself), then the ramp over the top,
   // then the ball on the ramp with its shadow below
-  const bx = B ? Math.round(B.x) : 0, by = B ? Math.round(B.y) : 0;
-  if (B && B.live && !B.mode) g.drawImage(BALL, bx - 4, by - 4);
-  if (B && B.live && B.mode === 'hole') { g.globalAlpha = .6; g.drawImage(BALL, bx - 4, by - 4); g.globalAlpha = 1; }
-  if (B && B.live && B.mode === 'tunnel') {
-    if (PORCH && B.hole.id === 'barn' && by > PORCH.under && bx < PORCH.x1 + 2) g.drawImage(BALL, bx - 4, by - 4);
-    else { disc(bx, by, 3, C.bump); disc(bx, by - 1, 2, C.bumpHi); }
+  for (const b of BALLS) {
+    if (!b.live) continue;
+    const bx = Math.round(b.x), by = Math.round(b.y);
+    if (!b.mode) g.drawImage(BALL, bx - 4, by - 4);
+    if (b.mode === 'hole') { g.globalAlpha = .6; g.drawImage(BALL, bx - 4, by - 4); g.globalAlpha = 1; }
+    if (b.mode === 'tunnel') {
+      if (PORCH && b.hole.id === 'barn' && by > PORCH.under && bx < PORCH.x1 + 2) g.drawImage(BALL, bx - 4, by - 4);
+      else { disc(bx, by, 3, C.bump); disc(bx, by - 1, 2, C.bumpHi); }
+    }
   }
   if (TB.front) TB.front();
   drawRamp();
-  if (B && B.live && B.mode === 'ramp') {
+  for (const b of BALLS) {
+    if (!b.live || b.mode !== 'ramp') continue;
+    const bx = Math.round(b.x), by = Math.round(b.y);
     g.globalAlpha = .3; disc(bx + 3, by + 4, 3, C.hole); g.globalAlpha = 1;
     g.drawImage(BALL, bx - 4, by - 5);
   }
@@ -1221,7 +1329,8 @@ function drawDMD(b, top) {
   else if (G.msgT > 0) big = G.msg;
   else {
     big = fmt(G.score);
-    small = ballReady() && !B.launched && !G.pulling ? STR.dReady : G.frenzy > 0 ? t('dFrenzyT', { s: Math.ceil(G.frenzy) }) : t('dBall', { n: G.ball });
+    const pb = onPlunger();
+    small = pb && !pb.launched && !G.pulling ? STR.dReady : G.multi ? t('dMultiT', { v: fmt(G.jackpot) }) : G.frenzy > 0 ? t('dFrenzyT', { s: Math.ceil(G.frenzy) }) : t('dBall', { n: G.ball });
   }
   if (small) {
     RDG.text(b, small, 4, 3, C.dmdLit);
@@ -1263,7 +1372,7 @@ function showCard(html) {
 const home = () => `<p class="home"><a href="../">${STR.allGames}</a></p>`;
 const tableName = id => TABLES[id].str.name;
 function showFiles() {
-  state = 'menu'; G = null; B = null; RK = null; SMOKE.length = 0; letGoAll();
+  state = 'menu'; G = null; B = null; BALLS = []; RK = null; SMOKE.length = 0; letGoAll();
   $('#whoBtn').hidden = true;
   showCard(`<h2 id="cardTitle">${STR.title}</h2><p>${STR.intro}</p><p><b>${STR.pickFile}</b></p><div id="who"></div>${home()}`);
   SaveFiles.mount($('#who'), {
@@ -1284,7 +1393,7 @@ function how() {
 // Pick a table: each is a big button with its name, a line about it and
 // this file's best score on it
 function showTables() {
-  state = 'menu'; G = null; B = null; RK = null; SMOKE.length = 0;
+  state = 'menu'; G = null; B = null; BALLS = []; RK = null; SMOKE.length = 0;
   $('#whoBtn').hidden = false;
   const btns = Object.keys(TABLES).map(id => {
     const st = FILE[id], tb = TABLES[id].str;
@@ -1295,7 +1404,7 @@ function showTables() {
 }
 function showOver(wasBest) {
   $('#whoBtn').hidden = false;
-  const rows = [['statGames', S.games], ['statRamps', S.ramps], ['statStash', S.stash], ['statStashes', S.stashes], ['statSecrets', S.secrets], ['statFrenzies', S.frenzies], ['statDucks', S.ducks], ['statRows', S.rows], ['statTubs', S.tubs]].concat(ROCKET ? [['statFlights', S.flights]] : []);
+  const rows = [['statGames', S.games], ['statRamps', S.ramps], ['statStash', S.stash], ['statStashes', S.stashes], ['statSecrets', S.secrets], ['statFrenzies', S.frenzies], ['statDucks', S.ducks], ['statRows', S.rows], ['statTubs', S.tubs]].concat(ROCKET ? [['statFlights', S.flights]] : []).concat(MB ? [['statMultis', S.multis], ['statJackpots', S.jackpots]] : []);
   showCard(`<h2 id="cardTitle">${STR.overH}</h2>
     <p class="big">${fmt(G.score)}</p>
     <p>${wasBest ? `<span class="new">${STR.newBest}</span>` : t('best', { best: fmt(S.best) })}</p>
