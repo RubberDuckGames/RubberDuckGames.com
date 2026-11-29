@@ -79,6 +79,8 @@
 
   TABLES.pepper = {
     id: 'pepper', layout: 'ranch', C, STASH,
+    // its six missions, in the order they come, the quickest first (MISSION in game.js)
+    missions: ['bumpers', 'hole', 'lanes', 'order', 'ramps', 'barn'],
     bumper: TUMBLE, bumperAt: [-6, -5],
     target: [spr(SQ_ROWS), spr(SQ_ROWS, true)], targetAt: [-3, -8, -5],   // facing right (left bank), left (right bank)
     str: {
@@ -106,6 +108,13 @@
       dFrenzyT: 'DINNER {s}',
       dTub: 'SIT! {m}X',
       dTubMax: 'SIT! 5X MAX',
+      // missions: the name on the score screen and the goal for screen readers
+      mis_lanes: 'LIGHT S I T', goal_lanes: 'light S I T',
+      mis_bumpers: 'TUMBLEWEEDS', goal_bumpers: 'hit {n} tumbleweeds',
+      mis_ramps: 'FENCE RAMP', goal_ramps: 'make the fence ramp',
+      mis_order: 'SQUIRRELS IN ORDER', goal_order: 'knock down {n} squirrels, the one with the light each time',
+      mis_barn: 'INTO THE BARN', goal_barn: 'shoot the ball into the barn',
+      mis_hole: 'DINNER BOWL', goal_hole: 'shoot the dinner bowl',
       dBarn: 'INTO THE BARN',
       dFound: 'FOUND: {thing}',
       dStash: 'STASH COMPLETE!',

@@ -76,6 +76,8 @@
 
   TABLES.zombies = {
     id: 'zombies', layout: 'launch', C, STASH, rocket: SHIP_UP,
+    // its six missions, in the order they come, the quickest first (MISSION in game.js)
+    missions: ['bumpers', 'hole', 'spin', 'lanes', 'order', 'ramps'],
     bumper: ROCK, bumperAt: [-6, -6],
     target: [spr(BUD), spr(BUD, true)], targetAt: [-3, -6, -5],
     str: {
@@ -103,6 +105,13 @@
       dFrenzyT: 'JACKPOT {s}',
       dTub: 'ZAP! {m}X',
       dTubMax: 'ZAP! 5X MAX',
+      // missions: the name on the score screen and the goal for screen readers
+      mis_lanes: 'LIGHT Z A P', goal_lanes: 'light Z A P',
+      mis_bumpers: 'ASTEROIDS', goal_bumpers: 'hit {n} asteroids',
+      mis_ramps: 'LAUNCH RAIL', goal_ramps: 'ride the launch rail',
+      mis_order: 'BUDS IN ORDER', goal_order: 'zap {n} Moon-Bloom buds, the one with the light each time',
+      mis_spin: 'SPINNER', goal_spin: 'spin the spinner {n} times',
+      mis_hole: 'JACKPOT CRATE', goal_hole: 'shoot the Jackpot crate',
       dFound: 'DELIVERED: {thing}',
       dStash: 'ALL DELIVERED!',
       // multiball: the crate's Jackpot mode already has the plain word, so

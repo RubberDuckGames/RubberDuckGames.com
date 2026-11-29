@@ -13,7 +13,7 @@
 // lost shoes and socks", then a second table, Zombies of Tomorrow. Both
 // tables play on the one layout; what makes each its own is in its file
 // (table-pepper.js, table-zombies.js), added to TABLES below. The rest of the
-// card's Later list (missions) waits; multiball and the tilt came 28 Nov.
+// card's Later list came on 28 Nov: multiball, the tilt and missions.
 //
 // The table is drawn 180 x 320 pixels on a small canvas and the backbox
 // 180 x 64 on another, scaled up with smoothing off, like Bread. Everything
@@ -48,6 +48,7 @@ const STR = {
   howTouch: 'Flippers: tap the left or right side of the screen. Plunger: hold the right side, let go to shoot. Nudge the table: swipe up.',
   howPad: 'Controller: L and R flip, hold A to pull the plunger, X or Y nudges.',
   howBalls: 'You get 3 balls.',
+  howMissions: 'Missions light up on the score screen: do what it says before the time runs out for big points. Each one done pays more, and doing all six in one game pays a bonus.',
   howTilt: 'A nudge bumps the ball. Nudge too much and you get a tilt warning; after two, the table tilts: the flippers stop and that ball is lost, with no bonus.',
   play: 'Play {table}',
   again: 'Play again',
@@ -76,6 +77,18 @@ const STR = {
   dTilt: 'TILT',
   liveWarn: 'Tilt warning {n} of {of}',
   liveTilt: 'Tilt. The flippers are off until the next ball.',
+  // missions: the tables give each its name on the score screen (mis_<id>)
+  // and a sentence for screen readers (goal_<id>, {n} is how many)
+  dMission: 'NEW MISSION',
+  dMisDone: 'MISSION {v}',
+  dMisAll: 'ALL MISSIONS {v}',
+  dMisOut: 'OUT OF TIME',
+  dMisT: '{m} {got}/{need}  {s}',
+  liveMission: 'New mission, {s} seconds: {goal}.',
+  liveMisDone: 'Mission done, {v} points.',
+  liveMisAll: 'Every mission done, {v} points more.',
+  liveMisOut: 'Out of time for that mission.',
+  statMissions: 'Missions done: {n}',
   dBonus: 'BONUS {b}',
   dBonusX: 'BONUS {b} X{m}',
   dOver: 'GAME OVER',
@@ -114,7 +127,7 @@ const fmt = n => Math.round(n).toLocaleString('en-US');
 // keeps a best score and counts for each table, `{ pepper: {...}, zombies:
 // {...} }`; S is the open table's. Sound is one setting per game.
 const KEY = 'pinball', SOUND = 'pinball-sound';
-const DEF = { best: 0, games: 0, ramps: 0, stash: 0, stashes: 0, secrets: 0, frenzies: 0, ducks: 0, rows: 0, tubs: 0, flights: 0, multis: 0, jackpots: 0 };
+const DEF = { best: 0, games: 0, ramps: 0, stash: 0, stashes: 0, secrets: 0, frenzies: 0, ducks: 0, rows: 0, tubs: 0, flights: 0, multis: 0, jackpots: 0, missions: 0 };
 const SND = { on: (() => { try { return localStorage.getItem(SOUND) !== 'off'; } catch (e) { return true; } })() };
 let FILE = {}, S = { ...DEF };
 let me = null, meName = null;   // the open file's number and its name and buddy
@@ -172,6 +185,9 @@ const sfx = {
   nudge() { tone(90, .06, 'square', 0, .05, 60); },
   warn() { tone(330, .14, 'square', 0, .06); tone(330, .14, 'square', .2, .06); },
   tilt() { tone(140, 1.1, 'sawtooth', 0, .07, 60); },
+  mission() { [523, 659, 523, 784].forEach((f, i) => tone(f, .09, 'square', i * .09, .045)); },
+  misDone() { [659, 784, 1047, 1319, 1047, 1319].forEach((f, i) => tone(f, .09, 'square', i * .07, .05)); },
+  misOut() { [392, 330].forEach((f, i) => tone(f, .16, 'triangle', i * .16, .06)); },
 };
 
 // ---------- The table ----------
@@ -229,6 +245,10 @@ const TUNE = {
   jackpot: 25000,       // the first jackpot of a multiball; each one after is jackpotUp more
   jackpotUp: 5000,
   ballBounce: .9,       // ball on ball
+  // Missions (MISSIONS below): the first comes misFirst seconds into a
+  // ball, the next misGap after one ends. One done pays misPay, misUp more
+  // for each before it this game, up to misMax; all six in a game, misAll.
+  misFirst: 3, misGap: 6, misPay: 10000, misUp: 5000, misMax: 35000, misAll: 50000,
 };
 const R = TUNE.r;
 const mirror = x => 166 - x;   // the field runs from 6 to 160; its middle is 83
@@ -467,8 +487,8 @@ function buildLayout(id) {
 let state = 'menu', G = null, B = null, BALLS = [];
 const LANES = [false, false, false];
 function newGame() {
-  RK = null; SMOKE.length = 0;
-  G = { fuel: TUNE.fuelStart, flights: 0, rocks: 0, score: 0, ball: 1, mult: 1, bonus: 0, saveT: 0, saved: false, pull: 0, pulling: false, msg: null, msgT: 0, stillT: 0, combo: 0, comboT: 0, frenzy: 0, stash: [], locks: 0, multi: false, jackpot: 0, shake: 0, warns: 0, tilted: false, nudgeT: 0, shakeT: 0 };
+  RK = null; SMOKE.length = 0; MISSIONS = TB.missions;
+  G = { fuel: TUNE.fuelStart, flights: 0, rocks: 0, score: 0, ball: 1, mult: 1, bonus: 0, saveT: 0, saved: false, pull: 0, pulling: false, msg: null, msgT: 0, stillT: 0, combo: 0, comboT: 0, frenzy: 0, stash: [], locks: 0, multi: false, jackpot: 0, shake: 0, warns: 0, tilted: false, nudgeT: 0, shakeT: 0, mis: null, misNext: 0, misWait: 0, misN: 0, misDone: [] };
   LANES.fill(false);
   BANKS.forEach(b => { b.ducks.forEach(d => d.down = false); b.reset = 0; b.open = 0; });
   newBall();
@@ -479,6 +499,7 @@ function newBall() {
   G.mult = 1; G.bonus = 0; G.saved = false; G.saveT = 0; G.pull = 0; G.pulling = false; G.combo = 0; G.comboT = 0; G.frenzy = 0;
   if (G.tilted) { G.msg = null; G.msgT = 0; }   // TILT stays up until the next ball
   G.shake = 0; G.warns = 0; G.tilted = false;
+  if (!G.mis) G.misWait = TUNE.misFirst;
   live(t('liveBall', { n: G.ball }));
 }
 // tilted, nothing scores and TILT stays on the score screen
@@ -583,6 +604,7 @@ function stepBall(dt) {
     if (hit && b.cool <= 0 && !G.tilted) {
       b.cool = .08; b.flash = .1; add(G.frenzy > 0 ? 1000 : 100); sfx.bumper();
       if (ROCKET && ++G.rocks % TUNE.rockFuel === 0) fuel(0);
+      mission('bumpers');
     }
   }
   for (const bank of BANKS) for (const d of bank.ducks) {
@@ -694,9 +716,9 @@ function intoHole(h) {
   B.mode = 'hole'; B.hole = h; B.x = h.x; B.y = h.y; B.vx = B.vy = 0; B.t = .9; B.found = false;
   h.cool = 2; h.flash = .9; sfx.plop();
   if (h.id === 'rocket') return liftOff(h);
-  if (h.id === 'barn') { add(1000); say(t('dBarn')); return; }
+  if (h.id === 'barn') { add(1000); say(t('dBarn')); mission('barn'); return; }
   if (h.id === 'dish') {
-    add(1500);
+    add(1500); mission('hole');
     if (MB && !G.multi) lockOrMulti(h);
     if (G.frenzy > 0) { G.frenzy += 10; say(t('dFrenzyMore')); }
     else { G.frenzy = TUNE.frenzy; S.frenzies++; say(t('dFrenzy'), 2); live(t('liveFrenzy')); setTimeout(sfx.frenzy, 150); }
@@ -710,7 +732,7 @@ function intoHole(h) {
 function rampMade() {
   if (G.comboT <= 0) G.combo = 0;
   const v = 2000 + 1000 * Math.min(G.combo, 5);
-  G.combo++; G.comboT = TUNE.rampCombo; S.ramps++; G.bonus += 500;
+  G.combo++; G.comboT = TUNE.rampCombo; S.ramps++; G.bonus += 500; mission('ramps');
   add(v); say(t('dRamp', { v: fmt(v) })); live(t('liveRamp', { v: fmt(v) })); sfx.ramp(G.combo); fuel(1.7);
   if (G.multi) {
     const j = G.jackpot; G.jackpot += TUNE.jackpotUp; S.jackpots++;
@@ -912,6 +934,7 @@ function drawRocket(now) {
   g.drawImage(TB.rocket[Math.min(lit, TB.rocket.length - 1)], ROCKET.x - 1 + shake, ROCKET.y - 1);
 }
 function duckDown(bank, d) {
+  if (G.mis && G.mis.id === 'order' && G.mis.lit === d) { G.mis.lit = null; mission('order'); }
   d.down = true; add(500); G.bonus += 200; S.ducks++; sfx.duck();
   if (bank.ducks.every(x => x.down)) {
     // all three down: the squirrel hole behind them is open for a while
@@ -925,10 +948,79 @@ function laneHit(i) {
   if (LANES[i]) return;
   LANES[i] = true; G.bonus += 100; sfx.lane();
   if (LANES.every(Boolean)) {
-    LANES.fill(false); add(1000); S.tubs++;
+    LANES.fill(false); add(1000); S.tubs++; mission('lanes');
     if (G.mult < 5) { G.mult++; say(t('dTub', { m: G.mult })); } else say(t('dTubMax'));
     sfx.tub(); fuel(1.7);
   }
+}
+// ---------- Missions ----------
+// From the card's Later list: "Missions on the table: light the lanes, hit
+// targets in order." 28 Nov (Randi: "add missions to pinball"). They come
+// one after another while a ball is in play, in this order, each on its own
+// clock: what to do and how long is on the score screen, under the score.
+// The clock stops while no ball is on the table (between balls, in the
+// rocket), so a mission carries on into the next ball. The first try ended
+// it with the ball and brought it back on the next; with balls of about 20
+// seconds, bots saw the first mission over and over and hardly ever the
+// rest. Out of time, it's on to the next. In order:
+// the target to hit next blinks with a light beside it, and hitting another
+// is no harm, it just doesn't count. Each table picks six (TB.missions).
+//
+// The numbers are ours, set from bot play (40 games, a bot flipping 80% of
+// the time with no aim, about 37 s of ball a game). Per 30 s of ball it hit
+// 13 to 18 bumpers, knocked down 1.4 to 2.7 targets, made the ramp 0.1 to
+// 0.3 times and the mode hole about once; the spinner turned 16 half turns
+// on the launch pad layout and under 1 on the ranch, where it sits out of
+// the way, so the ranch has the barn instead. The first numbers (20 bumpers
+// in 25 s, 25 spins, 3 targets in order in 45 s) were never done once.
+const MISSION = {
+  lanes: { need: 1, time: 60 },      // light all three top lanes
+  bumpers: { need: 10, time: 30 },
+  ramps: { need: 1, time: 60 },      // the fence ramp, the launch rail
+  order: { need: 2, time: 75 },      // drop targets, the lit one each time
+  spin: { need: 12, time: 30 },      // half turns of the spinner
+  barn: { need: 1, time: 60 },
+  hole: { need: 1, time: 40 },       // the dinner bowl, the Jackpot crate
+};
+let MISSIONS = [];   // the open table's, set when a game starts
+function missionClock(dt) {
+  if (G.tilted || !BALLS.some(b => b.live && b.launched && b.mode !== 'rocket')) return;
+  if (!G.mis) { if ((G.misWait -= dt) <= 0) startMission(); return; }
+  if (G.mis.id === 'order' && !G.mis.lit) litNext();
+  if ((G.mis.t -= dt) <= 0) {
+    G.mis = null; G.misWait = TUNE.misGap; G.misNext = (G.misNext + 1) % MISSIONS.length;
+    say(t('dMisOut')); live(t('liveMisOut')); sfx.misOut();
+  }
+}
+function startMission() {
+  const m = { id: MISSIONS[G.misNext], ...MISSION[MISSIONS[G.misNext]] };
+  G.mis = { id: m.id, need: m.need, got: 0, t: m.time, lit: null };
+  if (m.id === 'order') litNext();
+  say(t('dMission')); live(t('liveMission', { goal: t('goal_' + m.id, { n: m.need }), s: m.time })); sfx.mission();
+}
+// the next target to hit, any one standing on either side
+function litNext() {
+  const up = [];
+  BANKS.forEach(bank => bank.ducks.forEach(d => { if (!d.down && !bank.reset) up.push(d); }));
+  G.mis.lit = up.length ? up[Math.random() * up.length | 0] : null;
+}
+function mission(id) {
+  const m = G && G.mis;
+  if (!m || m.id !== id || G.tilted) return;
+  if (++m.got < m.need) { if (id === 'order') litNext(); return; }
+  const v = Math.min(TUNE.misMax, TUNE.misPay + TUNE.misUp * G.misN);
+  G.misN++; S.missions++; G.mis = null; G.misWait = TUNE.misGap;
+  if (!G.misDone.includes(id)) G.misDone.push(id);
+  G.misNext = (G.misNext + 1) % MISSIONS.length;
+  const all = G.misDone.length === MISSIONS.length;
+  if (all) G.misDone = [];
+  // after the shot's own message on the score screen
+  setTimeout(() => {
+    if (!G || state !== 'play') return;
+    add(v); say(t('dMisDone', { v: fmt(v) }), 1.8); live(t('liveMisDone', { v: fmt(v) })); sfx.misDone();
+    if (all) setTimeout(() => { if (!G || state !== 'play') return; add(TUNE.misAll); say(t('dMisAll', { v: fmt(TUNE.misAll) }), 2); live(t('liveMisAll', { v: fmt(TUNE.misAll) })); sfx.frenzy(); }, 1900);
+  }, 900);
+  fuel(2.9);
 }
 // pressing a flipper moves the lit lanes along one, so a lane can be aimed for
 function laneChange(dir) {
@@ -999,6 +1091,7 @@ function frame(dt) {
     if (G.saveT > 0 && BALLS.some(b => b.live && !b.mode)) G.saveT -= dt;
     if (G.comboT > 0) G.comboT -= dt;
     if (G.nudgeT > 0) G.nudgeT -= dt;
+    missionClock(dt);
     G.shake = Math.max(0, G.shake - TUNE.shakeFade * dt);
     if (G.frenzy > 0) G.frenzy = Math.max(0, G.frenzy - dt);
     // a ball sitting still away from the flippers and the plunger gets a nudge
@@ -1020,7 +1113,7 @@ function frame(dt) {
   // the spinner turns down; every half turn scores
   if (SPIN.w > 0) {
     SPIN.a += SPIN.w * dt; SPIN.acc += SPIN.w * dt;
-    while (SPIN.acc >= Math.PI) { SPIN.acc -= Math.PI; if (running) { add(G.frenzy > 0 ? 200 : 50); sfx.spin(); } }
+    while (SPIN.acc >= Math.PI) { SPIN.acc -= Math.PI; if (running) { add(G.frenzy > 0 ? 200 : 50); sfx.spin(); if (!G.tilted) mission('spin'); } }
     SPIN.w *= Math.exp(-1.6 * dt);
     if (SPIN.w < 1.5) { SPIN.w = 0; SPIN.acc = 0; }
   }
@@ -1082,7 +1175,7 @@ function nudge() {
 }
 function warnOrTilt() {
   if (G.warns >= TUNE.warns) {
-    G.tilted = true; G.saveT = 0; G.frenzy = 0; G.comboT = 0; G.multi = false; G.pulling = false; G.pull = 0;
+    G.tilted = true; G.saveT = 0; G.frenzy = 0; G.comboT = 0; G.multi = false; G.pulling = false; G.pull = 0; G.mis = null;
     FLIPS.forEach(f => f.held = false);
     say(t('dTilt'), 1e9); live(t('liveTilt')); sfx.tilt();
     return;
@@ -1340,6 +1433,10 @@ function drawTable(now) {
   BANKS.forEach(bank => bank.ducks.forEach(d => {
     if (d.down) { pline(bank.fx, d.y - 5, bank.fx, d.y + 5, 2, C.slot); return; }
     g.drawImage(TB.target[bank.side], bank.fx + TB.targetAt[bank.side], d.y + TB.targetAt[2]);
+    // In order: the one to hit next has a light beside it, on the side the
+    // ball comes from, a yellow ring that blinks filled and hollow (a dark
+    // ring was lost on the Zombies table's space)
+    if (G && G.mis && G.mis.lit === d) { const lx = bank.fx + (bank.side ? -12 : 12); disc(lx, d.y, 2, C.litOn); if (blink(now, 220)) disc(lx, d.y, 1, C.hole); }
   }));
   // the spinner: seen from above, the blade looks wide flat and thin edge on
   const sw = Math.max(1, Math.round(Math.abs(Math.cos(SPIN.a)) * 4));
@@ -1408,7 +1505,10 @@ function drawDMD(b, top) {
   else {
     big = fmt(G.score);
     const pb = onPlunger();
-    small = pb && !pb.launched && !G.pulling ? STR.dReady : G.multi ? t('dMultiT', { v: fmt(G.jackpot) }) : G.frenzy > 0 ? t('dFrenzyT', { s: Math.ceil(G.frenzy) }) : t('dBall', { n: G.ball });
+    // a mission shares the line with multiball's jackpot, two seconds each
+    const m = G.mis, misT = m && t('dMisT', { m: t('mis_' + m.id), got: m.got, need: m.need, s: Math.max(0, Math.ceil(m.t)) });
+    const turn = (performance.now() / 2000 | 0) % 2;
+    small = pb && !pb.launched && !G.pulling ? STR.dReady : G.multi ? (misT && turn ? misT : t('dMultiT', { v: fmt(G.jackpot) })) : misT || (G.frenzy > 0 ? t('dFrenzyT', { s: Math.ceil(G.frenzy) }) : t('dBall', { n: G.ball }));
   }
   if (small) {
     RDG.text(b, small, 4, 3, C.dmdLit);
@@ -1466,7 +1566,7 @@ function showFiles() {
 }
 function how() {
   const touch = matchMedia('(pointer:coarse)').matches;
-  return `<h3 class="sr">${STR.howH}</h3><ul><li>${touch ? STR.howTouch : STR.howKeys}</li><li>${STR.howPad}</li><li>${STR.howBalls}</li><li>${STR.howTilt}</li></ul>`;
+  return `<h3 class="sr">${STR.howH}</h3><ul><li>${touch ? STR.howTouch : STR.howKeys}</li><li>${STR.howPad}</li><li>${STR.howBalls}</li><li>${STR.howMissions}</li><li>${STR.howTilt}</li></ul>`;
 }
 // Pick a table: each is a big button with its name, a line about it and
 // this file's best score on it
@@ -1482,7 +1582,7 @@ function showTables() {
 }
 function showOver(wasBest) {
   $('#whoBtn').hidden = false;
-  const rows = [['statGames', S.games], ['statRamps', S.ramps], ['statStash', S.stash], ['statStashes', S.stashes], ['statSecrets', S.secrets], ['statFrenzies', S.frenzies], ['statDucks', S.ducks], ['statRows', S.rows], ['statTubs', S.tubs]].concat(ROCKET ? [['statFlights', S.flights]] : []).concat(MB ? [['statMultis', S.multis], ['statJackpots', S.jackpots]] : []);
+  const rows = [['statGames', S.games], ['statRamps', S.ramps], ['statStash', S.stash], ['statStashes', S.stashes], ['statSecrets', S.secrets], ['statFrenzies', S.frenzies], ['statDucks', S.ducks], ['statRows', S.rows], ['statTubs', S.tubs]].concat(ROCKET ? [['statFlights', S.flights]] : []).concat(MB ? [['statMultis', S.multis], ['statJackpots', S.jackpots]] : []).concat([['statMissions', S.missions]]);
   showCard(`<h2 id="cardTitle">${STR.overH}</h2>
     <p class="big">${fmt(G.score)}</p>
     <p>${wasBest ? `<span class="new">${STR.newBest}</span>` : t('best', { best: fmt(S.best) })}</p>
