@@ -27,14 +27,6 @@ canvas{display:block;width:100%;image-rendering:pixelated;background:#b07a48;tou
 .help .goal{margin:0 0 .4rem;font-weight:800;flex:1}
 .help ul{margin:.2rem 0;padding-left:1.1rem}
 .help li{margin:.15rem 0}
-/* How to play: the picture book */
-.gstep{font-family:"Press Start 2P",monospace;font-size:.6rem;color:var(--soft);margin:0 0 .5rem}
-.gpic{display:block;width:100%;max-width:30rem;margin:0 auto;aspect-ratio:10/6;image-rendering:pixelated;border:3px solid var(--ink);background:#8fc25a}
-.gtext{min-height:3em;margin:.7rem 0 .3rem}
-.gdots{display:flex;gap:.35rem;justify-content:center;margin-top:.4rem}
-.gdots i{width:.5rem;height:.5rem;background:var(--line)}
-.gdots i.on{background:var(--accent)}
-.row.start{justify-content:flex-start;margin-top:.4rem}
 
 /* one short line at a time, inside the room's bottom edge */
 .msg{position:absolute;left:50%;bottom:.6rem;transform:translateX(-50%);z-index:5;margin:0;max-width:calc(100% - 1rem);width:max-content;background:var(--panel);border:3px solid var(--ink);padding:.35rem .8rem;font-weight:700;box-shadow:.25rem .25rem 0 rgba(0,0,0,.3)}
