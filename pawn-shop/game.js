@@ -78,7 +78,17 @@ const STR = {
   goalYardGo: 'Go out the front door into town and pick where to buy today.',
   goalTown: 'Walk along the street and go into a place to buy. Your shop is at the left end.',
   townHello: 'Out in town. Walk along the street and pick a place.', townHome: 'Your shop. Go in to go home.', townBack: 'Back in the shop.',
-  townScout: 'An old army scout car, parked here for years. Not for sale. Yet.',
+  townScout: 'An old army scout car, and its owner in a lawn chair. Talk to him.',
+  actTalk: 'Talk', scoutTitle: 'The old army scout car',
+  scoutAsk: 'The man in the lawn chair pats the fender. "Drove her in the Guard, years back. She\'s not for sale. But I lost my old canteen, and I miss it. Bring me a real army canteen, stamped US like mine was, and she\'s yours."',
+  scoutNone: 'You don\'t have a canteen. Garage sales, the SURPLUS stall and mystery boxes sometimes have one.',
+  scoutGive: 'Give him this canteen', scoutNoStamp: 'No US stamp. Camping store.', scoutNoStampMsg: 'He hands it back: no US stamp, that one\'s from a camping store. Look for the stamp.',
+  scoutThanks: 'That\'s the one!', scoutWonTitle: 'She\'s yours!',
+  scoutWon: 'He turns the canteen over and over, and smiles at the stamp. "Just like mine. Here, the keys. Take care of her."',
+  scoutMuseum: 'Sell to the museum (${n})', scoutDrive: 'Drive it',
+  scoutSold: 'The museum sends a truck for her, and a check for ${n}.', scoutKept: 'The old scout car is your ride now. It goes anywhere and holds a lot.',
+  scoutKeptTrade: 'The old scout car is your ride now. You sold your old ride for ${n}.',
+  scoutGone: 'The lawn chair is empty. He\'s gone fishing.', scoutGoneSold: 'The lot is empty. The scout car is at the museum now.',
   townSwap: 'Shop the stalls, or rent a table and sell your own finds.', townShop: 'Shop (${fee})', townSell: 'Sell at a table (${fee})', townIn: 'Go in (${fee})',
   goTown: 'Go into town', notNow: 'Not now', actEnter: 'Go in', actHome: 'Go home', actLookAt: 'Look',
   townSigns: { home: 'FLIP SHOP', sale: 'SALE', diner: 'DINER', main: 'MAIN ST', dump: 'DUMP', lot: 'USED CARS', swap: 'SWAP MEET' },
@@ -263,10 +273,10 @@ const STR = {
   bought: 'Bought the {item} for ${n}.', tooPoor: 'Not enough money in your pocket.',
   sealedNote: 'Sealed tight. No peeking. Could be junk, could be treasure.',
   // getting about (his ask, 27 Nov): on foot, a bike, a car, a truck, the tank
-  rides: { foot: 'feet', bike: 'bike', car: 'car', truck: 'truck', tank: 'tank' },
-  actRide: { foot: 'Home', bike: 'Bike', car: 'Car', truck: 'Truck', tank: 'Tank' },
-  rideHome: { foot: 'Walk back', bike: 'Ride back', car: 'Drive back', truck: 'Drive back', tank: 'Drive the tank back' },
-  rideNow: { foot: 'You\'re on foot: you can carry {n} things and walk to one yard sale.', bike: 'You have a bike: the basket holds {n}, and it gets you downtown and to the swap meet.', car: 'You have the car: it holds {n}, and goes anywhere.', truck: 'You have the truck: it holds {n}, big things too, and goes anywhere.', tank: 'You have the tank. It holds {n}, goes anywhere, and everyone stares.' },
+  rides: { foot: 'feet', bike: 'bike', car: 'car', truck: 'truck', tank: 'tank', scout: 'scout car' },
+  actRide: { foot: 'Home', bike: 'Bike', car: 'Car', truck: 'Truck', tank: 'Tank', scout: 'Scout car' },
+  rideHome: { foot: 'Walk back', bike: 'Ride back', car: 'Drive back', truck: 'Drive back', tank: 'Drive the tank back', scout: 'Drive back' },
+  rideNow: { foot: 'You\'re on foot: you can carry {n} things and walk to one yard sale.', bike: 'You have a bike: the basket holds {n}, and it gets you downtown and to the swap meet.', car: 'You have the car: it holds {n}, and goes anywhere.', truck: 'You have the truck: it holds {n}, big things too, and goes anywhere.', tank: 'You have the tank. It holds {n}, goes anywhere, and everyone stares.', scout: 'You have the old army scout car. It holds {n}, goes anywhere, and people wave.' },
   needBike: 'You need a bike to get there.', needCar: 'You need a car or truck for this.', tooFar: 'Too far to walk.',
   carryFull: 'Your {ride} can\'t carry any more today ({n} is the most).', tooBig: 'Too big for your {ride}. You\'d need a car or truck.',
   rideSale: {
@@ -587,6 +597,7 @@ const rareMusket = () => Math.random() < TUNE.musket ? ['musket'] : [];
 const RIDES = {
   foot: { carry: 3, big: false, trade: 0, rank: 0 }, bike: { carry: 5, big: false, trade: 30, rank: 1 },
   car: { carry: 8, big: true, trade: 200, rank: 2 }, truck: { carry: 12, big: true, trade: 300, rank: 3 }, tank: { carry: 12, big: true, trade: 0, rank: 4 },
+  scout: { carry: 10, big: true, trade: 0, rank: 4 },
 };
 const NEED = { swap: 1, downtown: 1, dump: 2, sell: 2 };
 const CARS = ['coupe30', 'pickup50', 'wagon60', 'muscle70'];
@@ -674,7 +685,7 @@ const TUNE = {
   // the workbench, its jobs, a musket's rarity, the dump tank (all ours)
   // the bench (his ask, 27 Nov: jobs take time and parts, a fix is a gamble,
   // and it fills up). Ours.
-  bench: 200, benchSlots: 3, cleanCost: 5, cleanShare: .2, cleanHours: 1, noParts: .15, musket: .02, museum: 5000, armorMagnet: .8, frogMagnet: .75, wishChance: .4, wishTip: 20,
+  bench: 200, benchSlots: 3, cleanCost: 5, cleanShare: .2, cleanHours: 1, noParts: .15, musket: .02, museum: 5000, scoutMuseum: 3000, armorMagnet: .8, frogMagnet: .75, wishChance: .4, wishTip: 20,
   // the rival flipper (27 Nov): at half the yard sales and every swap meet you
   // buy at. He has a good eye but not a perfect one. All ours.
   rivalYard: .5, rivalStart: [5, 9], rivalLook: [2.5, 4], rivalRest: [1.5, 3.5], rivalWalk: 2.6,
@@ -1468,6 +1479,9 @@ $('#card').addEventListener('click', e => {
   else if (a === 'fix') benchJob(byUid(+b.dataset.uid), 'fix');
   else if (a === 'giveLocket') giveLocket();
   else if (a === 'museum') armorChoice('sold');
+  else if (a === 'scoutGive') scoutGive(+b.dataset.uid);
+  else if (a === 'scoutMuseum') scoutChoice('sold');
+  else if (a === 'scoutDrive') scoutChoice('kept');
   else if (a === 'keepArmor') armorChoice('kept');
   else if (a === 'kidAsk') kidAsk();
   else if (a === 'cornerAdd') cornerAdd(byUid(+b.dataset.uid));
@@ -1820,6 +1834,7 @@ function drawRide(x, y) {
   if (S.ride === 'bike') return big(PIX.bike);
   if (S.ride === 'truck') return big(PIX.truck, 3);
   if (S.ride === 'tank') return big(PIX.armor, 2);
+  if (S.ride === 'scout') { const img = spr(SCOUT, SCOUT_C); return cx.drawImage(img, Math.round(x), Math.round(y + 2 * T - img.height * 2), img.width * 2, img.height * 2); }
   drawCar(x, y);
 }
 // ----- downtown (his ask, 27 Nov) -----
@@ -1903,7 +1918,7 @@ function drawDowntown(now) {
 // can't reach says so instead of going in, the same rule the list had. The
 // old army scout car in the gravel lot is from Randi's photo of one parked
 // by the highway (28 Nov); it isn't for sale, yet.
-const TOWN_SPEED = { foot: 1, bike: 1.7, car: 2.3, truck: 2.3, tank: 1.8 };
+const TOWN_SPEED = { foot: 1, bike: 1.7, car: 2.3, truck: 2.3, tank: 1.8, scout: 2.1 };
 const MY_CAR = ['....VVVVVV......', '...VhhVhhhV.....', '.VVVVVVVVVVVVVV.', 'VVVVVVVVVVVVVVVy', 'VVVVVVVVVVVVVVVV', '.bbb.......bbb..', '..b.........b...'];
 const SCOUT = ['.......tttttttt.........', '.....tttbtttttttt.......', '...ttttttttttttttttt....', '.ttbbtttTTTTTTtttttttt..', 'ttttttttTttttTtttrtttttt', 'tTTTTTTTTTTTTTTTTTTTTTTt', '.TTbbbTTTTTTTTTTTTbbbTT.', '..bbObb..........bbObb..', '..bbbbb..........bbbbb..', '...bbb............bbb...'];
 const SCOUT_C = { ...C, t: '#a8985a', T: '#857844', r: '#7a5a3a' };
@@ -1919,7 +1934,8 @@ function buildTown() {
   top('main', 34, 6, { place: 'downtown' });
   top('dumpG', 48, 8, { place: 'dump' });
   bot('lot', 3, 9, { place: 'carlot' });
-  bot('scout', 14, 6, { act: 'actLookAt' });
+  bot('scout', 14, 6, { act: 'actTalk' });
+  if (!S.scout) M.vendors.push({ x: 19.2, y: 10.4, look: OWNER_LOOK, rows: CUST, face: -1, walkT: 0 });
   bot('swapG', 23, 12, { place: 'swap' });
   return M;
 }
@@ -1938,13 +1954,13 @@ function townWhy(o) {
 }
 function townLine(o) {
   if (o.id === 'home') return t('townHome');
-  if (o.id === 'scout') return t('townScout');
+  if (o.id === 'scout') return S.scout ? t(S.scout === 'sold' ? 'scoutGoneSold' : 'scoutGone') : t('townScout');
   const fees = { swap: SALES.swap.fee, dump: TUNE.dumpFee };
   return `${t(`sales.${o.place}.name`)}. ${townWhy(o) || t(`sales.${o.place}.line`, { fee: fees[o.place] || TUNE.tableFee, time: TUNE.dumpTime })}`;
 }
 function useTown(o) {
   if (o.id === 'home') { enterShop(); P.x = 10; P.y = 10.4; showBar(); return say(t('townBack')); }
-  if (o.id === 'scout') return say(t('townScout'));
+  if (o.id === 'scout') return scoutCard();
   const why = townWhy(o); if (why) return say(why);
   if (o.place === 'swap') {
     const sell = ride().rank >= NEED.sell;
@@ -1961,6 +1977,7 @@ function stepTown() {
 function drawRiding(now) {
   const flip = P.face < 0, at = (img, dy = 0) => put(img, P.x * T - img.width / 2, P.y * T - img.height + 1 + dy);
   if (S.ride === 'bike') { at(spr(PIX.bike, C, flip)); const k = spr(KEEPER.a, C, flip); return at(k, -6); }
+  if (S.ride === 'scout') return at(spr(SCOUT, SCOUT_C, flip));
   at(spr(S.ride === 'truck' ? PIX.truck : S.ride === 'tank' ? PIX.armor : MY_CAR, C, flip));
 }
 function drawHouse(x, w, wall, roof) {
@@ -2005,7 +2022,8 @@ function drawTown(now) {
   px(14 * T, 9 * T, 6 * T, 3 * T, '#a8a090');
   for (let i = 0; i < 40; i++) px(14 * T + (i * 37) % (6 * T), 9 * T + (i * 13) % (3 * T), 1, 1, '#8a8274');
   { const img = spr(CABOVER, { ...C, n: '#e8e0d0' }); cx.drawImage(img, Math.round(14.1 * T), 9 * T + 18, img.width * 2, img.height * 2); }
-  { const img = spr(SCOUT, SCOUT_C); cx.drawImage(img, Math.round(16.6 * T), 9 * T + 14, img.width * 2, img.height * 2); }
+  if (!S.scout) { const img = spr(SCOUT, SCOUT_C); cx.drawImage(img, Math.round(16.6 * T), 9 * T + 14, img.width * 2, img.height * 2); }
+  if (!S.scout) { px(18.6 * T, 10.2 * T, 14, 3, '#3b6ea8'); px(18.7 * T, 10.4 * T, 2, 8, '#a8acb4'); px(19.4 * T, 10.4 * T, 2, 8, '#a8acb4'); }
   for (let i = 0; i < 6 * T; i += 4) px(14 * T + i, 9 * T + 2, 1, 4, '#8a8a8a'); px(14 * T, 9 * T + 3, 6 * T, 1, '#8a8a8a');
   // the swap meet: fence, gate and banner
   px(23 * T, 9 * T, 12 * T, 3 * T, '#62626a');
@@ -2014,6 +2032,40 @@ function drawTown(now) {
   townSign(t('townSigns.swap'), 29 * T, 9 * T + 2, '#c84a3a', '#ffffff');
   // a little park at the far end
   for (let i = 0; i < 5; i++) { const x = (38 + i * 3.6) * T; px(x + 6, 9 * T + 14, 4, 12, '#6b4426'); px(x, 9 * T + 2, 16, 14, '#4f8f46'); px(x + 3, 9 * T + 4, 6, 4, '#7fbf68'); }
+}
+// ----- winning the scout car (Randi, 28 Nov: "let him win the armored car") -----
+// Its owner sits in a lawn chair by it. He drove it in the Guard and won't
+// sell it, but he'll give it to whoever brings him a real army canteen,
+// stamped US like the one he carried. A camping store copy doesn't count, so
+// it's the canteen's tell that wins it. Won, it's a ride (`scout`, as good
+// as the tank) or the museum buys it (`TUNE.scoutMuseum`, ours).
+const OWNER_LOOK = { h: '#d8d8d8', t: '#5e6a4a', s: '#f0c49a' };
+function scoutCard() {
+  if (S.scout) return say(t(S.scout === 'sold' ? 'scoutGoneSold' : 'scoutGone'));
+  const cans = S.stock.filter(f => f.kind === 'canteen' && !onBench(f));
+  const rows = cans.map(f => `<button class="it" type="button" data-act="scoutGive" data-uid="${f.uid}"><img src="${picSrc(rowsOf(f), colOf(f))}" alt=""><span>${t('scoutGive')}<small>${Name(f)}</small></span></button>`).join('');
+  openCard(`${h2(t('scoutTitle'))}<div class="pic wide"><img src="${picSrc(SCOUT, SCOUT_C)}" alt=""></div><p>${t('scoutAsk')}</p>
+    ${cans.length ? `<div class="list">${rows}</div>` : `<p class="soft">${t('scoutNone')}</p>`}<div class="row">${btn('close', t('notNow'), true)}</div>`, cans.length ? '.it' : null);
+}
+function scoutGive(uid) {
+  const f = byUid(uid); if (!f) return;
+  if (!f.good) { closeCard(); MK.vendors[0].say = { text: t('scoutNoStamp'), t: 3 }; return say(t('scoutNoStampMsg')); }
+  const i = spotOf(f); if (i >= 0) S.spots[i] = null;
+  S.stock = S.stock.filter(x => x !== f); S.scout = 'won'; save(); SFX.wow();
+  MK.vendors[0].say = { text: t('scoutThanks'), t: 4 };
+  openCard(`${h2(t('scoutWonTitle'))}<div class="pic wide"><img src="${picSrc(SCOUT, SCOUT_C)}" alt=""></div><p>${t('scoutWon')}</p>
+    <div class="row">${btn('scoutMuseum', t('scoutMuseum', { n: TUNE.scoutMuseum }))}${btn('scoutDrive', t('scoutDrive'), true)}</div>`, null, 'none');
+}
+function scoutChoice(what) {
+  let line;
+  if (what === 'sold') { S.scout = 'sold'; S.pocket += TUNE.scoutMuseum; SFX.ching(); line = t('scoutSold', { n: TUNE.scoutMuseum }); }
+  else {
+    // the old ride is traded in, as at a ride sale; a kept tank stays parked out front
+    const trade = ride().trade; S.pocket += trade; S.ride = 'scout'; S.scout = 'kept';
+    line = trade ? t('scoutKeptTrade', { n: trade }) : t('scoutKept');
+  }
+  save(); showBar();
+  openCard(`${h2(t('scoutWonTitle'))}<p>${line}</p><div class="row">${btn('close', t('done'), true)}</div>`);
 }
 // ----- good deeds (Randi, 27 Nov) -----
 // Kindness that sometimes comes back and sometimes doesn't: a friendly
