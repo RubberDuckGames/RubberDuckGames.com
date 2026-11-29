@@ -28,6 +28,10 @@ const STR = {
   shop: 'The shop', stick: 'Walking stick', helpBtn: 'Help', closeHelp: 'Close help', soundBtn: 'Sounds on or off',
   // How to play, the picture book
   howBtn: 'How to play', gPage: 'Page {n} of {of}', gNext: 'Next', startNow: 'Start playing',
+  lookTitle: 'Your shopkeeper', lookText: 'Pick how you look. You can change it any time in the ? help.', lookBtn: 'Your look',
+  lookRows: { kid: 'Boy or girl', skin: 'Skin', hair: 'Hair', shirt: 'Shirt', cap: 'Cap' }, lookKid: { boy: 'Boy', girl: 'Girl' },
+  skinNames: ['Lightest', 'Light', 'Medium', 'Tan', 'Brown', 'Dark'], hairNames: ['Black', 'Brown', 'Light brown', 'Blonde', 'Red', 'Grey'],
+  colorNames: ['Green', 'Red', 'Blue', 'Purple', 'Orange', 'Pink', 'Teal', 'Black'],
   welcomeT: 'Your own little shop', welcome: 'Want a quick look at how it works first? It\'s {n} short pages, and How to play is in the ? help any time.',
   gWorth: 'Worth ${n}', gPool: 'RENT POOL', gPocket: 'POCKET',
   g_walk_t: 'Walking about', g_walk: 'Walk with the arrow keys or the stick, or tap where to go. Space or the Use button uses what\'s next to you.',
@@ -159,6 +163,11 @@ const STR = {
   dumpHello: 'The dump! {time} seconds. Sweep the piles with your broom.', dumpFee: 'You paid ${n} at the gate.',
   dumpNothing: ['Just junk.', 'Old tires and rust.', 'Nothing but broken chairs.', 'A sad pile of nothing.'],
   dumpTablet: 'A smashed tablet. Worth nothing.', dumpFound: 'Found a {item}!',
+  dumpTabletLeft: 'A smashed tablet. Your ride is full, so you leave it.',
+  fullTitle: 'Your {ride} is full', fullText: 'You found a {item}! You can carry {n} things. Leave one of these on the pile to take it?',
+  fullNone: 'Nothing from the dump is on your ride, so there\'s nothing to leave.',
+  leaveThat: 'Leave this one', leaveNew: 'Leave the {item}',
+  swapped: 'You leave the {old} on the pile and take the {item}.', leftNew: 'You leave the {item} on the pile.',
   dumpJet: 'A whole fighter jet under the scrap! How did the dump guy miss that? It won\'t fit in your car.',
   dumpOver: 'Time\'s up! The dump guy waves you out.', dumpLeft: 'Dump {s}s', actSweep: 'Sweep', swept: 'Already swept.',
   goalDump: 'Sweep the junk piles before time runs out. Your car is by the gate.',
@@ -782,8 +791,60 @@ const edit = (rows, list) => { const r = rows.map(s => s.split('')); for (const 
 
 // people: the shopkeeper in a green cap and apron, and customers in their own colours
 const LEGS = { a: ['..pp..pp..', '..pp..pp..', '..kk..kk..'], b: ['...pp.pp..', '...pp.pp..', '...kk.kk..'] };
-const KEEP_TOP = ['..cccccc..', '.cccccccc.', '.CCCCCCCC.', '..sesses..', '..ssssss..', '...ssss...', '..aWWWWa..', '.saWWWWas.', '.saWWWWas.', '..aWWWWa..'];
-const KEEPER = { a: [...KEEP_TOP, ...LEGS.a], b: [...KEEP_TOP, ...LEGS.b] };
+
+// ----- your look (Randi, 28 Nov: "boy or girl and hair color, shirt color") -----
+// Every file used to play the same green-capped shopkeeper. Now a file picks
+// a look the first time it plays (a file from before gets asked once, with
+// the old look already picked, so Done keeps it): boy or girl, skin, hair,
+// shirt and cap. The rows are the same shopkeeper; the girl's hair comes
+// down past her ears to her shoulders. Hair is `l` in the rows. The look is
+// the file's (`S.look`), and the ? help has Your look to change it.
+const ME_SKIN = ['#f6d2b0', '#f0c49a', '#d8a070', '#a8724a', '#7a4a2a', '#5a3420'];
+const ME_HAIR = ['#1a1a1a', '#5a3a1c', '#8a5a30', '#e0c060', '#b0482a', '#b8b8b8'];
+const ME_SHIRT = ['#3f9a5c', '#d85a4a', '#4a7ad0', '#9a5ac0', '#f0b040', '#f08ab0', '#3ab0b0', '#3a3a3a'];
+const ME_CAP = [['#2f7a4a', '#1f5a34'], ['#c84a3a', '#8a2a22'], ['#3b6ea8', '#24466e'], ['#8a4ab0', '#5a2a7a'], ['#e8a030', '#a86a10'], ['#e07aa0', '#a84a6a'], ['#2a9a9a', '#1a6a6a'], ['#2a2a2a', '#111111']];
+const ME_DEFAULT = { girl: false, skin: 1, hair: 1, shirt: 0, cap: 0 };
+const BOY_TOP = ['..cccccc..', '.cccccccc.', '.CCCCCCCC.', '.lsessesl.', '..ssssss..', '...ssss...', '..aWWWWa..', '.saWWWWas.', '.saWWWWas.', '..aWWWWa..'];
+const GIRL_TOP = ['..cccccc..', '.cccccccc.', '.CCCCCCCC.', '.lsessesl.', '.lssssssl.', '.llssssll.', '.laWWWWal.', '.saWWWWas.', '.saWWWWas.', '..aWWWWa..'];
+const ME_ROWS = { boy: { a: [...BOY_TOP, ...LEGS.a], b: [...BOY_TOP, ...LEGS.b] }, girl: { a: [...GIRL_TOP, ...LEGS.a], b: [...GIRL_TOP, ...LEGS.b] } };
+const myLook = () => ({ ...ME_DEFAULT, ...(S.look || {}) });
+const meRows = () => ME_ROWS[myLook().girl ? 'girl' : 'boy'];
+let meColKey = '', meColVal = C;
+function meCol() {
+  const L = myLook(), key = JSON.stringify(L);
+  if (key !== meColKey) { meColKey = key; meColVal = { ...C, s: ME_SKIN[L.skin], l: ME_HAIR[L.hair], W: ME_SHIRT[L.shirt], c: ME_CAP[L.cap][0], C: ME_CAP[L.cap][1] }; }
+  return meColVal;
+}
+let lookNext = null, lookDraft = null;
+function meCard(next = null) {
+  lookNext = next; lookDraft = myLook();
+  const row = (key, list, names, sw) => `<h3>${t('lookRows.' + key)}</h3><div class="swatches" role="group" aria-label="${t('lookRows.' + key)}">${list.map((c, i) =>
+    `<button type="button" class="sw" data-act="lookSet" data-k="${key}" data-i="${i}" aria-pressed="${lookDraft[key] === i}" aria-label="${names[i]}" title="${names[i]}" style="--sw:${sw ? sw(c) : c}"></button>`).join('')}</div>`;
+  openCard(`${h2(t('lookTitle'))}<p>${t('lookText')}</p>
+    <div class="lookgrid"><canvas class="lookpic" id="lookPic" width="${12 * 8}" height="${16 * 8}" aria-hidden="true"></canvas><div>
+    <h3>${t('lookRows.kid')}</h3><div class="row start">${['boy', 'girl'].map(k => `<button type="button" class="btn" data-act="lookKid" data-girl="${k === 'girl'}" aria-pressed="${lookDraft.girl === (k === 'girl')}">${t('lookKid.' + k)}</button>`).join('')}</div>
+    ${row('skin', ME_SKIN, STR.skinNames)}${row('hair', ME_HAIR, STR.hairNames)}${row('shirt', ME_SHIRT, STR.colorNames)}${row('cap', ME_CAP, STR.colorNames, c => c[0])}</div></div>
+    <div class="row">${btn('lookDone', t('done'), true)}</div>`, '[data-act="lookDone"]', 'lookDone');
+  drawLookPic();
+}
+function drawLookPic() {
+  const c = $('#lookPic'); if (!c) return;
+  const keep = S.look; S.look = lookDraft;
+  const img = RDG.sprite(meRows().a, meCol(), { line: LINE });
+  S.look = keep;
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, c.width, c.height);
+  g.drawImage(img, Math.round((c.width - img.width * 8) / 2), Math.round((c.height - img.height * 8) / 2), img.width * 8, img.height * 8);
+}
+function lookPick(key, val) {
+  lookDraft[key] = val;
+  $('#card').querySelectorAll(key === 'girl' ? '[data-act="lookKid"]' : `[data-k="${key}"]`).forEach(b => b.setAttribute('aria-pressed', key === 'girl' ? String(b.dataset.girl === String(val)) : String(+b.dataset.i === val)));
+  drawLookPic();
+}
+function lookDone() {
+  S.look = { ...lookDraft }; save(); closeCard();
+  const n = lookNext; lookNext = null; if (n) n();
+}
+$('#helpLook').addEventListener('click', () => { toggleHelp(false); meCard(); });
 const CUST_TOP = ['...hhhh...', '..hhhhhh..', '..hssssh..', '..sesses..', '..ssssss..', '...ssss...', '..tttttt..', '.stttttts.', '.stttttts.', '..tttttt..'];
 const CUST = { a: [...CUST_TOP, ...LEGS.a], b: [...CUST_TOP, ...LEGS.b] };
 const LOOKS = [
@@ -1479,7 +1540,12 @@ $('#card').addEventListener('click', e => {
   else if (a === 'fix') benchJob(byUid(+b.dataset.uid), 'fix');
   else if (a === 'giveLocket') giveLocket();
   else if (a === 'museum') armorChoice('sold');
+  else if (a === 'lookSet') lookPick(b.dataset.k, +b.dataset.i);
+  else if (a === 'lookKid') lookPick('girl', b.dataset.girl === 'true');
+  else if (a === 'lookDone') lookDone();
   else if (a === 'scoutGive') scoutGive(+b.dataset.uid);
+  else if (a === 'dumpSwap') dumpSwap(+b.dataset.uid);
+  else if (a === 'dumpSkip') dumpSkip();
   else if (a === 'scoutMuseum') scoutChoice('sold');
   else if (a === 'scoutDrive') scoutChoice('kept');
   else if (a === 'keepArmor') armorChoice('kept');
@@ -1976,7 +2042,7 @@ function stepTown() {
 // the keeper on what he rides; on foot he walks
 function drawRiding(now) {
   const flip = P.face < 0, at = (img, dy = 0) => put(img, P.x * T - img.width / 2, P.y * T - img.height + 1 + dy);
-  if (S.ride === 'bike') { at(spr(PIX.bike, C, flip)); const k = spr(KEEPER.a, C, flip); return at(k, -6); }
+  if (S.ride === 'bike') { at(spr(PIX.bike, C, flip)); const k = spr(meRows().a, meCol(), flip); return at(k, -6); }
   if (S.ride === 'scout') return at(spr(SCOUT, SCOUT_C, flip));
   at(spr(S.ride === 'truck' ? PIX.truck : S.ride === 'tank' ? PIX.armor : MY_CAR, C, flip));
 }
@@ -2269,7 +2335,6 @@ function sweep(i) {
   const pl = MK.piles[i];
   if (MK.dumpT <= 0) { say(t('dumpOver')); return; }
   if (pl.swept) { say(t('swept')); return; }
-  if (MK.bought >= ride().carry) { say(t('carryFull', { ride: t(`rides.${S.ride}`), n: ride().carry })); return; }
   // three sweeps of the broom to get to the bottom of a pile
   if (--pl.hits > 0) { SFX.rip(); return; }
   pl.swept = true; SFX.rip();
@@ -2277,14 +2342,52 @@ function sweep(i) {
     S.lady = { ...(S.lady || {}), stage: 'found' }; MK.locket = null; save(); SFX.wow(); say(t('locketFound'));
     float(pl.x + .8, pl.y, '♥', '#d8a832'); return;
   }
-  if (Math.random() < TUNE.musket) { const m = makeFind('musket'); delete m.ask; m.cost = 0; S.stock.push(m); MK.bought++; save(); SFX.wow(); say(t('dumpFound', { item: nameOf(m) })); return; }
-  const r = Math.random(), o = TUNE.dumpOdds;
-  if (r < o.jet) { say(t('dumpJet')); SFX.wow(); return; }
-  if (r < o.jet + o.nothing) { say(t('dumpNothing')); return; }
-  const f = makeFind(r < o.jet + o.nothing + o.tablet ? 'tablet' : pick(DUMP_FINDS));
-  delete f.ask; f.cost = 0; S.stock.push(f); MK.bought++; save();
-  if (f.kind === 'tablet') say(t('dumpTablet')); else { say(t('dumpFound', { item: nameOf(f) })); SFX.coin(); }
+  let f;
+  if (Math.random() < TUNE.musket) f = makeFind('musket');
+  else {
+    const r = Math.random(), o = TUNE.dumpOdds;
+    if (r < o.jet) { say(t('dumpJet')); SFX.wow(); return; }
+    if (r < o.jet + o.nothing) { say(t('dumpNothing')); return; }
+    f = makeFind(r < o.jet + o.nothing + o.tablet ? 'tablet' : pick(DUMP_FINDS));
+  }
+  delete f.ask; f.cost = 0;
   float(pl.x + .8, pl.y, f.kind === 'tablet' ? '...' : '!', '#2f7a4a');
+  if (MK.bought >= ride().carry) {
+    // Full (the oldest kid tester, 29 Nov: he lost a rare find because his
+    // ride was full). Sweeping used to stop once the ride was full, so the
+    // rest of the dump went unseen. Now a find on a full ride asks what to
+    // leave behind: something picked up here, or the new one.
+    if (f.kind === 'tablet') { say(t('dumpTabletLeft')); return; }
+    if (f.kind === 'musket') SFX.wow(); else SFX.coin();
+    return leaveCard(f);
+  }
+  takeDumpFind(f);
+}
+function takeDumpFind(f) {
+  S.stock.push(f); MK.bought++; (MK.got = MK.got || []).push(f.uid); save();
+  if (f.kind === 'tablet') say(t('dumpTablet'));
+  else if (f.kind === 'musket') { SFX.wow(); say(t('dumpFound', { item: nameOf(f) })); }
+  else { say(t('dumpFound', { item: nameOf(f) })); SFX.coin(); }
+}
+// what's on the ride from this trip to the dump, which can be left on the pile
+let dumpNew = null;
+function leaveCard(f) {
+  dumpNew = f;
+  const got = (MK.got || []).map(byUid).filter(Boolean);
+  const row = (x, act, label) => `<button class="it" type="button" data-act="${act}" data-uid="${x.uid}"><img src="${picSrc(rowsOf(x), colOf(x))}" alt=""><span>${Name(x)}<small>${label}</small></span></button>`;
+  openCard(`${h2(t('fullTitle', { ride: t(`rides.${S.ride}`) }))}<div class="look">${picHtml(f)}<p>${t('fullText', { item: nameOf(f), n: ride().carry })}</p></div>
+    ${got.length ? `<div class="list">${got.map(x => row(x, 'dumpSwap', t('leaveThat'))).join('')}</div>` : `<p class="soft">${t('fullNone')}</p>`}
+    <div class="row">${btn('dumpSkip', t('leaveNew', { item: nameOf(f) }), true)}</div>`, got.length ? '.it' : null, 'dumpSkip');
+}
+function dumpSwap(uid) {
+  const old = byUid(uid), f = dumpNew; dumpNew = null; closeCard();
+  if (!old || !f) return;
+  S.stock = S.stock.filter(x => x !== old); MK.got = MK.got.filter(u => u !== uid); MK.bought--;
+  takeDumpFind(f); say(t('swapped', { old: nameOf(old), item: nameOf(f) }));
+}
+function dumpSkip() {
+  const f = dumpNew; dumpNew = null; closeCard();
+  if (f) say(t('leftNew', { item: nameOf(f) }));
 }
 function stepDump(dt) {
   // the dump lady walking you to the big heap
@@ -3010,7 +3113,7 @@ const GUIDE = [
   { key: 'walk', loop: 4, draw(k, now) {
     gFloor();
     const go = k < 2 ? k / 2 : 1 - (k - 2) / 2;
-    gMan(KEEPER, C, 30 + go * 100, 70, true, k < 2 ? 1 : -1, k);
+    gMan(meRows(), meCol(), 30 + go * 100, 70, true, k < 2 ? 1 : -1, k);
   } },
   { key: 'sale', loop: 5, draw(k, now) {
     gGrass();
@@ -3018,7 +3121,7 @@ const GUIDE = [
     gTable(70, 50, 60);
     if (k < 2.6) { drawItemAt(GFIND.lantern, 86, 50, now); drawTag(8, 86, 62); }
     drawItemAt(GFIND.camera, 114, 51, now); drawTag(12, 114, 62);
-    gMan(KEEPER, C, 20 + span(k, .4, 2.2) * 66, 92, k > .4 && k < 2.2, 1, k);
+    gMan(meRows(), meCol(), 20 + span(k, .4, 2.2) * 66, 92, k > .4 && k < 2.2, 1, k);
     if (k > 2.6) { gBubble('$8', 112, 22); drawItemAt(GFIND.lantern, 86, 64, now); }
   } },
   { key: 'tell', loop: 4.4, draw(k, now) {
@@ -3036,19 +3139,19 @@ const GUIDE = [
     if (k > 1 && k < 1.25) { cx.globalAlpha = .7; px(0, 0, GW * T, GH * T, '#ffffff'); cx.globalAlpha = 1; }
     if (k > 1.3) gBubble(t('gWorth', { n: 60 }), 66, 10);
     if (k > 2.4) drawTag(55, 66, 44);
-    gMan(KEEPER, C, 120, 90, false, -1, k);
+    gMan(meRows(), meCol(), 120, 90, false, -1, k);
   } },
   { key: 'table', loop: 4.6, draw(k, now) {
     gFloor(); gTable(100, 46, 40);
     const go = span(k, .3, 2.3), x = 24 + go * 96, down = k > 2.6;
-    gMan(KEEPER, C, x, 88, k > .3 && k < 2.3, 1, k);
+    gMan(meRows(), meCol(), x, 88, k > .3 && k < 2.3, 1, k);
     if (down) { drawItemAt(GFIND.robot, 120, 44, now); drawTag(30, 120, 58); }
     else drawItemAt(GFIND.robot, x, 62, now);
   } },
   { key: 'buy', loop: 5.4, draw(k, now) {
     gFloor(); gTable(16, 46, 36);
     // the register counter at the right
-    gMan(KEEPER, C, 128, 58, false, -1, k);
+    gMan(meRows(), meCol(), 128, 58, false, -1, k);
     px(100, 56, 56, 16, '#6b4426'); px(100, 56, 56, 3, '#8a5a30'); px(140, 48, 14, 10, '#5e626c'); px(142, 50, 10, 3, '#2a2a2a');
     const lead = span(k, 1.6, 3.2), holding = k > 1.3;
     if (!holding) drawItemAt(GFIND.robot, 34, 44, now);
@@ -3406,7 +3509,7 @@ function draw(now) {
   tags = [];
   if (scene === 'shop') drawShop(now); else if (MK.kind === 'swap') drawSwap(now); else if (MK.kind === 'dump') drawDump(now); else if (MK.kind === 'downtown') drawDowntown(now); else if (MK.kind === 'carlot') drawCarLot(now); else if (MK.kind === 'town') drawTown(now); else drawYard(now);
   // people, drawn top to bottom so nearer ones stand in front
-  const people = [{ o: P, rows: KEEPER, col: C }, ...custs.map(c => ({ o: c, rows: c.rows || CUST, col: c.look }))];
+  const people = [{ o: P, rows: meRows(), col: meCol() }, ...custs.map(c => ({ o: c, rows: c.rows || CUST, col: c.look }))];
   if (scene === 'yard') {
     MK.vendors.forEach(v => { if (!v.gone) people.push({ o: v, rows: v.rows, col: v.look }); });
     if (MK.cops) MK.cops.officers.forEach(o => people.push({ o, rows: OFFICER, col: COP }));
@@ -3440,8 +3543,9 @@ function startPlay() {
   save();
   $('#ctrl').hidden = false; showBar(); resize();
   // the first time on this device it offers How to play, and doesn't make you read anything
-  if (!S.seenHelp) { S.seenHelp = true; save(); welcomeCard(); }
-  else say(S.phase === 'open' ? t('openMsg') : t('morning', { n: S.day }));
+  const go = () => { if (!S.seenHelp) { S.seenHelp = true; save(); welcomeCard(); } else say(S.phase === 'open' ? t('openMsg') : t('morning', { n: S.day })); };
+  // a file picks its look the first time it plays
+  if (!S.look) meCard(go); else go();
 }
 function step(dt, now) {
   if (mode !== 'play') return;
