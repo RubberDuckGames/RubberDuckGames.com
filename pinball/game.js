@@ -3,7 +3,8 @@
 // bumpers, two slingshots, two banks of three drop targets with a secret hole
 // behind each, three top lanes for the bonus multiplier, a ramp, a barn whose
 // tunnel runs under the top corner past lost things, a mode hole, a spinner
-// and a backbox. Score, three balls, a best score per table per save file.
+// and a backbox. Score, three balls, a best score per table per save file,
+// and a high score table per table for the device.
 //
 // How it got here, 26 and 27 Nov: the first draft was one plain table in a
 // bubble bath, with the card's ramps left for later. Randi asked for
@@ -89,6 +90,19 @@ const STR = {
   liveMisAll: 'Every mission done, {v} points more.',
   liveMisOut: 'Out of time for that mission.',
   statMissions: 'Missions done: {n}',
+  // the high score table: one a table for the whole device, like a cabinet
+  hsH: 'High scores',
+  hsNone: 'No high scores yet.',
+  hsRow: '{i} {s}',
+  hsNew: 'New',
+  hsEnterH: 'New high score!',
+  hsEnter: 'Number {rank} on {table}. Put in your initials: tap the arrows, or type them.',
+  hsUp: 'Letter {n}, next',
+  hsDown: 'Letter {n}, back',
+  hsNow: 'Your initials: {i}',
+  hsSave: 'Save my score',
+  dHigh: 'HIGH SCORES',
+  dHs: '{r} {i}',
   dBonus: 'BONUS {b}',
   dBonusX: 'BONUS {b} X{m}',
   dOver: 'GAME OVER',
@@ -142,6 +156,31 @@ function useFile(n, m) {
 }
 const stats = id => (FILE[id] = { ...DEF, ...FILE[id] });
 function persist() { if (me) SaveFiles.save(KEY, me, FILE); }
+
+// The high score table (28 Nov, Randi's ask). A file's best score is that
+// file's; this is the device's, per table, the way an arcade cabinet keeps
+// one list for everyone who plays it, so the save files can see each other's
+// scores. Five places (ours), three initials each, A to Z, kept under
+// `pinball-scores` as `{ pepper: [{ i, s }], zombies: [...] }`, highest
+// first; a tie goes under the score already there. Erasing a file leaves it.
+const HS_KEY = 'pinball-scores', HS_N = 5, ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+let HS = (() => { try { return JSON.parse(localStorage.getItem(HS_KEY)) || {}; } catch (e) { return {}; } })();
+const highs = id => (Array.isArray(HS[id]) ? HS[id] : []).filter(h => h && typeof h.s === 'number' && /^[A-Z]{3}$/.test(h.i));
+// where a score would go on the list (1 to HS_N), or 0 if it doesn't make it
+function hsRank(id, score) {
+  if (score <= 0) return 0;
+  const list = highs(id), at = list.findIndex(h => score > h.s);
+  const r = (at < 0 ? list.length : at) + 1;
+  return r <= HS_N ? r : 0;
+}
+function hsAdd(id, i, score) {
+  const list = highs(id), r = hsRank(id, score);
+  if (!r) return 0;
+  list.splice(r - 1, 0, { i, s: Math.round(score) });
+  HS[id] = list.slice(0, HS_N);
+  try { localStorage.setItem(HS_KEY, JSON.stringify(HS)); } catch (e) { }
+  return r;
+}
 const saveSound = () => { try { localStorage.setItem(SOUND, SND.on ? 'on' : 'off'); } catch (e) { } };
 function showSound() {
   const b = $('#soundBtn');
@@ -1075,7 +1114,8 @@ function gameOver() {
   sfx.over(); say(STR.dOver, 1e9);
   live(t('liveOver', { score: fmt(G.score) }));
   letGoAll();
-  setTimeout(() => showOver(wasBest), 1200);
+  const rank = hsRank(TB.id, G.score);
+  setTimeout(() => rank ? showInitials(wasBest, rank) : showOver(wasBest, 0), 1200);
 }
 
 // ---------- Per frame ----------
@@ -1500,7 +1540,14 @@ function drawDMD(b, top) {
   b.save(); b.translate(0, top);
   b.fillStyle = C.dmd; b.fillRect(0, 0, W, DMD);
   let big = '0', small = '';
-  if (!G) big = STR.dTitle;
+  if (!G) {
+    // between games the score screen takes turns, like a cabinet waiting for
+    // a player: the title, HIGH SCORES, then each place, two seconds each
+    const list = highs(TB.id), k = (performance.now() / 2000 | 0) % (list.length ? list.length + 2 : 1);
+    if (k === 0) big = STR.dTitle;
+    else if (k === 1) big = STR.dHigh;
+    else { const h = list[k - 2]; small = t('dHs', { r: k - 1, i: h.i }); big = fmt(h.s); }
+  }
   else if (G.msgT > 0) big = G.msg;
   else {
     big = fmt(G.score);
@@ -1577,15 +1624,62 @@ function showTables() {
     const st = FILE[id], tb = TABLES[id].str;
     return `<button class="btn table go" type="button" data-do="play" data-table="${id}"><span class="tname">${tb.name}</span><span class="tblurb">${tb.blurb}</span><span class="tbest">${st && st.best ? t('tableBest', { best: fmt(st.best) }) : STR.tableNone}</span></button>`;
   }).join('');
-  showCard(`<h2 id="cardTitle">${SaveFiles.esc(meName.name)}</h2><p><b>${STR.pickTable}</b></p><div class="tables">${btns}</div>${how()}
+  showCard(`<h2 id="cardTitle">${SaveFiles.esc(meName.name)}</h2><p><b>${STR.pickTable}</b></p><div class="tables">${btns}</div>
+    <details><summary>${STR.hsH}</summary>${Object.keys(TABLES).map(id => `<h3>${tableName(id)}</h3>${hsList(id, 0)}`).join('')}</details>${how()}
     <div class="row"><button class="btn" type="button" data-do="files">${STR.changeFile}</button></div>${home()}`);
 }
-function showOver(wasBest) {
+// three letter wheels: ▲ and ▼ under each (a controller's cross pad moves
+// between the buttons and A presses), or type the letters; Backspace goes
+// back one. The last initials this file used come up first, else AAA.
+function showInitials(wasBest, rank) {
+  $('#whoBtn').hidden = true;
+  const ini = (/^[A-Z]{3}$/.test(FILE.ini) ? FILE.ini : 'AAA').split('');
+  let at = 0;
+  const wheel = n => `<div class="wheel"><button class="btn arrow" type="button" data-hs="up" data-n="${n}" aria-label="${t('hsUp', { n: n + 1 })}">▲</button><span class="letter" data-l="${n}" aria-hidden="true">${ini[n]}</span><button class="btn arrow" type="button" data-hs="down" data-n="${n}" aria-label="${t('hsDown', { n: n + 1 })}">▼</button></div>`;
+  showCard(`<h2 id="cardTitle">${STR.hsEnterH}</h2>
+    <p class="big">${fmt(G.score)}</p>
+    <p>${t('hsEnter', { rank, table: t('name') })}</p>
+    <div class="wheels">${[0, 1, 2].map(wheel).join('')}</div>
+    <p class="sr" id="hsNow" role="status" aria-live="polite"></p>
+    <div class="row"><button class="btn go" type="button" data-hs="save">${STR.hsSave}</button></div>`);
+  const show = () => {
+    card.querySelectorAll('[data-l]').forEach(el => { el.textContent = ini[+el.dataset.l]; el.classList.toggle('on', +el.dataset.l === at); });
+    $('#hsNow').textContent = t('hsNow', { i: ini.join(' ') });
+  };
+  const turn = (n, d) => { ini[n] = ABC[(ABC.indexOf(ini[n]) + d + 26) % 26]; at = n; sfx.flip(); show(); };
+  const done = () => {
+    removeEventListener('keydown', typed, true);
+    FILE.ini = ini.join(''); persist();
+    showOver(wasBest, hsAdd(TB.id, FILE.ini, G.score));
+  };
+  // typed letters fill the wheels in turn (caught before the card's own keys)
+  const typed = e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (/^[a-z]$/i.test(e.key)) { e.preventDefault(); ini[at] = e.key.toUpperCase(); at = Math.min(2, at + 1); sfx.flip(); show(); }
+    else if (e.key === 'Backspace') { e.preventDefault(); at = Math.max(0, at - 1); show(); }
+  };
+  addEventListener('keydown', typed, true);
+  card.onclick = e => {
+    const el = e.target.closest('[data-hs]');
+    if (!el) return;
+    if (el.dataset.hs === 'save') { card.onclick = null; done(); }
+    else turn(+el.dataset.n, el.dataset.hs === 'up' ? 1 : -1);
+  };
+  show();
+}
+// the list, the new score marked in words as well as colour
+function hsList(id, mine) {
+  const list = highs(id);
+  if (!list.length) return `<p class="soft">${STR.hsNone}</p>`;
+  return `<ol class="highs">${list.map((h, k) => `<li${k + 1 === mine ? ' class="mine"' : ''}><span class="hi">${h.i}</span><span class="hs">${fmt(h.s)}</span>${k + 1 === mine ? `<span class="hnew">${STR.hsNew}</span>` : ''}</li>`).join('')}</ol>`;
+}
+function showOver(wasBest, mine) {
   $('#whoBtn').hidden = false;
   const rows = [['statGames', S.games], ['statRamps', S.ramps], ['statStash', S.stash], ['statStashes', S.stashes], ['statSecrets', S.secrets], ['statFrenzies', S.frenzies], ['statDucks', S.ducks], ['statRows', S.rows], ['statTubs', S.tubs]].concat(ROCKET ? [['statFlights', S.flights]] : []).concat(MB ? [['statMultis', S.multis], ['statJackpots', S.jackpots]] : []).concat([['statMissions', S.missions]]);
   showCard(`<h2 id="cardTitle">${STR.overH}</h2>
     <p class="big">${fmt(G.score)}</p>
     <p>${wasBest ? `<span class="new">${STR.newBest}</span>` : t('best', { best: fmt(S.best) })}</p>
+    <h3>${STR.hsH}</h3>${hsList(TB.id, mine)}
     <ul class="stats">${rows.map(([k, n]) => `<li>${t(k, { n: fmt(n) })}</li>`).join('')}</ul>
     <details><summary>${STR.howH}</summary><p>${t('howBalls')}</p></details>
     <div class="row"><button class="btn" type="button" data-do="tables">${STR.changeTable}</button><button class="btn go" type="button" data-do="play" data-table="${TB.id}">${STR.again}</button></div>${home()}`);
