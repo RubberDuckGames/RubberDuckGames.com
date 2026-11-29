@@ -40,7 +40,7 @@ const STR = {
   g_more_t: 'And lots more', g_more: 'Swap meets, the dump, old cars, a workbench and bigger shops come as you go. The ? help has the rest.',
   help: [
     '<b>Walk:</b> arrow keys, WASD, the stick, or tap where to go.',
-    '<b>Buying:</b> each morning the front door has two yard sales and the swap meet to pick from. Judge each find by eye: look for the tells.',
+    '<b>Buying:</b> each morning the front door leads out into town. Today\'s two yard sales have SALE signs out, and Main Street, the car lot, the swap meet and the dump are along the street too. Walk up to a place to see what it is. Judge each find by eye: look for the tells.',
     '<b>Use:</b> Space or the Use button, next to a table, the desk, the register or the door. Or tap the thing itself.',
     '<b>The desk:</b> the camera there shows what a find is really worth. Set its price tag, then put it out on a table.',
     '<b>Quick sell:</b> the dealer buys it at the desk right away, for less than it\'s worth.',
@@ -75,7 +75,13 @@ const STR = {
   day: 'Day {n}', dayClock: 'Day {n} · {clock}', pocket: 'Pocket ${n}', pocketShort: '${n}',
   pool: 'Rent Pool ${n} of ${rent}', poolShort: 'Rent Pool ${n}/${rent}',
   // goals, for the ? help
-  goalYardGo: 'Go out the front door and pick where to buy today.',
+  goalYardGo: 'Go out the front door into town and pick where to buy today.',
+  goalTown: 'Walk along the street and go into a place to buy. Your shop is at the left end.',
+  townHello: 'Out in town. Walk along the street and pick a place.', townHome: 'Your shop. Go in to go home.', townBack: 'Back in the shop.',
+  townScout: 'An old army scout car, parked here for years. Not for sale. Yet.',
+  townSwap: 'Shop the stalls, or rent a table and sell your own finds.', townShop: 'Shop (${fee})', townSell: 'Sell at a table (${fee})', townIn: 'Go in (${fee})',
+  goTown: 'Go into town', notNow: 'Not now', actEnter: 'Go in', actHome: 'Go home', actLookAt: 'Look',
+  townSigns: { home: 'FLIP SHOP', sale: 'SALE', diner: 'DINER', main: 'MAIN ST', dump: 'DUMP', lot: 'USED CARS', swap: 'SWAP MEET' },
   goalYard: 'Look over the tables and buy what looks good. Your car takes you back to the shop.',
   goalDesk: 'Take your finds to the desk. Snap a photo to see what each one is worth, then give it a price tag.',
   goalTable: 'Put your tagged finds out on the tables.',
@@ -1359,7 +1365,7 @@ function stepKeeper(dt) {
   }
   P.moving = !!d;
   if (!d) return;
-  const bx = P.x, by = P.y, sp = TUNE.walk * dt;
+  const bx = P.x, by = P.y, sp = TUNE.walk * dt * (inTown() ? TOWN_SPEED[S.ride] || 1 : 1);
   moveBy(P, d.x * sp, d.y * sp);
   if (Math.abs(d.x) > .3) P.face = d.x > 0 ? 1 : -1;
   P.walkT += dt;
@@ -1370,6 +1376,7 @@ function stepKeeper(dt) {
 function actionNow() { const o = inReach(); return o ? (o.act === 'actCar' ? `actRide.${S.ride}` : o.act) : 'use'; }
 function act() { const o = inReach(); if (o) use(o); }
 function use(o) {
+  if (inTown()) return useTown(o);
   if (scene === 'yard') {
     if (o.pile != null) return sweep(o.pile);
     if (o.id === 'lady') return ladyCard();
@@ -1433,7 +1440,8 @@ $('#card').addEventListener('click', e => {
   else if (a === 'pickSell') pickCard();
   else if (a === 'pickT') { const u = +b.dataset.uid, i = picking.indexOf(u); if (i >= 0) picking.splice(i, 1); else if (picking.length < TUNE.tableMax) picking.push(u); pickCard(); const again = $('#card').querySelector(`[data-uid="${u}"]`); if (again) again.focus(); }
   else if (a === 'goSell') goSelling();
-  else if (a === 'doorBack') doorCard();
+  else if (a === 'doorBack') inTown() ? closeCard() : doorCard();
+  else if (a === 'town') goTown();
   else if (a === 'love') { closeCard(); showBar(); }
   else if (a === 'kidBuy') kidBuy();
   else if (a === 'buyRide') buyRide();
@@ -1517,14 +1525,9 @@ function doorCard() {
     return;
   }
   const any = S.spots.some(u => u != null);
-  const icon = { garage: LOOK.shovel[0], toys: LOOK.robot[0], cat: ART[1], swap: PIX.box, sell: PIX.present, dump: PIX.tablet, downtown: PIX.mirror, carlot: PIX.pickup50 };
-  const fees = { swap: SALES.swap.fee, sell: TUNE.tableFee, dump: TUNE.dumpFee };
-  // what your ride reaches: on foot, only the first yard sale
-  const why = (id, i) => ride().rank < (NEED[id] || 0) ? t(NEED[id] === 1 ? 'needBike' : 'needCar') : !ride().rank && i === 1 ? t('tooFar') : '';
-  const places = S.yardDone ? `<p class="soft">${t('beenYard')}</p>` : `<div class="list">${[...S.today, 'downtown', 'carlot', 'swap', 'dump', 'sell'].map((id, i) =>
-    `<button class="it" type="button" data-act="${id === 'sell' ? 'pickSell' : 'go'}" data-sale="${id}" ${why(id, i) ? 'disabled' : ''}><img src="${picSrc(icon[id])}" alt=""><span>${t(`sales.${id}.name`)}<small>${why(id, i) || t(`sales.${id}.line`, { fee: fees[id], time: TUNE.dumpTime })}</small></span></button>`).join('')}</div>`;
+  const places = S.yardDone ? `<p class="soft">${t('beenYard')}</p>` : '';
   openCard(`${h2(t('doorTitle'))}<p>${t('doorText', { n: S.day })}</p><p class="soft">${t(`rideNow.${S.ride}`, { n: ride().carry })}</p>${places}${any ? '' : `<p class="soft">${t('nothingOut')}</p>`}
-    <div class="row">${btn('close', t('cancel'))}${btn('openShop', t('openShop'), S.yardDone && any)}</div>`, S.yardDone ? null : '.it');
+    <div class="row">${btn('close', t('cancel'))}${btn('openShop', t('openShop'), S.yardDone && any)}${S.yardDone ? '' : btn('town', t('goTown'), true)}</div>`);
 }
 
 // ----- the yard sale -----
@@ -1888,6 +1891,129 @@ function drawDowntown(now) {
   }
   drawFinds(now);
   drawRide(2 * T, 8.2 * T);
+}
+// ----- the town (his ask, 28 Nov) -----
+// The door used to open a list of places. He wanted a town to explore, so the
+// door leads out onto one long street: your shop at the left end, today's two
+// yard sales (SALE signs out front), Main Street, the car lot, the swap meet
+// and the dump along it, farther places farther along. You walk, or ride
+// whatever you have (`TOWN_SPEED`), and walking up to a place says what it
+// is; Use goes in, and that's the day's trip, so the rule of one trip a day
+// is unchanged and the trip still ends back at the shop. A place your ride
+// can't reach says so instead of going in, the same rule the list had. The
+// old army scout car in the gravel lot is from Randi's photo of one parked
+// by the highway (28 Nov); it isn't for sale, yet.
+const TOWN_SPEED = { foot: 1, bike: 1.7, car: 2.3, truck: 2.3, tank: 1.8 };
+const MY_CAR = ['....VVVVVV......', '...VhhVhhhV.....', '.VVVVVVVVVVVVVV.', 'VVVVVVVVVVVVVVVy', 'VVVVVVVVVVVVVVVV', '.bbb.......bbb..', '..b.........b...'];
+const SCOUT = ['.......tttttttt.........', '.....tttbtttttttt.......', '...ttttttttttttttttt....', '.ttbbtttTTTTTTtttttttt..', 'ttttttttTttttTtttrtttttt', 'tTTTTTTTTTTTTTTTTTTTTTTt', '.TTbbbTTTTTTTTTTTTbbbTT.', '..bbObb..........bbObb..', '..bbbbb..........bbbbb..', '...bbb............bbb...'];
+const SCOUT_C = { ...C, t: '#a8985a', T: '#857844', r: '#7a5a3a' };
+const CABOVER = ['.nnnnnn.........', '.nhhnnn.........', '.nhhnnnSSSSSSSSS', '.nnnnnnSbbbbbbbS', 'nnnnnnnSSSSSSSSS', '.bb...bb....bb..'];
+const inTown = () => scene === 'yard' && MK && MK.kind === 'town';
+function buildTown() {
+  const M = { id: 'town', kind: 'town', w: 58, top: 3.5, bottom: 9, items: [], slots: [], vendors: [], solid: [], objs: [], start: { x: 4.5, y: 3.9 }, near: null };
+  const top = (id, x, w, extra = {}) => M.objs.push({ id, x, y: 2.2, w, h: .9, stand: { x: x + w / 2, y: 3.9 }, act: 'actEnter', ...extra });
+  const bot = (id, x, w, extra = {}) => M.objs.push({ id, x, y: 9, w, h: .9, stand: { x: x + w / 2, y: 8.7 }, act: 'actEnter', ...extra });
+  top('home', 1, 6, { act: 'actHome' });
+  top('saleA', 9, 6, { place: S.today[0] });
+  top('saleB', 25, 6, { place: S.today[1], far: true });
+  top('main', 34, 6, { place: 'downtown' });
+  top('dumpG', 48, 8, { place: 'dump' });
+  bot('lot', 3, 9, { place: 'carlot' });
+  bot('scout', 14, 6, { act: 'actLookAt' });
+  bot('swapG', 23, 12, { place: 'swap' });
+  return M;
+}
+function goTown() {
+  closeCard(); queue.length = 0;
+  MK = buildTown(); scene = 'yard'; custs = []; floats = []; P.route = null;
+  P.x = MK.start.x; P.y = MK.start.y; setWidth(MK.w);
+  say(t('townHello')); showBar();
+}
+// why a place can't be reached on what you ride: the list's rule
+function townWhy(o) {
+  const id = o.place, need = NEED[id] || 0;
+  if (ride().rank < need) return t(need === 1 ? 'needBike' : 'needCar');
+  if (!ride().rank && o.far) return t('tooFar');
+  return '';
+}
+function townLine(o) {
+  if (o.id === 'home') return t('townHome');
+  if (o.id === 'scout') return t('townScout');
+  const fees = { swap: SALES.swap.fee, dump: TUNE.dumpFee };
+  return `${t(`sales.${o.place}.name`)}. ${townWhy(o) || t(`sales.${o.place}.line`, { fee: fees[o.place] || TUNE.tableFee, time: TUNE.dumpTime })}`;
+}
+function useTown(o) {
+  if (o.id === 'home') { enterShop(); P.x = 10; P.y = 10.4; showBar(); return say(t('townBack')); }
+  if (o.id === 'scout') return say(t('townScout'));
+  const why = townWhy(o); if (why) return say(why);
+  if (o.place === 'swap') {
+    const sell = ride().rank >= NEED.sell;
+    return openCard(`${h2(t('sales.swap.name'))}<p>${t('townSwap')}</p><div class="row">${btn('close', t('notNow'))}${btn('pickSell', t('townSell', { fee: TUNE.tableFee }), false, sell ? '' : 'disabled')}${btn('go', t('townShop', { fee: SALES.swap.fee }), true, 'data-sale="swap"')}</div>${sell ? '' : `<p class="soft">${t('needCar')}</p>`}`);
+  }
+  if (o.place === 'dump') return openCard(`${h2(t('sales.dump.name'))}<p>${t('sales.dump.line', { fee: TUNE.dumpFee, time: TUNE.dumpTime })}</p><div class="row">${btn('close', t('notNow'))}${btn('go', t('townIn', { fee: TUNE.dumpFee }), true, 'data-sale="dump"')}</div>`);
+  goBuying(o.place);
+}
+function stepTown() {
+  const o = inReach();
+  if (o !== MK.near) { MK.near = o; if (o) say(townLine(o)); }
+}
+// the keeper on what he rides; on foot he walks
+function drawRiding(now) {
+  const flip = P.face < 0, at = (img, dy = 0) => put(img, P.x * T - img.width / 2, P.y * T - img.height + 1 + dy);
+  if (S.ride === 'bike') { at(spr(PIX.bike, C, flip)); const k = spr(KEEPER.a, C, flip); return at(k, -6); }
+  at(spr(S.ride === 'truck' ? PIX.truck : S.ride === 'tank' ? PIX.armor : MY_CAR, C, flip));
+}
+function drawHouse(x, w, wall, roof) {
+  px(x, 0, w, 3 * T, wall); px(x, 0, w, 5, roof);
+  for (let y = 8; y < 3 * T; y += 5) px(x, y, w, 1, 'rgba(0,0,0,.06)');
+  px(x + 8, 14, 20, 16, '#ffffff'); px(x + 10, 16, 16, 12, '#86b8d8'); px(x + w - 26, 16, 14, 32, '#7a2a22');
+}
+function townSign(s, x, y, bg = '#fff6e4', fg = '#2a1a10') { const w = RDG.textWidth(s) + 8; px(x - w / 2, y, w, 10, bg); px(x - w / 2, y + 9, w, 1, 'rgba(0,0,0,.3)'); textC(s, x, y + 3, fg); }
+function drawTown(now) {
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) put(j === 3 || j === 8 ? concTile((i + j) % 3) : j > 3 && j < 8 ? asphaltTile((i * 7 + j * 5) % 4) : grassTile((i * 5 + j * 3) % 4), i * T, j * T);
+  for (let i = 0; i < W * T; i += 24) px(i + 4, 6 * T - 1, 12, 2, '#e8d070');
+  px(0, 3 * T, W * T, 1, '#9a968c'); px(0, 9 * T - 1, W * T, 1, '#9a968c');
+  // your shop, with its name over the door
+  px(1 * T, 0, 6 * T, 3 * T, '#6b4426'); px(1 * T, 0, 6 * T, 5, '#3a2616');
+  px(1.4 * T, 16, 2 * T, 18, '#a8d8f0'); px(4.6 * T, 16, 2 * T, 18, '#a8d8f0'); px(3.5 * T, 18, 1 * T, 30, '#c8ecff');
+  townSign(t('townSigns.home'), 4 * T, 4, '#2f7a4a', '#ffffff');
+  // today's two yard sales
+  [['saleA', 9], ['saleB', 25]].forEach(([id, x]) => {
+    const sale = SALES[MK.objs.find(o => o.id === id).place] || SALES.garage;
+    drawHouse(x * T, 6 * T, sale.house, '#7a3e2a');
+    px((x + 5) * T, 2.2 * T, 2, 12, '#5e3a1c'); townSign(t('townSigns.sale'), (x + 5) * T + 1, 2 * T - 2, '#ffd040', '#c84a3a');
+  });
+  // a diner and two plain houses between them
+  px(17 * T, 0, 6 * T, 3 * T, '#e8e0d0'); px(17 * T, 0, 6 * T, 6, '#c84a3a'); for (let i = 0; i < 6; i++) px((17 + i) * T + 2, 6, 6, 4, '#ffffff');
+  px(17.4 * T, 18, 5.2 * T, 14, '#a8d8f0'); townSign(t('townSigns.diner'), 20 * T, 2 * T + 4, '#c84a3a', '#ffffff');
+  drawHouse(42 * T, 5 * T, '#e0ecd0', '#5e6a4a');
+  // Main Street: an arch over the turn
+  px(34 * T, 0, 6 * T, 3 * T, '#c8c4ba'); px(34 * T, 0, 6 * T, 3, '#9a968c');
+  px(34.6 * T, 6, 4, 2.6 * T, '#5e626c'); px(39.2 * T, 6, 4, 2.6 * T, '#5e626c'); px(34.6 * T, 6, 4.8 * T, 10, '#3b4a6a'); textC(t('townSigns.main'), 37 * T, 9, '#ffffff');
+  for (let i = 0; i < 4; i++) px((35.2 + i * 1.1) * T, 22, 12, 18, ['#e8dcc4', '#d8e4f0', '#f0d8e0', '#3a3a42'][i]);
+  // the dump: a fence and a gate, junk piled behind
+  px(48 * T, 0, 8 * T, 3 * T, '#8a7a64');
+  for (let i = 0; i < 14; i++) px((48.3 + (i * 5) % 7) * T, 6 + (i * 7) % 20, 10, 6, JUNK_C[i % JUNK_C.length]);
+  px(48 * T, 2.2 * T, 8 * T, 2, '#5a6068'); for (let i = 0; i < 8 * T; i += 6) px(48 * T + i, 1.6 * T, 1, 0.8 * T, '#5a6068');
+  townSign(t('townSigns.dump'), 52 * T, 2, '#5e3a1c', '#ffffff');
+  // the car lot: three old cars under bunting
+  px(3 * T, 9 * T, 9 * T, 3 * T, '#7a7a82');
+  for (let i = 0; i < 9 * T; i += 8) px(3 * T + i, 9 * T + 2, 4, 3, ['#c84a3a', '#ffd040', '#3b6ea8'][(i / 8) % 3]);
+  ['coupe30', 'wagon60', 'muscle70'].forEach((k, i) => put(spr(PIX[k]), (3.4 + i * 2.9) * T, 9 * T + 12));
+  townSign(t('townSigns.lot'), 7.5 * T, 9 * T + 22, '#ffd040', '#2a1a10');
+  // the gravel lot with the old army scout car and a cab-over truck
+  px(14 * T, 9 * T, 6 * T, 3 * T, '#a8a090');
+  for (let i = 0; i < 40; i++) px(14 * T + (i * 37) % (6 * T), 9 * T + (i * 13) % (3 * T), 1, 1, '#8a8274');
+  { const img = spr(CABOVER, { ...C, n: '#e8e0d0' }); cx.drawImage(img, Math.round(14.1 * T), 9 * T + 18, img.width * 2, img.height * 2); }
+  { const img = spr(SCOUT, SCOUT_C); cx.drawImage(img, Math.round(16.6 * T), 9 * T + 14, img.width * 2, img.height * 2); }
+  for (let i = 0; i < 6 * T; i += 4) px(14 * T + i, 9 * T + 2, 1, 4, '#8a8a8a'); px(14 * T, 9 * T + 3, 6 * T, 1, '#8a8a8a');
+  // the swap meet: fence, gate and banner
+  px(23 * T, 9 * T, 12 * T, 3 * T, '#62626a');
+  for (let i = 0; i < 12 * T; i += 4) for (let j = (i / 4) % 2 ? 2 : 0; j < 3 * T; j += 4) px(23 * T + i, 9 * T + j, 1, 1, '#a8b0b8');
+  for (let i = 0; i < 5; i++) px((24 + i * 2.2) * T, 9 * T + 14, 22, 8, ['#c84a3a', '#3b6ea8', '#2f7a4a', '#e8a030', '#8a4ab0'][i]);
+  townSign(t('townSigns.swap'), 29 * T, 9 * T + 2, '#c84a3a', '#ffffff');
+  // a little park at the far end
+  for (let i = 0; i < 5; i++) { const x = (38 + i * 3.6) * T; px(x + 6, 9 * T + 14, 4, 12, '#6b4426'); px(x, 9 * T + 2, 16, 14, '#4f8f46'); px(x + 3, 9 * T + 4, 6, 4, '#7fbf68'); }
 }
 // ----- good deeds (Randi, 27 Nov) -----
 // Kindness that sometimes comes back and sometimes doesn't: a friendly
@@ -2776,6 +2902,7 @@ function showBar() {
   $('#poolPill').innerHTML = `<span class="long">${t('pool', { n: S.pool, rent: S.rent + S.owed })}</span><span class="short">${t('poolShort', { n: S.pool, rent: S.rent + S.owed })}</span>`;
 }
 function nextThing() {
+  if (inTown()) return MK.objs.find(o => o.id === 'saleA');
   if (scene === 'yard' && MK.selling) return firstWaiting() ? MK.objs.find(o => o.mine) : MK.selling.t <= 0 ? MK.objs.find(o => o.id === 'car') : null;
   if (scene === 'yard' && MK.kind === 'dump') { const k = MK.piles.findIndex(p => !p.swept); return MK.objs.find(o => MK.dumpT > 0 && k >= 0 ? o.pile === k : o.id === 'car'); }
   if (scene === 'yard') { const i = MK.items.findIndex(Boolean); return MK.objs.find(o => i >= 0 ? o.slot === i : o.id === 'car'); }
@@ -2788,6 +2915,7 @@ function nextThing() {
   return SHOP.find(o => o.id === 'door');
 }
 function goalText() {
+  if (inTown()) return t('goalTown');
   if (scene === 'yard') return t(MK.selling ? 'goalMeet' : MK.kind === 'dump' ? 'goalDump' : MK.kind === 'downtown' ? 'goalDowntown' : MK.kind === 'carlot' ? 'goalCarLot' : 'goalYard');
   if (firstWaiting()) return t('goalRegister');
   if (S.phase === 'open') return t('goalOpen');
@@ -3203,6 +3331,7 @@ function drawDump(now) {
   drawRide(2 * T, 9 * T + 2);
 }
 function drawPerson(o, rows, colors, now) {
+  if (o === P && inTown() && S.ride !== 'foot') return drawRiding(now);
   const going = o === P ? P.moving : o.run || (o.route && o.route.length);
   const step = going && Math.floor(o.walkT * 8) % 2 ? rows.b : rows.a;
   const img = spr(step, colors, o.face < 0);
@@ -3223,7 +3352,7 @@ function bubbleAt(s, x, y) {
 function draw(now) {
   cx.clearRect(0, 0, lo.width, lo.height);
   tags = [];
-  if (scene === 'shop') drawShop(now); else if (MK.kind === 'swap') drawSwap(now); else if (MK.kind === 'dump') drawDump(now); else if (MK.kind === 'downtown') drawDowntown(now); else if (MK.kind === 'carlot') drawCarLot(now); else drawYard(now);
+  if (scene === 'shop') drawShop(now); else if (MK.kind === 'swap') drawSwap(now); else if (MK.kind === 'dump') drawDump(now); else if (MK.kind === 'downtown') drawDowntown(now); else if (MK.kind === 'carlot') drawCarLot(now); else if (MK.kind === 'town') drawTown(now); else drawYard(now);
   // people, drawn top to bottom so nearer ones stand in front
   const people = [{ o: P, rows: KEEPER, col: C }, ...custs.map(c => ({ o: c, rows: c.rows || CUST, col: c.look }))];
   if (scene === 'yard') {
@@ -3266,7 +3395,7 @@ function step(dt, now) {
   if (mode !== 'play') return;
   stepKeeper(dt);
   if (scene === 'shop') { stepDay(dt); stepCusts(dt); stepMice(dt); }
-  else { stepMarket(dt); if (MK.rival) stepRival(dt); if (MK.selling) stepMeet(dt); if (MK.kind === 'dump') stepDump(dt); }
+  else { stepMarket(dt); if (MK.rival) stepRival(dt); if (MK.selling) stepMeet(dt); if (MK.kind === 'dump') stepDump(dt); if (MK.kind === 'town') stepTown(); }
   for (const f of floats) f.t -= dt;
   floats = floats.filter(f => f.t > 0);
   const a = t(actionNow()); if ($('#actBtn').textContent !== a) $('#actBtn').textContent = a;
