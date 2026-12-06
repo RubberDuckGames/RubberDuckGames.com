@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zoo Doom · Rubber Duck Games</title>
+<meta name="description" content="Build a zoo, open the gates, and watch everything go wrong. Then make it work anyway.">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;800&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="game.css">
+<script src="../shared/no-menu.js"></script>
+<script src="../shared/menu.js"></script>
+<script src="../shared/kit.js"></script>
+</head>
+<body>
+<div class="bar">
+  <a class="pill" href="../">← All games</a>
+  <span class="grow"></span>
+  <button class="pill" id="whoBtn" type="button" hidden></button>
+  <span class="pill" id="dayPill" hidden></span>
+  <span class="pill" id="moneyPill" hidden></span>
+  <button class="pill" id="helpBtn" type="button" hidden aria-expanded="false" aria-controls="help">?</button>
+  <button class="pill" id="soundBtn" type="button">🔔</button>
+</div>
+<div class="wrap">
+  <div class="stagebox" id="box">
+    <canvas id="cv" tabindex="0"></canvas>
+    <aside class="help" id="help" hidden>
+      <div class="helpTop"><h2 id="helpTitle"></h2><button class="pill" id="helpClose" type="button">✕</button></div>
+      <ul id="helpList"></ul>
+    </aside>
+    <p class="msg" id="msg" role="status" hidden><img id="msgFace" alt=""><span id="msgText"></span></p>
+    <div class="cover" id="cover" hidden><div class="card" id="card" role="dialog" aria-modal="true" aria-labelledby="cardTitle"></div></div>
+  </div>
+  <div class="panel" id="panel" hidden>
+    <div class="tools" id="tools" role="toolbar"></div>
+    <div class="dayinfo" id="dayinfo" hidden>
+      <div class="clock" role="meter" id="clock" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="clockFill"></i></div>
+      <p class="tally" id="tally"></p>
+      <p class="task" id="task" hidden></p>
+    </div>
+    <div class="acts" id="acts"></div>
+  </div>
+</div>
+<script src="../shared/files.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,87 @@
+/* Zoo Doom. Starts from shared/base.css; this adds the zoo's look. The map
+   is the screen, the bar floats on top, and the tools sit beside the map on a
+   wide screen and under it on a phone held upright. */
+:root{--ink:#1f2a18;--soft:#4c5a3e;--bg:#2f4a22;--panel:#fffbea;--line:#6b8f3a;--accent:#b8441f;--gold:#f2c230;--shadow:#1d3013;--sky:#cfe8a0}
+html,body{margin:0;background:var(--bg);color:var(--ink);min-height:100%}
+body{font-size:1.125rem;line-height:1.45;user-select:none;-webkit-user-select:none;overflow:hidden}
+html{touch-action:manipulation}
+button:focus-visible,a:focus-visible,canvas:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.bar{position:fixed;top:0;left:0;right:0;z-index:30;display:flex;align-items:center;gap:.6rem;padding:.6rem .9rem;pointer-events:none}
+.bar>*{pointer-events:auto}
+.bar .grow{flex:1}
+.pill{background:var(--panel);border:2px solid var(--line);padding:.375rem .875rem;font-weight:700;white-space:nowrap;text-decoration:none;color:inherit;font-family:"Press Start 2P",monospace;font-size:.7rem;line-height:1.6;box-shadow:.25rem .25rem 0 var(--shadow)}
+.wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;gap:1rem;padding:3.6rem .8rem .8rem}
+.stagebox{position:relative;flex:none}
+canvas{display:block;image-rendering:pixelated;background:var(--sky);touch-action:none;border:4px solid var(--shadow)}
+
+/* the tools: a column beside the map, the day's actions at the bottom right */
+.panel{display:flex;flex-direction:column;gap:.7rem;width:15rem;align-self:stretch;max-height:calc(100vh - 4.4rem)}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:.45rem;overflow:auto;padding:.2rem .3rem .4rem .2rem}
+.tool{display:flex;flex-direction:column;align-items:center;gap:.15rem;background:var(--panel);border:3px solid var(--line);padding:.35rem .2rem;font-size:.8rem;font-weight:700;line-height:1.2;box-shadow:.2rem .2rem 0 var(--shadow);text-align:center}
+.tool img{width:2.4rem;height:2.4rem;image-rendering:pixelated;object-fit:contain}
+.tool .cost{font-family:"Press Start 2P",monospace;font-size:.5rem;color:var(--soft)}
+.tool[aria-pressed="true"]{background:var(--gold);border-color:var(--ink)}
+.tool:disabled{opacity:.55;border-style:dashed;cursor:default}
+.acts{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:flex-end;margin-top:auto}
+.dayinfo{background:var(--panel);border:3px solid var(--line);padding:.6rem;box-shadow:.2rem .2rem 0 var(--shadow)}
+.clock{height:.9rem;border:2px solid var(--ink);background:#e7dfc4}
+.clock i{display:block;height:100%;width:0;background:var(--accent)}
+.tally{margin:.4rem 0 0;font-weight:700}
+.task{margin:.4rem 0 0;font-weight:800;color:var(--accent)}
+
+/* the ? help */
+.help{position:absolute;left:.5rem;right:.5rem;top:.5rem;z-index:6;background:var(--panel);border:3px solid var(--ink);padding:.6rem .9rem;box-shadow:.3rem .3rem 0 rgba(0,0,0,.3);max-height:calc(100% - 1rem);overflow:auto}
+.helpTop{display:flex;gap:.75rem;align-items:flex-start}
+.help h2{margin:0 0 .4rem;font-size:1rem;flex:1}
+.help ul{margin:.2rem 0;padding-left:1.1rem}
+.help li{margin:.2rem 0}
+
+/* one short line at a time, with the face of whoever said it */
+.msg{position:absolute;left:50%;bottom:.6rem;transform:translateX(-50%);z-index:5;margin:0;max-width:calc(100% - 1rem);display:flex;align-items:center;gap:.6rem;background:var(--panel);border:3px solid var(--ink);padding:.35rem .8rem .35rem .4rem;font-weight:700;box-shadow:.25rem .25rem 0 rgba(0,0,0,.3);pointer-events:none}
+.msg img{width:2.4rem;height:2.4rem;image-rendering:pixelated;background:#e8f0cc;border:2px solid var(--line);flex:none;object-fit:contain}
+.msg img[hidden]{display:none}
+
+.cover{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(14,24,8,.6);z-index:20;padding:3.6rem 1rem 1rem;overflow:auto}
+.card{background:var(--panel);border:4px solid var(--ink);padding:1.25rem;max-width:38rem;width:100%;max-height:100%;overflow:auto;box-shadow:.4rem .4rem 0 rgba(0,0,0,.3)}
+.card h2{margin:0 0 .6rem;font-family:"Press Start 2P",monospace;font-size:1rem;line-height:1.6}
+.card h3{margin:.8rem 0 .3rem;font-size:1rem}
+.card p{margin:.4rem 0}
+.card .soft{color:var(--soft)}
+.card .bigpic{display:block;margin:.4rem auto;width:7rem;height:5rem;image-rendering:pixelated;object-fit:contain}
+.row{display:flex;gap:.6rem;justify-content:flex-end;flex-wrap:wrap;margin-top:.9rem}
+.btn{background:var(--panel);border:4px solid var(--line);padding:.7rem 1rem;font-family:"Press Start 2P",monospace;font-size:.7rem;line-height:1.6;box-shadow:.25rem .25rem 0 var(--shadow);text-align:left}
+.btn.go{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn:disabled{color:var(--soft);border-style:dashed;cursor:default;box-shadow:none}
+.btn:focus-visible{outline:4px solid var(--ink);outline-offset:3px}
+.btn:not(:disabled):active{transform:translate(.15rem,.15rem);box-shadow:.1rem .1rem 0 var(--shadow)}
+/* a mishap's fixes: one big button each, the picture and the price on it */
+.fixes{display:grid;gap:.6rem;margin-top:.8rem}
+.fix{display:flex;align-items:center;gap:.8rem;text-align:left;font-family:Lexend,Verdana,sans-serif;font-size:1rem;font-weight:700}
+.fix small{display:block;font-weight:400;color:var(--soft);font-size:.85rem}
+.fix.go small{color:#fff}
+/* exhibit card: the animals in it, and what's in it, as picture buttons */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(6.4rem,1fr));gap:.5rem}
+.pick{display:flex;flex-direction:column;align-items:center;gap:.1rem;background:#fff;border:3px solid var(--line);padding:.4rem .2rem;font-size:.85rem;font-weight:700;line-height:1.2;text-align:center}
+.pick img{width:3rem;height:2.6rem;image-rendering:pixelated;object-fit:contain}
+.pick .cost{font-family:"Press Start 2P",monospace;font-size:.5rem;color:var(--soft)}
+.pick[aria-pressed="true"]{background:#fff3c4;border-color:var(--ink)}
+.pick[aria-pressed="true"]::after{content:"✓ In";font-size:.75rem;color:var(--ink)}
+.pick:disabled{opacity:.5;border-style:dashed}
+.who{display:flex;flex-wrap:wrap;gap:.3rem;margin:.3rem 0}
+.who img{width:2.6rem;height:2.2rem;image-rendering:pixelated;object-fit:contain;background:#eef3d8;border:2px solid var(--line)}
+.stars{font-size:1.6rem;letter-spacing:.15rem;margin:.3rem 0}
+.quotes{margin:.4rem 0;padding-left:1.1rem}
+.quotes li{margin:.25rem 0}
+.score{font-family:"Press Start 2P",monospace;font-size:.8rem;line-height:1.8}
+
+/* a phone held upright: the map on top, the tools in rows under it */
+@media (max-width:44rem),(orientation:portrait) and (max-width:60rem){
+  .wrap{flex-direction:column;justify-content:flex-start;padding:3.2rem .3rem .3rem;gap:.5rem}
+  .panel{width:100%;max-height:none}
+  .tools{grid-template-columns:repeat(auto-fill,minmax(4.4rem,1fr));gap:.35rem;padding:.1rem}
+  .tool{font-size:.7rem;padding:.25rem .1rem}
+  .tool img{width:1.9rem;height:1.9rem}
+  .acts{margin-top:0}
+}
+@media (max-width:56rem){.bar{gap:.25rem;padding-left:.3rem;padding-right:.3rem}.bar .pill{padding:.3rem .35rem;font-size:.55rem;box-shadow:.15rem .15rem 0 var(--shadow)}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
