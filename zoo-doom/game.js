@@ -61,6 +61,12 @@ const STR = {
   noPaths: 'Build a path from the gate first.',
   gateStays: 'The gate stays.',
   tally: 'Visitors {v} · Laughs {l} · Wows {w} · Grumbles {g}',
+  // the running gag: alligators nobody ordered, turning up all over the zoo
+  gator: {
+    tap: ['See you later, alligator!', 'In a while, crocodile!', 'Nobody ordered an alligator.', 'Where do they keep coming from?', 'The alligator waves and slides away.'],
+    uncle: ['Somewhere, Great-Uncle Barnaby is giggling.', 'Great-Uncle Barnaby ordered one alligator once. Just one. Probably.'],
+    spotted: 'Alligators spotted: {n} today, {all} in all',
+  },
   // exhibits
   kinds: { savanna: 'Savanna', pool: 'Pool', aviary: 'Aviary', reptile: 'Reptile house', snack: 'Snack stand', gift: 'Gift stand' },
   inHere: 'Who lives here', nobody: 'Nobody yet.',
@@ -169,6 +175,14 @@ const STR = {
     soaked: ['Sprinklers! Yes!', 'I\'m soaked!'],
     snack: ['Yum!', 'Snacks!'],
     gift: ['I got a toy {s}!'],
+    gator: {
+      road: ['An alligator just crossed the road!', 'Why did the alligator cross the road?'],
+      exhibit: ['Is that an alligator?!', 'Since when is there an alligator in there?'],
+      stand: ['An alligator sold me a pretzel.', 'Why is an alligator at the stand?'],
+      gate: ['An alligator took my ticket!', 'The alligator said "Enjoy the zoo."'],
+      truck: ['There\'s an alligator on the truck!', 'Is the alligator driving?!'],
+      egg: ['That egg was not lunch. That egg was an alligator!', 'The egg hatched! It\'s an alligator!'],
+    },
   },
 };
 const t = (key, v = {}) => {
@@ -210,8 +224,11 @@ const ANIMALS = {
   owl:     { home: 'aviary',  food: 'meat',   likes: 'tree',  cost: 25, s: 'owl', pl: 'owls', a: 'an owl' },
   snake:   { home: 'reptile', food: 'meat',   likes: 'lamp',  cost: 20, s: 'snake', pl: 'snakes', a: 'a snake' },
   tortoise:{ home: 'reptile', food: 'plants', likes: 'lamp',  cost: 25, s: 'tortoise', pl: 'tortoises', a: 'a tortoise' },
+  // never in the shop: baby alligators only come as a wrong delivery. Real
+  // ones live in water, eat fish and bask in the warm (the heat lamp).
+  gator:   { home: 'pool',    food: 'fish',   likes: 'lamp',  cost: 30, s: 'baby alligator', pl: 'baby alligators', a: 'a baby alligator', hidden: true },
 };
-const SPECIES = Object.keys(ANIMALS);
+const SPECIES = Object.keys(ANIMALS).filter(sp => !ANIMALS[sp].hidden);
 const FOODS = ['meat', 'plants', 'fish', 'seeds'];
 const EXTRAS = ['rocks', 'water', 'tree', 'lamp'];
 const KINDS = {
@@ -241,7 +258,7 @@ const starterPath = () => { const p = Array(W * H).fill('0'); for (let y = 7; y 
 // the zoo: money, the day, the paths, everything built, the animals and any
 // orders. Sound and the help having opened once are the device's.
 const KEY = 'zoo-doom';
-const DEF = () => ({ letter: false, metGhost: false, day: 1, money: TUNE.start, rep: 0, best: 0, total: 0, path: starterPath(), things: [], animals: [], orders: [], uid: 1, mishaps: {} });
+const DEF = () => ({ letter: false, metGhost: false, day: 1, money: TUNE.start, rep: 0, best: 0, total: 0, gators: 0, path: starterPath(), things: [], animals: [], orders: [], uid: 1, mishaps: {} });
 const DEV = { sound: true, seenHelp: false };
 const store = SaveFiles.split(KEY, Object.keys(DEV));
 const S = Object.assign(DEF(), DEV, store.settings());
@@ -293,6 +310,9 @@ const ART = {
   pathIcon: ['tttttttt', 'tuttuttt', 'tttttutt', 'ttuttttt', 'tttttttu', 'tutttttt'],
   // Uncle Barnaby's ghost: a sheet with his safari hat and mustache
   uncle: ['..uuuu..', '.uuuuuu.', 'uuuuuuuu', '.wwwwww.', 'wwkwwkww', 'wwwggwww', 'wwggggww', 'wwwwwwww', 'wwwwwwww', 'w.ww.ww.'],
+  gator: ['........kk..', 'E.E.E.Eeeeee', 'eeeeeeeeeeee', '.eeeeeeewwww', '..eeeeeeeee.', '..E.E..E.E..'],
+  egg: ['.ww.', 'wwtw', 'wwww', '.tw.'],
+  eggCrack: ['.wk.', 'wkkw', 'wwtw', '.tw.'],
   crate: ['nnnnnnnn', 'nNNNNNNn', 'nNnNNnNn', 'nNNnnNNn', 'nNNnnNNn', 'nNnNNnNn', 'nNNNNNNn', 'nnnnnnnn'],
 };
 // visitors come in a few colours each (the sprite cache goes by the colour
@@ -638,6 +658,7 @@ function openGates() {
   };
   const n = Math.min(30, 5 + 3 * exhibits().filter(o => animalsIn(o).length || ordersFor(o).length).length + 2 * Math.round(S.rep) + Math.min(5, S.day));
   for (let i = 0; i < n; i++) D.spawnAt.push(1 + (TUNE.spawnUntil - 1) * i / n + rnd(0, 1.5));
+  planGators();
   planMishaps();
   hud(); buildPanel(); say(t('gatesOpen'));
 }
@@ -734,7 +755,10 @@ const MISHAPS = {
       const r = [...(D.arrived || [])].sort((a, b) => ANIMALS[b.sp].cost - ANIMALS[a.sp].cost)[0];
       const o = r ? thingById(r.home) : pick(exhibits());
       const was = r ? r.sp : null;
-      let sp = Math.random() < .45 && was !== 'octopus' ? 'octopus' : pick(SPECIES.filter(s => s !== was));
+      // baby alligators a third of the time (the testers' running gag), else
+      // often octopuses (the card's own example)
+      const roll = Math.random();
+      let sp = roll < .33 && was !== 'gator' ? 'gator' : roll < .63 && was !== 'octopus' ? 'octopus' : pick(SPECIES.filter(s => s !== was));
       if (r) { const gone = S.animals.find(a => a.id === r.aid); if (gone) S.animals = S.animals.filter(a => a !== gone); }
       m.added = [];
       for (let i = 0; i < 5; i++) { const a = { id: newId(), sp, home: o.id, oops: true }; S.animals.push(a); m.added.push(a.id); }
@@ -945,6 +969,7 @@ function applyFix(mi, f) {
 function stepDay(dt) {
   D.t += dt;
   if (D.ghost && (D.ghost.t += dt) > 4) D.ghost = null;
+  stepGators(dt);
   // the delivery truck drives in along the road and drops off the orders
   if (D.truck && !D.truck.arrived) {
     D.truck.x += dt * 4;
@@ -1053,6 +1078,7 @@ function plushHome(sp) { return exhibits().find(o => o.kind === ANIMALS[sp].home
 
 // ---------- Tapping during the day ----------
 function tapDay(fx, fy) {
+  if (tapGator(fx, fy)) return;
   // a loose animal: home it goes (a gift stand critter, to an exhibit that suits it)
   let best = null, bd = 1.1;
   for (const l of D.loose) { if (l.mode !== 'catch' && l.mode !== 'wander') continue; const d = Math.hypot(l.x + .1 - fx, l.y - fy); if (d < bd) { bd = d; best = l; } }
@@ -1067,6 +1093,84 @@ function tapDay(fx, fy) {
   if (o && o.fire > 0 && D.mish.some(m => m.task === 'hose' && m.o === o.id)) { o.fire--; SFX.splash(); burst(x + .5, y + .5, '#8ed8ff'); }
 }
 function burst(x, y, col) { for (let i = 0; i < 6; i++) D.fx.push({ x, y, vx: rnd(-2, 2), vy: rnd(-2.5, -.5), t: .5, col }); }
+
+// ---------- Alligators ----------
+// The oldest kid tester's running gag: alligators nobody ordered keep turning
+// up. Each day two or three do (`planGators`), somewhere random: crossing the
+// road, sitting in an exhibit, behind a stand's counter, taking tickets at the
+// gate, riding on the delivery truck, or hatching out of an egg in a food
+// bowl ("eggs for food? nope"). Visitors nearby laugh; tapping one waves it
+// off ("See you later, alligator!") and counts it. They aren't animals of the
+// zoo, so they don't eat, feel or count as anybody's. Numbers ours.
+const GATOR = { life: 9, near: 2.5, odds: .6, hatch: 3 };
+function planGators() {
+  D.gators = []; D.gatorPlan = []; D.gatorTaps = 0;
+  const n = 2 + (S.day >= 3 ? 1 : 0) + (Math.random() < .3 ? 1 : 0);
+  for (let i = 0; i < n; i++) D.gatorPlan.push(rnd(8, 66));
+  D.gatorPlan.sort((a, b) => a - b);
+  if (D.truck && Math.random() < .4) D.gatorPlan.unshift(-1);   // -1: on the truck
+}
+function spawnGator(onTruck) {
+  if (onTruck) return D.gators.push({ where: 'truck', x: 0, y: ROAD - .4, t: 0, seen: new Set(), face: 1 });
+  const fed = exhibits().filter(o => FOODS.some(f => o.food[f]));
+  const opts = ['road', 'gate'];
+  if (exhibits().length) opts.push('exhibit');
+  if (stands().length) opts.push('stand');
+  if (fed.length) opts.push('egg', 'egg');
+  const where = pick(opts);
+  const g = { where, t: 0, seen: new Set(), face: Math.random() < .5 ? 1 : -1 };
+  if (where === 'road') { g.face = Math.random() < .5 ? 1 : -1; g.x = g.face > 0 ? -1 : W; g.y = ROAD; }
+  else if (where === 'gate') { g.x = GATE[1][0] + 1; g.y = GATE[1][1]; g.face = -1; }
+  else if (where === 'exhibit') { const o = pick(exhibits()); g.x = o.x + rnd(.6, 1.6); g.y = o.y + rnd(1, 2); }
+  else if (where === 'stand') { const o = pick(stands()); g.x = o.x + .6; g.y = o.y + .8; }
+  else { const o = pick(fed); g.x = o.x + 1.3; g.y = o.y + 2.5; g.egg = true; }
+  D.gators.push(g);
+}
+function gatorUp(g) { return !g.egg || g.t >= GATOR.hatch; }
+function stepGators(dt) {
+  while (D.gatorPlan.length && D.t >= D.gatorPlan[0]) spawnGator(D.gatorPlan.shift() < 0);
+  for (const g of D.gators) {
+    g.t += dt;
+    if (g.where === 'truck') {
+      if (!D.truck) { g.gone = true; continue; }
+      g.x = D.truck.x + .4;
+      if (D.truck.x > W + 1) g.gone = true;
+    } else if (g.where === 'road') {
+      g.x += g.face * dt * 2.4;
+      if (g.x < -2 || g.x > W + 1) g.gone = true;
+    } else if (g.t > GATOR.life + (g.egg ? GATOR.hatch : 0)) { burst(g.x, g.y, '#5aa83a'); g.gone = true; }
+    if (g.egg && !g.hatched && g.t >= GATOR.hatch) { g.hatched = true; SFX.catch(); burst(g.x, g.y, '#fbf8ef'); }
+    if (!gatorUp(g)) continue;
+    for (const v of D.visitors) {
+      if (v.out || !v.paid || g.seen.has(v) || Math.hypot(v.x - g.x, v.y - g.y) > GATOR.near) continue;
+      g.seen.add(v);
+      if (Math.random() < GATOR.odds) react(v, 'laugh', 'say.gator.' + g.where, {}, 'HA');
+    }
+  }
+  D.gators = D.gators.filter(g => !g.gone);
+}
+function tapGator(fx, fy) {
+  let best = null, bd = 1.2;
+  for (const g of D.gators) { if (!gatorUp(g)) continue; const d = Math.hypot(g.x - fx, g.y - .2 - fy); if (d < bd) { bd = d; best = g; } }
+  if (!best) return false;
+  best.gone = true; D.gators = D.gators.filter(g => g !== best);
+  D.gatorTaps++; S.gators = (S.gators || 0) + 1;
+  SFX.splash(); burst(best.x, best.y, '#5aa83a');
+  say(S.metGhost && Math.random() < .3 ? t('gator.uncle') : t('gator.tap'), picSrc('gator'));
+  return true;
+}
+function drawGators(now) {
+  for (const g of D.gators) {
+    if (!gatorUp(g)) {
+      // the egg wobbles, then cracks just before it hatches
+      const s = spr(g.t > GATOR.hatch - 1 ? 'eggCrack' : 'egg'), wob = Math.sin(now / 60) > 0 && g.t > 1 ? 1 : 0;
+      cx.drawImage(s, Math.round(g.x * T + 6 + wob), Math.round(g.y * T + 9 - s.height));
+      continue;
+    }
+    const s = spr('gator', { flip: g.face < 0 }), bob = g.where === 'road' && Math.sin(now / 90) > 0 ? -1 : 0;
+    cx.drawImage(s, Math.round(g.x * T + 8 - s.width / 2), Math.round(g.y * T + 13 - s.height + bob));
+  }
+}
 
 // ---------- The end of the day ----------
 function endDay() {
@@ -1119,6 +1223,7 @@ function endDay() {
     <ul class="quotes">${quotes.map(q => `<li>“${SaveFiles.esc(q)}”</li>`).join('')}</ul>
     <p class="score">${t('laughsWows', { l: D.laughs, w: D.wows, g: D.grumbles })}</p>
     ${bonusLine ? `<p><b>${bonusLine}</b></p>` : ''}
+    ${D.gatorTaps ? `<p>${t('gator.spotted', { n: D.gatorTaps, all: S.gators })}</p>` : ''}
     <p>${t('made', { t: D.tickets, s: D.snacks, g: D.gifts })}</p><p>${t('spent', { w: wages, f: food })}</p>
     <p class="score">${t('dayScore', { n: score })}${newBest ? ' · ' + t('newBest') : ' · ' + t('bestScore', { n: S.best })}</p>
     <div class="row"><button class="btn go" data-act="next">${t('nextMorning')}</button></div>`);
@@ -1264,6 +1369,7 @@ function draw(now, dt) {
     const loose = D.loose.map(l => ({ y: l.y, f: () => { const s = spr(l.sp, { flip: l.face < 0 }); cx.drawImage(s, Math.round(l.x * T + 8 - s.width / 2), Math.round(l.y * T + 13 - s.height)); if (l.mode === 'parade') { cx.fillStyle = '#f2c230'; cx.fillRect(Math.round(l.x * T + 6), Math.round(l.y * T + 13 - s.height - 3), 4, 2); } } }));
     [...people, ...loose].sort((a, b) => a.y - b.y).forEach(o => o.f());
     if (D.truck && D.truck.x < W + 2) drawTruck();
+    drawGators(now);
     if (D.ghost) { const g = D.ghost, s = spr('uncle'); cx.globalAlpha = .7 * (1 - g.t / 4); cx.drawImage(s, Math.round((g.x + Math.sin(g.t * 3) * .4) * T), Math.round((g.y - g.t * .8) * T)); cx.globalAlpha = 1; }
     for (const f of D.fx) { cx.fillStyle = f.col; cx.fillRect(Math.round((f.x + f.vx * (.5 - f.t)) * T), Math.round((f.y + f.vy * (.5 - f.t)) * T), 2, 2); }
     if (D.heat === 'hot' && !D.iced) { cx.fillStyle = 'rgba(255,140,40,.12)'; cx.fillRect(0, 0, LW, LH); }
