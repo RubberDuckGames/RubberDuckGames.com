@@ -44,7 +44,7 @@ const STR = {
   g_more_t: 'And lots more', g_more: 'Swap meets, the dump, old cars, a workbench and bigger shops come as you go. The ? help has the rest.',
   help: [
     '<b>Walk:</b> arrow keys, WASD, the stick, or tap where to go.',
-    '<b>Buying:</b> each morning the front door leads out into town. Today\'s two yard sales have SALE signs out, and Main Street, the car lot, the swap meet and the dump are along the street too. Walk up to a place to see what it is. Judge each find by eye: look for the tells.',
+    '<b>Buying:</b> each morning the front door leads out into town. Today\'s two yard sales have SALE signs out, and Main Street, the car lot, the swap meet and the dump are round the streets too; the map in the corner shows where. Walk up to a place to see what it is. A place lit up on the map at the top has something to buy; once you\'ve been, it packs up for the day, but you can still look in anywhere. Judge each find by eye: look for the tells.',
     '<b>Use:</b> Space or the Use button, next to a table, the desk, the register or the door. Or tap the thing itself.',
     '<b>The desk:</b> the camera there shows what a find is really worth. Set its price tag, then put it out on a table.',
     '<b>Quick sell:</b> the dealer buys it at the desk right away, for less than it\'s worth.',
@@ -80,8 +80,8 @@ const STR = {
   pool: 'Rent Pool ${n} of ${rent}', poolShort: 'Rent Pool ${n}/${rent}',
   // goals, for the ? help
   goalYardGo: 'Go out the front door into town and pick where to buy today.',
-  goalTown: 'Walk along the street and go into a place to buy. Your shop is at the left end.',
-  townHello: 'Out in town. Walk along the street and pick a place.', townHome: 'Your shop. Go in to go home.', townBack: 'Back in the shop.',
+  goalTown: 'Walk the streets. A place lit up on the map in the corner has something going on to buy; you can look in anywhere. Your shop is top left.',
+  townHello: 'Out in town. Walk the streets and pick a place.', townHome: 'Your shop. Go in to go home.', townBack: 'Back in the shop.',
   townScout: 'An old army scout car, and its owner in a lawn chair. Talk to him.',
   actTalk: 'Talk', scoutTitle: 'The old army scout car',
   scoutAsk: 'The man in the lawn chair pats the fender. "Drove her in the Guard, years back. She\'s not for sale. But I lost my old canteen, and I miss it. Bring me a real army canteen, stamped US like mine was, and she\'s yours."',
@@ -95,7 +95,7 @@ const STR = {
   scoutGone: 'The lawn chair is empty. He\'s gone fishing.', scoutGoneSold: 'The lot is empty. The scout car is at the museum now.',
   townSwap: 'Shop the stalls, or rent a table and sell your own finds.', townShop: 'Shop (${fee})', townSell: 'Sell at a table (${fee})', townIn: 'Go in (${fee})',
   goTown: 'Go into town', notNow: 'Not now', actEnter: 'Go in', actHome: 'Go home', actLookAt: 'Look',
-  townSigns: { home: 'FLIP SHOP', sale: 'SALE', diner: 'DINER', main: 'MAIN ST', dump: 'DUMP', lot: 'USED CARS', swap: 'SWAP MEET', estate: 'ESTATE SALE', moving: 'MOVING SALE', curb: 'FREE STUFF' },
+  townSigns: { park: 'PARK', home: 'FLIP SHOP', sale: 'SALE', diner: 'DINER', main: 'MAIN ST', dump: 'DUMP', lot: 'USED CARS', swap: 'SWAP MEET', estate: 'ESTATE SALE', moving: 'MOVING SALE', curb: 'FREE STUFF' },
   flashNews: { estate: 'Flash sale! An estate sale just opened on Oak Street. It closes in {n} seconds.', moving: 'Flash sale! A moving sale on Oak Street, everything half price. It closes in {n} seconds.', curb: 'Flash sale! Free stuff on the curb on Oak Street. Gone in {n} seconds.' },
   miniLabels: { gas: 'GAS', food: 'FOOD', diner: 'EAT', home: 'SHOP', saleA: 'SALE', saleB: 'SALE', main: 'MAIN', dumpG: 'DUMP', lot: 'CARS', scout: 'ARMY', swapG: 'SWAP', flash: 'SALE!' },
   fuelPill: { energy: 'Energy {n}%', gas: 'Gas {n}%' }, fuelShort: { energy: 'Energy {n}', gas: 'Gas {n}' }, fuelLow: 'low',
@@ -109,7 +109,8 @@ const STR = {
   taco: 'Taco (${n}): a bit more energy', breakfast: 'Big breakfast (${n}): all your energy back',
   foodDriving: 'You\'re driving, so food won\'t help. Your car needs gas.', foodDone: 'Yum. Energy {n}%.', foodFull: 'You\'re full of energy already.',
   flashGone: 'The flash sale on Oak Street is over.', flashLeft: '{n} seconds left.',
-  tripUsed: 'You\'ve had today\'s trip. Look around all you like, and come back tomorrow.', beenYardTown: 'You\'ve had today\'s trip, but you can still walk around town.',
+  beenHere: 'They\'ve packed up for today. You can still look around.', beenYardTown: 'You can go back out into town, or open up the shop.',
+  quietIn: 'Nothing going on here right now. Have a look around.', quietNeed: 'You\'d need a bigger ride to carry things home from here, but have a look around.',
   goalYard: 'Look over the tables and buy what looks good. Your car takes you back to the shop.',
   goalDesk: 'Take your finds to the desk. Snap a photo to see what each one is worth, then give it a price tag.',
   goalTable: 'Put your tagged finds out on the tables.',
@@ -287,7 +288,7 @@ const STR = {
   thiefRun: 'Gotta go!', copsShout: 'Stop right there!',
   copsStolen: 'Those were stolen from a store. They go back to their owner.',
   copsTitle: 'Stolen goods', copsTook: 'The officer takes back what you bought from the DEALS stall: {items}. It was stolen, so it goes back to its owner, and the ${n} you paid is gone.',
-  copsShopTitle: 'An officer at the door', copsShop: 'What you bought at the DEALS stall was stolen from a store: {items}. It goes back to its owner, and the ${n} you paid is gone.',
+  copsShopTitle: 'An officer stops you', copsShop: 'What you bought at the DEALS stall was stolen from a store: {items}. It goes back to its owner, and the ${n} you paid is gone.',
   copsOk: 'Okay',
   toss: 'Throw it out', tossed: 'Into the trash it goes.', tossNote: 'Nobody will buy this. Not even the dealer.',
   // buyers in the shop
@@ -321,7 +322,7 @@ const STR = {
   rivalIn: ['Just browsing. Heh.', 'Nice little shop you got.'], rivalSucker: ['Thanks, sucker!', 'Pleasure doing business. Heh heh.'], rivalNothing: 'Nothing here for me.',
   // the ship case
   fleetOut: 'Take it out', fleetOutDone: 'The {name} is back in the back room. Put it in the glass case to sell it.',
-  carTitle: 'Back to the shop?', carText: 'You bought {n} today.', carNone: 'You didn\'t buy anything.', drive: 'Drive back', stay: 'Keep looking',
+  carTitle: 'Back to town?', carText: 'You\'re carrying {n} of {max}.', carNone: 'You aren\'t carrying anything yet.', drive: 'Drive back', stay: 'Keep looking',
   yardEmpty: 'Sold out! Back to the car.',
   // the desk
   deskTitle: 'The desk', deskText: 'The appraisal camera is bolted to the desk. Pick a find.', deskEmpty: 'Nothing in the back room. Buy finds at the yard sales.',
@@ -781,6 +782,9 @@ function save() { store.save(me, S); }
 // follows the shopkeeper, as in The Mighty Pepper.
 const T = 16, H = 12;
 let W = 20, VW = W, camX = 0;   // W: the place's width in tiles (the swap meet is wider)
+// LH: its height. Only the town is taller than the screen (5 Dec, the grid),
+// so only there does the view scroll up and down too (`camY`).
+let LH = H, camY = 0;
 const lo = document.createElement('canvas'); lo.width = W * T; lo.height = H * T;
 // a `let` so How to play can draw its pictures with the same helpers (`guideDraw`)
 let cx = lo.getContext('2d'); cx.imageSmoothingEnabled = false;
@@ -795,10 +799,10 @@ function resize() {
   $('#box').style.width = w + 'px';
   cv.style.height = h + 'px';
   const k = Math.max(1, Math.ceil(w * Math.min(2, devicePixelRatio || 1) / (VW * T)));
-  cv.width = VW * T * k; cv.height = lo.height * k;
+  cv.width = VW * T * k; cv.height = H * T * k;
 }
 addEventListener('resize', resize);
-function setWidth(w) { W = w; lo.width = W * T; cx.imageSmoothingEnabled = false; resize(); camX = clamp(P.x - VW / 2, 0, W - VW); }
+function setWidth(w, h = H) { W = w; LH = h; lo.width = W * T; lo.height = LH * T; cx.imageSmoothingEnabled = false; resize(); camX = clamp(P.x - VW / 2, 0, W - VW); camY = clamp(P.y - H / 2, 0, LH - H); }
 
 // ---------- Colours and sprites ----------
 const LINE = '#1a120c';
@@ -1336,8 +1340,8 @@ function moveBy(o, dx, dy) {
 // for customers, who come and go through it
 function path(from, to, door = false) {
   const free = (i, j) => (door && scene === 'shop' && j === 11 && (i === 9 || i === 10)) || !solidAt(i + .5, j + .5);
-  const fi = clamp(Math.floor(from.x), 0, W - 1), fj = clamp(Math.floor(from.y), 0, H - 1);
-  const ti = clamp(Math.floor(to.x), 0, W - 1), tj = clamp(Math.floor(to.y), 0, H - 1);
+  const fi = clamp(Math.floor(from.x), 0, W - 1), fj = clamp(Math.floor(from.y), 0, LH - 1);
+  const ti = clamp(Math.floor(to.x), 0, W - 1), tj = clamp(Math.floor(to.y), 0, LH - 1);
   const prev = new Map(), key = (i, j) => j * W + i, q = [[fi, fj]];
   prev.set(key(fi, fj), null);
   while (q.length) {
@@ -1345,7 +1349,7 @@ function path(from, to, door = false) {
     if (i === ti && j === tj) break;
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const ni = i + a, nj = j + b;
-      if (ni < 0 || nj < 0 || ni >= W || nj >= H || prev.has(key(ni, nj)) || !free(ni, nj)) continue;
+      if (ni < 0 || nj < 0 || ni >= W || nj >= LH || prev.has(key(ni, nj)) || !free(ni, nj)) continue;
       prev.set(key(ni, nj), key(i, j)); q.push([ni, nj]);
     }
   }
@@ -1440,7 +1444,7 @@ $('#actBtn').addEventListener('pointerdown', e => { e.preventDefault(); if (play
 // a tap on a thing walks there and uses it; a tap on the floor walks there
 function tileAt(e) {
   const r = cv.getBoundingClientRect();
-  return { x: camX + (e.clientX - r.left) / r.width * VW, y: (e.clientY - r.top) / r.height * H };
+  return { x: camX + (e.clientX - r.left) / r.width * VW, y: camY + (e.clientY - r.top) / r.height * H };
 }
 cv.addEventListener('pointerdown', e => {
   if (!playing()) return;
@@ -1657,9 +1661,9 @@ function goBuying(id, mine = null) {
   const fee = mine ? TUNE.tableFee : id === 'swap' ? SALES.swap.fee : id === 'dump' ? TUNE.dumpFee : 0;
   if (S.pocket < fee) { closeCard(); say(t('tooPoorFee', { n: fee })); return; }
   closeCard(); SFX.car();
-  S.pocket -= fee; S.yardDone = true; save();
+  S.pocket -= fee; S.yardDone = true; S.been = [...(S.been || []), id]; save();
   queue.length = 0;
-  MK = id === 'swap' ? buildSwap(mine) : id === 'dump' ? buildDump() : id === 'downtown' ? buildDowntown() : id === 'carlot' ? buildCarLot() : buildYard(id);
+  MK = buildPlace(id, mine); MK.place = id; MK.bought = outing;
   if (!mine && (id === 'swap' || (!['dump', 'downtown', 'carlot'].includes(id) && Math.random() < TUNE.rivalYard)))
     MK.rival = { x: MK.start.x + 1.5, y: MK.start.y, look: RIVAL_LOOK, rows: CUST, mode: 'rest', t: randIn(TUNE.rivalStart), took: 0, max: TUNE.rivalMax[MK.kind], face: 1, walkT: 0, route: null, speed: TUNE.rivalWalk };
   scene = 'yard'; P.x = MK.start.x; P.y = MK.start.y; P.route = null; custs = []; floats = [];
@@ -1680,6 +1684,27 @@ function goBuying(id, mine = null) {
     if (i >= 0) { let g = makeFind(MK.items[i].kind); for (let n = 0; n < 20 && !g.good; n++) g = makeFind(MK.items[i].kind); if (g.good) { MK.items[i] = g; S.tip = false; save(); say(t('tipHere')); } }
   }
   showBar();
+}
+// Randi, 5 Dec, after the oldest kid tester drove round town and could only
+// get gas: it was one trip a day, so after his first place every other one
+// said "You've had today's trip". He wants to roam. Now every place can be
+// walked into any time. One that's lit on the map has something going on
+// (a sale he hasn't been to today, on a ride that can carry it home); any
+// other is the same place with the tables cleared, to look round. Leaving a
+// place goes back out onto the street, and what he's carrying adds up over
+// the outing (`outing`) until he's home, so a bike still holds 5.
+let outing = 0;
+const buildPlace = (id, mine) => id === 'swap' ? buildSwap(mine) : id === 'dump' ? buildDump() : id === 'downtown' ? buildDowntown() : id === 'carlot' ? buildCarLot() : buildYard(id);
+function goLooking(id, why) {
+  closeCard(); SFX.car(); queue.length = 0;
+  MK = buildPlace(id); MK.place = id; MK.quiet = true; MK.bought = outing;
+  MK.items = MK.items.map(() => null);
+  if (MK.piles) { for (const p of MK.piles) p.swept = true; MK.dumpT = 0; }
+  MK.copT = Infinity; MK.wish = null; MK.locket = null;
+  MK.objs = MK.objs.filter(o => !['lady', 'heap', 'ridesale', 'kid'].includes(o.id));
+  MK.vendors = MK.vendors.filter(v => !v.lady);
+  scene = 'yard'; P.x = MK.start.x; P.y = MK.start.y; P.route = null; custs = []; floats = [];
+  setWidth(MK.w); say(why); showBar();
 }
 // ----- your table at the swap meet -----
 // Pick up to five tagged finds; they stay in your stock and sit on your table.
@@ -2001,7 +2026,7 @@ function drawDowntown(now) {
       for (let y = 6; y < 2.6 * T; y += 5) px(x, y, w, 1, 'rgba(0,0,0,.06)');
       px(x + 10, 14, 22, 16, '#ffffff'); px(x + 12, 16, 18, 12, '#86b8d8'); px(x + w - 30, 10, 16, 31, '#7a2a22');
     }
-    if (l.kind === 'sale') { const sx = x + w - 20; px(sx + 8, 5.4 * T, 2, 10, '#5e3a1c'); px(sx, 5.4 * T - 8, 20, 10, '#ffd040'); text('SALE', sx + 2, 5.4 * T - 6, '#c84a3a'); }
+    if (l.kind === 'sale' && !MK.quiet) { const sx = x + w - 20; px(sx + 8, 5.4 * T, 2, 10, '#5e3a1c'); px(sx, 5.4 * T - 8, 20, 10, '#ffd040'); text('SALE', sx + 2, 5.4 * T - 6, '#c84a3a'); }
     if (l.kind !== 'house') {
       const tx = (l.x + (l.kind === 'rival' ? 1 : .8)) * T, tw = (l.kind === 'rival' ? 5 : 4.4) * T;
       px(tx + 2, 4.6 * T, 2, 5, '#8a8a8a'); px(tx + tw - 4, 4.6 * T, 2, 5, '#8a8a8a');
@@ -2017,13 +2042,11 @@ function drawDowntown(now) {
 }
 // ----- the town (his ask, 28 Nov) -----
 // The door used to open a list of places. He wanted a town to explore, so the
-// door leads out onto one long street: your shop at the left end, today's two
-// yard sales (SALE signs out front), Main Street, the car lot, the swap meet
-// and the dump along it, farther places farther along. You walk, or ride
-// whatever you have (`TOWN_SPEED`), and walking up to a place says what it
-// is; Use goes in, and that's the day's trip, so the rule of one trip a day
-// is unchanged and the trip still ends back at the shop. A place your ride
-// can't reach says so instead of going in, the same rule the list had. The
+// door led out onto one long street (a grid of blocks since 5 Dec, below):
+// your shop, today's two yard sales (SALE signs out front), Main Street, the
+// car lot, the swap meet and the dump. You walk, or ride whatever you have
+// (`TOWN_SPEED`), and walking up to a place says what it is; Use goes in
+// (once a trip a day; since 5 Dec, see `goLooking`). The
 // old army scout car in the gravel lot is from Randi's photo of one parked
 // by the highway (28 Nov); it isn't for sale, yet.
 const TOWN_SPEED = { foot: 1, bike: 1.7, car: 2.3, truck: 2.3, tank: 1.8, scout: 2.1 };
@@ -2032,32 +2055,61 @@ const SCOUT = ['.......tttttttt.........', '.....tttbtttttttt.......', '...ttttt
 const SCOUT_C = { ...C, t: '#a8985a', T: '#857844', r: '#7a5a3a' };
 const CABOVER = ['.nnnnnn.........', '.nhhnnn.........', '.nhhnnnSSSSSSSSS', '.nnnnnnSbbbbbbbS', 'nnnnnnnSSSSSSSSS', '.bb...bb....bb..'];
 const inTown = () => scene === 'yard' && MK && MK.kind === 'town';
+// Randi, 5 Dec: "a small town in a grid with a small rectangle mini map in
+// the corner would be better than one long street". Two streets run across
+// and two cross streets run up and down, so the town is six blocks. A row
+// of places faces each side of each street (`ROWS`: A and C face the street
+// below them, B and D the street above), and each place keeps its picture
+// from the long street, moved onto its block (`TOWN_AT`). The blocks and
+// the rows at the top and bottom are solid, so you go round by the streets.
+const TOWN_W = 50, TOWN_H = 24;
+const ROWS = { A: { top: 0, down: true }, B: { top: 9 }, C: { top: 12, down: true }, D: { top: 21 } };
+const BLOCKS = [[0, 13], [19, 31], [37, 50]];          // x ranges between the cross streets
+const AVES = [13, 31];                                 // each cross street: a sidewalk, 4 of road, a sidewalk
+// where each place sits now: x, width, row; `was` is where it stood on the
+// long street (its row's old top was 0 above the street, 9 below), so its
+// old drawing is moved by the difference
+const TOWN_AT = {
+  home: [1, 6, 'A', 1], diner: [7, 6, 'A', 17], saleA: [19.5, 6, 'A', 9], flash: [25.5, 5, 'A', 42], main: [37.5, 6, 'A', 34],
+  lot: [2, 9, 'B', 3], gas: [20, 5, 'B', 36], food: [26, 4, 'B', 49], scout: [39.5, 6, 'B', 14],
+  saleB: [3, 6, 'C', 9], dumpG: [39, 8, 'C', 48],
+  swapG: [0.5, 12, 'D', 23],
+};
 function buildTown() {
-  const M = { id: 'town', kind: 'town', w: 58, top: 3.5, bottom: 9, items: [], slots: [], vendors: [], solid: [], objs: [], start: { x: 4.5, y: 3.9 }, near: null };
-  const top = (id, x, w, extra = {}) => M.objs.push({ id, x, y: 2.2, w, h: .9, stand: { x: x + w / 2, y: 3.9 }, act: 'actEnter', ...extra });
-  const bot = (id, x, w, extra = {}) => M.objs.push({ id, x, y: 9, w, h: .9, stand: { x: x + w / 2, y: 8.7 }, act: 'actEnter', ...extra });
-  top('home', 1, 6, { act: 'actHome' });
-  top('saleA', 9, 6, { place: S.today[0] });
-  top('saleB', 25, 6, { place: S.today[1] });
-  top('main', 34, 6, { place: 'downtown' });
-  top('dumpG', 48, 8, { place: 'dump' });
-  top('flash', 42, 5, { place: S.flash && S.flash.kind, only: () => flashOpen() });
-  bot('lot', 3, 9, { place: 'carlot' });
-  bot('scout', 14, 6, { act: 'actTalk' });
-  if (!S.scout) M.vendors.push({ x: 19.2, y: 10.4, look: OWNER_LOOK, rows: CUST, face: -1, walkT: 0 });
-  bot('swapG', 23, 12, { place: 'swap' });
-  bot('gas', 36, 5, { act: 'actGas' });
-  bot('food', 49, 4, { act: 'actFood' });
-  top('diner', 17, 6, { act: 'actFood' });
+  const M = { id: 'town', kind: 'town', w: TOWN_W, h: TOWN_H, top: 3.25, bottom: 21, items: [], slots: [], vendors: [], solid: [], objs: [], start: { x: 4.5, y: 3.9 }, near: null };
+  const place = (id, extra = {}) => {
+    const [x, w, r] = TOWN_AT[id], R = ROWS[r];
+    M.objs.push(R.down
+      ? { id, x, y: R.top + 2.2, w, h: .9, stand: { x: x + w / 2, y: R.top + 3.9 }, act: 'actEnter', lot: { x, y: R.top, w }, ...extra }
+      : { id, x, y: R.top, w, h: .9, stand: { x: x + w / 2, y: R.top - .3 }, act: 'actEnter', lot: { x, y: R.top, w }, ...extra });
+  };
+  // (the edges sit so a walk-to path, which keeps to the middle of each tile, fits)
+  for (const [a, b] of BLOCKS) M.solid.push({ x: a, y: 9, w: b - a, h: 6.3 });
+  place('home', { act: 'actHome' });
+  place('saleA', { place: S.today[0] });
+  place('saleB', { place: S.today[1] });
+  place('main', { place: 'downtown' });
+  place('dumpG', { place: 'dump' });
+  place('flash', { place: S.flash && S.flash.kind, only: () => flashOpen() });
+  place('lot', { place: 'carlot' });
+  place('scout', { act: 'actTalk' });
+  if (!S.scout) M.vendors.push({ x: 19.2 + TOWN_AT.scout[0] - 14, y: 10.4, look: OWNER_LOOK, rows: CUST, face: -1, walkT: 0 });
+  place('swapG', { place: 'swap' });
+  place('gas', { act: 'actGas' });
+  place('food', { act: 'actFood' });
+  place('diner', { act: 'actFood' });
   return M;
 }
-function goTown() {
+function goTown(from) {
   closeCard(); queue.length = 0;
   // a day may have one flash sale, and it waits for you to step out
-  if (S.flashDay !== S.day) { S.flashDay = S.day; S.flash = !S.yardDone && Math.random() < TUNE.flashChance ? { kind: pick(['estate', 'moving', 'curb']), wait: randIn(TUNE.flashWait), left: TUNE.flashTime } : null; save(); }
+  if (S.flashDay !== S.day) { S.flashDay = S.day; S.flash = Math.random() < TUNE.flashChance ? { kind: pick(['estate', 'moving', 'curb']), wait: randIn(TUNE.flashWait), left: TUNE.flashTime } : null; save(); }
   MK = buildTown(); scene = 'yard'; custs = []; floats = []; P.route = null;
-  P.x = MK.start.x; P.y = MK.start.y; setWidth(MK.w);
-  say(t('townHello')); showBar();
+  P.x = MK.start.x; P.y = MK.start.y; setWidth(MK.w, MK.h);
+  // coming back out of a place, you're on the street outside it
+  const o = from && MK.objs.find(o => o.place === from && here(o));
+  if (o) { P.x = o.stand.x; P.y = o.stand.y; MK.near = o; } else say(t('townHello'));
+  showBar();
 }
 // why a place can't be reached on what you ride: the list's rule
 // Randi, 29 Nov: he explores all he wants, on foot too; what stops him is
@@ -2065,11 +2117,11 @@ function goTown() {
 // sale was too far to walk.)
 function townWhy(o) {
   const id = o.place, need = NEED[id] || 0;
-  if (S.yardDone) return t('tripUsed');
+  if ((S.been || []).includes(id)) return t('beenHere');
   if (ride().rank < need) return t(need === 1 ? 'needBike' : 'needCar');
   return '';
 }
-const flashOpen = () => !!(S.flash && S.flash.wait <= 0 && S.flash.left > 0 && !S.yardDone);
+const flashOpen = () => !!(S.flash && S.flash.wait <= 0 && S.flash.left > 0 && !(S.been || []).includes(S.flash.kind));
 function townLine(o) {
   if (o.id === 'home') return t('townHome');
   if (o.id === 'gas') return t('townGas');
@@ -2085,7 +2137,8 @@ function useTown(o) {
   if (o.id === 'scout') return scoutCard();
   if (o.id === 'gas') return gasCard();
   if (o.id === 'food' || o.id === 'diner') return foodCard(o.id === 'food' ? 'truck' : 'diner');
-  const why = townWhy(o); if (why) return say(why);
+  const why = townWhy(o);
+  if (why) return goLooking(o.place, (S.been || []).includes(o.place) ? why : ride().rank < (NEED[o.place] || 0) ? t('quietNeed') : t('quietIn'));
   if (o.place === 'swap') {
     const sell = ride().rank >= NEED.sell;
     return openCard(`${h2(t('sales.swap.name'))}<p>${t('townSwap')}</p><div class="row">${btn('close', t('notNow'))}${btn('pickSell', t('townSell', { fee: TUNE.tableFee }), false, sell ? '' : 'disabled')}${btn('go', t('townShop', { fee: SALES.swap.fee }), true, 'data-sale="swap"')}</div>${sell ? '' : `<p class="soft">${t('needCar')}</p>`}`);
@@ -2096,7 +2149,7 @@ function useTown(o) {
 function stepTown(dt) {
   // the flash sale: it starts a few seconds after you step out, and runs on town time
   const f = S.flash;
-  if (f && !S.yardDone && f.left > 0) {
+  if (f && !(S.been || []).includes(f.kind) && f.left > 0) {
     if (f.wait > 0) { f.wait -= dt; if (f.wait <= 0) { const o = MK.objs.find(o => o.id === 'flash'); o.place = f.kind; SFX.wow(); say(t(`flashNews.${f.kind}`, { n: TUNE.flashTime })); save(); } }
     else { f.left -= dt; if (f.left <= 0) { f.left = 0; say(t('flashGone')); save(); if (MK.near && MK.near.id === 'flash') MK.near = null; } }
   }
@@ -2116,60 +2169,98 @@ function drawHouse(x, w, wall, roof) {
   px(x + 8, 14, 20, 16, '#ffffff'); px(x + 10, 16, 16, 12, '#86b8d8'); px(x + w - 26, 16, 14, 32, '#7a2a22');
 }
 function townSign(s, x, y, bg = '#fff6e4', fg = '#2a1a10') { const w = RDG.textWidth(s) + 8; px(x - w / 2, y, w, 10, bg); px(x - w / 2, y + 9, w, 1, 'rgba(0,0,0,.3)'); textC(s, x, y + 3, fg); }
+// a place's old drawing, moved to where it stands now
+function atPlace(id, draw) {
+  const [x, , r, was] = TOWN_AT[id], dy = ROWS[r].top - (ROWS[r].down ? 0 : 9);
+  cx.save(); cx.translate(Math.round((x - was) * T), dy * T); draw(); cx.restore();
+}
+function townTree(x, y) { px(x + 6, y + 14, 4, 12, '#6b4426'); px(x, y + 2, 16, 14, '#4f8f46'); px(x + 3, y + 4, 6, 4, '#7fbf68'); }
+const isAve = i => AVES.some(a => i > a && i < a + 5), aveWalk = i => AVES.some(a => i === a || i === a + 5);
 function drawTown(now) {
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) put(j === 3 || j === 8 ? concTile((i + j) % 3) : j > 3 && j < 8 ? asphaltTile((i * 7 + j * 5) % 4) : grassTile((i * 5 + j * 3) % 4), i * T, j * T);
-  for (let i = 0; i < W * T; i += 24) px(i + 4, 6 * T - 1, 12, 2, '#e8d070');
-  px(0, 3 * T, W * T, 1, '#9a968c'); px(0, 9 * T - 1, W * T, 1, '#9a968c');
+  for (let j = 0; j < LH; j++) for (let i = 0; i < W; i++) {
+    const street = (j > 3 && j < 8) || (j > 15 && j < 20), walk = j === 3 || j === 8 || j === 15 || j === 20, cross = j > 8 && j < 15;
+    const tile = street || ((cross || walk) && isAve(i)) ? asphaltTile((i * 7 + j * 5) % 4) : walk || (cross && aveWalk(i)) ? concTile((i + j) % 3) : grassTile((i * 5 + j * 3) % 4);
+    put(tile, i * T, j * T);
+  }
+  // lines down the middle of each street, and the curbs
+  for (const y of [6, 18]) for (let i = 0; i < W * T; i += 24) if (!isAve(Math.floor((i + 10) / T))) px(i + 4, y * T - 1, 12, 2, '#e8d070');
+  for (const a of AVES) for (let y = 9 * T; y < 15 * T; y += 24) px((a + 3) * T - 1, y + 4, 2, 12, '#e8d070');
+  for (const y of [3, 21]) px(0, y * T - (y === 21 ? 1 : 0), W * T, 1, '#9a968c');
+  for (const [a, b] of BLOCKS) { px(a * T, 9 * T - 1, (b - a) * T, 1, '#9a968c'); px(a * T, 15 * T, (b - a) * T, 1, '#9a968c'); }
   // your shop, with its name over the door
-  px(1 * T, 0, 6 * T, 3 * T, '#6b4426'); px(1 * T, 0, 6 * T, 5, '#3a2616');
-  px(1.4 * T, 16, 2 * T, 18, '#a8d8f0'); px(4.6 * T, 16, 2 * T, 18, '#a8d8f0'); px(3.5 * T, 18, 1 * T, 30, '#c8ecff');
-  townSign(t('townSigns.home'), 4 * T, MINI_H + 2, '#2f7a4a', '#ffffff');
-  // today's two yard sales
-  [['saleA', 9], ['saleB', 25]].forEach(([id, x]) => {
-    const sale = SALES[MK.objs.find(o => o.id === id).place] || SALES.garage;
-    drawHouse(x * T, 6 * T, sale.house, '#7a3e2a');
-    px((x + 5) * T, 2.2 * T, 2, 12, '#5e3a1c'); townSign(t('townSigns.sale'), (x + 5) * T + 1, 2 * T - 2, '#ffd040', '#c84a3a');
+  atPlace('home', () => {
+    px(1 * T, 0, 6 * T, 3 * T, '#6b4426'); px(1 * T, 0, 6 * T, 5, '#3a2616');
+    px(1.4 * T, 16, 2 * T, 18, '#a8d8f0'); px(4.6 * T, 16, 2 * T, 18, '#a8d8f0'); px(3.5 * T, 18, 1 * T, 30, '#c8ecff');
+    townSign(t('townSigns.home'), 4 * T, 4, '#2f7a4a', '#ffffff');
   });
-  // a diner and two plain houses between them
-  px(17 * T, 0, 6 * T, 3 * T, '#e8e0d0'); px(17 * T, 0, 6 * T, 6, '#c84a3a'); for (let i = 0; i < 6; i++) px((17 + i) * T + 2, 6, 6, 4, '#ffffff');
-  px(17.4 * T, 18, 5.2 * T, 14, '#a8d8f0'); townSign(t('townSigns.diner'), 20 * T, 2 * T + 4, '#c84a3a', '#ffffff');
-  drawHouse(42 * T, 5 * T, '#e0ecd0', '#5e6a4a');
-  if (flashOpen()) { const on = Math.floor(now / 300) % 2; px(46.4 * T, 2.2 * T, 2, 12, '#5e3a1c'); townSign(t(`townSigns.${S.flash.kind}`), 44.5 * T, 2 * T - 2, on ? '#c84a3a' : '#ffd040', on ? '#ffffff' : '#c84a3a'); }
+  // today's two yard sales
+  for (const id of ['saleA', 'saleB']) atPlace(id, () => {
+    const o = MK.objs.find(o => o.id === id), sale = SALES[o.place] || SALES.garage;
+    drawHouse(9 * T, 6 * T, sale.house, '#7a3e2a');
+    // the sign comes in once they've packed up
+    if (!(S.been || []).includes(o.place)) { px(14 * T, 2.2 * T, 2, 12, '#5e3a1c'); townSign(t('townSigns.sale'), 14 * T + 1, 2 * T - 2, '#ffd040', '#c84a3a'); }
+  });
+  atPlace('diner', () => {
+    px(17 * T, 0, 6 * T, 3 * T, '#e8e0d0'); px(17 * T, 0, 6 * T, 6, '#c84a3a'); for (let i = 0; i < 6; i++) px((17 + i) * T + 2, 6, 6, 4, '#ffffff');
+    px(17.4 * T, 18, 5.2 * T, 14, '#a8d8f0'); townSign(t('townSigns.diner'), 20 * T, 2 * T + 4, '#c84a3a', '#ffffff');
+  });
+  // the house on Oak Street where flash sales pop up
+  atPlace('flash', () => {
+    drawHouse(42 * T, 5 * T, '#e0ecd0', '#5e6a4a');
+    if (flashOpen()) { const on = Math.floor(now / 300) % 2; px(46.4 * T, 2.2 * T, 2, 12, '#5e3a1c'); townSign(t(`townSigns.${S.flash.kind}`), 44.5 * T, 2 * T - 2, on ? '#c84a3a' : '#ffd040', on ? '#ffffff' : '#c84a3a'); }
+  });
   // Main Street: an arch over the turn
-  px(34 * T, 0, 6 * T, 3 * T, '#c8c4ba'); px(34 * T, 0, 6 * T, 3, '#9a968c');
-  px(34.6 * T, MINI_H + 1, 4, 3 * T - MINI_H - 1, '#5e626c'); px(39.2 * T, MINI_H + 1, 4, 3 * T - MINI_H - 1, '#5e626c'); px(34.6 * T, MINI_H + 1, 4.8 * T, 10, '#3b4a6a'); textC(t('townSigns.main'), 37 * T, MINI_H + 4, '#ffffff');
-  for (let i = 0; i < 4; i++) px((35.2 + i * 1.1) * T, 22, 12, 18, ['#e8dcc4', '#d8e4f0', '#f0d8e0', '#3a3a42'][i]);
+  atPlace('main', () => {
+    px(34 * T, 0, 6 * T, 3 * T, '#c8c4ba'); px(34 * T, 0, 6 * T, 3, '#9a968c');
+    px(34.6 * T, 3, 4, 3 * T - 3, '#5e626c'); px(39.2 * T, 3, 4, 3 * T - 3, '#5e626c'); px(34.6 * T, 3, 4.8 * T, 10, '#3b4a6a'); textC(t('townSigns.main'), 37 * T, 6, '#ffffff');
+    for (let i = 0; i < 4; i++) px((35.2 + i * 1.1) * T, 22, 12, 18, ['#e8dcc4', '#d8e4f0', '#f0d8e0', '#3a3a42'][i]);
+  });
+  drawHouse(44 * T, 5 * T, '#e8dcc4', '#7a3e2a');
+  cx.save(); cx.translate(0, 12 * T); drawHouse(9.5 * T, 3.5 * T, '#d8e4f0', '#3b4a6a'); cx.restore();
   // the dump: a fence and a gate, junk piled behind
-  px(48 * T, 0, 8 * T, 3 * T, '#8a7a64');
-  for (let i = 0; i < 14; i++) px((48.3 + (i * 5) % 7) * T, 6 + (i * 7) % 20, 10, 6, JUNK_C[i % JUNK_C.length]);
-  px(48 * T, 2.2 * T, 8 * T, 2, '#5a6068'); for (let i = 0; i < 8 * T; i += 6) px(48 * T + i, 1.6 * T, 1, 0.8 * T, '#5a6068');
-  townSign(t('townSigns.dump'), 52 * T, MINI_H + 2, '#5e3a1c', '#ffffff');
+  atPlace('dumpG', () => {
+    px(48 * T, 0, 8 * T, 3 * T, '#8a7a64');
+    for (let i = 0; i < 14; i++) px((48.3 + (i * 5) % 7) * T, 6 + (i * 7) % 20, 10, 6, JUNK_C[i % JUNK_C.length]);
+    px(48 * T, 2.2 * T, 8 * T, 2, '#5a6068'); for (let i = 0; i < 8 * T; i += 6) px(48 * T + i, 1.6 * T, 1, 0.8 * T, '#5a6068');
+    townSign(t('townSigns.dump'), 52 * T, 4, '#5e3a1c', '#ffffff');
+  });
   // the car lot: three old cars under bunting
-  px(3 * T, 9 * T, 9 * T, 3 * T, '#7a7a82');
-  for (let i = 0; i < 9 * T; i += 8) px(3 * T + i, 9 * T + 2, 4, 3, ['#c84a3a', '#ffd040', '#3b6ea8'][(i / 8) % 3]);
-  ['coupe30', 'wagon60', 'muscle70'].forEach((k, i) => put(spr(PIX[k]), (3.4 + i * 2.9) * T, 9 * T + 12));
-  townSign(t('townSigns.lot'), 7.5 * T, 9 * T + 22, '#ffd040', '#2a1a10');
+  atPlace('lot', () => {
+    px(3 * T, 9 * T, 9 * T, 3 * T, '#7a7a82');
+    for (let i = 0; i < 9 * T; i += 8) px(3 * T + i, 9 * T + 2, 4, 3, ['#c84a3a', '#ffd040', '#3b6ea8'][(i / 8) % 3]);
+    ['coupe30', 'wagon60', 'muscle70'].forEach((k, i) => put(spr(PIX[k]), (3.4 + i * 2.9) * T, 9 * T + 12));
+    townSign(t('townSigns.lot'), 7.5 * T, 9 * T + 22, '#ffd040', '#2a1a10');
+  });
   // the gravel lot with the old army scout car and a cab-over truck
-  px(14 * T, 9 * T, 6 * T, 3 * T, '#a8a090');
-  for (let i = 0; i < 40; i++) px(14 * T + (i * 37) % (6 * T), 9 * T + (i * 13) % (3 * T), 1, 1, '#8a8274');
-  { const img = spr(CABOVER, { ...C, n: '#e8e0d0' }); cx.drawImage(img, Math.round(14.1 * T), 9 * T + 18, img.width * 2, img.height * 2); }
-  if (!S.scout) { const img = spr(SCOUT, SCOUT_C); cx.drawImage(img, Math.round(16.6 * T), 9 * T + 14, img.width * 2, img.height * 2); }
-  if (!S.scout) { px(18.6 * T, 10.2 * T, 14, 3, '#3b6ea8'); px(18.7 * T, 10.4 * T, 2, 8, '#a8acb4'); px(19.4 * T, 10.4 * T, 2, 8, '#a8acb4'); }
-  for (let i = 0; i < 6 * T; i += 4) px(14 * T + i, 9 * T + 2, 1, 4, '#8a8a8a'); px(14 * T, 9 * T + 3, 6 * T, 1, '#8a8a8a');
+  atPlace('scout', () => {
+    px(14 * T, 9 * T, 6 * T, 3 * T, '#a8a090');
+    for (let i = 0; i < 40; i++) px(14 * T + (i * 37) % (6 * T), 9 * T + (i * 13) % (3 * T), 1, 1, '#8a8274');
+    { const img = spr(CABOVER, { ...C, n: '#e8e0d0' }); cx.drawImage(img, Math.round(14.1 * T), 9 * T + 18, img.width * 2, img.height * 2); }
+    if (!S.scout) { const img = spr(SCOUT, SCOUT_C); cx.drawImage(img, Math.round(16.6 * T), 9 * T + 14, img.width * 2, img.height * 2); }
+    if (!S.scout) { px(18.6 * T, 10.2 * T, 14, 3, '#3b6ea8'); px(18.7 * T, 10.4 * T, 2, 8, '#a8acb4'); px(19.4 * T, 10.4 * T, 2, 8, '#a8acb4'); }
+    for (let i = 0; i < 6 * T; i += 4) px(14 * T + i, 9 * T + 2, 1, 4, '#8a8a8a'); px(14 * T, 9 * T + 3, 6 * T, 1, '#8a8a8a');
+  });
   // the swap meet: fence, gate and banner
-  px(23 * T, 9 * T, 12 * T, 3 * T, '#62626a');
-  for (let i = 0; i < 12 * T; i += 4) for (let j = (i / 4) % 2 ? 2 : 0; j < 3 * T; j += 4) px(23 * T + i, 9 * T + j, 1, 1, '#a8b0b8');
-  for (let i = 0; i < 5; i++) px((24 + i * 2.2) * T, 9 * T + 14, 22, 8, ['#c84a3a', '#3b6ea8', '#2f7a4a', '#e8a030', '#8a4ab0'][i]);
-  townSign(t('townSigns.swap'), 29 * T, 9 * T + 2, '#c84a3a', '#ffffff');
-  // a little park at the far end
-  // the gas station by the park, and the food truck in it
-  px(36 * T, 9 * T, 5 * T, 3 * T, '#8a8a90'); px(36 * T, 9 * T + 2, 5 * T, 6, '#c84a3a'); px(36.3 * T, 9 * T + 8, 3, 2 * T, '#5e626c'); px(40.6 * T, 9 * T + 8, 3, 2 * T, '#5e626c');
-  for (const x of [37.2, 39.2]) { px(x * T, 9 * T + 16, 10, 18, '#e8e0d0'); px(x * T + 2, 9 * T + 19, 6, 5, '#2a2a2a'); px(x * T + 10, 9 * T + 22, 3, 8, '#1a1a1a'); }
-  townSign(t('miniLabels.gas'), 38.5 * T, 9 * T + 1, '#c84a3a', '#ffffff');
-  for (let i = 0; i < 2; i++) { const x = (42.5 + i * 3.4) * T; px(x + 6, 9 * T + 14, 4, 12, '#6b4426'); px(x, 9 * T + 2, 16, 14, '#4f8f46'); px(x + 3, 9 * T + 4, 6, 4, '#7fbf68'); }
-  px(49.2 * T, 9 * T + 10, 3.6 * T, 24, '#f0f0e8'); px(49.2 * T, 9 * T + 10, 3.6 * T, 4, '#f08ab0'); px(49.6 * T, 9 * T + 17, 2 * T, 9, '#3a3a42'); px(49.8 * T, 9 * T + 19, 2 * T - 6, 5, '#ffd040');
-  px(49.6 * T, 9 * T + 34, 7, 7, '#1a1a1a'); px(52 * T, 9 * T + 34, 7, 7, '#1a1a1a'); townSign(t('miniLabels.food'), 51 * T, 9 * T + 1, '#f08ab0', '#2a1a10');
-  for (let i = 0; i < 1; i++) { const x = (54 + i * 3.6) * T; px(x + 6, 9 * T + 14, 4, 12, '#6b4426'); px(x, 9 * T + 2, 16, 14, '#4f8f46'); px(x + 3, 9 * T + 4, 6, 4, '#7fbf68'); }
+  atPlace('swapG', () => {
+    px(23 * T, 9 * T, 12 * T, 3 * T, '#62626a');
+    for (let i = 0; i < 12 * T; i += 4) for (let j = (i / 4) % 2 ? 2 : 0; j < 3 * T; j += 4) px(23 * T + i, 9 * T + j, 1, 1, '#a8b0b8');
+    for (let i = 0; i < 5; i++) px((24 + i * 2.2) * T, 9 * T + 14, 22, 8, ['#c84a3a', '#3b6ea8', '#2f7a4a', '#e8a030', '#8a4ab0'][i]);
+    townSign(t('townSigns.swap'), 29 * T, 9 * T + 2, '#c84a3a', '#ffffff');
+  });
+  // the gas station, and the food truck beside it
+  atPlace('gas', () => {
+    px(36 * T, 9 * T, 5 * T, 3 * T, '#8a8a90'); px(36 * T, 9 * T + 2, 5 * T, 6, '#c84a3a'); px(36.3 * T, 9 * T + 8, 3, 2 * T, '#5e626c'); px(40.6 * T, 9 * T + 8, 3, 2 * T, '#5e626c');
+    for (const x of [37.2, 39.2]) { px(x * T, 9 * T + 16, 10, 18, '#e8e0d0'); px(x * T + 2, 9 * T + 19, 6, 5, '#2a2a2a'); px(x * T + 10, 9 * T + 22, 3, 8, '#1a1a1a'); }
+    townSign(t('miniLabels.gas'), 38.5 * T, 9 * T + 1, '#c84a3a', '#ffffff');
+  });
+  atPlace('food', () => {
+    px(49.2 * T, 9 * T + 10, 3.6 * T, 24, '#f0f0e8'); px(49.2 * T, 9 * T + 10, 3.6 * T, 4, '#f08ab0'); px(49.6 * T, 9 * T + 17, 2 * T, 9, '#3a3a42'); px(49.8 * T, 9 * T + 19, 2 * T - 6, 5, '#ffd040');
+    px(49.6 * T, 9 * T + 34, 7, 7, '#1a1a1a'); px(52 * T, 9 * T + 34, 7, 7, '#1a1a1a'); townSign(t('miniLabels.food'), 51 * T, 9 * T + 1, '#f08ab0', '#2a1a10');
+  });
+  // the park: the middle blocks, and trees where there's room
+  for (const [x0, x1, y] of [[19.5, 31, 12], [19.5, 31, 13.4], [19.5, 31, 21], [19.5, 31, 22.4], [13.5, 18, 21], [37.5, 50, 21], [47.5, 50, 9], [47.5, 50, 12], [31.5, 36, 21]])
+    for (let x = x0; x + 1 <= x1; x += 1.6) townTree(Math.round(x * T), Math.round(y * T));
+  townSign(t('townSigns.park'), 25 * T, 14 * T + 4, '#2f7a4a', '#ffffff');
 }
 // ----- stamina and gas (Randi, 29 Nov) -----
 // Town is free to explore, so getting about is what costs: walking or biking
@@ -2223,44 +2314,42 @@ function eat(what) {
   S.energy = Math.min(100, fuel() + f.gain); save(); closeCard(); showBar(); say(t('foodDone', { n: Math.ceil(S.energy) }));
 }
 // ----- the town map (Randi, 29 Nov: "where things are and where we are") -----
-// A strip across the top of the screen in town: the whole street as one line,
-// the places above and below it where they stand, a dot for you, and a
-// bracket for what's on screen. A place you can't go in is drawn hollow, not
-// only grey, so colour isn't the only sign. A flash sale blinks with its
-// seconds left. It's drawn on its own little canvas and laid over the view,
-// so it stays put while the street scrolls under it.
-const MINI_H = 20;
+// Since the grid (5 Dec) it's a small rectangle in the top right corner: the
+// streets, each place as a block of its colour where it stands, a dot for
+// you, and a frame for what's on screen. A place lit up has something going
+// on; one you can't buy at right now is drawn hollow, not only grey, so
+// colour isn't the only sign. A flash sale blinks. It's drawn on its own
+// little canvas and laid over the view, so it stays put while the town
+// scrolls under it. (It began as a strip across the top for the long street.)
 const mini = document.createElement('canvas');
 const MINI_C = { gas: '#e8e0d0', food: '#f08ab0', diner: '#e8e0d0', home: '#2f7a4a', saleA: '#ffd040', saleB: '#ffd040', main: '#6a8ad0', dumpG: '#a8784a', lot: '#e8a030', scout: '#a8985a', swapG: '#d85a4a', flash: '#ffffff' };
 function drawMini(now) {
-  const w = VW * T; if (mini.width !== w) { mini.width = w; mini.height = MINI_H; }
+  const s = VW >= 20 ? 2 : 1, mw = W * s + 4, mh = LH * s + 4;
+  if (mini.width !== mw || mini.height !== mh) { mini.width = mw; mini.height = mh; }
   const keep = cx; cx = mini.getContext('2d'); cx.imageSmoothingEnabled = false;
   try {
-    cx.clearRect(0, 0, w, MINI_H);
-    px(0, 0, w, MINI_H, '#241a10'); px(0, MINI_H - 1, w, 1, 'rgba(0,0,0,.5)');
-    const at = x => 3 + x / W * (w - 6);
-    px(at(0), 9, at(W) - at(0), 2, '#8a8478');
+    cx.clearRect(0, 0, mw, mh);
+    px(0, 0, mw, mh, '#241a10'); px(1, 1, mw - 2, mh - 2, '#3a5a2e');
+    const X = x => 2 + Math.round(x * s), Y = y => 2 + Math.round(y * s);
+    for (const y of [3, 15]) px(X(0), Y(y), W * s, 6 * s, '#8a8478');
+    for (const a of AVES) px(X(a), Y(9), 6 * s, 6 * s, '#8a8478');
     for (const o of MK.objs) {
-      if (!here(o) || !MINI_C[o.id]) continue;
-      const x = Math.round(at(o.x)), ww = Math.max(3, Math.round(at(o.x + o.w) - x) - 1), y = o.y < 5 ? 1 : 12, c = MINI_C[o.id];
-      const blocked = o.place && townWhy(o), label = t(`miniLabels.${o.id}`), lw = RDG.textWidth(label);
-      if (o.id === 'flash' && Math.floor(now / 300) % 2) px(x - 1, y - 1, ww + 2, 9, '#c84a3a');
-      if (blocked) { px(x, y, ww, 1, c); px(x, y + 6, ww, 1, c); px(x, y, 1, 7, c); px(x + ww - 1, y, 1, 7, c); }
-      else px(x, y, ww, 7, c);
-      // too narrow for the word (a phone held upright): the flash sale still gets its !
-      const lab = lw + 2 <= ww ? label : o.id === 'flash' ? '!' : '';
-      if (lab) text(lab, x + Math.round((ww - RDG.textWidth(lab)) / 2), y + 1, blocked ? c : '#1a1208');
+      if (!here(o) || !MINI_C[o.id] || !o.lot) continue;
+      const x = X(o.lot.x), y = Y(o.lot.y), w = Math.max(2, Math.round(o.lot.w * s)), h = 3 * s, c = MINI_C[o.id];
+      const blocked = (o.place || o.id === 'flash') && townWhy(o);
+      if (o.id === 'flash' && Math.floor(now / 300) % 2) px(x - 1, y - 1, w + 2, h + 2, '#c84a3a');
+      if (blocked) { px(x, y, w, 1, c); px(x, y + h - 1, w, 1, c); px(x, y, 1, h, c); px(x + w - 1, y, 1, h, c); }
+      else px(x, y, w, h, c);
     }
     // what's on screen, and you
-    const v0 = Math.round(at(camX)), v1 = Math.round(at(camX + VW));
-    px(v0, 0, 1, MINI_H - 1, 'rgba(255,255,255,.5)'); px(v1 - 1, 0, 1, MINI_H - 1, 'rgba(255,255,255,.5)');
-    const me = Math.round(at(P.x));
-    px(me - 3, 7, 7, 6, '#1a1a1a'); px(me - 2, 8, 5, 4, meCol().W);
-    if (flashOpen()) { const s = String(Math.ceil(S.flash.left)), fx = Math.round(at(44.5)); textC(s + 's', fx, 13, '#ffd040'); }
+    const v = 'rgba(255,255,255,.7)', x0 = X(camX), y0 = Y(camY), x1 = X(camX + VW) - 1, y1 = Y(camY + H) - 1;
+    px(x0, y0, x1 - x0 + 1, 1, v); px(x0, y1, x1 - x0 + 1, 1, v); px(x0, y0, 1, y1 - y0 + 1, v); px(x1, y0, 1, y1 - y0 + 1, v);
+    const mx = X(P.x), my = Y(P.y - .3), d = s + 1;
+    px(mx - d - 1, my - d - 1, 2 * d + 3, 2 * d + 3, '#ffffff'); px(mx - d, my - d, 2 * d + 1, 2 * d + 1, '#1a1a1a'); px(mx - d + 1, my - d + 1, 2 * d - 1, 2 * d - 1, meCol().W);
   } finally { cx = keep; }
-  const k = cv.width / w;
+  const k = cv.width / (VW * T);
   out.imageSmoothingEnabled = false;
-  out.drawImage(mini, 0, 0, w, MINI_H, 0, 0, cv.width, Math.round(MINI_H * k));
+  out.drawImage(mini, 0, 0, mw, mh, cv.width - Math.round((mw + 2) * k), Math.round(2 * k), Math.round(mw * k), Math.round(mh * k));
 }
 // ----- winning the scout car (Randi, 28 Nov: "let him win the armored car") -----
 // Its owner sits in a lawn chair by it. He drove it in the Guard and won't
@@ -2632,20 +2721,21 @@ function buy(slot) {
 }
 function carCard() {
   const n = MK.bought;
-  openCard(`${h2(t('carTitle'))}<p>${n ? t('carText', { n }) : t('carNone')}</p><div class="row">${btn('close', t('stay'))}${btn('drive', t(`rideHome.${S.ride}`), true)}</div>`);
+  openCard(`${h2(t('carTitle'))}<p>${n ? t('carText', { n, max: ride().carry }) : t('carNone')}</p><div class="row">${btn('close', t('stay'))}${btn('drive', t(`rideHome.${S.ride}`), true)}</div>`);
 }
 let endAfterCops = false;
 function backToShop() {
   const selling = !!(MK && MK.selling);
   if (selling) for (const c of custs) putBack(c);
-  closeCard(); SFX.car(); enterShop(); P.x = 10; P.y = 10.4; showBar();
-  if (selling) say(t('meetDone'));
+  closeCard(); SFX.car();
+  if (selling) { enterShop(); P.x = 10; P.y = 10.4; showBar(); say(t('meetDone')); }
+  else { outing = MK.bought; goTown(MK.place); }
   // driving off with stolen goods doesn't keep them: an officer is waiting
   const hot = S.stock.filter(f => f.hot);
   if (hot.length) { SFX.siren(); confiscate(hot, 'copsShopTitle', 'copsShop'); endAfterCops = selling; }
   else if (selling) endDay();
 }
-function enterShop() { queue.length = 0; scene = 'shop'; MK = null; custs = []; floats = []; P.route = null; layoutShop(); setWidth(tier().w); }
+function enterShop() { outing = 0; queue.length = 0; scene = 'shop'; MK = null; custs = []; floats = []; P.route = null; layoutShop(); setWidth(tier().w); }
 // stolen things go back to their owner, and what you paid for them is gone
 function confiscate(list, title, words) {
   S.stock = S.stock.filter(f => !list.includes(f)); save();
@@ -2918,7 +3008,7 @@ function rentCard() {
   showBar();
 }
 function nextDay() {
-  closeCard(); S.day++; S.phase = 'morning'; S.clock = 0; S.yardDone = false; S.energy = 100;   // a night's sleep; gas doesn't come back by itself
+  closeCard(); S.day++; S.phase = 'morning'; S.clock = 0; S.yardDone = false; S.been = []; S.energy = 100;   // a night's sleep; gas doesn't come back by itself
   const was = [...S.today].sort().join(); do S.today = pickToday(); while ([...S.today].sort().join() === was); save();
   P.x = 10; P.y = 9.5; say(t('morning', { n: S.day })); mailMorning(); showBar();
   if (S.catLove && !S.catLove.sent && S.day > S.catLove.day) {
@@ -3695,8 +3785,10 @@ function draw(now) {
   // the view follows the shopkeeper when it's narrower than the room
   const want = clamp(P.x - VW / 2, 0, W - VW);
   camX = Math.abs(want - camX) > 4 ? want : camX + (want - camX) * .15;
+  const wantY = clamp(P.y - H / 2, 0, LH - H);
+  camY = Math.abs(wantY - camY) > 4 ? wantY : camY + (wantY - camY) * .15;
   out.imageSmoothingEnabled = false;
-  out.drawImage(lo, Math.round(camX * T), 0, VW * T, H * T, 0, 0, cv.width, cv.height);
+  out.drawImage(lo, Math.round(camX * T), Math.round(camY * T), VW * T, H * T, 0, 0, cv.width, cv.height);
   if (inTown()) drawMini(now);
 }
 
