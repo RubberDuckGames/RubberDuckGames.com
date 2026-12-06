@@ -42,14 +42,30 @@ const STR = {
   },
   play: 'Play', pickFile: 'Pick a file', close: 'Close', cancel: 'Cancel',
   fileSum: 'Day {d} · Best day {b}', fileNew: 'Day 1',
+  // How to play, the picture book (RDG.book, `BOOK`)
+  book: {
+    labels: { title: 'How to play', page: 'Page {n} of {of}', next: 'Next', back: 'Back', done: 'Done', close: 'Close' },
+    open: 'How to play', start: 'Start playing',
+    welcomeT: 'Your zoo', welcome: 'Want a quick look at how it works first? It\'s {n} short pages, and How to play is in the ? help any time.',
+    build: ['Paths and exhibits', 'Build a path from the gate, then an exhibit next to it. Visitors only walk on paths.'],
+    order: ['Animals', 'Tap an exhibit to order animals. The truck brings them when you open the gates.'],
+    feed: ['Feeding', 'In the exhibit, tap the food its animals eat. A hungry animal shows its food in a bubble. Food costs $2 a day.'],
+    likes: ['Happy animals', 'Every animal likes one thing: rocks, water, a tree or a heat lamp. A happy animal gets a WOW.'],
+    money: ['Money', 'Every visitor pays $4 at the gate. Hire someone for a stand, and visitors buy snacks and toys too.'],
+    oops: ['Oops', 'Every day something goes wrong. Fix it, or make it part of the fun: a laugh counts twice as much as a wow.'],
+  },
   helpBtn: 'How to play', soundBtn: 'Sounds on or off', closeHelp: 'Close help', map: 'Your zoo. Arrow keys move, Space taps.',
   helpTitle: 'How to play',
   help: [
     'Pick something to build, then tap the map. Visitors walk on paths, so every exhibit and stand needs a path next to it.',
     'Tap an exhibit to order animals, put out food, and add rocks, water, a tree or a heat lamp.',
-    'Tap a stand to hire someone to run it.',
+    'Feeding: in the exhibit, tap the food its animals eat. Each food costs $2 a day. A hungry animal shows its food in a thought bubble.',
+    'An animal is happy with the right exhibit, its food and the thing it likes. Visitors say wow at happy animals.',
+    'Money: every visitor pays $4 to get in. More exhibits with animals bring more visitors.',
+    'Tap a stand to hire someone to run it. Then visitors buy snacks and toys there.',
+    'Wages and food are paid when the day ends.',
     'Open the gates. Something will go wrong. Pick a fix, or lean into it.',
-    'The visitors rate the day. A laugh counts as much as a wow.',
+    'The visitors rate the day. A laugh counts twice as much as a wow.',
     'Keys: arrows move, Space taps, 1 to 8 pick a tool, Esc puts it down, G opens the gates, H opens this.',
     'Controller: the cross pad moves, A taps, X or the shoulder buttons pick a tool, B puts it down, Start opens the gates.',
   ],
@@ -400,7 +416,10 @@ function wants(a) {
 }
 
 // ---------- The screen ----------
-const cv = $('#cv'), cx = cv.getContext('2d');
+// cx is let, not const: the picture book borrows the drawing code by
+// pointing cx at its own canvas for a moment (`onBook`)
+const cv = $('#cv');
+let cx = cv.getContext('2d');
 cv.width = LW; cv.height = LH; cx.imageSmoothingEnabled = false;
 cv.setAttribute('aria-label', t('map'));
 function resize() {
@@ -601,6 +620,8 @@ $('#card').addEventListener('click', e => {
   else if (a === 'fix') applyFix(b.dataset.m, b.dataset.fix);
   else if (a === 'next') nextMorning();
   else if (a === 'keys') startBuild();
+  else if (a === 'book') openBook('welcome');
+  else if (a === 'titleBook') openBook('title');
 });
 
 // ---------- Pick a file, title, help ----------
@@ -616,7 +637,7 @@ function useFile(n, m) {
 function pickCard() {
   if (mode === 'day') return;   // a day can't be left halfway; Menu can
   mode = 'title'; hud(); $('#panel').hidden = true; toggleHelp(false);
-  openCard(`<h2 id="cardTitle">${t('title')}</h2><img class="bigpic" src="${picSrc('octopus')}" alt=""><p>${t('intro')}</p><h3>${t('pickFile')}</h3><div id="who"></div>`);
+  openCard(`<h2 id="cardTitle">${t('title')}</h2><img class="bigpic" src="${picSrc('octopus')}" alt=""><p>${t('intro')}</p><div class="row"><button class="btn" type="button" data-act="titleBook">${t('book.open')}</button></div><h3>${t('pickFile')}</h3><div id="who"></div>`);
   SaveFiles.mount($('#who'), { game: KEY, summary: fileSum, onPick: (n, m) => { useFile(n, m); S.letter || S.day > 1 ? startBuild() : letterCard(); } });
   const f = $('#who button'); if (f) f.focus();
 }
@@ -626,6 +647,8 @@ function toggleHelp(open = $('#help').hidden) {
   if (open) { $('#helpTitle').textContent = t('helpTitle'); $('#helpList').innerHTML = STR.help.map(l => `<li>${l}</li>`).join(''); $('#helpClose').focus(); }
 }
 $('#helpBtn').addEventListener('click', () => toggleHelp());
+$('#helpBook').textContent = t('book.open');
+$('#helpBook').addEventListener('click', () => { toggleHelp(false); openBook('help'); });
 $('#helpClose').addEventListener('click', () => { toggleHelp(false); cv.focus(); });
 $('#helpClose').setAttribute('aria-label', t('closeHelp'));
 $('#soundBtn').addEventListener('click', () => { S.sound = !S.sound; save(); hud(); });
@@ -636,8 +659,88 @@ function letterCard() {
 }
 function startBuild() {
   closeCard(); mode = 'build'; D = null; setTool(null); hud(); buildPanel();
-  if (!S.seenHelp) { S.seenHelp = true; save(); toggleHelp(true); }
+  if (!S.seenHelp) { S.seenHelp = true; save(); welcomeCard(); }
   resize();
+}
+
+// ---------- How to play: the picture book ----------
+// Decided 6 Dec: How to play is a picture book (RDG.book in the kit), not the
+// list of rules that used to open by itself the first time; the oldest kid
+// tester had to ask how to make money and feed the animals. Each page is a
+// little scene drawn with the game's own drawing code (`onBook` points cx at
+// the book's canvas while it draws). The rules list stays behind the ? help.
+const BW = 10, BH = 6, BROAD = 5;   // the book's scene, in tiles: road along the bottom
+function onBook(g, f) { const keep = cx; cx = g; try { f(); } finally { cx = keep; } }
+function bScene(paths, extra) {
+  for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) {
+    if (y === BROAD) { cx.drawImage(roadTile, x * T, y * T); if (x % 2) { cx.fillStyle = '#e8e0b0'; cx.fillRect(x * T + 2, y * T + 8, 10, 2); } continue; }
+    cx.drawImage(grass((x * 7 + y * 3) % 2), x * T, y * T);
+  }
+  for (const [x, y] of paths) cx.drawImage(pathTile, x * T, y * T);
+  cx.fillStyle = '#4e2d14'; cx.fillRect(4 * T - 3, 4 * T + 6, 3, 10); cx.fillRect(5 * T, 4 * T + 6, 3, 10);
+  if (extra) extra();
+}
+const BPATH = [[4, 4], [4, 3], [5, 3], [5, 2], [5, 1]];
+const bPen = (food = {}, extras = {}) => ({ x: 6, y: 0, kind: 'savanna', food, extras });
+function bPenDraw(o, now, sp, think) {
+  drawExhibit(o, now);
+  if (sp) { const s = spr(sp, { flip: Math.sin(now / 900) < 0 }); const px = o.x * T + 24 + Math.round(Math.sin(now / 900) * 8), py = o.y * T + 34; cx.drawImage(s, px - s.width / 2, py - s.height); if (think) drawThought(px, py - s.height - 2, think); }
+  drawExhibitTop(o, now);
+}
+function bCoin(text, x, y, k) { bubble(x * T + 8, y * T - 2 - Math.min(1, k) * 4, text, 'wow'); }
+const BOOK = [
+  { key: 'build', loop: 5, draw(k, now) {
+    const n = Math.min(BPATH.length, Math.floor(k / .45));
+    bScene(BPATH.slice(0, n));
+    if (k > 2.6) { const o = bPen(); drawExhibit(o, now); drawExhibitTop(o, now); }
+    if (k < 2.6) { const [x, y] = BPATH[Math.min(n, BPATH.length - 1)]; cx.strokeStyle = '#fff'; cx.strokeRect(x * T + .5, y * T + .5, T - 1, T - 1); }
+  } },
+  { key: 'order', loop: 5, draw(k, now) {
+    bScene(BPATH);
+    bPenDraw(bPen(), now, k > 3 ? 'zebra' : null);
+    const tx = k < 2.4 ? -2 + k / 2.4 * 6 : k < 3 ? 4 : 4 + (k - 3) * 5;
+    const X = Math.round(tx * T), Y = BROAD * T + 1;
+    cx.fillStyle = '#1b1410'; cx.fillRect(X - 1, Y - 1, 30, 13); cx.fillStyle = '#fbf8ef'; cx.fillRect(X, Y, 20, 10); cx.fillStyle = '#d0453a'; cx.fillRect(X + 20, Y + 3, 8, 7); cx.fillStyle = '#9be0f0'; cx.fillRect(X + 23, Y + 4, 4, 3);
+    RDG.text(cx, 'ZOO', X + 4, Y + 2, '#2f8a4a');
+    if (k < 3) cx.drawImage(spr('crate'), 7 * T + 4, 1 * T + 4);
+  } },
+  { key: 'feed', loop: 5.5, draw(k, now) {
+    bScene(BPATH);
+    const fed = k > 2.4;
+    bPenDraw(bPen(fed ? { plants: true } : {}), now, 'zebra', fed ? null : 'plants');
+    if (k > 2.4 && k < 3.4) bubble(7 * T + 8, 3 * T - 6, '$2', 'meh');
+  } },
+  { key: 'likes', loop: 5.5, draw(k, now) {
+    bScene(BPATH);
+    const happy = k > 2.4;
+    bPenDraw(bPen({ plants: true }, happy ? { water: true } : {}), now, 'zebra', happy ? null : 'water');
+    drawPerson(5, 2, PALS[2], 1, happy ? 'WOW' : null, 'wow');
+  } },
+  { key: 'money', loop: 6, draw(k, now) {
+    const paths = [[4, 4], [4, 3], [3, 3], [2, 3]];
+    bScene(paths);
+    drawStand({ x: 1, y: 1, kind: 'snack', staff: true }, now);
+    // a visitor walks up the road to the gate, pays, then goes to the stand
+    let x, y;
+    if (k < 1.8) { x = k / 1.8 * 4; y = BROAD; } else if (k < 2.6) { x = 4; y = BROAD - (k - 1.8) / .8; } else if (k < 3.4) { x = 4; y = 4 - (k - 2.6) / .8; } else { x = Math.max(2, 4 - (k - 3.4) / .6 * 2); y = 3; }
+    drawPerson(x, y, PALS[5], x < 4 && k > 3.4 ? -1 : 1);
+    if (k > 1.8 && k < 3) bCoin('$4', 4, 4, k - 1.8);
+    if (k > 4.6) bCoin('$3', 2, 3, k - 4.6);
+  } },
+  { key: 'oops', loop: 6, draw(k, now) {
+    bScene(BPATH);
+    bPenDraw(bPen({ plants: true }, { water: true }), now, 'zebra');
+    const gx = -1 + k / 6 * 12, s = spr('gator');
+    cx.drawImage(s, Math.round(gx * T), BROAD * T + 13 - s.height + (Math.sin(now / 90) > 0 ? -1 : 0));
+    drawPerson(4, 3, PALS[7], -1, gx > 1.5 && gx < 6 ? 'HA' : null, 'laugh');
+    if (k > 3) { cx.globalAlpha = .6; cx.drawImage(spr('uncle'), 8 * T + Math.round(Math.sin(k * 3) * 4), Math.round((3.4 - (k - 3) * .6) * T)); cx.globalAlpha = 1; }
+  } },
+].map(p => ({ title: STR.book[p.key][0], text: STR.book[p.key][1], loop: p.loop, draw: (g, k, now) => onBook(g, () => p.draw(k, now)) }));
+let bookFrom = 'help';
+const book = RDG.book({ w: BW * T, h: BH * T, pages: BOOK, labels: STR.book.labels, onClose: () => bookFrom === 'title' ? pickCard() : closeCard() });
+function openBook(from) { bookFrom = from; openCard('<div id="book"></div>'); book.show($('#book'), 0); }
+function welcomeCard() {
+  openCard(`<h2 id="cardTitle">${t('book.welcomeT')}</h2><p>${t('book.welcome', { n: BOOK.length })}</p><div class="row"><button class="btn" type="button" data-act="close">${t('book.start')}</button><button class="btn go" type="button" data-act="book">${t('book.open')}</button></div>`);
 }
 
 // ---------- The day ----------

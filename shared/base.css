@@ -4,3 +4,13 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 button{font:inherit;color:inherit;cursor:pointer;border:none;background:none}
+
+/* RDG.book, the How to play picture book (kit.js). Sizes are rem so text
+   settings work; the picture scales with the card and stays pixel sharp. */
+.book .book-step{font-size:.85rem;opacity:.8;margin:0 0 .5rem}
+.book .book-pic{display:block;width:100%;max-width:30rem;height:auto;margin:0 auto;image-rendering:pixelated;border:3px solid currentColor}
+.book .book-text{min-height:3em;margin:.6rem 0 .3rem;font-size:1.05rem}
+.book .book-dots{display:flex;gap:.35rem;justify-content:center;margin:.3rem 0 .6rem}
+.book .book-dots i{width:.5rem;height:.5rem;background:currentColor;opacity:.25}
+.book .book-dots i.on{opacity:1}
+.book .row{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:flex-end}

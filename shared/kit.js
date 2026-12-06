@@ -8,6 +8,7 @@
 //   RDG.noZoom(() => playing, ['#pad', '#goBtn']);
 //   const img = RDG.sprite(ROWS, COLORS, { flip: true }); // pixel art from rows of letters
 //   RDG.text(ctx, '$250', x, y, '#fff');                // the 3 x 5 pixel font
+//   RDG.book({ pages }).show(el, 0);                     // How to play, a picture book
 const RDG = (() => {
   const el = q => typeof q === 'string' ? document.querySelector(q) : q;
 
@@ -284,5 +285,68 @@ const RDG = (() => {
   }
   played();
 
-  return { sound, stick, noZoom, pad, sprite, tile, text, textWidth, rpc, played };
+  // ---------- The picture book ----------
+  // How to play, as pages of little moving scenes drawn with the game's own
+  // sprites, one short line each. Decided 6 Dec (Randi): every game, now and
+  // later, explains itself this way, not with a list of rules; testers skip
+  // walls of text. Conquest, Ant Farm and The Flip Shop each built their own
+  // first; this is the same card made once.
+  //   const book = RDG.book({ w: 160, h: 96, pages: [
+  //     { title: 'Feeding', text: 'Tap the food it eats.', loop: 4, draw(g, k, now) { ... } } ] });
+  //   openCard('<div id="book"></div>'); book.show($('#book'), 0);
+  // It fills an element the game gives it, inside the game's own card, so it
+  // looks like the rest of the game: a heading, "Page 2 of 6 · Feeding", the
+  // picture, the line, dots, then Close, Back and Next (Done on the last).
+  // The game's .btn and .btn.go styles are used. draw(g, k, now) paints the
+  // page on a w x h canvas, k being seconds into the page's loop. The left and
+  // right arrows (a controller's cross pad, through RDG.pad) turn pages.
+  // With reduced motion the scenes play at a third of the speed.
+  //   labels: the words, from the game's own strings
+  //   onClose(): Close, Done or Escape
+  function book(opt = {}) {
+    const o = { w: 160, h: 96, pages: [], onClose: () => {}, ...opt };
+    const L = { title: 'How to play', page: 'Page {n} of {of}', next: 'Next', back: 'Back', done: 'Done', close: 'Close', ...(opt.labels || {}) };
+    const slow = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 / 3 : 1;
+    let at = 0, t0 = 0, host = null, can = null, raf = 0;
+    const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    function paint(now) {
+      if (!can || !can.isConnected) { raf = 0; return; }
+      raf = requestAnimationFrame(paint);
+      const pg = o.pages[at], g = can.getContext('2d');
+      g.imageSmoothingEnabled = false; g.clearRect(0, 0, o.w, o.h);
+      try { pg.draw(g, ((now - t0) / 1000 * slow) % (pg.loop || 4), now); } catch (e) { console.error(e); }
+    }
+    function show(el, i = 0) {
+      host = el || host; at = Math.max(0, Math.min(o.pages.length - 1, i)); t0 = performance.now();
+      const pg = o.pages[at], last = at === o.pages.length - 1;
+      const b = (act, label, go) => `<button class="btn${go ? ' go' : ''}" type="button" data-book="${act}">${esc(label)}</button>`;
+      host.classList.add('book');
+      host.innerHTML = `<h2 id="cardTitle">${esc(L.title)}</h2>
+        <p class="book-step">${esc(L.page.replace('{n}', at + 1).replace('{of}', o.pages.length))} · ${esc(pg.title)}</p>
+        <canvas class="book-pic" width="${o.w}" height="${o.h}" aria-hidden="true"></canvas>
+        <p class="book-text">${esc(pg.text)}</p>
+        <div class="book-dots" aria-hidden="true">${o.pages.map((_, j) => `<i class="${j === at ? 'on' : ''}"></i>`).join('')}</div>
+        <div class="row">${b('close', L.close)}${at ? b('back', L.back) : ''}${b('next', last ? L.done : L.next, true)}</div>`;
+      can = host.querySelector('canvas');
+      if (!raf) raf = requestAnimationFrame(paint);
+      host.querySelector('[data-book="next"]').focus();
+      if (!host.bookWired) {
+        host.bookWired = true;
+        host.addEventListener('click', e => {
+          const a = e.target.closest('[data-book]')?.dataset.book; if (!a) return;
+          e.stopPropagation();
+          if (a === 'close' || (a === 'next' && at === o.pages.length - 1)) { can = null; o.onClose(); }
+          else show(null, at + (a === 'next' ? 1 : -1));
+        });
+        host.addEventListener('keydown', e => {
+          if (e.key === 'ArrowRight' && at < o.pages.length - 1) { e.preventDefault(); show(null, at + 1); }
+          else if (e.key === 'ArrowLeft' && at > 0) { e.preventDefault(); show(null, at - 1); }
+          else if (e.key === 'Escape') { e.preventDefault(); can = null; o.onClose(); }
+        });
+      }
+    }
+    return { show, get page() { return at; }, get count() { return o.pages.length; } };
+  }
+
+  return { sound, stick, noZoom, pad, sprite, tile, text, textWidth, rpc, played, book };
 })();
