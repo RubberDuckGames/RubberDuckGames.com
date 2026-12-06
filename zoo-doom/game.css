@@ -72,6 +72,8 @@ canvas{display:block;image-rendering:pixelated;background:var(--sky);touch-actio
 .stars{font-size:1.6rem;letter-spacing:.15rem;margin:.3rem 0}
 .quotes{margin:.4rem 0;padding-left:1.1rem}
 .quotes li{margin:.25rem 0}
+.letter{background:#fff;border:2px solid var(--line);padding:.4rem .9rem;font-style:italic}
+.letter p{margin:.3rem 0}
 .score{font-family:"Press Start 2P",monospace;font-size:.8rem;line-height:1.8}
 
 /* a phone held upright: the map on top, the tools in rows under it */

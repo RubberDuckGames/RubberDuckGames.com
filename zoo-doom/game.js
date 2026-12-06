@@ -28,7 +28,18 @@ const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.f
 // ---------- Words ----------
 const STR = {
   title: 'Zoo Doom',
-  intro: 'Build a zoo. Open the gates. Something will go wrong. Make it work anyway.',
+  intro: 'Your great-uncle left you his land, if you can build a working zoo on it. What could go wrong?',
+  // the story (Randi, 5 Dec): a great-uncle who loved a prank leaves you his
+  // land, and he's the one making things go wrong, from the great big zoo in
+  // the sky. "You're just a kid" and no age, so it fits whoever plays.
+  uncle: {
+    title: 'A letter for you',
+    lines: ['Dear kid,', 'If you\'re reading this, I\'ve gone off to the great big zoo in the sky.', 'My land is yours, if you can build a working zoo on it. Here\'s ${m} to start.', 'You\'re just a kid. What could possibly go wrong?', 'Love, Great-Uncle Barnaby', 'P.S. Everything.'],
+    go: 'Take the keys',
+    first: 'A see-through old man in a safari hat giggles and floats off through a wall. Was that... Uncle Barnaby?',
+    again: ['Somewhere, Uncle Barnaby giggles.', 'A safari hat floats past with nobody under it.', 'You hear a ghostly "Gotcha!"', 'The air goes cold and smells like old peppermints.', 'Somebody whispers "Boo." It\'s Uncle Barnaby.'],
+    slip: 'The order slip is crossed out. In wobbly writing it now says {pl}.',
+  },
   play: 'Play', pickFile: 'Pick a file', close: 'Close', cancel: 'Cancel',
   fileSum: 'Day {d} · Best day {b}', fileNew: 'Day 1',
   helpBtn: 'How to play', soundBtn: 'Sounds on or off', closeHelp: 'Close help', map: 'Your zoo. Arrow keys move, Space taps.',
@@ -230,7 +241,7 @@ const starterPath = () => { const p = Array(W * H).fill('0'); for (let y = 7; y 
 // the zoo: money, the day, the paths, everything built, the animals and any
 // orders. Sound and the help having opened once are the device's.
 const KEY = 'zoo-doom';
-const DEF = () => ({ day: 1, money: TUNE.start, rep: 0, best: 0, total: 0, path: starterPath(), things: [], animals: [], orders: [], uid: 1, mishaps: {} });
+const DEF = () => ({ letter: false, metGhost: false, day: 1, money: TUNE.start, rep: 0, best: 0, total: 0, path: starterPath(), things: [], animals: [], orders: [], uid: 1, mishaps: {} });
 const DEV = { sound: true, seenHelp: false };
 const store = SaveFiles.split(KEY, Object.keys(DEV));
 const S = Object.assign(DEF(), DEV, store.settings());
@@ -280,6 +291,8 @@ const ART = {
   teddy: ['n.....n', 'nnnnnnn', '.nknkn.', '.nntnn.', '..nnn..', '.nnnnn.', 'nnntnnn', '.nn.nn.'],
   doze: ['...FFFF....', '...FqqF....', '.FFFFFFF..G', '.FFFFFFF.GG', '.FFFFFFFGGG', 'GGGGGGGG...', 'GkGkGkGG...', '.GGGGGG....'],
   pathIcon: ['tttttttt', 'tuttuttt', 'tttttutt', 'ttuttttt', 'tttttttu', 'tutttttt'],
+  // Uncle Barnaby's ghost: a sheet with his safari hat and mustache
+  uncle: ['..uuuu..', '.uuuuuu.', 'uuuuuuuu', '.wwwwww.', 'wwkwwkww', 'wwwggwww', 'wwggggww', 'wwwwwwww', 'wwwwwwww', 'w.ww.ww.'],
   crate: ['nnnnnnnn', 'nNNNNNNn', 'nNnNNnNn', 'nNNnnNNn', 'nNNnnNNn', 'nNnNNnNn', 'nNNNNNNn', 'nnnnnnnn'],
 };
 // visitors come in a few colours each (the sprite cache goes by the colour
@@ -287,6 +300,7 @@ const ART = {
 const SKIN = ['#f0c8a0', '#d9a07a', '#a8714a', '#7a4e2e'], HAIR = ['#4a3020', '#1b1410', '#d8b050', '#a04a20', '#8a8a8a'], SHIRT = ['#e86a8a', '#3a8fd0', '#f2c230', '#5aa83a', '#9a6ad0', '#f08a24', '#e8e0d0'];
 const PALS = Array.from({ length: 12 }, (_, i) => ({ ...C, s: SKIN[i % 4], h: HAIR[(i * 3) % 5], c: SHIRT[(i * 5) % 7], d: ['#2c3e6e', '#4a4038', '#2f5a3a'][i % 3] }));
 const SICK = { ...C, s: '#9ccf5a', h: '#4a3020', c: '#e8e0d0' };
+const UNCLE = { ...C, h: '#e8e0d0', c: '#c7a26a', d: '#6b4a2a' };
 const STAFF = { ...C, c: '#2f8a4a', h: '#f2c230', s: '#e8b890' };
 const spr = (k, o = {}) => RDG.sprite(ART[k], o.colors || C, { flip: !!o.flip });
 function picSrc(k, colors = C) {
@@ -566,6 +580,7 @@ $('#card').addEventListener('click', e => {
   else if (a === 'fire' && o) { o.staff = null; o.campfire = false; save(); standCard(o); }
   else if (a === 'fix') applyFix(b.dataset.m, b.dataset.fix);
   else if (a === 'next') nextMorning();
+  else if (a === 'keys') startBuild();
 });
 
 // ---------- Pick a file, title, help ----------
@@ -582,7 +597,7 @@ function pickCard() {
   if (mode === 'day') return;   // a day can't be left halfway; Menu can
   mode = 'title'; hud(); $('#panel').hidden = true; toggleHelp(false);
   openCard(`<h2 id="cardTitle">${t('title')}</h2><img class="bigpic" src="${picSrc('octopus')}" alt=""><p>${t('intro')}</p><h3>${t('pickFile')}</h3><div id="who"></div>`);
-  SaveFiles.mount($('#who'), { game: KEY, summary: fileSum, onPick: (n, m) => { useFile(n, m); startBuild(); } });
+  SaveFiles.mount($('#who'), { game: KEY, summary: fileSum, onPick: (n, m) => { useFile(n, m); S.letter || S.day > 1 ? startBuild() : letterCard(); } });
   const f = $('#who button'); if (f) f.focus();
 }
 $('#whoBtn').addEventListener('click', pickCard);
@@ -595,6 +610,10 @@ $('#helpClose').addEventListener('click', () => { toggleHelp(false); cv.focus();
 $('#helpClose').setAttribute('aria-label', t('closeHelp'));
 $('#soundBtn').addEventListener('click', () => { S.sound = !S.sound; save(); hud(); });
 
+function letterCard() {
+  S.letter = true; save();
+  openCard(`<h2 id="cardTitle">${t('uncle.title')}</h2><img class="bigpic" src="${picSrc('person', UNCLE)}" alt=""><div class="letter">${STR.uncle.lines.map(l => `<p>${l.replace('{m}', TUNE.start)}</p>`).join('')}</div><div class="row"><button class="btn go" type="button" data-act="keys">${t('uncle.go')}</button></div>`, '.go');
+}
 function startBuild() {
   closeCard(); mode = 'build'; D = null; setTool(null); hud(); buildPanel();
   if (!S.seenHelp) { S.seenHelp = true; save(); toggleHelp(true); }
@@ -726,7 +745,7 @@ const MISHAPS = {
       m.signSp = signSp;
       fixes.push({ id: 'sign', label: t('wrong.sign', { a: ANIMALS[signSp].a }), why: t('wrong.signWhy'), cost: 5, lean: true });
       fixes.push({ id: 'back', label: t('wrong.back'), why: t('wrong.backWhy'), cost: 0 });
-      return { title: t('wrong.title'), text: was ? t('wrong.text', { a: ANIMALS[was].a, pl: A.pl }) : t('wrong.surprise', { pl: A.pl }), pic: sp, fixes };
+      return { title: t('wrong.title'), text: was ? t('wrong.text', { a: ANIMALS[was].a, pl: A.pl }) + ' ' + t('uncle.slip', { pl: A.pl }) : t('wrong.surprise', { pl: A.pl }), pic: sp, fixes };
     },
     fix(m, f) {
       const o = thingById(m.o);
@@ -906,7 +925,12 @@ function startMishap(id) {
   SFX.oops();
   const pic = `<img class="bigpic" src="${picSrc(card.pic, card.picPal || C)}" alt="">`;
   const fixes = card.fixes.map(f => `<button class="btn fix${f.lean ? ' go' : ''}" type="button" data-act="fix" data-m="${D.mish.length - 1}" data-fix="${f.id}"${S.money < f.cost ? ' disabled' : ''}><span>${f.label}<small>${f.why}</small></span><span>${f.cost ? t('costEach', { c: f.cost }) : ''}</span></button>`).join('');
-  openCard(`<h2 id="cardTitle">${card.title}</h2>${pic}<p>${card.text}</p><div class="fixes">${fixes}</div>`, '.fix');
+  // Uncle Barnaby did it: the first time a file meets him he's named, after
+  // that a short line, and his ghost drifts up off the map for a moment
+  const boo = t(S.metGhost ? 'uncle.again' : 'uncle.first'); S.metGhost = true; save();
+  const at = pick(exhibits()) || { x: GATE[0][0] - 1, y: ROAD - 3 };
+  D.ghost = { x: at.x + 1, y: at.y + 1, t: 0 };
+  openCard(`<h2 id="cardTitle">${card.title}</h2>${pic}<p>${card.text}</p><p class="soft">${boo}</p><div class="fixes">${fixes}</div>`, '.fix');
 }
 function applyFix(mi, f) {
   const m = D.mish[+mi], def = MISHAPS[m.id];
@@ -920,6 +944,7 @@ function applyFix(mi, f) {
 // ---------- Stepping the day ----------
 function stepDay(dt) {
   D.t += dt;
+  if (D.ghost && (D.ghost.t += dt) > 4) D.ghost = null;
   // the delivery truck drives in along the road and drops off the orders
   if (D.truck && !D.truck.arrived) {
     D.truck.x += dt * 4;
@@ -1239,6 +1264,7 @@ function draw(now, dt) {
     const loose = D.loose.map(l => ({ y: l.y, f: () => { const s = spr(l.sp, { flip: l.face < 0 }); cx.drawImage(s, Math.round(l.x * T + 8 - s.width / 2), Math.round(l.y * T + 13 - s.height)); if (l.mode === 'parade') { cx.fillStyle = '#f2c230'; cx.fillRect(Math.round(l.x * T + 6), Math.round(l.y * T + 13 - s.height - 3), 4, 2); } } }));
     [...people, ...loose].sort((a, b) => a.y - b.y).forEach(o => o.f());
     if (D.truck && D.truck.x < W + 2) drawTruck();
+    if (D.ghost) { const g = D.ghost, s = spr('uncle'); cx.globalAlpha = .7 * (1 - g.t / 4); cx.drawImage(s, Math.round((g.x + Math.sin(g.t * 3) * .4) * T), Math.round((g.y - g.t * .8) * T)); cx.globalAlpha = 1; }
     for (const f of D.fx) { cx.fillStyle = f.col; cx.fillRect(Math.round((f.x + f.vx * (.5 - f.t)) * T), Math.round((f.y + f.vy * (.5 - f.t)) * T), 2, 2); }
     if (D.heat === 'hot' && !D.iced) { cx.fillStyle = 'rgba(255,140,40,.12)'; cx.fillRect(0, 0, LW, LH); }
     if (D.soaked) for (let i = 0; i < 18; i++) { cx.fillStyle = '#8ed8ff'; cx.fillRect((i * 53 + now / 8) % LW | 0, (i * 37 + now / 5) % (LH - 16) | 0, 1, 3); }
