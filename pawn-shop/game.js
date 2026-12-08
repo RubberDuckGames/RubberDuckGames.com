@@ -1967,7 +1967,7 @@ function drawRide(x, y) {
   if (S.ride === 'bike') return big(PIX.bike);
   if (S.ride === 'truck') return big(PIX.truck, 3);
   if (S.ride === 'tank') return big(PIX.armor, 2);
-  if (S.ride === 'scout') { const img = spr(SCOUT, SCOUT_C); return cx.drawImage(img, Math.round(x), Math.round(y + 2 * T - img.height * 2), img.width * 2, img.height * 2); }
+  if (S.ride === 'scout') { const img = spr(SCOUT, SCOUT_C); return cx.drawImage(img, Math.round(x), Math.round(y + 2 * T - img.height * 3), img.width * 3, img.height * 3); }
   drawCar(x, y);
 }
 // ----- downtown (his ask, 27 Nov) -----
@@ -2071,7 +2071,7 @@ const AVES = [13, 31];                                 // each cross street: a s
 // old drawing is moved by the difference
 const TOWN_AT = {
   home: [1, 6, 'A', 1], diner: [7, 6, 'A', 17], saleA: [19.5, 6, 'A', 9], flash: [25.5, 5, 'A', 42], main: [37.5, 6, 'A', 34],
-  lot: [2, 9, 'B', 3], gas: [20, 5, 'B', 36], food: [26, 4, 'B', 49], scout: [39.5, 6, 'B', 14],
+  lot: [2, 9, 'B', 3], gas: [20, 5, 'B', 36], food: [26, 4, 'B', 49], scout: [39.5, 8, 'B', 14],
   saleB: [3, 6, 'C', 9], dumpG: [39, 8, 'C', 48],
   swapG: [0.5, 12, 'D', 23],
 };
@@ -2093,7 +2093,7 @@ function buildTown() {
   place('flash', { place: S.flash && S.flash.kind, only: () => flashOpen() });
   place('lot', { place: 'carlot' });
   place('scout', { act: 'actTalk' });
-  if (!S.scout) M.vendors.push({ x: 19.2 + TOWN_AT.scout[0] - 14, y: 10.4, look: OWNER_LOOK, rows: CUST, face: -1, walkT: 0 });
+  if (!S.scout) M.vendors.push({ x: 21.6 + TOWN_AT.scout[0] - 14, y: 10.4, look: OWNER_LOOK, rows: CUST, face: -1, walkT: 0 });
   place('swapG', { place: 'swap' });
   place('gas', { act: 'actGas' });
   place('food', { act: 'actFood' });
@@ -2160,7 +2160,7 @@ function stepTown(dt) {
 function drawRiding(now) {
   const flip = P.face < 0, at = (img, dy = 0) => put(img, P.x * T - img.width / 2, P.y * T - img.height + 1 + dy);
   if (S.ride === 'bike') { at(spr(PIX.bike, C, flip)); const k = spr(meRows().a, meCol(), flip); return at(k, -6); }
-  if (S.ride === 'scout') return at(spr(SCOUT, SCOUT_C, flip));
+  if (S.ride === 'scout') { const img = spr(SCOUT, SCOUT_C, flip); return cx.drawImage(img, Math.round(P.x * T - img.width), Math.round(P.y * T - img.height * 2 + 1), img.width * 2, img.height * 2); }
   at(spr(S.ride === 'truck' ? PIX.truck : S.ride === 'tank' ? PIX.armor : MY_CAR, C, flip));
 }
 function drawHouse(x, w, wall, roof) {
@@ -2233,12 +2233,13 @@ function drawTown(now) {
   });
   // the gravel lot with the old army scout car and a cab-over truck
   atPlace('scout', () => {
-    px(14 * T, 9 * T, 6 * T, 3 * T, '#a8a090');
-    for (let i = 0; i < 40; i++) px(14 * T + (i * 37) % (6 * T), 9 * T + (i * 13) % (3 * T), 1, 1, '#8a8274');
+    px(14 * T, 9 * T, 8 * T, 3 * T, '#a8a090');
+    for (let i = 0; i < 40; i++) px(14 * T + (i * 37) % (8 * T), 9 * T + (i * 13) % (3 * T), 1, 1, '#8a8274');
     { const img = spr(CABOVER, { ...C, n: '#e8e0d0' }); cx.drawImage(img, Math.round(14.1 * T), 9 * T + 18, img.width * 2, img.height * 2); }
-    if (!S.scout) { const img = spr(SCOUT, SCOUT_C); cx.drawImage(img, Math.round(16.6 * T), 9 * T + 14, img.width * 2, img.height * 2); }
-    if (!S.scout) { px(18.6 * T, 10.2 * T, 14, 3, '#3b6ea8'); px(18.7 * T, 10.4 * T, 2, 8, '#a8acb4'); px(19.4 * T, 10.4 * T, 2, 8, '#a8acb4'); }
-    for (let i = 0; i < 6 * T; i += 4) px(14 * T + i, 9 * T + 2, 1, 4, '#8a8a8a'); px(14 * T, 9 * T + 3, 6 * T, 1, '#8a8a8a');
+    // three times its pixels, the oldest kid tester's ask (7 Dec): a tank should look bigger than the cars
+    if (!S.scout) { const img = spr(SCOUT, SCOUT_C); cx.drawImage(img, Math.round(16.3 * T), 9 * T + 14, img.width * 3, img.height * 3); }
+    if (!S.scout) { px(21 * T, 10.2 * T, 14, 3, '#3b6ea8'); px(21.1 * T, 10.4 * T, 2, 8, '#a8acb4'); px(21.8 * T, 10.4 * T, 2, 8, '#a8acb4'); }
+    for (let i = 0; i < 8 * T; i += 4) px(14 * T + i, 9 * T + 2, 1, 4, '#8a8a8a'); px(14 * T, 9 * T + 3, 8 * T, 1, '#8a8a8a');
   });
   // the swap meet: fence, gate and banner
   atPlace('swapG', () => {
