@@ -127,6 +127,8 @@ const STR = {
   taskCatch: 'Tap the loose animals to send them home. {n} left.',
   taskMop: 'Tap the puddles to mop them. {n} left.',
   taskHose: 'Tap the flames to put them out.',
+  taskPoop: 'Tap the poop to scoop it. {n} left.',
+  taskCushion: 'Tap the whoopee cushions to pop them. {n} left.',
   // mishaps
   wrong: {
     title: 'The wrong delivery',
@@ -181,6 +183,31 @@ const STR = {
     sprinkler: 'Sprinkler party!', sprinklerWhy: 'Soak the visitors. The animals still need to cool off.',
     cream: 'Sell ice cream', creamWhy: 'The snack stand sells it for $5.',
   },
+  // more mishaps (8 Dec, the testers wanted more)
+  poop: {
+    title: 'Poop. Everywhere.',
+    text: 'A visitor shared a bucket of chili with the {pl}. Now there\'s poop on the paths.',
+    scoop: 'Scoop it up', scoopWhy: 'Tap each pile.',
+    doo: 'Sell it as Zoo Doo', dooWhy: 'Gardeners pay ${c} a bag for it. Really!',
+  },
+  whoopee: {
+    title: 'Whoopee cushions!',
+    text: 'Somebody hid whoopee cushions all over the paths. Every visitor who steps on one goes PFFFT.',
+    pop: 'Find them all', popWhy: 'Tap each one to pop it.',
+    keep: 'Leave them there', keepWhy: 'Everybody loves a whoopee cushion.',
+  },
+  gull: {
+    title: 'Seagulls at the snack stand!',
+    text: 'A gang of seagulls is stealing everyone\'s fries.',
+    shoo: 'Shoo them away', shooWhy: 'Tap each seagull.',
+    show: 'Put on a seagull show', showWhy: 'They catch fries in the air, and the snack stand sells again.',
+  },
+  rain: {
+    title: 'A thunderstorm!',
+    text: 'Rain, rain and more rain. Everyone is getting soaked.',
+    brella: 'Hand out umbrellas', brellaWhy: 'Nobody gets wet.',
+    party: 'Puddle-jumping party!', partyWhy: 'Rain boots for everyone.',
+  },
   music: ['Polka', 'Disco', 'Bagpipes', 'Kazoo band', 'Opera', 'Robot beeps'],
   musicNow: '♪ {m}',
   priceNow: 'Tickets: ${p}',
@@ -204,6 +231,13 @@ const STR = {
     freeTicket: ['Free tickets!'],
     hot: ['It\'s so hot!', 'I\'m melting!'],
     soaked: ['Sprinklers! Yes!', 'I\'m soaked!'],
+    doo: ['Zoo Doo! Ha!', 'I just bought a bag of poop!'],
+    pfft: ['PFFFT! Ha ha!', 'That wasn\'t me! Ha ha!'],
+    notMe: ['That wasn\'t me!', 'Who put that there?!'],
+    gull: ['A seagull took my fries!', 'Hey! Those were my fries!'],
+    gullShow: ['The seagull caught a fry!', 'Best seagull show ever!'],
+    rain: ['I\'m soaked!', 'So much rain!'],
+    splash: ['SPLASH!', 'Puddle jumping!'],
     snack: ['Yum!', 'Snacks!'],
     gift: ['I got a toy {s}!'],
     gator: {
@@ -237,6 +271,7 @@ const TUNE = {
   room: 6,           // animals an exhibit holds when you order (a mishap can put more in)
   secondFrom: 3,     // from this day on, two things go wrong in a day
   bonus: 25,         // each mishap animal happy in its new home at closing
+  doo: 3,            // a bag of Zoo Doo
 };
 
 // ---------- Animals ----------
@@ -309,6 +344,7 @@ const SFX = {
   catch: () => { tone(880, .05); tone(1175, .07, 'square', .05); },
   oops: () => { tone(700, .14, 'sawtooth', 0, .05, 300); tone(700, .14, 'sawtooth', .16, .05, 300); },
   splash: () => tone(300, .12, 'triangle', 0, .05, 900),
+  pfft: () => tone(110, .35, 'sawtooth', 0, .05, 55),
   end: () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, .12, 'square', i * .12)); },
   bad: () => { tone(330, .12); tone(262, .2, 'square', .12); },
   music: m => { const tunes = [[392, 523, 392, 523], [523, 659, 784, 659], [220, 220, 247, 220], [880, 784, 880, 988], [523, 784, 1047, 784], [1200, 300, 1200, 300]]; (tunes[m] || tunes[0]).forEach((f, i) => tone(f, .1, m === 2 ? 'sawtooth' : 'square', i * .12, .03)); },
@@ -350,6 +386,11 @@ const ART = {
   gator: ['........kk..', 'E.E.E.Eeeeee', 'eeeeeeeeeeee', '.eeeeeeewwww', '..eeeeeeeee.', '..E.E..E.E..'],
   egg: ['.ww.', 'wwtw', 'wwww', '.tw.'],
   eggCrack: ['.wk.', 'wkkw', 'wwtw', '.tw.'],
+  poop: ['...N....', '..NnN...', '.NnnnN..', '.NnmnN..', 'NnnnnnN.', 'NnmnnnnN', '.NNNNNN.'],
+  doo: ['..kk..', '.tuut.', 'tuuuut', 'tueeut', 'tuuuut', '.tttt.'],
+  cushion: ['..cccc...', '.cccccc..', 'ccwcccccc', 'cccccccRR', '.cccccc..', '..cccc...'],
+  gull: ['......ww.', '.....wkwo', '.....www.', 'gg..wwww.', '.gggwwww.', '..wwwwww.', '....o.o..'],
+  cloud: ['..gggg..', '.gwwwgg.', 'gwwwwwgg', 'gggggggg', '.i.i.i..', 'i.i.i...'],
   crate: ['nnnnnnnn', 'nNNNNNNn', 'nNnNNnNn', 'nNNnnNNn', 'nNNnnNNn', 'nNnNNnNn', 'nNNNNNNn', 'nnnnnnnn'],
 };
 // visitors come in a few colours each (the sprite cache goes by the colour
@@ -873,6 +914,7 @@ function look(v, o) {
     if (o.fire > 0) return react(v, 'grumble', 'say.fire', {}, 'HOT');
     if (k === 'gift' && D.pet) { const sp = D.pet.sp; react(v, 'laugh', 'say.pet', { s: ANIMALS[sp].s, pl: ANIMALS[sp].pl }, 'AWW'); D.wows++; v.w++; return; }
     if (!o.staff || (k === 'gift' && D.petDone)) return;
+    if (k === 'snack' && gullsOut()) return react(v, 'grumble', 'say.gull', {}, 'HEY');
     if (o.campfire && Math.random() < .5) react(v, 'laugh', 'say.camp', {}, 'YUM');
     if (Math.random() < (k === 'snack' ? TUNE.snackOdds : TUNE.giftOdds)) {
       const price = k === 'snack' ? (D.cream ? TUNE.iceCream : TUNE.snack) : TUNE.gift;
@@ -896,6 +938,17 @@ function look(v, o) {
 // and returns its card, and the fixes are buttons on that card. Every
 // mishap has a fix that leans into it, and that one makes visitors laugh.
 const someAnimals = () => S.animals.filter(a => thingById(a.home));
+// Things on the paths you tap away share the puddle list, each with a kind
+// (`k`): the sick visitor's puke (no kind, from before), poop, and whoopee
+// cushions. A mishap's task names the kind it clears (`m.k`).
+const pk = x => x.k || 'puke';
+const pathCount = () => S.path.split('').filter(c => c === '1').length;
+const piles = k => D.puddles.filter(p => pk(p) === k).length;
+function scatter(k, n) {
+  const tiles = shuffle([...Array(W * H).keys()].filter(i => S.path[i] === '1' && !D.puddles.some(p => p.y * W + p.x === i))).slice(0, n);
+  for (const i of tiles) D.puddles.push({ x: i % W, y: Math.floor(i / W), seed: Math.random(), k });
+}
+const gullsOut = () => D.loose.some(l => l.why === 'gull' && (l.mode === 'wander' || l.mode === 'catch'));
 const MISHAPS = {
   wrong: {
     ok: () => exhibits().length > 0,
@@ -983,7 +1036,7 @@ const MISHAPS = {
     task: m => m.task === 'catch' ? looseTask('power') : null,
   },
   sick: {
-    ok: () => S.path.split('').filter(c => c === '1').length >= 4,
+    ok: () => pathCount() >= 4,
     start(m) {
       const inside = D.visitors.filter(v => !v.out && v.paid && !v.leaving);
       const v = inside.length ? pick(inside) : spawnVisitor();
@@ -1000,7 +1053,7 @@ const MISHAPS = {
       if (f === 'mop') { m.v.sick = false; m.task = 'mop'; }
       if (f === 'slide') { D.slide = true; everyone('laugh', 'say.whee', {}, 1); }
     },
-    task: m => m.task === 'mop' && D.puddles.length ? t('taskMop', { n: D.puddles.length }) : null,
+    task: m => m.task === 'mop' && piles('puke') ? t('taskMop', { n: piles('puke') }) : null,
   },
   baby: {
     ok: () => true,
@@ -1047,7 +1100,7 @@ const MISHAPS = {
     },
   },
   heat: {
-    ok: () => someAnimals().length > 0,
+    ok: () => someAnimals().length > 0 && !D?.rain,
     start(m) {
       D.heat = 'hot';
       for (const v of D.visitors) if (!v.out) react(v, 'grumble', 'say.hot', {}, 'HOT');
@@ -1062,6 +1115,73 @@ const MISHAPS = {
       if (f === 'ice') { D.iced = true; D.heat = 'done'; }
       if (f === 'sprinkler') { D.heat = 'hot'; D.soaked = true; everyone('laugh', 'say.soaked', {}, 1); }
       if (f === 'cream') { D.cream = true; }
+    },
+  },
+  // More mishaps (8 Dec, the testers wanted more). Each uses a piece the
+  // others already have: things to tap on the paths, loose critters to tap,
+  // or weather over the whole zoo.
+  poop: {
+    ok: () => someAnimals().length > 0 && pathCount() >= 4,
+    start(m) {
+      const sp = pick(someAnimals()).sp; m.k = 'poop';
+      scatter('poop', 4);
+      return { title: t('poop.title'), text: t('poop.text', { pl: ANIMALS[sp].pl }), pic: sp, fixes: [
+        { id: 'scoop', label: t('poop.scoop'), why: t('poop.scoopWhy'), cost: 0 },
+        { id: 'doo', label: t('poop.doo'), why: t('poop.dooWhy', { c: TUNE.doo }), cost: 0, lean: true },
+      ] };
+    },
+    fix(m, f) {
+      if (f === 'scoop') m.task = 'mop';
+      if (f === 'doo') { D.doo = true; const n = piles('poop'); S.money += n * TUNE.doo; SFX.coin(); everyone('laugh', 'say.doo', {}, 1); }
+    },
+    task: m => m.task === 'mop' && piles('poop') ? t('taskPoop', { n: piles('poop') }) : null,
+  },
+  whoopee: {
+    ok: () => pathCount() >= 4,
+    start(m) {
+      m.k = 'cushion';
+      scatter('cushion', 5);
+      return { title: t('whoopee.title'), text: t('whoopee.text'), pic: 'cushion', fixes: [
+        { id: 'pop', label: t('whoopee.pop'), why: t('whoopee.popWhy'), cost: 0 },
+        { id: 'keep', label: t('whoopee.keep'), why: t('whoopee.keepWhy'), cost: 0, lean: true },
+      ] };
+    },
+    fix(m, f) {
+      if (f === 'pop') m.task = 'mop';
+      if (f === 'keep') { D.whoopee = true; everyone('laugh', 'say.pfft', {}, 1); }
+    },
+    task: m => m.task === 'mop' && piles('cushion') ? t('taskCushion', { n: piles('cushion') }) : null,
+  },
+  gull: {
+    ok: () => stands().some(o => o.kind === 'snack' && o.staff),
+    start(m) {
+      const o = pick(stands().filter(o => o.kind === 'snack' && o.staff)); m.o = o.id;
+      for (let i = 0; i < 4; i++) D.loose.push({ id: newId(), sp: 'gull', x: o.x + .5 + Math.random(), y: o.y + 2, why: 'gull', mode: 'wander', home: null, near: o.id, t: 99 });
+      return { title: t('gull.title'), text: t('gull.text'), pic: 'gull', fixes: [
+        { id: 'shoo', label: t('gull.shoo'), why: t('gull.shooWhy'), cost: 0 },
+        { id: 'show', label: t('gull.show'), why: t('gull.showWhy'), cost: 0, lean: true },
+      ] };
+    },
+    fix(m, f) {
+      const gulls = D.loose.filter(l => l.why === 'gull');
+      if (f === 'shoo') { m.task = 'catch'; gulls.forEach(l => l.mode = 'catch'); }
+      if (f === 'show') { gulls.forEach(l => l.mode = 'pet'); everyone('laugh', 'say.gullShow', {}, 2); }
+    },
+    task: m => m.task === 'catch' ? looseTask('gull') : null,
+  },
+  rain: {
+    ok: () => !D?.heat,
+    start(m) {
+      D.rain = 'storm';
+      for (const v of D.visitors) if (!v.out && v.paid) { v.seen.add('rain'); react(v, 'grumble', 'say.rain', {}, 'WET'); }
+      return { title: t('rain.title'), text: t('rain.text'), pic: 'cloud', fixes: [
+        { id: 'brella', label: t('rain.brella'), why: t('rain.brellaWhy'), cost: 15 },
+        { id: 'party', label: t('rain.party'), why: t('rain.partyWhy'), cost: 0, lean: true },
+      ] };
+    },
+    fix(m, f) {
+      if (f === 'brella') D.rain = 'brella';
+      if (f === 'party') { D.rain = 'party'; everyone('laugh', 'say.splash', {}, 1); }
     },
   },
 };
@@ -1172,7 +1292,7 @@ function laughNow(key, word) { for (const v of D.visitors) if (!v.out && v.paid)
 function autoFinish(m) {
   m.auto = null;
   if (m.task === 'catch') D.loose.filter(l => l.why === m.id && (l.mode === 'catch' || l.mode === 'wander')).forEach(l => { l.mode = 'home'; burst(l.x, l.y, '#fff'); });
-  if (m.task === 'mop') { for (const q of D.puddles) burst(q.x + .5, q.y + .5, '#8ed8ff'); D.puddles = []; }
+  if (m.task === 'mop') { const k = pk(m); for (const q of D.puddles) if (pk(q) === k) burst(q.x + .5, q.y + .5, '#8ed8ff'); D.puddles = D.puddles.filter(q => pk(q) !== k); }
   if (m.task === 'hose') { const o = thingById(m.o); if (o) o.fire = 0; }
 }
 function applyFix(mi, f) {
@@ -1242,9 +1362,15 @@ function stepVisitor(v, dt) {
 function onTile(v) {
   if (!v.paid && GATE.some(([x, y]) => x === v.x && y === v.y)) atGate(v);
   const p = D.puddles.find(q => q.x === v.x && q.y === v.y);
-  if (p && !v.seen.has('p' + p.x + ',' + p.y)) { v.seen.add('p' + p.x + ',' + p.y); D.slide ? react(v, 'laugh', 'say.whee', {}, 'WHEE') : react(v, 'grumble', 'say.ew', {}, 'EW'); }
+  if (p && !v.seen.has('p' + p.x + ',' + p.y)) {
+    v.seen.add('p' + p.x + ',' + p.y);
+    if (p.k === 'cushion') { SFX.pfft(); D.whoopee ? react(v, 'laugh', 'say.pfft', {}, 'PFFT') : react(v, 'grumble', 'say.notMe', {}, 'PFFT'); }
+    else if (p.k === 'poop') D.doo ? react(v, 'laugh', 'say.doo', {}, 'HA') : react(v, 'grumble', 'say.ew', {}, 'EW');
+    else D.slide ? react(v, 'laugh', 'say.whee', {}, 'WHEE') : react(v, 'grumble', 'say.ew', {}, 'EW');
+  }
+  if (D.rain && !v.seen.has('rain') && v.paid) { v.seen.add('rain'); if (D.rain === 'storm') react(v, 'grumble', 'say.rain', {}, 'WET'); if (D.rain === 'party') react(v, 'laugh', 'say.splash', {}, 'SPLASH'); }
   for (const l of D.loose) {
-    if (Math.hypot(l.x - v.x, l.y - v.y) > 1.5 || v.seen.has('l' + l.id) || l.mode === 'home' || l.mode === 'pet') continue;
+    if (Math.hypot(l.x - v.x, l.y - v.y) > 1.5 || v.seen.has('l' + l.id) || l.mode === 'home' || l.mode === 'pet' || l.why === 'gull') continue;
     v.seen.add('l' + l.id);
     const A = ANIMALS[l.sp];
     if (l.mode === 'parade') react(v, 'laugh', 'say.parade', { pl: A.pl });
@@ -1260,7 +1386,7 @@ function stepLoose(l, dt) {
     if (!l.to || Math.hypot(l.to[0] - l.x, l.to[1] - l.y) < .1) {
       // a new spot nearby: on the paths in a parade, by the gift stand at a
       // petting zoo, anywhere open otherwise
-      const g = l.mode === 'pet' ? thingById(D.pet?.o) : null;
+      const g = l.near ? thingById(l.near) : l.mode === 'pet' ? thingById(D.pet?.o) : null;
       for (let i = 0; i < 12; i++) {
         const cx0 = g ? g.x + .5 : l.x, cy0 = g ? g.y + 2.2 : l.y, r = g ? 1.4 : 2.5;
         const x = clamp(cx0 + rnd(-r, r), 0, W - 1), y = clamp(cy0 + rnd(-r, r), 0, ROAD - .6), X = Math.round(x), Y = Math.round(y);
@@ -1273,6 +1399,7 @@ function stepLoose(l, dt) {
     const sp = TUNE.loose * (l.mode === 'parade' ? .8 : 1);
     moveTo(l, l.to[0], l.to[1], sp * dt);
   } else if (l.mode === 'home') {
+    if (l.why === 'gull') { l.y -= 4 * dt; l.x += 2 * dt; if (l.y < -1) l.gone = true; return; }
     const o = l.home ? thingById(l.home) : null;
     if (!o) { // a gift stand critter with no exhibit to go to goes back to the shelf
       const g = thingById(D.plushFrom) || stands().find(s => s.kind === 'gift');
@@ -1307,7 +1434,7 @@ function tapDay(fx, fy) {
   }
   const x = Math.floor(fx), y = Math.floor(fy);
   const p = D.puddles.findIndex(q => q.x === x && q.y === y);
-  if (p >= 0 && D.mish.some(m => m.task === 'mop')) { D.puddles.splice(p, 1); SFX.splash(); burst(x + .5, y + .5, '#8ed8ff'); return; }
+  if (p >= 0 && D.mish.some(m => m.task === 'mop' && pk(m) === pk(D.puddles[p]))) { const q = D.puddles.splice(p, 1)[0]; q.k === 'cushion' ? SFX.pfft() : SFX.splash(); burst(x + .5, y + .5, q.k === 'cushion' ? '#e86a8a' : '#8ed8ff'); return; }
   const o = thingAt(x, y);
   if (o && o.fire > 0 && D.mish.some(m => m.task === 'hose' && m.o === o.id)) { o.fire--; SFX.splash(); burst(x + .5, y + .5, '#8ed8ff'); }
 }
@@ -1547,6 +1674,12 @@ function bubble(x, y, text, kind) {
   cx.fillStyle = kind === 'laugh' ? '#ffe680' : kind === 'wow' ? '#c8f0a0' : kind === 'grumble' ? '#f4c0b0' : '#fff'; cx.fillRect(x, y, w, 7);
   RDG.text(cx, text, x + 2, y + 1, '#1b1410');
 }
+// an umbrella over a visitor's head, in their shirt colour
+function drawBrella(v) {
+  const X = Math.round(v.x * T + 5.5), Y = Math.round(v.y * T + 4);
+  cx.fillStyle = '#1b1410'; cx.fillRect(X - 2, Y - 4, 9, 3); cx.fillRect(X + 2, Y - 1, 1, 2);
+  cx.fillStyle = v.pal.c; cx.fillRect(X - 1, Y - 4, 7, 2); cx.fillRect(X, Y - 5, 5, 1);
+}
 function drawTruck() {
   const X = Math.round(D.truck.x * T), Y = ROAD * T + 1;
   cx.fillStyle = '#1b1410'; cx.fillRect(X - 1, Y - 1, 30, 13);
@@ -1556,6 +1689,7 @@ function drawTruck() {
 }
 function drawPuddle(p) {
   const X = p.x * T, Y = p.y * T;
+  if (p.k) { const s = spr(p.k === 'poop' && D.doo ? 'doo' : p.k); cx.drawImage(s, X + 8 - (s.width >> 1), Y + 13 - s.height); return; }
   cx.fillStyle = '#7fb83a'; cx.beginPath(); cx.ellipse(X + 8, Y + 9, 6, 3.5, p.seed, 0, 7); cx.fill();
   cx.fillStyle = '#b8e070'; cx.fillRect(X + 5, Y + 7, 3, 1); cx.fillStyle = '#d0453a'; cx.fillRect(X + 10, Y + 9, 1, 1);
   if (D.slide) { cx.fillStyle = '#8ed8ff'; cx.fillRect(X + 3, Y + 12, 10, 1); }
@@ -1584,7 +1718,7 @@ function draw(now, dt) {
   for (const o of stands()) drawStand(o, now);
   if (D) {
     for (const p of D.puddles) drawPuddle(p);
-    const people = D.visitors.filter(v => !v.out).map(v => ({ y: v.y, f: () => drawPerson(v.x, v.y, v.sick ? SICK : v.pal, v.face, v.bubble?.text, v.bubble?.kind) }));
+    const people = D.visitors.filter(v => !v.out).map(v => ({ y: v.y, f: () => { drawPerson(v.x, v.y, v.sick ? SICK : v.pal, v.face, v.bubble?.text, v.bubble?.kind); if (D.rain === 'brella' && v.paid) drawBrella(v); } }));
     const loose = D.loose.map(l => ({ y: l.y, f: () => { const s = spr(l.sp, { flip: l.face < 0 }); cx.drawImage(s, Math.round(l.x * T + 8 - s.width / 2), Math.round(l.y * T + 13 - s.height)); if (l.mode === 'parade') { cx.fillStyle = '#f2c230'; cx.fillRect(Math.round(l.x * T + 6), Math.round(l.y * T + 13 - s.height - 3), 4, 2); } } }));
     [...people, ...loose].sort((a, b) => a.y - b.y).forEach(o => o.f());
     if (D.truck && D.truck.x < W + 2) drawTruck();
@@ -1592,6 +1726,7 @@ function draw(now, dt) {
     if (D.ghost) { const g = D.ghost, s = spr('uncle'); cx.globalAlpha = .7 * (1 - g.t / 4); cx.drawImage(s, Math.round((g.x + Math.sin(g.t * 3) * .4) * T), Math.round((g.y - g.t * .8) * T)); cx.globalAlpha = 1; }
     for (const f of D.fx) { cx.fillStyle = f.col; cx.fillRect(Math.round((f.x + f.vx * (.5 - f.t)) * T), Math.round((f.y + f.vy * (.5 - f.t)) * T), 2, 2); }
     if (D.heat === 'hot' && !D.iced) { cx.fillStyle = 'rgba(255,140,40,.12)'; cx.fillRect(0, 0, LW, LH); }
+    if (D.rain) { cx.fillStyle = D.rain === 'brella' ? 'rgba(30,50,100,.1)' : 'rgba(30,50,100,.2)'; cx.fillRect(0, 0, LW, LH); cx.fillStyle = '#bfe4ff'; for (let i = 0; i < 30; i++) cx.fillRect((i * 47 + now / 6) % LW | 0, (i * 29 + now / 3) % LH | 0, 1, 3); }
     if (D.soaked) for (let i = 0; i < 18; i++) { cx.fillStyle = '#8ed8ff'; cx.fillRect((i * 53 + now / 8) % LW | 0, (i * 37 + now / 5) % (LH - 16) | 0, 1, 3); }
     if (D.music) { const w = RDG.textWidth(D.music.toUpperCase()) + 12; cx.fillStyle = '#1b1410'; cx.fillRect(LW - w - 3, 2, w + 2, 9); cx.fillStyle = '#f2c230'; cx.fillRect(LW - w - 2, 3, w, 7); RDG.text(cx, '♪ ' + D.music, LW - w, 4, '#1b1410'); }
     if (D.price !== TUNE.ticket) { const s = '$' + D.price; cx.fillStyle = '#1b1410'; cx.fillRect(GATE[0][0] * T + 6, ROAD * T + 4, RDG.textWidth(s) + 4, 8); RDG.text(cx, s, GATE[0][0] * T + 8, ROAD * T + 5, '#f2d06a'); }
