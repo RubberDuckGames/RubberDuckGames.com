@@ -66,6 +66,8 @@ canvas{display:block;image-rendering:pixelated;background:var(--sky);touch-actio
 .pick .cost{font-family:"Press Start 2P",monospace;font-size:.5rem;color:var(--soft)}
 .pick[aria-pressed="true"]{background:#fff3c4;border-color:var(--ink)}
 .pick[aria-pressed="true"]::after{content:"✓ In";font-size:.75rem;color:var(--ink)}
+.piece[aria-pressed="true"]::after{content:"✓"}
+.ownline{font-weight:700;text-align:center;margin:.8rem 0 .2rem;min-height:2.6em}
 .pick:disabled{opacity:.5;border-style:dashed}
 .who{display:flex;flex-wrap:wrap;gap:.3rem;margin:.3rem 0}
 .who img{width:2.6rem;height:2.2rem;image-rendering:pixelated;object-fit:contain;background:#eef3d8;border:2px solid var(--line)}
@@ -87,3 +89,5 @@ canvas{display:block;image-rendering:pixelated;background:var(--sky);touch-actio
 }
 @media (max-width:56rem){.bar{gap:.25rem;padding-left:.3rem;padding-right:.3rem}.bar .pill{padding:.3rem .35rem;font-size:.55rem;box-shadow:.15rem .15rem 0 var(--shadow)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.pieces{grid-template-columns:repeat(4,1fr)}
+@media (max-width:30rem){.pieces{grid-template-columns:repeat(2,1fr)}}

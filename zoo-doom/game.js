@@ -108,6 +108,20 @@ const STR = {
   made: 'Tickets ${t} · Snacks ${s} · Gifts ${g}', spent: 'Wages ${w} · Food ${f}',
   dayScore: 'Day score {n}', bestScore: 'Best day {n}', newBest: 'Best day yet!',
   bonus: '{a} love their new home! +{n}',
+  // Make your own fix: who does it and with what, a whole sentence for each pair
+  own: {
+    btn: 'Make your own fix', btnWhy: 'Pick who does it and what they use.',
+    title: 'Make your own fix', who: 'Who does it?', what: 'With what?', go: 'Do it', back: 'Back', pickBoth: 'Pick one of each.',
+    whos: { keeper: 'A zookeeper', ghost: 'Uncle Barnaby\'s ghost', gators: 'The alligators', visitors: 'The visitors' },
+    whats: { clean: 'A mop and bucket', party: 'A party', snacks: 'Free snacks', gators: 'More alligators' },
+    says: {
+      keeper: { clean: 'A zookeeper rolls up her sleeves and tidies it all up.', party: 'A zookeeper turns it into a party!', snacks: 'A zookeeper hands out free snacks while she sorts it out.', gators: 'A zookeeper calls in the alligators to help.' },
+      ghost: { clean: 'Uncle Barnaby\'s ghost floats a mop around. Spooky, but tidy!', party: 'Uncle Barnaby\'s ghost throws a party. BOO-gie!', snacks: 'Uncle Barnaby\'s ghost hands out snacks. They\'re a bit cold.', gators: 'Uncle Barnaby\'s ghost giggles and lets the alligators in.' },
+      gators: { clean: 'The alligators mop up with their tails.', party: 'The alligators throw a party!', snacks: 'The alligators hand out snacks. They only ate a few.', gators: 'The alligators call their friends. ALL the alligators!' },
+      visitors: { clean: 'The visitors grab mops and pitch in.', party: 'The visitors start a party!', snacks: 'The visitors share their snacks.', gators: 'The visitors cheer for more alligators. More alligators come!' },
+    },
+    yum: 'Free snacks! Yum!', boo: 'BOO! Hee hee!', gatorsCame: 'Alligators everywhere!',
+  },
   fixed: 'Fixed!', allCaught: 'Everyone is back home.',
   // mishap tasks
   taskCatch: 'Tap the loose animals to send them home. {n} left.',
@@ -326,6 +340,8 @@ const ART = {
   lamp: ['...k...', '...k...', '..kkk..', '.kkkkk.', 'kkkkkkk', '.FFFFF.', '..FFF..'],
   ice: ['.ccc..', 'cwccc.', 'ccccc.', '.yyy..', '.yny..', '..y...', '..y...'],
   teddy: ['n.....n', 'nnnnnnn', '.nknkn.', '.nntnn.', '..nnn..', '.nnnnn.', 'nnntnnn', '.nn.nn.'],
+  bucket: ['..kkkk..', '.k....k.', 'kbbbbbbk', 'kqqqqqqk', '.kbbbbk.', '.kbbbbk.', '.kbbbbk.', '..kkkk..'],
+  balloons: ['.rr..bb.', 'rrrrbbbb', 'rwrrbwbb', 'rrrrbbbb', '.rr..bb.', '..k..k..', '...kk...', '...k....', '..k.....', '...k....'],
   move: ['....k....', '...kYk...', '..kYYYk..', '.k..Y..k.', 'kYYYYYYYk', '.k..Y..k.', '..kYYYk..', '...kYk...', '....k....'],
   doze: ['...FFFF....', '...FqqF....', '.FFFFFFF..G', '.FFFFFFF.GG', '.FFFFFFFGGG', 'GGGGGGGG...', 'GkGkGkGG...', '.GGGGGG....'],
   pathIcon: ['tttttttt', 'tuttuttt', 'tttttutt', 'ttuttttt', 'tttttttu', 'tutttttt'],
@@ -622,7 +638,7 @@ let cardBack = null;
 // stays scrolled where it was and the button tapped keeps the focus
 function openCard(html, focusSel, keep) {
   const card = $('#card'), top = card.scrollTop, was = keep && document.activeElement?.closest('#card') ? document.activeElement : null;
-  const sel = was && ['act', 'sp', 'f'].map(k => was.dataset[k] ? `[data-${k}="${was.dataset[k]}"]` : '').join('');
+  const sel = was && ['act', 'sp', 'f', 'kind', 'k'].map(k => was.dataset[k] ? `[data-${k}="${was.dataset[k]}"]` : '').join('');
   card.innerHTML = html; $('#cover').hidden = false;
   if (keep) { card.scrollTop = top; const f = sel && card.querySelector('button' + sel); if (f && !f.disabled) f.focus({ preventScroll: true }); else card.focus?.(); return; }
   card.scrollTop = 0;
@@ -644,6 +660,10 @@ $('#card').addEventListener('click', e => {
   else if (a === 'hire' && o) { o.staff = { ...o.applicant, pyro: false }; o.applicant = null; SFX.coin(); save(); standCard(o); }
   else if (a === 'fire' && o) { o.staff = null; o.campfire = false; save(); standCard(o); }
   else if (a === 'fix') applyFix(b.dataset.m, b.dataset.fix);
+  else if (a === 'own') ownCard(b.dataset.m);
+  else if (a === 'ownPick') { const c = $('#card [data-act="ownGo"]').dataset, pk = { who: c.who, what: c.what }; pk[b.dataset.kind] = b.dataset.k; ownCard(b.dataset.m, pk.who || null, pk.what || null); }
+  else if (a === 'ownBack') openCard(D.mish[+b.dataset.m].html, '.fix');
+  else if (a === 'ownGo') applyOwn(b.dataset.m, b.dataset.who, b.dataset.what);
   else if (a === 'next') nextMorning();
   else if (a === 'keys') startBuild();
   else if (a === 'book') openBook('welcome');
@@ -1083,7 +1103,77 @@ function startMishap(id) {
   const boo = t(S.metGhost ? 'uncle.again' : 'uncle.first'); S.metGhost = true; save();
   const at = pick(exhibits()) || { x: GATE[0][0] - 1, y: ROAD - 3 };
   D.ghost = { x: at.x + 1, y: at.y + 1, t: 0 };
-  openCard(`<h2 id="cardTitle">${card.title}</h2>${pic}<p>${card.text}</p><p class="soft">${boo}</p><div class="fixes">${fixes}</div>`, '.fix');
+  const own = `<button class="btn fix" type="button" data-act="own" data-m="${D.mish.length - 1}"><span>${t('own.btn')}<small>${t('own.btnWhy')}</small></span><span></span></button>`;
+  m.html = `<h2 id="cardTitle">${card.title}</h2>${pic}<p>${card.text}</p><p class="soft">${boo}</p><div class="fixes">${fixes}${own}</div>`;
+  openCard(m.html, '.fix');
+}
+
+// ---------- Make your own fix ----------
+// The testers wanted a fix of their own (8 Dec), and Randi picked building
+// it from pieces over typing: a typed idea has no result behind it, and a
+// piece does. Who does it, and with what; every pair works on every mishap.
+// What decides which of the mishap's own fixes happens underneath: the mop
+// does its tidy fix (the first that doesn't lean in), the party its lean-in
+// fix, free snacks the tidy fix plus $10 of snacks and a laugh, and more
+// alligators the tidy fix for free, with alligators. Who adds to it: a
+// zookeeper finishes any tapping it leaves (6 s), the ghost gets a laugh
+// from everyone, the alligators bring two, and the visitors do it for free
+// and finish the tapping more slowly (12 s). "More alligators" was Randi's
+// ask the same day. Numbers ours.
+const OWN = {
+  who: { keeper: ['person', STAFF], ghost: ['uncle', C], gators: ['gator', C], visitors: ['person', PALS[2]] },
+  what: { clean: 'bucket', party: 'balloons', snacks: 'ice', gators: 'gator' },
+  snacks: 10, keeper: 6, visitors: 12,
+};
+function ownBase(m, what) {
+  const tidy = m.fixes.find(f => !f.lean) || m.fixes[0], lean = m.fixes.find(f => f.lean) || tidy;
+  return what === 'party' ? lean : tidy;
+}
+function ownCost(m, who, what) {
+  if (who === 'visitors' || what === 'gators') return what === 'snacks' ? OWN.snacks : 0;
+  return ownBase(m, what).cost + (what === 'snacks' ? OWN.snacks : 0);
+}
+function ownCard(mi, who, what) {
+  const m = D.mish[+mi];
+  const row = (kind, items, on) => Object.entries(items).map(([k, art]) => {
+    const [sp, pal] = Array.isArray(art) ? art : [art, C];
+    return `<button class="pick piece" type="button" data-act="ownPick" data-m="${mi}" data-kind="${kind}" data-k="${k}" aria-pressed="${on === k}"><img src="${picSrc(sp, pal)}" alt="">${t('own.' + kind + 's.' + k)}</button>`;
+  }).join('');
+  const ready = who && what, cost = ready ? ownCost(m, who, what) : 0;
+  const line = ready ? t('own.says.' + who + '.' + what) : t('own.pickBoth');
+  openCard(`<h2 id="cardTitle">${t('own.title')}</h2>
+    <h3>${t('own.who')}</h3><div class="grid pieces">${row('who', OWN.who, who)}</div>
+    <h3>${t('own.what')}</h3><div class="grid pieces">${row('what', OWN.what, what)}</div>
+    <p class="ownline" aria-live="polite">${line}</p>
+    <div class="row"><button class="btn" type="button" data-act="ownBack" data-m="${mi}">${t('own.back')}</button>
+    <button class="btn go" type="button" data-act="ownGo" data-m="${mi}" data-who="${who || ''}" data-what="${what || ''}"${!ready || S.money < cost ? ' disabled' : ''}>${t('own.go')}${cost ? ' · ' + t('costEach', { c: cost }) : ''}</button></div>`,
+    'button.pick', !!(who || what));
+}
+function applyOwn(mi, who, what) {
+  const m = D.mish[+mi], def = MISHAPS[m.id], cost = ownCost(m, who, what);
+  if (S.money < cost) return;
+  S.money -= cost; const base = ownBase(m, what);
+  m.chose = 'own'; m.own = { who, what };
+  def.fix(m, base.id);
+  if (what === 'snacks') laughNow('own.yum', 'YUM');
+  if (what === 'gators') { for (let i = 0; i < 3; i++) spawnGator(false); laughNow('own.gatorsCame', 'HA'); }
+  if (who === 'gators') for (let i = 0; i < 2; i++) spawnGator(false);
+  if (who === 'ghost') { D.ghost = { x: GATE[0][0], y: ROAD - 4, t: 0 }; laughNow('own.boo', 'BOO'); }
+  if (who === 'keeper' || who === 'visitors') m.auto = D.t + OWN[who];
+  closeCard(); hud();
+  say(t('own.says.' + who + '.' + what), picSrc(...(OWN.who[who])), 3200);
+}
+// one laugh from everyone in the zoo now, on top of whatever the fix
+// underneath does (everyone() would replace a lean-in fix's laugh for
+// visitors who come later)
+function laughNow(key, word) { for (const v of D.visitors) if (!v.out && v.paid) react(v, 'laugh', key, {}, word); }
+// a zookeeper or the visitors finish the tapping a fix left (loose animals,
+// puddles, a fire) for you
+function autoFinish(m) {
+  m.auto = null;
+  if (m.task === 'catch') D.loose.filter(l => l.why === m.id && (l.mode === 'catch' || l.mode === 'wander')).forEach(l => { l.mode = 'home'; burst(l.x, l.y, '#fff'); });
+  if (m.task === 'mop') { for (const q of D.puddles) burst(q.x + .5, q.y + .5, '#8ed8ff'); D.puddles = []; }
+  if (m.task === 'hose') { const o = thingById(m.o); if (o) o.fire = 0; }
 }
 function applyFix(mi, f) {
   const m = D.mish[+mi], def = MISHAPS[m.id];
@@ -1110,7 +1200,7 @@ function stepDay(dt) {
   } else if (D.truck && D.truck.arrived && D.t > 6) D.truck.x += dt * 5;
   // what goes wrong
   for (const q of D.queue) if (!q.done && D.t >= q.at && (!D.truck || D.truck.arrived)) { q.done = true; if (MISHAPS[q.id].ok()) { startMishap(q.id); return; } }
-  for (const m of D.mish) MISHAPS[m.id].tick?.(m);
+  for (const m of D.mish) { MISHAPS[m.id].tick?.(m); if (m.auto && D.t >= m.auto) autoFinish(m); }
   // visitors
   while (D.spawnAt.length && D.t >= D.spawnAt[0]) { D.spawnAt.shift(); spawnVisitor(); }
   for (const v of D.visitors) if (!v.out) stepVisitor(v, dt);
