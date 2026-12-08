@@ -58,6 +58,7 @@ const STR = {
   helpTitle: 'How to play',
   help: [
     'Pick something to build, then tap the map. Visitors walk on paths, so every exhibit and stand needs a path next to it.',
+    'Move: tap an exhibit or a stand, then tap where it goes. It\'s free, and its animals, food, things and staff go with it.',
     'Tap an exhibit to order animals, put out food, and add rocks, water, a tree or a heat lamp.',
     'Feeding: in the exhibit, tap the food its animals eat. Each food costs $2 a day. A hungry animal shows its food in a thought bubble.',
     'An animal is happy with the right exhibit, its food and the thing it likes. Visitors say wow at happy animals.',
@@ -66,14 +67,14 @@ const STR = {
     'Wages and food are paid when the day ends.',
     'Open the gates. Something will go wrong. Pick a fix, or lean into it.',
     'The visitors rate the day. A laugh counts twice as much as a wow.',
-    'Keys: arrows move, Space taps, 1 to 8 pick a tool, Esc puts it down, G opens the gates, H opens this.',
+    'Keys: arrows move, Space taps, 1 to 9 pick a tool, Esc puts it down, G opens the gates, H opens this.',
     'Controller: the cross pad moves, A taps, X or the shoulder buttons pick a tool, B puts it down, Start opens the gates.',
   ],
   day: 'Day {d}', money: '${m}', moneyNeg: '-${m}',
   open: 'Open the gates', nextMorning: 'Next morning',
-  tools: { path: 'Path', savanna: 'Savanna', pool: 'Pool', aviary: 'Aviary', reptile: 'Reptile house', snack: 'Snack stand', gift: 'Gift stand', doze: 'Take down' },
+  tools: { path: 'Path', savanna: 'Savanna', pool: 'Pool', aviary: 'Aviary', reptile: 'Reptile house', snack: 'Snack stand', gift: 'Gift stand', move: 'Move', doze: 'Take down' },
   costEach: '${c}', free: 'Free',
-  cantAfford: 'Not enough money.', cantHere: 'That doesn\'t fit there.', needPath: 'Visitors can\'t reach that yet. Build a path next to it.',
+  cantAfford: 'Not enough money.', cantHere: 'That doesn\'t fit there.', movePick: 'Tap an exhibit or a stand to move it.', moveDrop: 'Now tap where the {k} goes.', needPath: 'Visitors can\'t reach that yet. Build a path next to it.',
   noPaths: 'Build a path from the gate first.',
   gateStays: 'The gate stays.',
   tally: 'Visitors {v} · Laughs {l} · Wows {w} · Grumbles {g}',
@@ -255,7 +256,10 @@ const KINDS = {
   snack:   { w: 2, h: 2, cost: 35, stand: true },
   gift:    { w: 2, h: 2, cost: 35, stand: true },
 };
-const TOOLS = ['path', 'savanna', 'pool', 'aviary', 'reptile', 'snack', 'gift', 'doze'];
+// Move (7 Dec, the testers wanted to rearrange without taking things down
+// and losing the animals): it only changes where a thing stands, so its
+// animals, orders, food, extras and staff all go with it, and it's free.
+const TOOLS = ['path', 'savanna', 'pool', 'aviary', 'reptile', 'snack', 'gift', 'move', 'doze'];
 
 // ---------- The map ----------
 // 18 x 12 tiles. The bottom row is the road visitors come along; the gate is
@@ -322,6 +326,7 @@ const ART = {
   lamp: ['...k...', '...k...', '..kkk..', '.kkkkk.', 'kkkkkkk', '.FFFFF.', '..FFF..'],
   ice: ['.ccc..', 'cwccc.', 'ccccc.', '.yyy..', '.yny..', '..y...', '..y...'],
   teddy: ['n.....n', 'nnnnnnn', '.nknkn.', '.nntnn.', '..nnn..', '.nnnnn.', 'nnntnnn', '.nn.nn.'],
+  move: ['....k....', '...kYk...', '..kYYYk..', '.k..Y..k.', 'kYYYYYYYk', '.k..Y..k.', '..kYYYk..', '...kYk...', '....k....'],
   doze: ['...FFFF....', '...FqqF....', '.FFFFFFF..G', '.FFFFFFF.GG', '.FFFFFFFGGG', 'GGGGGGGG...', 'GkGkGkGG...', '.GGGGGG....'],
   pathIcon: ['tttttttt', 'tuttuttt', 'tttttutt', 'ttuttttt', 'tttttttu', 'tutttttt'],
   // Uncle Barnaby's ghost: a sheet with his safari hat and mustache
@@ -345,7 +350,7 @@ function picSrc(k, colors = C) {
   c.getContext('2d').drawImage(s, Math.floor((n - s.width) / 2), Math.floor((n - s.height) / 2));
   return c.toDataURL();
 }
-const ICON = { path: 'pathIcon', savanna: 'zebra', pool: 'sealion', aviary: 'parrot', reptile: 'snake', snack: 'ice', gift: 'teddy', doze: 'doze' };
+const ICON = { path: 'pathIcon', savanna: 'zebra', pool: 'sealion', aviary: 'parrot', reptile: 'snake', snack: 'ice', gift: 'teddy', move: 'move', doze: 'doze' };
 
 // ---------- Map helpers ----------
 const isPath = (x, y) => x >= 0 && y >= 0 && x < W && y < H && (S.path[y * W + x] === '1' || isGate(x, y));
@@ -354,11 +359,12 @@ const thingById = id => S.things.find(o => o.id === id);
 const inThing = (o, x, y) => x >= o.x && x < o.x + KINDS[o.kind].w && y >= o.y && y < o.y + KINDS[o.kind].h;
 const thingAt = (x, y) => S.things.find(o => inThing(o, x, y));
 const walkable = (x, y) => x >= 0 && x < W && y >= 0 && y < H && (y === ROAD || isPath(x, y));
-const freeTile = (x, y) => x >= 0 && x < W && y >= 0 && y < ROAD && !isGate(x, y) && !inBack(x, y) && !thingAt(x, y) && !isPath(x, y);
-function canPlace(kind, x, y) {
+// skip: the thing being moved, which can land over where it stands now
+const freeTile = (x, y, skip) => x >= 0 && x < W && y >= 0 && y < ROAD && !isGate(x, y) && !inBack(x, y) && (!thingAt(x, y) || thingAt(x, y) === skip) && !isPath(x, y);
+function canPlace(kind, x, y, skip) {
   if (kind === 'path') return freeTile(x, y);
   const k = KINDS[kind];
-  for (let j = 0; j < k.h; j++) for (let i = 0; i < k.w; i++) if (!freeTile(x + i, y + j)) return false;
+  for (let j = 0; j < k.h; j++) for (let i = 0; i < k.w; i++) if (!freeTile(x + i, y + j, skip)) return false;
   return true;
 }
 // the path tiles next to a thing, where visitors stand to look
@@ -474,6 +480,7 @@ function paintGround() {
 // ---------- Game state ----------
 let mode = 'title';       // title, build, day, end
 let tool = null;          // the build tool picked
+let moving = null;        // the thing Move has picked up
 let D = null;             // the open day
 const cur = { x: 8, y: 6, on: false };   // the keyboard cursor
 let hover = null;         // where the mouse is, for the ghost
@@ -497,12 +504,12 @@ function hud() {
   $('#soundBtn').setAttribute('aria-label', t('soundBtn'));
   $('#helpBtn').setAttribute('aria-label', t('helpBtn'));
 }
-const toolCost = k => k === 'path' ? TUNE.path : k === 'doze' ? 0 : KINDS[k].cost;
+const toolCost = k => k === 'path' ? TUNE.path : k === 'doze' || k === 'move' ? 0 : KINDS[k].cost;
 function buildPanel() {
   $('#panel').hidden = false;
   $('#tools').hidden = mode !== 'build'; $('#dayinfo').hidden = mode !== 'day';
   if (mode === 'build') {
-    $('#tools').innerHTML = TOOLS.map((k, i) => `<button class="tool" type="button" data-tool="${k}" aria-pressed="${tool === k}" aria-keyshortcuts="${i + 1}"><img src="${picSrc(ICON[k])}" alt="">${t('tools.' + k)}<span class="cost">${k === 'doze' ? '' : t('costEach', { c: toolCost(k) })}</span></button>`).join('');
+    $('#tools').innerHTML = TOOLS.map((k, i) => `<button class="tool" type="button" data-tool="${k}" aria-pressed="${tool === k}" aria-keyshortcuts="${i + 1}"><img src="${picSrc(ICON[k])}" alt="">${t('tools.' + k)}<span class="cost">${!toolCost(k) ? '' : t('costEach', { c: toolCost(k) })}</span></button>`).join('');
     $('#acts').innerHTML = `<button class="btn go" type="button" id="openBtn">${t('open')}</button>`;
   } else if (mode === 'day') {
     $('#acts').innerHTML = '';
@@ -513,7 +520,8 @@ $('#tools').addEventListener('click', e => {
   setTool(tool === b.dataset.tool ? null : b.dataset.tool);
 });
 function setTool(k) {
-  tool = k;
+  tool = k; moving = null;
+  if (k === 'move') say(t('movePick'), picSrc(ICON.move), 2000);
   document.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === tool));
 }
 $('#acts').addEventListener('click', e => { if (e.target.closest('#openBtn')) openGates(); });
@@ -521,6 +529,7 @@ $('#acts').addEventListener('click', e => { if (e.target.closest('#openBtn')) op
 // ---------- Building ----------
 function place(x, y) {
   if (tool === 'doze') return doze(x, y);
+  if (tool === 'move') return moveTap(x, y);
   const kind = tool, cost = toolCost(kind);
   if (kind !== 'path') { x -= Math.floor((KINDS[kind].w - 1) / 2); y -= Math.floor((KINDS[kind].h - 1) / 2); }
   if (!canPlace(kind, x, y)) { if (kind !== 'path' || !isPath(x, y)) say(t('cantHere')); return; }
@@ -535,6 +544,23 @@ function place(x, y) {
     if (!reachable(o)) say(t('needPath'));
   }
   SFX.place(); save(); hud();
+}
+// The first tap picks a thing up, the next puts it down centred where you
+// tapped. Tapping another thing instead of a free spot picks that one up.
+function moveTap(x, y) {
+  const o = moving && thingById(moving), at = thingAt(x, y);
+  if (!o) {
+    if (!at) return say(t('movePick'));
+    moving = at.id; SFX.place(); return say(t('moveDrop', { k: t('kinds.' + at.kind) }), null, 2000);
+  }
+  const k = KINDS[o.kind], nx = x - Math.floor((k.w - 1) / 2), ny = y - Math.floor((k.h - 1) / 2);
+  if (!canPlace(o.kind, nx, ny, o)) {
+    if (at && at !== o) { moving = at.id; SFX.place(); return say(t('moveDrop', { k: t('kinds.' + at.kind) }), null, 2000); }
+    return say(t('cantHere'));
+  }
+  o.x = nx; o.y = ny; moving = null;
+  SFX.place(); save();
+  if (!reachable(o)) say(t('needPath'));
 }
 function doze(x, y) {
   if (isGate(x, y)) return say(t('gateStays'));
@@ -1484,10 +1510,13 @@ function draw(now, dt) {
 }
 // the ghost of what the tool would build, and the keyboard cursor
 function drawGhost() {
+  // what Move has picked up gets a gold outline, with or without a pointer (a phone has none)
+  const mv = mode === 'build' && tool === 'move' && moving && thingById(moving);
+  if (mv) { const k = KINDS[mv.kind]; cx.strokeStyle = '#f2c230'; cx.lineWidth = 2; cx.strokeRect(mv.x * T + 1, mv.y * T + 1, k.w * T - 2, k.h * T - 2); }
   const at = cur.on ? cur : hover; if (!at) return;
-  if (mode === 'build' && tool && tool !== 'doze') {
-    const k = tool === 'path' ? { w: 1, h: 1 } : KINDS[tool];
-    const x = at.x - Math.floor((k.w - 1) / 2), y = at.y - Math.floor((k.h - 1) / 2), ok = canPlace(tool, x, y);
+  if (mode === 'build' && tool && tool !== 'doze' && (tool !== 'move' || mv)) {
+    const kind = mv ? mv.kind : tool, k = kind === 'path' ? { w: 1, h: 1 } : KINDS[kind];
+    const x = at.x - Math.floor((k.w - 1) / 2), y = at.y - Math.floor((k.h - 1) / 2), ok = canPlace(kind, x, y, mv);
     cx.fillStyle = ok ? 'rgba(255,255,255,.35)' : 'rgba(208,69,58,.45)'; cx.fillRect(x * T, y * T, k.w * T, k.h * T);
     cx.strokeStyle = ok ? '#fff' : '#d0453a'; cx.lineWidth = 1; cx.strokeRect(x * T + .5, y * T + .5, k.w * T - 1, k.h * T - 1);
   } else if (cur.on) {
@@ -1534,7 +1563,7 @@ addEventListener('keydown', e => {
     return;
   }
   if (k === 'Escape' && mode === 'build') { setTool(null); return; }
-  if (mode === 'build' && /^[1-8]$/.test(k)) { setTool(TOOLS[+k - 1]); return; }
+  if (mode === 'build' && /^[1-9]$/.test(k)) { setTool(TOOLS[+k - 1]); return; }
   // a controller has no number keys: X or the shoulder buttons step through the tools, Start opens the gates
   const step = { t: 1, e: 1, q: -1 }[k.toLowerCase()];
   if (mode === 'build' && step) { const i = TOOLS.indexOf(tool); setTool(TOOLS[(i + step + TOOLS.length + 1) % (TOOLS.length + 1)] || null); if (tool) say(t('tools.' + tool), picSrc(ICON[tool]), 1200); return; }
