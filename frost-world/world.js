@@ -1,4 +1,4 @@
-// Frost world: the data. Everything the rules and the views read about the
+// Frost Runes: the data. Everything the rules and the views read about the
 // world lives here, and every number is ours (tunable) unless DESIGN.md says
 // otherwise. No DOM here, so the rules can be tested under node.
 const FW_WORLD = (() => {

@@ -1,4 +1,4 @@
-// Frost World: the page. Saves, the frame loop, input, the bar, the quick
+// Frost Runes: the page. Saves, the frame loop, input, the bar, the quick
 // bar and every card. The views (top.js, first.js, side.js) draw and move;
 // the rules (rules.js) decide. See DESIGN.md for what the game is.
 FW.use(FW_WORLD);

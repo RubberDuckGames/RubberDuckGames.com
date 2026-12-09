@@ -1,7 +1,7 @@
-// Frost World: every word on screen, by key, with whole sentences and
+// Frost Runes: every word on screen, by key, with whole sentences and
 // {placeholders} so a translation can reorder them.
 const STR = {
-  title: 'Frost World',
+  title: 'Frost Runes',
   intro: 'You are a tiny forager on a frosted log at sunrise. Gather the ice crystals before the sun melts them, and find out where the paths go.',
   pickFile: 'Pick a file',
   fileNew: 'New',

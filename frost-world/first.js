@@ -1,4 +1,4 @@
-// Frost World: a path you haven't mapped, walked in first person (approach
+// Frost Runes: a path you haven't mapped, walked in first person (approach
 // A in DESIGN.md). You are d tiles along a segment of PATH; the scenery and
 // the segment's things sit at distances along it and are drawn far to near,
 // each scaled by 1 / (z + .6) with the horizon at y 70. Reach a segment's

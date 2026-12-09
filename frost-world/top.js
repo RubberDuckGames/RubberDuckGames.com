@@ -1,4 +1,4 @@
-// Frost World: places you know, seen from above. The nook (base), the
+// Frost Runes: places you know, seen from above. The nook (base), the
 // clearing, and the moss forest once you've walked its paths (the mapped
 // trail is drawn from the same PATH description first person walks).
 const VIEWS = {};

@@ -1,4 +1,4 @@
-// Frost World: the walk along the log to the peddler, seen side on. Not a
+// Frost Runes: the walk along the log to the peddler, seen side on. Not a
 // platformer (decided at the builder check): you walk, and climb the vines
 // to the branches; there's no jumping and no falling.
 VIEWS.side = (() => {

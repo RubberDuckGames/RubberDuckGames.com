@@ -1,4 +1,4 @@
-// Frost World: the art and the screen. Everything is drawn here in code, from
+// Frost Runes: the art and the screen. Everything is drawn here in code, from
 // the shapes and colours agreed in DESIGN.md (frosted moss and lichen on a
 // log at sunrise); nothing is traced from the reference photos.
 //

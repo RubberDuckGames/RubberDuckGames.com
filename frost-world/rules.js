@@ -1,4 +1,4 @@
-// Frost world: the rules. No DOM, so they run under node --test
+// Frost Runes: the rules. No DOM, so they run under node --test
 // (tests/frost-world/, outside the game folder so they're never released).
 // The data comes in through use(world): game.js passes FW_WORLD, the tests
 // require world.js.
