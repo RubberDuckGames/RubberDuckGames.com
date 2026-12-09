@@ -1,0 +1,106 @@
+/* Frost World. Starts from shared/base.css. The log is the screen; the bar
+   floats on top, the quick bar sits beside it on a wide screen and under it
+   on a phone held upright, and the round stick and buttons sit at the
+   bottom on touch screens. Colours: frost white panels on a dawn-blue page. */
+:root{--ink:#1b2230;--soft:#4a5670;--bg:#131a27;--panel:#eef6f8;--line:#7ea6c9;--accent:#2c5a7a;--gold:#ffd86b;--shadow:#0a0f18;--warm:#e8954a}
+html,body{margin:0;background:var(--bg);color:var(--ink);min-height:100%}
+body{font-size:1.125rem;line-height:1.45;user-select:none;-webkit-user-select:none;overflow:hidden}
+html{touch-action:manipulation}
+button:focus-visible,a:focus-visible,canvas:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+
+.bar{position:fixed;top:0;left:0;right:0;z-index:30;display:flex;align-items:center;gap:.5rem;padding:.6rem .9rem;pointer-events:none;flex-wrap:wrap}
+.bar>*{pointer-events:auto}
+.bar .grow{flex:1}
+.pill{background:var(--panel);border:2px solid var(--line);padding:.375rem .75rem;font-weight:700;white-space:nowrap;text-decoration:none;color:inherit;font-family:"Press Start 2P",monospace;font-size:.65rem;line-height:1.6;box-shadow:.25rem .25rem 0 var(--shadow)}
+.meter{display:inline-flex;align-items:center;gap:.4rem}
+.meter .track{display:inline-block;width:4rem;height:.6rem;border:2px solid var(--ink);background:#c9d6e0}
+.meter .track i{display:block;height:100%;width:100%}
+#healthFill{background:#c94f5c}
+#energyFill{background:#5f9a3a}
+.meter.low{border-color:#c94f5c}
+
+.wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;gap:1rem;padding:3.6rem .8rem .8rem}
+.stagebox{position:relative;flex:none}
+canvas{display:block;background:#000;touch-action:none;border:4px solid var(--shadow)}
+/* sized by fit() in game.js; the small default keeps a phone's page from
+   growing to the canvas's 960 pixels before fit() has measured it */
+#cv{width:var(--cw,320px);height:var(--ch,180px);max-width:calc(100vw - 1rem)}
+
+/* how far the sun has come up: a thin warm line along the bottom of the view */
+.sunline{position:absolute;left:4px;right:4px;bottom:4px;height:.35rem;background:rgba(10,15,24,.55);pointer-events:none}
+.sunline i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7ea6c9,#ffd86b,#e8954a)}
+
+/* the quick bar: four slots and the pack */
+.panel{display:flex;flex-direction:column;gap:.6rem;width:9rem}
+.quick{display:grid;grid-template-columns:1fr 1fr;gap:.4rem}
+.slot{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:4.2rem;background:var(--panel);border:3px solid var(--line);padding:.25rem;font-size:.75rem;font-weight:700;line-height:1.15;text-align:center;box-shadow:.2rem .2rem 0 var(--shadow)}
+.slot img{width:2.2rem;height:2.2rem;image-rendering:pixelated;object-fit:contain}
+.slot .n{position:absolute;right:.2rem;bottom:.1rem;font-family:"Press Start 2P",monospace;font-size:.5rem}
+.slot .k{position:absolute;left:.25rem;top:.1rem;font-family:"Press Start 2P",monospace;font-size:.45rem;color:var(--soft)}
+.slot:disabled{opacity:.6;border-style:dashed;cursor:default}
+
+/* the ? help */
+.help{position:absolute;left:.5rem;right:.5rem;top:.5rem;z-index:6;background:var(--panel);border:3px solid var(--ink);padding:.6rem .9rem;box-shadow:.3rem .3rem 0 rgba(0,0,0,.3);max-height:calc(100% - 1rem);overflow:auto}
+.helpTop{display:flex;gap:.75rem;align-items:flex-start}
+.help h2{margin:0 0 .4rem;font-size:1rem;flex:1}
+.help ul{margin:.6rem 0 .2rem;padding-left:1.1rem}
+.help li{margin:.25rem 0}
+
+/* one short line at a time */
+.msg{position:absolute;left:50%;bottom:1.2rem;transform:translateX(-50%);z-index:5;margin:0;max-width:calc(100% - 1rem);background:var(--panel);border:3px solid var(--ink);padding:.35rem .8rem;font-weight:700;box-shadow:.25rem .25rem 0 rgba(0,0,0,.3);pointer-events:none;text-align:center}
+/* what Space would do right now, over the view's top left */
+.prompt{position:absolute;left:.6rem;top:.6rem;z-index:4;margin:0;background:rgba(238,246,248,.92);border:2px solid var(--ink);padding:.2rem .6rem;font-weight:700;font-size:.9rem;pointer-events:none}
+
+.cover{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(8,12,20,.7);z-index:20;padding:3.6rem 1rem 1rem;overflow:auto}
+.card{background:var(--panel);border:4px solid var(--ink);padding:1.25rem;max-width:40rem;width:100%;max-height:100%;overflow:auto;box-shadow:.4rem .4rem 0 rgba(0,0,0,.4)}
+.card h2{margin:0 0 .6rem;font-family:"Press Start 2P",monospace;font-size:1rem;line-height:1.6}
+.card h3{margin:.8rem 0 .3rem;font-size:1rem}
+.card p{margin:.4rem 0}
+.card .soft{color:var(--soft)}
+.card .bigpic{display:block;margin:.4rem auto;width:100%;max-width:24rem;height:auto;image-rendering:pixelated;border:3px solid var(--ink)}
+.row{display:flex;gap:.6rem;justify-content:flex-end;flex-wrap:wrap;margin-top:.9rem}
+.btn{background:var(--panel);border:4px solid var(--line);padding:.7rem 1rem;font-family:"Press Start 2P",monospace;font-size:.65rem;line-height:1.6;box-shadow:.25rem .25rem 0 var(--shadow);text-align:left}
+.btn.go{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn:disabled{color:var(--soft);border-style:dashed;cursor:default;box-shadow:none}
+.btn:focus-visible{outline:4px solid var(--warm);outline-offset:3px}
+.btn:not(:disabled):active{transform:translate(.15rem,.15rem);box-shadow:.1rem .1rem 0 var(--shadow)}
+
+/* lists of things in cards: the pack, the stash, the bench, the peddler */
+.things{display:grid;grid-template-columns:repeat(auto-fill,minmax(7.5rem,1fr));gap:.5rem;margin:.4rem 0}
+.thing{display:flex;flex-direction:column;align-items:center;gap:.15rem;background:#fff;border:3px solid var(--line);padding:.4rem .3rem;font-size:.85rem;font-weight:700;line-height:1.2;text-align:center}
+.thing img{width:2.6rem;height:2.6rem;image-rendering:pixelated;object-fit:contain}
+.thing .soft{font-weight:400;font-size:.8rem}
+.thing .acts{display:flex;flex-wrap:wrap;gap:.25rem;justify-content:center;margin-top:.2rem}
+.thing .acts .btn{padding:.35rem .45rem;font-size:.5rem;box-shadow:.15rem .15rem 0 var(--shadow)}
+.thing.empty{background:transparent;border-style:dashed;color:var(--soft);min-height:4rem;justify-content:center}
+.recipe{display:flex;align-items:center;gap:.8rem;background:#fff;border:3px solid var(--line);padding:.5rem .7rem;margin:.5rem 0}
+.recipe img{width:2.8rem;height:2.8rem;image-rendering:pixelated;flex:none}
+.recipe .what{flex:1}
+.recipe .needs{font-size:.85rem;color:var(--soft)}
+.recipe .needs b{color:var(--ink)}
+.recipe .needs .short{color:#9b2c3a}
+.map{display:block;width:100%;height:auto;image-rendering:pixelated;border:3px solid var(--ink);background:#1b1a22}
+.lost{margin:.4rem 0;padding-left:1.1rem}
+
+/* touch controls: the round stick on the left, the round buttons on the right */
+.ctrl{display:none}
+@media (pointer:coarse){.ctrl{display:flex}.ctrl[hidden]{display:none}}
+.ctrl{position:fixed;left:0;right:0;bottom:0;z-index:7;justify-content:space-between;align-items:flex-end;padding:1rem;padding-bottom:max(1rem,env(safe-area-inset-bottom));pointer-events:none}
+.ctrl>*{pointer-events:auto}
+.stick{position:relative;width:8.5rem;height:8.5rem;border-radius:50%;background:rgba(19,26,39,.75);border:3px solid #0a0f18;touch-action:none}
+.stick i{position:absolute;left:50%;top:50%;width:3.6rem;height:3.6rem;margin:-1.8rem;border-radius:50%;background:#eef6f8;box-shadow:0 .25rem 0 #7ea6c9;pointer-events:none}
+.btns{position:relative;width:10.5rem;height:8.5rem}
+.rnd{position:absolute;border-radius:50%;color:#fff;font-family:"Press Start 2P",monospace;font-size:.5rem;line-height:1.4;padding:.3rem;touch-action:none;-webkit-user-select:none}
+.rnd.act{right:0;top:0;width:5.6rem;height:5.6rem;background:#2c5a7a;box-shadow:0 .35rem 0 #17344a}
+.rnd.use{left:0;bottom:0;width:4.6rem;height:4.6rem;background:#7a5a8c;box-shadow:0 .3rem 0 #4a3458}
+.rnd.held,.rnd:active{transform:translateY(.25rem);box-shadow:none}
+
+/* a phone held upright: the view on top, the quick bar in a row under it */
+@media (max-width:44rem),(orientation:portrait) and (max-width:60rem){
+  .wrap{flex-direction:column;justify-content:flex-start;padding:4.6rem .3rem .3rem;gap:.5rem}
+  .panel{width:100%;flex-direction:row;align-items:stretch}
+  .quick{grid-template-columns:repeat(4,1fr);flex:1}
+  .slot{min-height:3.4rem}
+}
+@media (max-width:56rem){.bar{gap:.25rem;padding-left:.3rem;padding-right:.3rem}.bar .pill{padding:.3rem .35rem;font-size:.5rem;box-shadow:.15rem .15rem 0 var(--shadow)}.meter .track{width:2.4rem}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}

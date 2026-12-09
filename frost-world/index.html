@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Frost World · Rubber Duck Games</title>
+<meta name="description" content="Forage a frosted log at sunrise: gather ice crystals before the sun melts them, and find your way through moss forests that look like another planet.">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;800&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="game.css">
+<script src="../shared/no-menu.js"></script>
+<script src="../shared/menu.js"></script>
+<script src="../shared/kit.js"></script>
+</head>
+<body>
+<div class="bar">
+  <a class="pill" href="../">← All games</a>
+  <span class="grow"></span>
+  <button class="pill" id="whoBtn" type="button" hidden></button>
+  <span class="pill" id="dayPill" hidden></span>
+  <span class="pill meter" id="healthPill" role="meter" aria-valuemin="0" aria-valuemax="100" hidden><span class="lbl" id="healthLbl"></span><span class="track"><i id="healthFill"></i></span></span>
+  <span class="pill meter" id="energyPill" role="meter" aria-valuemin="0" aria-valuemax="100" hidden><span class="lbl" id="energyLbl"></span><span class="track"><i id="energyFill"></i></span></span>
+  <span class="pill" id="moneyPill" hidden></span>
+  <button class="pill" id="mapBtn" type="button" hidden></button>
+  <button class="pill" id="helpBtn" type="button" hidden aria-expanded="false" aria-controls="help">?</button>
+  <button class="pill" id="soundBtn" type="button">🔔</button>
+</div>
+<div class="wrap">
+  <div class="stagebox" id="box">
+    <canvas id="cv" tabindex="0" width="960" height="540"></canvas>
+    <div class="sunline" id="sun" role="meter" aria-valuemin="0" aria-valuemax="100" hidden><i id="sunFill"></i></div>
+    <aside class="help" id="help" hidden>
+      <div class="helpTop"><h2 id="helpTitle"></h2><button class="pill" id="helpClose" type="button">✕</button></div>
+      <button class="btn" id="helpBook" type="button"></button>
+      <ul id="helpList"></ul>
+    </aside>
+    <p class="prompt" id="prompt" hidden></p>
+    <p class="msg" id="msg" role="status" hidden></p>
+    <div class="cover" id="cover" hidden><div class="card" id="card" role="dialog" aria-modal="true" aria-labelledby="cardTitle"></div></div>
+  </div>
+  <div class="panel" id="panel" hidden>
+    <div class="quick" id="quick" role="toolbar"></div>
+    <button class="btn" id="packBtn" type="button"></button>
+  </div>
+</div>
+<div class="ctrl" id="ctrl" hidden>
+  <div class="stick" id="pad"><i id="knob"></i></div>
+  <div class="btns">
+    <button class="rnd use" id="useBtn" type="button"></button>
+    <button class="rnd act" id="actBtn" type="button"></button>
+  </div>
+</div>
+<script src="../shared/files.js"></script>
+<script src="world.js"></script>
+<script src="rules.js"></script>
+<script src="strings.js"></script>
+<script src="art.js"></script>
+<script src="top.js"></script>
+<script src="side.js"></script>
+<script src="first.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
