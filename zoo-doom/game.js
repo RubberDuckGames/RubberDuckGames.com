@@ -64,6 +64,7 @@ const STR = {
     'An animal is happy with the right exhibit, its food and the thing it likes. Visitors say wow at happy animals.',
     'Money: every visitor pays $4 to get in. More exhibits with animals bring more visitors.',
     'Tap a stand to hire someone to run it. Then visitors buy snacks and toys there.',
+    'Everyone who wants a job has a quirk, and the stand card says what it does. Tap Someone else to meet somebody new.',
     'Wages and food are paid when the day ends.',
     'Open the gates. Something will go wrong. Pick a fix, or lean into it.',
     'The visitors rate the day. A laugh counts twice as much as a wow.',
@@ -99,7 +100,19 @@ const STR = {
   runBy: '{n} runs this stand.', nobodyWorks: 'Nobody works here yet. A stand sells nothing without someone to run it.',
   hire: 'Hire {n} (${c} a day)', letGo: 'Let {n} go', campfireNow: 'It\'s a campfire stand now.',
   applicant: '{n} wants the job. "{line}"',
-  lines: ['I love snacks.', 'I can count to a hundred.', 'I\'m very good with matches.', 'I once sold a hat to a horse.', 'I never sleep.', 'I can juggle.', 'I know every song about penguins.', 'I make a great sandwich.'],
+  someoneElse: 'Someone else', woke: '{n} wakes up with a snort.',
+  // Staff quirks (8 Dec, the testers' ask): everyone who wants a job has
+  // one, said in their own words, and the stand card says what it does.
+  quirks: {
+    sleepy: { line: 'I never sleep. Well, hardly ever.', what: 'Naps on the job. Visitors laugh at the snoring, but nothing sells. Tap the stand to wake them.' },
+    singer: { line: 'I know every song about penguins.', what: 'Sings all day. Every visitor laughs.' },
+    chatty: { line: 'I once sold a hat to a horse.', what: 'Talks and talks. Sells more, but visitors get stuck listening.' },
+    juggler: { line: 'I can juggle.', what: 'Juggles while working. Every visitor says wow.' },
+    generous: { line: 'I make a great sandwich.', what: 'Gives one away for free now and then. Visitors laugh, but you don\'t get paid.' },
+    snacky: { line: 'I love snacks.', what: 'Works for snacks: ${c} a day. Eats some of what should be sold.' },
+    matches: { line: 'I\'m very good with matches.', what: 'Very good with matches. Too good.' },
+    gator: { line: 'Can my alligator come too?', what: 'Brings a pet alligator to work every day.' },
+  },
   names: ['Gus', 'Mabel', 'Dot', 'Benny', 'Pip', 'Rosa', 'Hank', 'Lou', 'Ida', 'Otis', 'Fern', 'Moe'],
   // the day
   truck: 'The delivery truck is here!', gatesOpen: 'The gates are open!',
@@ -240,6 +253,11 @@ const STR = {
     splash: ['SPLASH!', 'Puddle jumping!'],
     snack: ['Yum!', 'Snacks!'],
     gift: ['I got a toy {s}!'],
+    snore: ['Somebody is snoring behind the counter!', 'Shh! They\'re asleep!'],
+    sing: ['A song about penguins!', 'I love this song!'],
+    juggle: ['They can juggle!', 'Look at all those snacks flying!'],
+    chat: ['They just won\'t stop talking.', 'I only wanted one snack...'],
+    free: ['It\'s free? Thanks!', 'A free one!'],
     gator: {
       road: ['An alligator just crossed the road!', 'Why did the alligator cross the road?'],
       exhibit: ['Is that an alligator?!', 'Since when is there an alligator in there?'],
@@ -273,6 +291,26 @@ const TUNE = {
   bonus: 25,         // each mishap animal happy in its new home at closing
   doo: 3,            // a bag of Zoo Doo
 };
+// Staff quirks: what each does is in look(), napping in stepDay, the wage
+// in wage(), the alligator in openGates and the fire in the pyro mishap.
+// Workers hired before quirks had only a line, and those lines were
+// already quirks, so their line picks it (`OLD_LINES`). Numbers ours.
+const QUIRK = {
+  keys: ['sleepy', 'singer', 'chatty', 'juggler', 'generous', 'snacky', 'matches', 'gator'],
+  napEvery: [12, 20], napFor: 8,   // seconds awake, then asleep
+  chatty: .3, snacky: -.25,        // added to the odds of a sale
+  chatWait: 1.5,                   // extra seconds a visitor is stuck listening
+  free: .35,                       // a sale the generous one gives away
+  snackyWage: 5,
+  matchesOdds: 6,                  // the fire is this many times likelier (2 is usual)
+};
+const OLD_LINES = { 'I love snacks.': 'snacky', 'I can count to a hundred.': 'chatty', 'I\'m very good with matches.': 'matches', 'I once sold a hat to a horse.': 'chatty', 'I never sleep.': 'sleepy', 'I can juggle.': 'juggler', 'I know every song about penguins.': 'singer', 'I make a great sandwich.': 'generous' };
+const quirk = st => st.q || (st.q = OLD_LINES[st.line] || 'singer');
+const wage = o => o.staff ? (quirk(o.staff) === 'snacky' ? QUIRK.snackyWage : TUNE.wage) : 0;
+function newApplicant(prev) {
+  return { name: pick(STR.names.filter(n => n !== prev?.name)), q: pick(QUIRK.keys.filter(q => q !== prev?.q)) };
+}
+const napping = o => D?.nap?.[o.id]?.asleep;
 
 // ---------- Animals ----------
 // home, food and likes are real: lions nap on warm rocks, zebras need a water
@@ -665,10 +703,12 @@ function exhibitCard(o, keep) {
 }
 function standCard(o) {
   let body;
-  if (o.staff) body = `<p>${t('runBy', { n: o.staff.name })}</p>${o.campfire ? `<p>${t('campfireNow')}</p>` : ''}<div class="row"><button class="btn" data-act="fire" data-id="${o.id}">${t('letGo', { n: o.staff.name })}</button><button class="btn go" data-act="close">${t('close')}</button></div>`;
+  const what = st => `<p class="soft">${t('quirks.' + quirk(st) + '.what', { c: QUIRK.snackyWage })}</p>`;
+  if (o.staff) body = `<p>${t('runBy', { n: o.staff.name })}</p>${what(o.staff)}${o.campfire ? `<p>${t('campfireNow')}</p>` : ''}<div class="row"><button class="btn" data-act="fire" data-id="${o.id}">${t('letGo', { n: o.staff.name })}</button><button class="btn go" data-act="close">${t('close')}</button></div>`;
   else {
-    o.applicant = o.applicant || { name: pick(STR.names), line: pick(STR.lines) };
-    body = `<p>${t('nobodyWorks')}</p><p>${t('applicant', { n: o.applicant.name, line: o.applicant.line })}</p><div class="row"><button class="btn" data-act="close">${t('close')}</button><button class="btn go" data-act="hire" data-id="${o.id}">${t('hire', { n: o.applicant.name, c: TUNE.wage })}</button></div>`;
+    if (!o.applicant || !o.applicant.q) o.applicant = newApplicant();
+    const ap = o.applicant, q = quirk(ap);
+    body = `<p>${t('nobodyWorks')}</p><p>${t('applicant', { n: ap.name, line: t('quirks.' + q + '.line') })}</p>${what(ap)}<div class="row"><button class="btn" data-act="close">${t('close')}</button><button class="btn" data-act="nextApp" data-id="${o.id}">${t('someoneElse')}</button><button class="btn go" data-act="hire" data-id="${o.id}">${t('hire', { n: ap.name, c: q === 'snacky' ? QUIRK.snackyWage : TUNE.wage })}</button></div>`;
   }
   openCard(`<h2 id="cardTitle">${t('kinds.' + o.kind)}</h2><img class="bigpic" src="${picSrc(o.staff ? 'person' : ICON[o.kind], o.staff ? STAFF : C)}" alt="">${body}`);
 }
@@ -698,7 +738,8 @@ $('#card').addEventListener('click', e => {
   else if (a === 'food' && o) { o.food[b.dataset.f] = !o.food[b.dataset.f]; save(); exhibitCard(o, true); }
   else if (a === 'extra' && o) { const f = b.dataset.f; if (o.extras[f]) { o.extras[f] = false; S.money += TUNE.extra; } else if (S.money >= TUNE.extra) { S.money -= TUNE.extra; o.extras[f] = true; SFX.place(); } save(); hud(); exhibitCard(o, true); }
   else if (a === 'unsign' && o) { o.sign = null; save(); exhibitCard(o, true); }
-  else if (a === 'hire' && o) { o.staff = { ...o.applicant, pyro: false }; o.applicant = null; SFX.coin(); save(); standCard(o); }
+  else if (a === 'hire' && o) { o.staff = { name: o.applicant.name, q: quirk(o.applicant) }; o.applicant = null; SFX.coin(); save(); standCard(o); }
+  else if (a === 'nextApp' && o) { o.applicant = newApplicant(o.applicant); save(); standCard(o); }
   else if (a === 'fire' && o) { o.staff = null; o.campfire = false; save(); standCard(o); }
   else if (a === 'fix') applyFix(b.dataset.m, b.dataset.fix);
   else if (a === 'own') ownCard(b.dataset.m);
@@ -849,6 +890,7 @@ function openGates() {
   const n = Math.min(30, 5 + 3 * exhibits().filter(o => animalsIn(o).length || ordersFor(o).length).length + 2 * Math.round(S.rep) + Math.min(5, S.day));
   for (let i = 0; i < n; i++) D.spawnAt.push(1 + (TUNE.spawnUntil - 1) * i / n + rnd(0, 1.5));
   planGators();
+  for (const o of stands()) if (o.staff && quirk(o.staff) === 'gator') D.gators.push({ where: 'stand', x: o.x + 1.4, y: o.y + 1.7, t: 0, seen: new Set(), face: -1, pet: true });
   planMishaps();
   hud(); buildPanel(); say(t('gatesOpen'));
 }
@@ -858,7 +900,8 @@ function openGates() {
 function planMishaps() {
   const ok = Object.keys(MISHAPS).filter(id => MISHAPS[id].ok());
   const pool = [];
-  for (const id of ok) pool.push(...Array(id === 'wrong' && S.orders.length ? (S.mishaps.wrong ? 3 : 20) : 2).fill(id));
+  const matches = stands().some(o => o.staff && !o.campfire && quirk(o.staff) === 'matches');
+  for (const id of ok) pool.push(...Array(id === 'wrong' && S.orders.length ? (S.mishaps.wrong ? 3 : 20) : id === 'pyro' && matches ? QUIRK.matchesOdds : 2).fill(id));
   const first = pick(pool.length ? pool : ['sick']);
   D.queue.push({ id: first, at: first === 'wrong' && D.truck ? 4 : rnd(10, 22) });
   if (S.day >= TUNE.secondFrom) {
@@ -915,8 +958,14 @@ function look(v, o) {
     if (k === 'gift' && D.pet) { const sp = D.pet.sp; react(v, 'laugh', 'say.pet', { s: ANIMALS[sp].s, pl: ANIMALS[sp].pl }, 'AWW'); D.wows++; v.w++; return; }
     if (!o.staff || (k === 'gift' && D.petDone)) return;
     if (k === 'snack' && gullsOut()) return react(v, 'grumble', 'say.gull', {}, 'HEY');
+    const q = quirk(o.staff);
+    if (q === 'sleepy' && napping(o)) return react(v, 'laugh', 'say.snore', {}, 'ZZZ');
+    if (q === 'singer') react(v, 'laugh', 'say.sing', {}, '♪');
+    if (q === 'juggler') react(v, 'wow', 'say.juggle', {}, 'WOW');
+    if (q === 'chatty') { react(v, 'meh', 'say.chat', {}, 'BLAH'); v.wait = QUIRK.chatWait; }
     if (o.campfire && Math.random() < .5) react(v, 'laugh', 'say.camp', {}, 'YUM');
-    if (Math.random() < (k === 'snack' ? TUNE.snackOdds : TUNE.giftOdds)) {
+    if (Math.random() < (k === 'snack' ? TUNE.snackOdds : TUNE.giftOdds) + (QUIRK[q] || 0)) {
+      if (q === 'generous' && Math.random() < QUIRK.free) return react(v, 'laugh', 'say.free', {}, 'FREE');
       const price = k === 'snack' ? (D.cream ? TUNE.iceCream : TUNE.snack) : TUNE.gift;
       S.money += price; D[k === 'snack' ? 'snacks' : 'gifts'] += price; SFX.coin();
       if (k === 'snack' && D.cream) v.cooled = true;
@@ -983,7 +1032,8 @@ const MISHAPS = {
   pyro: {
     ok: () => stands().some(o => o.staff && !o.campfire),
     start(m) {
-      const o = pick(stands().filter(o => o.staff && !o.campfire));
+      const can = stands().filter(o => o.staff && !o.campfire), hot = can.filter(o => quirk(o.staff) === 'matches');
+      const o = pick(hot.length ? hot : can);
       o.fire = 4; m.o = o.id; m.newName = pick(STR.names.filter(n => n !== o.staff.name));
       const k = t('kinds.' + o.kind);
       return { title: t('pyro.title', { k }), text: t('pyro.text', { n: o.staff.name, k }), pic: 'person', picPal: STAFF, fixes: [
@@ -996,7 +1046,7 @@ const MISHAPS = {
       const o = thingById(m.o);
       if (f === 'hose') m.task = 'hose';
       if (f === 'camp') { o.fire = 0; o.campfire = true; everyone('laugh', 'say.camp', {}, 2); }
-      if (f === 'swap') { o.fire = 0; o.staff = { name: m.newName, line: pick(STR.lines), pyro: false }; }
+      if (f === 'swap') { o.fire = 0; o.staff = { name: m.newName, q: pick(QUIRK.keys.filter(q => q !== 'matches')) }; }
     },
     task: m => m.task === 'hose' && (thingById(m.o)?.fire > 0) ? t('taskHose') : null,
   },
@@ -1309,6 +1359,13 @@ function stepDay(dt) {
   D.t += dt;
   if (D.ghost && (D.ghost.t += dt) > 4) D.ghost = null;
   stepGators(dt);
+  // the sleepy worker naps, wakes, and naps again
+  D.nap = D.nap || {};
+  for (const o of stands()) {
+    if (!o.staff || quirk(o.staff) !== 'sleepy') continue;
+    const n = D.nap[o.id] = D.nap[o.id] || { asleep: false, at: rnd(...QUIRK.napEvery) };
+    if (D.t >= n.at) { n.asleep = !n.asleep; n.at = D.t + (n.asleep ? QUIRK.napFor : rnd(...QUIRK.napEvery)); }
+  }
   // the delivery truck drives in along the road and drops off the orders
   if (D.truck && !D.truck.arrived) {
     D.truck.x += dt * 4;
@@ -1436,6 +1493,7 @@ function tapDay(fx, fy) {
   const p = D.puddles.findIndex(q => q.x === x && q.y === y);
   if (p >= 0 && D.mish.some(m => m.task === 'mop' && pk(m) === pk(D.puddles[p]))) { const q = D.puddles.splice(p, 1)[0]; q.k === 'cushion' ? SFX.pfft() : SFX.splash(); burst(x + .5, y + .5, q.k === 'cushion' ? '#e86a8a' : '#8ed8ff'); return; }
   const o = thingAt(x, y);
+  if (o && napping(o)) { const n = D.nap[o.id]; n.asleep = false; n.at = D.t + rnd(...QUIRK.napEvery); SFX.catch(); say(t('woke', { n: o.staff.name }), picSrc('person', STAFF)); return; }
   if (o && o.fire > 0 && D.mish.some(m => m.task === 'hose' && m.o === o.id)) { o.fire--; SFX.splash(); burst(x + .5, y + .5, '#8ed8ff'); }
 }
 function burst(x, y, col) { for (let i = 0; i < 6; i++) D.fx.push({ x, y, vx: rnd(-2, 2), vy: rnd(-2.5, -.5), t: .5, col }); }
@@ -1484,7 +1542,7 @@ function stepGators(dt) {
     } else if (g.where === 'road') {
       g.x += g.face * dt * 2.4;
       if (g.x < -2 || g.x > W + 1) g.gone = true;
-    } else if (g.t > GATOR.life + (g.egg ? GATOR.hatch : 0)) { burst(g.x, g.y, '#5aa83a'); g.gone = true; }
+    } else if (!g.pet && g.t > GATOR.life + (g.egg ? GATOR.hatch : 0)) { burst(g.x, g.y, '#5aa83a'); g.gone = true; }
     if (g.egg && !g.hatched && g.t >= GATOR.hatch) { g.hatched = true; SFX.catch(); burst(g.x, g.y, '#fbf8ef'); }
     if (!gatorUp(g)) continue;
     for (const v of D.visitors) {
@@ -1547,7 +1605,7 @@ function endDay() {
   }
   const score = Math.max(0, D.laughs * 20 + D.wows * 10 - D.grumbles * 5 + bonus);
   // wages and food come out at closing
-  const wages = stands().filter(o => o.staff).length * TUNE.wage;
+  const wages = stands().reduce((n, o) => n + wage(o), 0);
   const food = exhibits().reduce((n, o) => n + (animalsIn(o).length ? FOODS.filter(f => o.food[f]).length * TUNE.food : 0), 0);
   S.money -= wages + food;
   const newBest = score > S.best;
@@ -1642,6 +1700,7 @@ function drawStand(o, now) {
   g.fillStyle = '#1b1410'; g.fillRect(X + 2, Y + 11, 28, 1);
   const icon = spr(o.kind === 'snack' ? 'ice' : 'teddy'); g.drawImage(icon, X + 4, Y + 22);
   if (o.campfire) { g.fillStyle = '#62676d'; g.fillRect(X + 18, Y + 28, 10, 3); flame(X + 23, Y + 28, 4, now); }
+  if (napping(o)) { const b = Math.floor(now / 400) % 3; for (let i = 0; i <= b; i++) RDG.text(g, 'Z', X + 18 + i * 4, Y + 6 - i * 4, '#fbf8ef'); }
   if (o.fire > 0) for (let i = 0; i < o.fire; i++) flame(X + 6 + i * 7, Y + 6, 6, now + i * 130);
 }
 function flame(x, y, s, now) {
