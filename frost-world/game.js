@@ -150,9 +150,11 @@ function quickBar() {
     const n = id ? FW.count(S, id) : 0;
     return id
       ? `<button class="slot" type="button" data-q="${i}" ${n ? '' : 'disabled'} aria-label="${i + 1}: ${esc(itemName(id))}, ${n}"><span class="k">${i + 1}</span><img src="${picURL(id)}" alt=""><span>${esc(itemName(id))}</span><span class="n">${n}</span></button>`
-      : `<button class="slot" type="button" data-q="${i}" aria-label="${i + 1}: ${esc(t('cards.toQuick'))}"><span class="k">${i + 1}</span>+</button>`;
+      // Randi, 8 Dec: four boxes with a + in them didn't say what they were for
+      : `<button class="slot empty" type="button" data-q="${i}" aria-label="${i + 1}: ${esc(t('quickEmptyLabel'))}"><span class="k">${i + 1}</span>${esc(t('quickEmpty'))}</button>`;
   }).join('');
 }
+$('#quickHead').textContent = t('quickHead');
 $('#quick').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (b) useQuick(+b.dataset.q); });
 function useQuick(i) {
   const id = S.quick[i];
@@ -222,7 +224,7 @@ function benchCard() {
     const done = r.upgrade && S.upgrades[r.upgrade], can = FW.canCraft(S, r.id);
     const needs = Object.entries(r.needs).map(([id, n]) => { const have = FW.count(S, id); return `<span class="${have < n ? 'short' : ''}"><b>${n} ${esc(itemName(id))}</b> (${t('cards.have', { n: have })})</span>`; }).join(', ');
     const what = r.upgrade === 'pack' ? t('cards.upgrade', { n: TUNE.packSlotsBig }) : '';
-    return `<div class="recipe"><img src="${picURL(r.makes || r.id)}" alt=""><div class="what"><b>${esc(itemName(r.makes || r.id))}</b>${what ? `<br><span class="soft">${what}</span>` : ''}<div class="needs">${t('cards.needs')}: ${needs}</div></div>${done ? `<span class="soft">${t('cards.made')}</span>` : `<button class="btn${can ? ' go' : ''}" type="button" data-act="make" data-id="${r.id}" ${can ? '' : 'disabled'}>${t('cards.make')}</button>`}</div>`;
+    return `<div class="recipe"><img src="${picURL(r.makes || r.id)}" alt=""><div class="what"><b>${esc(itemName(r.makes || r.id))}</b>${what ? `<br><span class="soft">${what}</span>` : ''}<div class="needs">${t('cards.needs')}: ${needs}</div>${done || can ? '' : `<div class="why">${t('cards.notYet')}</div>`}</div>${done ? `<span class="soft">${t('cards.made')}</span>` : `<button class="btn${can ? ' go' : ''}" type="button" data-act="make" data-id="${r.id}" ${can ? '' : 'disabled'}>${t('cards.make')}</button>`}</div>`;
   }).join('');
   openCard(`<h2 id="cardTitle">${t('cards.benchT')}</h2>${rows}<div class="row"><button class="btn" type="button" data-act="close">${t('cards.close')}</button></div>`, 'bench', '.btn.go, .btn');
 }
@@ -246,7 +248,7 @@ $('#card').addEventListener('click', e => {
   else if (a === 'unquick') { S.quick = S.quick.map(q => q === id ? null : q); save(); hud(); packCard(); }
   else if (a === 'stash') { const n = FW.count(S, id); FW.remove(S, id, n); S.stash[id] = (S.stash[id] || 0) + n; save(); hud(); stashCard(); }
   else if (a === 'unstash') { const got = FW.add(S, id, S.stash[id]); S.stash[id] -= got; if (!S.stash[id]) delete S.stash[id]; if (!got) msg('packFull'); save(); hud(); stashCard(); }
-  else if (a === 'make') { if (FW.craft(S, id)) { SFX.make(); msg('made', { what: itemName(W.RECIPES.find(r => r.id === id).makes || id) }); save(); hud(); } benchCard(); }
+  else if (a === 'make') { const to = FW.craft(S, id); if (to) { SFX.make(); msg(to === 'stash' ? 'madeStash' : 'made', { what: itemName(W.RECIPES.find(r => r.id === id).makes || id) }); save(); hud(); } benchCard(); }
   else if (a === 'sell' || a === 'sellAll') { const m = FW.sell(S, id, a === 'sell' ? 1 : FW.count(S, id)); if (m) { SFX.coin(); msg('sold', { m }); } save(); hud(); traderCard(); }
   else if (a === 'buy') { if (FW.buy(S, id)) { SFX.coin(); msg('bought', { what: itemName(id) }); } else { SFX.no(); msg(S.money < W.SHOP.find(s => s.id === id).price ? 'noMoney' : 'packFull'); } save(); hud(); traderCard(); }
   else if (a === 'newDay') newDay();

@@ -53,7 +53,11 @@ const STR = {
   sold: 'Sold for {m} coins.',
   bought: 'Bought a {what}.',
   noMoney: 'Not enough coins.',
+  quickHead: 'Quick bar: food to eat in one tap',
+  quickEmpty: 'Empty',
+  quickEmptyLabel: 'Empty. Opens your pack, where Put in quick bar adds food here.',
   made: 'Made: {what}.',
+  madeStash: 'Made: {what}. Your pack is full, so it\'s in the stash.',
   welcomeBack: 'A new frost on the log.',
 
   items: {
@@ -73,7 +77,7 @@ const STR = {
     packT: 'Your pack', packEmpty: 'Nothing in your pack yet.', slots: '{n} of {max} spaces used',
     stashT: 'Your stash', stashHint: 'Things in the stash are safe and don\'t melt.', stashPut: 'Put in stash', stashTake: 'Take',
     stashEmpty: 'The stash is empty.', inPack: 'In your pack', inStash: 'In the stash',
-    benchT: 'The bench', make: 'Make', needs: 'Needs', have: 'you have {n}', made: 'Done',
+    benchT: 'The bench', make: 'Make', needs: 'Needs', have: 'you have {n}', made: 'Done', notYet: 'You need more of the red ones first.',
     upgrade: 'Your pack gets {n} spaces.',
     traderT: 'The peddler', traderHi: '"Crystals! I pay well for the rare ones. Fresh seed cakes too."',
     sellH: 'Sell', buyH: 'Buy', sell: 'Sell one', sellAll: 'Sell all', sellFor: '{m} each', buy: 'Buy', price: '{m} coins', nothingToSell: 'Nothing to sell.',

@@ -80,22 +80,25 @@ const FW = (() => {
   function canCraft(s, rid) {
     const r = recipe(rid); if (!r) return false;
     if (r.upgrade && s.upgrades[r.upgrade]) return false;
-    if (!Object.entries(r.needs).every(([id, n]) => count(s, id) >= n)) return false;
-    if (r.makes && !roomFor(s, r.makes)) return false;
-    return true;
+    return Object.entries(r.needs).every(([id, n]) => count(s, id) >= n);
   }
   const roomFor = (s, id) => s.pack.items.some(it => !it || (it.id === id && it.n < W.TUNE.stack));
+  // Returns where the made thing went: 'pack', 'stash' (the pack was still
+  // full after the materials were used; the bench sits beside the stash) or
+  // 'upgrade'. It used to refuse when the pack was full before the materials
+  // came out, which greyed out Make with everything a pick needs in hand.
   function craft(s, rid) {
     if (!canCraft(s, rid)) return false;
     const r = recipe(rid);
     Object.entries(r.needs).forEach(([id, n]) => remove(s, id, n));
-    if (r.makes) add(s, r.makes, 1);
+    let to = 'upgrade';
+    if (r.makes) { to = 'pack'; if (!add(s, r.makes, 1)) { s.stash[r.makes] = (s.stash[r.makes] || 0) + 1; to = 'stash'; } }
     if (r.upgrade === 'pack') {
       s.upgrades.pack = true; s.pack.slots = W.TUNE.packSlotsBig;
       while (s.pack.items.length < s.pack.slots) s.pack.items.push(null);
     }
     s.counts.craft++;
-    return true;
+    return to;
   }
   function sell(s, id, n = 1) {
     if (!remove(s, id, n)) return 0;

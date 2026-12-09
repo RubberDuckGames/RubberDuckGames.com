@@ -33,6 +33,8 @@ canvas{display:block;background:#000;touch-action:none;border:4px solid var(--sh
 /* the quick bar: four slots and the pack */
 .panel{display:flex;flex-direction:column;gap:.6rem;width:9rem}
 .quick{display:grid;grid-template-columns:1fr 1fr;gap:.4rem}
+.qhead{margin:0 0 .3rem;font-size:.75rem;font-weight:700;line-height:1.25;color:#eef6f8}
+.slot.empty{color:var(--soft);font-weight:400;border-style:dotted}
 .slot{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:4.2rem;background:var(--panel);border:3px solid var(--line);padding:.25rem;font-size:.75rem;font-weight:700;line-height:1.15;text-align:center;box-shadow:.2rem .2rem 0 var(--shadow)}
 .slot img{width:2.2rem;height:2.2rem;image-rendering:pixelated;object-fit:contain}
 .slot .n{position:absolute;right:.2rem;bottom:.1rem;font-family:"Press Start 2P",monospace;font-size:.5rem}
@@ -79,6 +81,7 @@ canvas{display:block;background:#000;touch-action:none;border:4px solid var(--sh
 .recipe .needs{font-size:.85rem;color:var(--soft)}
 .recipe .needs b{color:var(--ink)}
 .recipe .needs .short{color:#9b2c3a}
+.recipe .why{font-size:.85rem;color:#9b2c3a;margin-top:.2rem}
 .map{display:block;width:100%;height:auto;image-rendering:pixelated;border:3px solid var(--ink);background:#1b1a22}
 .lost{margin:.4rem 0;padding-left:1.1rem}
 
@@ -99,7 +102,8 @@ canvas{display:block;background:#000;touch-action:none;border:4px solid var(--sh
 @media (max-width:44rem),(orientation:portrait) and (max-width:60rem){
   .wrap{flex-direction:column;justify-content:flex-start;padding:4.6rem .3rem .3rem;gap:.5rem}
   .panel{width:100%;flex-direction:row;align-items:stretch}
-  .quick{grid-template-columns:repeat(4,1fr);flex:1}
+  .qwrap{flex:1}
+  .quick{grid-template-columns:repeat(4,1fr)}
   .slot{min-height:3.4rem}
 }
 @media (max-width:56rem){.bar{gap:.25rem;padding-left:.3rem;padding-right:.3rem}.bar .pill{padding:.3rem .35rem;font-size:.5rem;box-shadow:.15rem .15rem 0 var(--shadow)}.meter .track{width:2.4rem}}

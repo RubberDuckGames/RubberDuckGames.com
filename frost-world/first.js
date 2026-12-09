@@ -20,10 +20,14 @@ VIEWS.first = (() => {
     // the scenery: fronds, lichen, spore stalks and cups on both sides,
     // the same every time for a segment
     const r = FW.rng(FW.hash(id) + 11); scenery = [];
-    for (let k = 0; k < n * 9 + 12; k++) {
-      const roll = r(), kind = roll < .4 ? 'frond' : roll < .55 ? 'lichen' : roll < .7 ? 'stalk' : roll < .8 ? 'cup' : 'mound';
+    // Randi, 8 Dec: "you can see too far, it's not tangled jungle of frost
+    // enough". So twice as much growth, crowding the trail's edge, and frosted
+    // strands hanging over the trail itself (`hang`); the fog closes in below.
+    for (let k = 0; k < n * 18 + 24; k++) {
+      const roll = r(), kind = roll < .4 ? 'frond' : roll < .55 ? 'lichen' : roll < .68 ? 'stalk' : roll < .76 ? 'cup' : roll < .86 ? 'mound' : 'hang';
       const side = r() < .5 ? -1 : 1;
-      scenery.push({ kind, pos: -2 + r() * (n + 3), lat: side * (kind === 'mound' ? .8 + r() * .5 : .95 + r() * 2.4), v: Math.floor(r() * 3), size: .75 + r() * .6 });
+      const lat = kind === 'hang' ? (r() - .5) * 2.4 : side * (kind === 'mound' ? .75 + r() * .5 : .7 + r() * 1.8);
+      scenery.push({ kind, pos: -2 + r() * (n + 3), lat, v: Math.floor(r() * 3), size: .75 + r() * .6, seed: r() });
     }
     if (id === 's0' && !fromEnd && !S.mapped.s0) msg('firstPath');
   }
@@ -123,6 +127,21 @@ VIEWS.first = (() => {
   // ---------- Drawing ----------
   const tileAtD = () => tiles[Math.max(0, Math.min(n - 1, Math.round(d)))];
   function atFn() { const [x, y] = tileAtD(), f0 = (1 - x / PA.w) * .55 + (y / PA.h) * .45; return (sx, sy) => f0 + (sy / 180) * .08 - (sx / 320) * .06; }
+  const SEE = 4.2;   // tiles of sight through the fog
+  // frosted strands hanging over the trail from growth above, drawn from the
+  // top of the view down, longer the nearer they are
+  function hangOver(g, q, o, lit) {
+    const r = FW.rng(Math.floor(o.seed * 1e6)), n = 3 + Math.floor(r() * 5), len = (50 + o.size * 60) * q.s, w = Math.max(1, Math.round(q.s * 1.5));
+    for (let i = 0; i < n; i++) {
+      const x = Math.round(q.x + (r() - .5) * 70 * q.s), l = Math.round(len * (.5 + r() * .5)), sway = r() < .5 ? -1 : 1;
+      for (let y = 0; y < l; y += w) {
+        const xx = x + Math.round(Math.sin(y / (9 * q.s + 1)) * 2 * q.s * sway);
+        g.fillStyle = y > l - 3 * w ? '#e8f4fa' : (y / w) % 5 === 0 ? (lit ? '#9fc25a' : '#6f8f3a') : (lit ? '#7a9a44' : '#4a6428');
+        g.fillRect(xx, y, w, w);
+        if ((y / w) % 7 === 3) { g.fillStyle = '#cfe3ee'; g.fillRect(xx + w, y, w, w); }
+      }
+    }
+  }
   const proj = (lat, z) => { const s = 1 / (z + .6); return { x: 160 + lat * LAT * s, y: HZ + CAMH * s, s }; };
   function draw(g) {
     const p = sun(), lit = FW.lit(PA, ...tileAtD(), p), bob = !FX.reduce && walkT ? Math.round(Math.sin(walkT * 9)) : 0;
@@ -159,14 +178,16 @@ VIEWS.first = (() => {
     g.putImageData(img, 0, HZ);
     // everything in front of you, far to near
     const list = [], glows = [];
-    scenery.forEach(o => { const z = zOf(o.pos); if (z > .05 && z < 8) list.push({ z, f: () => {
-      const q = proj(o.lat, z), h = { frond: 160, lichen: 95, stalk: 125, cup: 40, mound: 34 }[o.kind] * o.size * q.s;
+    scenery.forEach(o => { const z = zOf(o.pos); if (z > .05 && z < SEE) list.push({ z, f: () => {
+      const q = proj(o.lat, z);
+      if (o.kind === 'hang') return hangOver(g, q, o, lit);
+      const h = { frond: 160, lichen: 95, stalk: 125, cup: 40, mound: 34 }[o.kind] * o.size * q.s;
       const c = layer(o.kind, h, lit, o.v); g.drawImage(c, Math.round(q.x - c.width / 2), Math.round(q.y - c.height + bob));
     } }); });
     // where the segment ends: a fork's two openings, a dead end, the canyon
     const ez = (dir === 1 ? n - 1 : 0) - d; const zEnd = Math.abs(ez) + .9;
     const facingEnd = dir === 1 ? seg.to : seg.from;
-    if (zEnd < 8 && (facingEnd === 'end' || facingEnd.startsWith('fork:'))) list.push({ z: zEnd, f: () => {
+    if (zEnd < SEE && (facingEnd === 'end' || facingEnd.startsWith('fork:'))) list.push({ z: zEnd, f: () => {
       const q = proj(0, zEnd), wh = 120 * q.s, ww = 1.4 * LAT * q.s;
       if (sid === 's3' && dir === 1) {   // the far side of the canyon and the broken bridge
         const b = PIX.bridge(), k = Math.max(1, Math.round(q.s * 3));
@@ -182,7 +203,7 @@ VIEWS.first = (() => {
       } else g.drawImage(wl, Math.round(q.x - ww * 1.2), Math.round(q.y - wh), Math.round(ww * 2.4), Math.round(wh));
     } });
     things().forEach(th => {
-      const z = zOf(th.i); if (z <= -.3 || z > 8) return;
+      const z = zOf(th.i); if (z <= -.3 || z > SEE) return;
       const zz = Math.max(.05, z + (th.kind === 'icewall' ? .2 : 0));
       list.push({ z: zz - (th.kind === 'behind' ? .1 : 0), f: () => {
         const q = proj(th.kind === 'res' || th.kind === 'find' ? .35 : 0, zz);
@@ -196,14 +217,17 @@ VIEWS.first = (() => {
       } });
     });
     list.sort((p1, p2) => p2.z - p1.z);
-    // far things get the forest's blue haze, a step at a time
-    let haze = 3;
-    const hazeTo = z => { g.fillStyle = 'rgba(28,36,60,.2)'; g.fillRect(0, 0, 320, Math.round(proj(0, z).y)); };
+    // the frost fog closes in: a thick wall at SEE, then lighter steps nearer,
+    // so a few frond-lengths ahead is all you make out (it used to reach 8
+    // tiles, down the whole path to the far hills)
+    const STEPS = [0, 1.1, 2, 3, SEE - .3], A = [0, .16, .22, .3, .8];
+    let haze = STEPS.length - 1;
+    const hazeTo = k => { g.fillStyle = `rgba(30,40,62,${A[k]})`; g.fillRect(0, 0, 320, Math.round(proj(0, STEPS[k]).y) + 1); };
     list.forEach(o => {
-      while (haze > 0 && o.z < [0, 2.2, 4, 6][haze]) { hazeTo([0, 2.2, 4, 6][haze]); haze--; }
+      while (haze > 0 && o.z < STEPS[haze]) { hazeTo(haze); haze--; }
       o.f();
     });
-    while (haze > 0) { hazeTo([0, 2.2, 4, 6][haze]); haze--; }
+    while (haze > 0) { hazeTo(haze); haze--; }
     const at = atFn();
     FX.sunBands(px, p, at);
     return { lens: 'strong', glows, motes: true, at };
