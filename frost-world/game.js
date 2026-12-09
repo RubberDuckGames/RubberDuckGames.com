@@ -1,5 +1,5 @@
 // Frost Runes: the page. Saves, the frame loop, input, the bar, the quick
-// bar and every card. The views (top.js, first.js, side.js) draw and move;
+// bar and every card. The views (top.js, fp.js, side.js) draw and move;
 // the rules (rules.js) decide. See DESIGN.md for what the game is.
 FW.use(FW_WORLD);
 const W = FW_WORLD, TUNE = W.TUNE;
@@ -12,7 +12,7 @@ const itemName = id => STR.items[id] || id;
 
 // ---------- Saves ----------
 // Three save files, the rule for every new game. A file is the forager:
-// the day, the bars, the pack and stash, what's mapped, taken and opened,
+// the day, the bars, the pack and stash, the tangle seen, what's taken and opened,
 // what happened to each beetle, and the counts of what you've done.
 // Sound and having seen the picture book are the device's.
 const KEY = 'frost-world';
@@ -41,17 +41,15 @@ const SFX = (() => {
 
 // ---------- Where you are ----------
 // mode is the view on screen: 'title' while picking a file, or one of
-// VIEWS: 'top' (places you know), 'first' (a path you haven't mapped) and
+// VIEWS: 'top' (the nook), 'first' (the tangle, first person, fp.js) and
 // 'side' (the walk along the log).
 let mode = 'title', here = 'area:base';
 function go(where, opt = {}) {
   const from = here; here = where;
   const [kind, id] = where.split(':');
   if (kind === 'area') { VIEWS.top.enter(id, from, opt.at); mode = 'top'; }
-  else if (kind === 'path') {
-    if (FW.view(S, id) === 'top') { VIEWS.top.enter('path', from, opt.at); mode = 'top'; }
-    else { VIEWS.first.enter(id, from === 'area:clearing' || !!opt.fromEnd); mode = 'first'; }
-  } else if (kind === 'journey') { VIEWS.side.enter(opt.x); mode = 'side'; }
+  else if (kind === 'tangle') { VIEWS.first.enter(opt.at); mode = 'first'; }
+  else if (kind === 'journey') { VIEWS.side.enter(opt.x); mode = 'side'; }
   S.where = { area: where };
   hud();
 }
@@ -274,52 +272,45 @@ function wakeUp() { ending = false; here = 'area:none'; go('area:base', { at: { 
 function newDay() { ending = false; closeCard(); wakeUp(); }
 
 // ---------- Map ----------
-// Places you know, drawn small, with Go to travel there. A path shows only
-// once it's mapped, so the map never gives away what's ahead.
-function known() {
-  return [
-    { id: 'area:base', name: STR.places.base, ok: true },
-    { id: 'area:clearing', name: STR.places.clearing, ok: !!S.mapped.s4 },
-    { id: 'journey:trader', name: STR.places.trader, ok: !!S.mapped.journey },
-  ];
-}
+// Version 2 (Randi, 8 Dec): the map is vague areas, never tiles: the nook,
+// the tangle once you've been in it, the clearing inside it once you've
+// seen it, and the log road to the peddler once walked. It marks the area
+// you're in, and its one Go button is home; finding your way is the game.
 function mapPic() {
-  const k = 4, c = document.createElement('canvas'), P = W.PATH;
+  const k = 4, c = document.createElement('canvas');
   c.width = 44 * k; c.height = 30 * k; const g = c.getContext('2d');
   g.fillStyle = '#1b1a22'; g.fillRect(0, 0, c.width, c.height);
-  const box = (x, y, w, h, col, label) => { g.fillStyle = col; g.fillRect(x * k, y * k, w * k, h * k); g.fillStyle = '#eef6f8'; RDG.text(g, label, x * k + 2, y * k + 2, '#eef6f8', 1); };
-  // the base above the path, the clearing below, the log walk off to the right
-  box(10, 0, 8, 4, '#4b382c', t('mapLabel.nook'));
-  const ox = -2, oy = 4;
-  Object.entries(P.segs).forEach(([id, s]) => {
-    if (!S.mapped[id]) return;
-    W.segTiles(s).forEach(([x, y]) => { g.fillStyle = '#8a6e56'; g.fillRect((x + ox) * k, (y + oy) * k, k, k); });
-  });
-  if (S.mapped.s3) { g.fillStyle = '#0b0706'; g.fillRect((9 + ox) * k, (17 + oy) * k, 10 * k, 2 * k); }
-  if (S.mapped.s4) box(16, 20, 10, 6, '#3f5a1d', t('mapLabel.clearing'));
-  if (S.mapped.journey) { g.fillStyle = '#77583f'; g.fillRect(18 * k, 1 * k, 22 * k, 2 * k); box(36, 4, 7, 4, '#5a3f6a', t('mapLabel.trade')); }
-  // you are here
-  const at = { 'area:base': [14, 2], 'area:clearing': [21, 23], journey: [30, 2] }[here.startsWith('path') ? 'path' : here.split(':')[0] === 'journey' ? 'journey' : here];
-  const p = at || (VIEWS.top.where && VIEWS.top.where()) || [13 + ox, 4 + oy];
-  g.fillStyle = '#ffd86b'; g.fillRect(p[0] * k - 2, p[1] * k - 2, k + 4, k + 4); g.fillStyle = '#7a5a8c'; g.fillRect(p[0] * k, p[1] * k, k, k);
+  const blob = (x, y, rx, ry, rgb, label, here) => {
+    const gr = g.createRadialGradient(x * k, y * k, 0, x * k, y * k, Math.max(rx, ry) * k);
+    gr.addColorStop(0, `rgba(${rgb},.95)`); gr.addColorStop(.7, `rgba(${rgb},.6)`); gr.addColorStop(1, `rgba(${rgb},0)`);
+    g.save(); g.translate(x * k, y * k); g.scale(rx / Math.max(rx, ry), ry / Math.max(rx, ry)); g.translate(-x * k, -y * k);
+    g.fillStyle = gr; g.beginPath(); g.arc(x * k, y * k, Math.max(rx, ry) * k, 0, Math.PI * 2); g.fill(); g.restore();
+    RDG.text(g, label, x * k - RDG.textWidth(label, 1) / 2, y * k - 3, '#eef6f8', 1);
+    if (here) { g.strokeStyle = '#ffd86b'; g.lineWidth = 2; g.beginPath(); g.ellipse(x * k, y * k, rx * k * .8, ry * k * .8, 0, 0, Math.PI * 2); g.stroke(); RDG.text(g, t('mapLabel.here'), x * k - RDG.textWidth(t('mapLabel.here'), 1) / 2, y * k + 5, '#ffd86b', 1); }
+  };
+  const inTangle = mode === 'first', inRoom = inTangle && VIEWS.first.inRoom(Math.floor(VIEWS.first.P.x), Math.floor(VIEWS.first.P.y));
+  blob(14, 5, 7, 4, '75,56,44', t('mapLabel.nook'), here === 'area:base');
+  if (Object.keys(S.seen).length) blob(14, 17, 12, 8, '63,90,29', t('mapLabel.tangle'), inTangle && !inRoom);
+  if (FW.found(S, 'clearing')) blob(16, 25, 7, 3.5, '150,170,120', t('mapLabel.clearing'), inRoom);
+  if (FW.found(S, 'journey')) { g.fillStyle = 'rgba(119,88,63,.7)'; g.fillRect(20 * k, 4 * k, 18 * k, 2 * k); blob(38, 6, 5, 3, '90,63,106', t('mapLabel.trade'), mode === 'side'); }
   return c.toDataURL();
 }
 function mapCard() {
   if (mode === 'title') return;
-  const goes = known().filter(p => p.ok).map(p => `<button class="btn" type="button" data-act="goto" data-id="${p.id}">${esc(p.name)}</button>`).join('');
-  openCard(`<h2 id="cardTitle">${t('cards.mapT')}</h2><img class="map" src="${mapPic()}" alt="${esc(t('cards.mapHint'))}"><p class="soft">${t('cards.mapHint')}</p><h3>${t('cards.go')}</h3><div class="row" style="justify-content:flex-start">${goes}</div><div class="row"><button class="btn go" type="button" data-act="close">${t('cards.close')}</button></div>`, 'map');
+  const home = here === 'area:base' ? '' : `<button class="btn" type="button" data-act="goto" data-id="area:base">${esc(STR.places.base)}</button>`;
+  openCard(`<h2 id="cardTitle">${t('cards.mapT')}</h2><img class="map" src="${mapPic()}" alt="${esc(t('cards.mapHint'))}">${home ? `<div class="row" style="justify-content:flex-start">${home}</div>` : ''}<div class="row"><button class="btn go" type="button" data-act="close">${t('cards.close')}</button></div>`, 'map');
 }
-function travel(id) {
-  if (id === 'journey:trader') go('journey', { x: W.JOURNEY.trader - 2 });
-  else go(id, { at: id === 'area:clearing' ? W.AREAS.clearing.start : null });
-}
+function travel(id) { go(id); }
 
 // ---------- Title, Pick a file, help, the picture book ----------
-function fileSum(d) { return d.day ? t('fileSum', { d: d.day, m: d.money ?? TUNE.money }) : t('fileNew'); }
+function fileSum(d) { return d.day && d.v === 2 ? t('fileSum', { d: d.day, m: d.money ?? TUNE.money }) : t('fileNew'); }
 function useFile(n, m) {
   me = n;
   for (const k in S) delete S[k];
-  Object.assign(S, FW.newSave(), DEV, store.load(n));
+  // a file from version 1 starts fresh (FW.fresh); sound and the book seen stay the device's
+  const d = store.load(n), dev = {};
+  for (const k in DEV) dev[k] = k in d ? d[k] : DEV[k];
+  Object.assign(S, FW.fresh(Object.assign(FW.newSave(), d)), dev);
   // A reload picks the morning up where it was, in your nook: the clock and
   // what was taken today are saved. Starting it over (FW.resume) let a
   // reload bring back every crystal already in the pack.
@@ -424,11 +415,14 @@ function BOOK_PAGES() {
   const cr = (g, c, x, y) => { const img = crystalArt(c); g.drawImage(img, x, y - img.height); };
   const pages = [
     { loop: 4, draw: (g, k) => { floor(g); g.drawImage(PIX.bed(), 30, 34); me(g, 72 + Math.min(20, k * 10), 42, k < 2 ? 0 : k); [[20, 70], [120, 30], [140, 70]].forEach(([x, y], i) => cr(g, ['clear', 'pink', 'mint'][i], x, y)); g.fillStyle = 'rgba(20,26,42,.35)'; g.fillRect(0, 0, 160, 96); } },
-    { loop: 4, draw: (g, k) => {
-      g.fillStyle = '#1c2236'; g.fillRect(0, 0, 160, 40); g.fillStyle = '#3b2b23'; g.fillRect(0, 40, 160, 56); g.fillStyle = '#4b382c';
-      g.beginPath(); g.moveTo(60, 96); g.lineTo(76, 40); g.lineTo(84, 40); g.lineTo(100, 96); g.fill();
-      const z = 3 - (k % 2) * 1.2; [[-1, 'frond'], [1, 'stalk'], [-1.6, 'lichen'], [1.5, 'frond']].forEach(([lat, kind], i) => { const zz = z + i * .5, s = 1 / (zz + .6), l = layer(kind, 50 * s, false, i % 3); g.drawImage(l, 80 + lat * 40 * s - l.width / 2, 40 + 22 * s - l.height); });
-      if (k > 2) { g.fillStyle = 'rgba(10,14,24,.85)'; g.fillRect(40, 22, 18, 18); g.fillRect(102, 22, 18, 18); RDG.text(g, '<', 46, 28, '#f2fbff'); RDG.text(g, '>', 109, 28, '#f2fbff'); }
+    { loop: 6, draw: (g, k) => {   // turning in the tangle: the view sweeps left, then right
+      const turn = Math.sin(k / 6 * Math.PI * 2) * 40;
+      g.fillStyle = '#1d2a16'; g.fillRect(0, 0, 160, 40); g.fillStyle = '#4b382c'; g.fillRect(0, 40, 160, 56);
+      [[-1, 'm'], [1, 'k']].forEach(([s2, ch]) => { const t2 = wallTex(ch), c2 = document.createElement('canvas'); c2.width = t2.w; c2.height = t2.h; c2.getContext('2d').putImageData(new ImageData(t2.d, t2.w, t2.h), 0, 0); const x0 = 80 + turn + s2 * 30; g.drawImage(c2, s2 < 0 ? x0 - 70 : x0, 10, 70, 70); });
+      g.fillStyle = 'rgba(30,40,62,.9)'; g.fillRect(50 + turn, 22, 60, 30);
+      g.fillStyle = 'rgba(10,14,24,.85)'; g.fillRect(14 + turn, 30, 16, 26);
+      const l = layer('frond', 40, false, 1); g.drawImage(l, 120 + turn, 70 - l.height);
+      RDG.text(g, turn > 5 ? '<' : turn < -5 ? '>' : '^', 76, 80, '#f2fbff', 2);
     } },
     { loop: 5, draw: (g, k) => {
       floor(g); const p = Math.min(1, k / 4);

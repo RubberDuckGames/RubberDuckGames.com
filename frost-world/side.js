@@ -34,7 +34,7 @@ VIEWS.side = (() => {
     if (x < 0) { go('area:base'); return; }
     if (x > J.trader - 2 && !S.mapped.journey) { FW.mapSeg(S, 'journey'); save(); }
     const it = reachItem();
-    setPrompt(atTrader() ? t('doTrader') : it ? t('doTake', { what: itemName(meltedItem(it) ? 'dew' : it.id) }) : vine && !climbing ? t('doClimb') : '');
+    setPrompt('');   // white corners mark what A would take (8 Dec: fewer words)
     if (IN.act()) {
       if (atTrader()) traderCard();
       else if (it) {
@@ -81,6 +81,9 @@ VIEWS.side = (() => {
     // the peddler with its shell of wares
     const pd = spr('peddler'), PX = J.trader * T - c;
     g.drawImage(pd, PX - 2, TOP - pd.height + 2);
+    const it = reachItem();
+    if (atTrader()) markCorners(g, PX - 2, TOP - pd.height + 2, pd.width, pd.height);
+    else if (it) markCorners(g, it.x * T + 3 - c, LEDGE - 12, 10, 12);
     // you
     const fr = moving && Math.floor(walk / .18) % 2 ? 1 : 0;
     const me = spr(climbing ? 'forager_up' + fr : 'forager_side' + fr, { flip: face < 0 });

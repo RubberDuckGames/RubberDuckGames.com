@@ -16,46 +16,23 @@ const STR = {
   soundOn: 'Sound on', soundOff: 'Sound off',
   sunLabel: 'How far the sun has come up',
 
-  // what Space does right now
-  doTake: 'Space: take the {what}',
-  doBed: 'Space: sleep until the next frost',
-  doStash: 'Space: open the stash',
-  doBench: 'Space: open the bench',
-  doHit: 'Space: hit it with the pick',
-  doWall: 'Space: hit the ice with the pick',
-  doTrader: 'Space: trade',
-  doClimb: 'Up and down: climb the vine',
-  doFree: 'Hold E: shatter the frost off',
-  doBehind: 'Sneak behind it, then hold E to free it',
-  doFork: 'Left or right: pick a path',
-  doRead: 'Space: look at the bridge',
+  // No prompt line says what A does (Randi, 8 Dec: "we prob dont need so
+  // much text"); faint corners mark the thing instead (markCorners).
 
   // lines
   packFull: 'Your pack is full.',
-  tooTired: 'Too tired to work. Eat something, or sleep.',
-  getBehind: 'It sees you coming. Sneak round behind it, then hold E.',
-  needPick: 'You need a frost pick for that. Make one at the bench.',
+  tooTired: 'Too tired. Eat or sleep.',
+  needPick: 'Needs a frost pick (make one at the bench).',
   gotThing: '+{n} {what}',
   gotDew: 'It melted. +1 dew',
-  wallCrack: 'The ice cracks.',
-  wallOpen: 'The ice wall breaks open!',
-  bridgeCant: 'The old bridge is broken. Someone might mend it one day.',
-  deadEnd: 'The path ends here. You turn round.',
-  hurt: 'Ouch! The frostbit beetle stung you.',
-  smashed: 'The beetle shatters into crystals.',
-  freed: 'The frost falls away. The beetle shakes itself and wanders off.',
-  sneaked: 'It didn\'t see you.',
-  seen: 'It sees you!',
-  slow: 'It slows down in the sun.',
-  sunUp: 'The sun is up. The frost is gone for today.',
-  tired: 'Out of energy. You can still walk home.',
-  firstPath: 'You push into the moss forest.',
-  mapped: 'You know this path now.',
-  ate: 'You eat the {what}. +{n} energy',
+  bridgeCant: 'The bridge is broken.',
+  sunUp: 'The sun is up.',
+  tired: 'Out of energy.',
+  ate: '+{n} energy',
   sold: 'Sold for {m} coins.',
   bought: 'Bought a {what}.',
   noMoney: 'Not enough coins.',
-  quickHead: 'Quick bar: food to eat in one tap',
+  quickHead: 'Quick bar',
   quickEmpty: 'Empty',
   quickEmptyLabel: 'Empty. Opens your pack, where Put in quick bar adds food here.',
   made: 'Made: {what}.',
@@ -71,9 +48,11 @@ const STR = {
   rarity: { clear: 'Common', pastel: 'Uncommon', rainbow: 'Rare' },
   places: { base: 'Your nook', clearing: 'The clearing', path: 'The moss forest', journey: 'Along the log', trader: 'The peddler' },
 
-  ctrl: { act: 'Act', use: 'Use', actLabel: 'Act (Space)', useLabel: 'Use (E)', move: 'Move' },
+  // the round buttons carry a controller's letters, no words (Randi, 8 Dec);
+  // X, not B, because on a controller B closes cards and X is Use
+  ctrl: { act: 'A', use: 'X', actLabel: 'A: act (Space)', useLabel: 'X: use (E)', move: 'Move' },
   // the map's place names, in its little pixel letters
-  mapLabel: { nook: 'NOOK', clearing: 'CLEARING', trade: 'TRADE' },
+  mapLabel: { nook: 'NOOK', tangle: 'TANGLE', clearing: 'CLEARING', trade: 'TRADE', here: 'YOU' },
   cards: {
     close: 'Close', start: 'Start the day', eat: 'Eat', toQuick: 'Put in quick bar', fromQuick: 'Take off quick bar',
     packT: 'Your pack', packEmpty: 'Nothing in your pack yet.', slots: '{n} of {max} spaces used',
@@ -86,7 +65,7 @@ const STR = {
     dayT: 'Day {d}', dayDone: 'The sun is up and the frost has melted.', daySlept: 'You curl up in bed until the next frost.',
     fainted: 'Everything went dark. You wake up in your nook.', lost: 'You dropped some of what you carried:',
     newFrost: 'A new frost has covered the log, with new crystals in it.', spread: 'Something frostbit is moving in the clearing again.',
-    mapT: 'Map', mapHint: 'Places you know. Paths show once you have walked them to the end.', go: 'Go there',
+    mapT: 'Map', mapHint: 'Places you have found. The way through the tangle is yours to remember.', go: 'Go home',
     youAreHere: 'You are here',
   },
 
@@ -98,23 +77,23 @@ const STR = {
     labels: { title: 'How to play', page: 'Page {n} of {of}', next: 'Next', back: 'Back', done: 'Done', close: 'Close' },
     pages: [
       ['Wake up', 'Dawn on a frosted log. You wake in your nook.'],
-      ['Walk in', 'New paths are walked as you see them. Pick left or right where they split.'],
+      ['Into the tangle', 'Up walks, left and right turn. Find your own way through the frost.'],
       ['Before the sun', 'Take crystals before the sunlight reaches them. Melted, they\'re only dew.'],
       ['Make things', 'At the bench, turn what you find into tools, like a frost pick.'],
-      ['Frostbit', 'A frostbit beetle stings. Sneak past, hit it, or hold E behind it to free it.'],
+      ['Frostbit', 'A frostbit beetle stings. Sneak past, hit it, or hold X behind it to free it.'],
       ['Sun up', 'When the sun is up, sleep. A new frost brings new crystals.'],
     ],
   },
 
   helpTitle: 'How to play',
   help: [
-    'Walk with the arrow keys or W A S D (the stick on a phone).',
-    'Space (Act) takes, opens and hits. Hold E (Use) behind a frostbit beetle to shatter its frost off; on a path you haven\'t mapped, E turns you round.',
+    'Walk with the arrow keys or W A S D (the stick on a phone). In the tangle, up and down walk and left and right turn.',
+    'A (Space) takes, opens and hits. Hold X (E) behind a frostbit beetle to shatter its frost off.',
     '1 to 4 use the quick bar. I opens your pack, M the map, H this help, Escape closes a card.',
     'Health: stings from frostbit beetles. At zero you wake at home and drop half of what you carried.',
     'Energy: working costs it, walking a little. Out of energy you walk slowly and can\'t work. Eat to get it back.',
     'The sun comes up over the morning. Crystals in its light melt to dew. Only the crystals and frost come back each day; everything else you do stays.',
-    'Paths you have walked to the end are drawn on the map, and you see them from above.',
+    'The map shows the places you have found, not the way between them.',
   ],
 };
 function t(key, vars) {

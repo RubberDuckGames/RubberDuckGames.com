@@ -50,6 +50,14 @@ const ART = (() => {
   make('beetle', beetle, plain, '#0f1714');
   make('beetle_frost', beetleFrost, bug, '#0d0b14');
   make('peddler', peddler, ped, '#140e10');
+  // the beetle face to face, for first person (version 2): from the front
+  // its eyes show, from behind only its shell's seam, from the side its
+  // legs (drawn facing right; flipped for the left)
+  const bFront = ['..l.....l..', '...sssss...', '.sSSSSSSSs.', 'sSSSSSSSSSs', 'sSeSSSSSeSs', '.sSSSSSSSs.', 'l.sssssss.l', '.l.l...l.l.'];
+  const bBack = ['...sssss...', '.sSSSsSSSs.', 'sSSSSsSSSSs', 'sSSSSsSSSSs', 'sSSSSsSSSSs', '.sSSSsSSSs.', 'l.sssssss.l', '.l.l...l.l.'];
+  const bSide = ['....sssss..', '..sSSSSSSs.', '.sSSSSSSSSe', 'sSSSSSSSSs.', '.sssssssss.', '.l.l.l.l...', 'l..l..l....'];
+  const frosted = rows => rows.map((r, y) => [...r].map((c, x) => c === 'S' && (x * 7 + y * 3) % 5 === 0 ? 'k' : c === 's' && (x + y) % 6 === 0 ? 'K' : c).join(''));
+  [['front', bFront], ['back', bBack], ['side', bSide]].forEach(([k, rows]) => { make('beetle_' + k, rows, plain, '#0f1714'); make('beetle_frost_' + k, frosted(rows), bug, '#0d0b14'); });
   return C;
 })();
 
@@ -102,9 +110,12 @@ const PIX = {
     line(set, 3, 8, 7, 8, '#7f9a78');
   }),
   res_bark_chip: () => RDG.tile('res_bark', 10, 7, set => {
+    // pale fresh wood with a dark bark edge: the first chip was bark brown
+    // all over and vanished on the nook's brown floor (Randi, 8 Dec)
     const b = PAL.bark;
-    for (let y = 1; y < 6; y++) for (let x = 1 + (y % 2); x < 9 - (y === 5 ? 2 : 0); x++) set(x, y, b[3]);
-    line(set, 2, 2, 7, 2, b[4]); line(set, 2, 4, 6, 4, b[1]); line(set, 1, 1, 8, 1, b[4]);
+    for (let y = 1; y < 6; y++) for (let x = 1 + (y % 2); x < 9 - (y === 5 ? 2 : 0); x++) set(x, y, '#d9a868');
+    line(set, 2, 2, 7, 2, '#f2d39c'); line(set, 2, 4, 6, 4, '#b98450');
+    line(set, 1, 1, 8, 1, b[1]); for (let y = 1; y < 6; y++) { set(1 + (y % 2), y, b[1]); set(8 - (y === 5 ? 2 : 0), y, b[1]); } line(set, 2, 5, 6, 5, b[1]);
   }),
   res_dew: () => PIX.dew(),
   pick: () => RDG.tile('pick', 12, 12, set => {
@@ -274,6 +285,53 @@ function layer(kind, h, lit, v = 0) {
       fill(0, 0, w + 2, h + 2, PAL.bark[1]);
       for (let i = 0; i < w / 3; i++) { const x = Math.floor(rnd() * w); line(set, x, 0, x + (rnd() < .5 ? -2 : 2), h, PAL.bark[0]); }
       for (let i = 0; i < w; i++) set(Math.floor(rnd() * w), Math.floor(rnd() * h), PAL.bark[3]);
+    }
+  });
+}
+
+// ---------- The tangle's walls, for first person (version 2) ----------
+// Each wall tile is a 16 x 32 texture the ray caster samples column by
+// column, so it's kept as raw pixels: m moss (fronds and frost tips), l
+// lichen (pale coral), j jelly fungus (amber), k bark (grain), i the ice
+// wall (cracks show as it's hit). 32 tall because the moss towers over you.
+const WALLTEX = {};
+// White corners round what A would act on: the mark that replaced the
+// prompt line (Randi, 8 Dec: no words where a picture will do).
+// Faint and short on purpose (Randi, 8 Dec: it "helped a bit but I don't
+// want it to be that obvious"; she doesn't mind trying things to find out).
+function markCorners(g, x0, y0, w, h) {
+  const a = 2, x1 = x0 + w + 1, y1 = y0 + h + 1; x0 -= 2; y0 -= 2;
+  g.fillStyle = 'rgba(244,251,255,.4)';
+  [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]].forEach(([x, y, sx, sy]) => { g.fillRect(sx > 0 ? x : x - a + 1, y, a, 1); g.fillRect(x, sy > 0 ? y : y - a + 1, 1, a); });
+}
+function wallTex(ch, crack = 0) {
+  const key = ch + crack;
+  if (WALLTEX[key]) return WALLTEX[key];
+  const w = 16, h = 32, d = new Uint8ClampedArray(w * h * 4), r = FW.rng(FW.hash('wall' + ch) + 5);
+  const hex = c => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+  const set = (x, y, c) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const i = (y * w + x) * 4, v = typeof c === 'string' ? hex(c) : c; d[i] = v[0]; d[i + 1] = v[1]; d[i + 2] = v[2]; d[i + 3] = 255; };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const n = r();
+    if (ch === 'm') set(x, y, (x + Math.floor(y / 3)) % 4 === 0 ? PAL.moss[2] : n < .3 ? PAL.moss[0] : PAL.moss[1]);
+    else if (ch === 'l') set(x, y, n < .25 ? '#9fb39a' : (x * 3 + y) % 7 < 2 ? '#e8f2e4' : PAL.lichen);
+    else if (ch === 'j') set(x, y, (y + Math.round(Math.sin(x / 2) * 2)) % 6 < 2 ? PAL.jelly[2] : n < .2 ? PAL.jelly[0] : PAL.jelly[1]);
+    else if (ch === 'k') set(x, y, x % 5 === 0 || n < .08 ? PAL.bark[0] : n < .3 ? PAL.bark[2] : PAL.bark[1]);
+    else if (ch === 'i') set(x, y, (x + y) % 9 === 0 ? '#f2fbff' : n < .3 ? '#9fd6f2' : '#bfe4f6');
+  }
+  if (ch === 'm') for (let i = 0; i < 18; i++) { const x = Math.floor(r() * w), y = Math.floor(r() * h); set(x, y, PAL.moss[4]); set(x, y - 1, PAL.frost); }
+  if (ch === 'l') for (let i = 0; i < 10; i++) set(Math.floor(r() * w), Math.floor(r() * h), '#ffffff');
+  if (ch === 'i') for (let c = 0; c < crack; c++) { let x = 3 + c * 4, y = 4; while (y < h - 2) { set(x, y, '#ffffff'); set(x + 1, y, '#6fa8c8'); y++; if (r() < .4) x += r() < .5 ? -1 : 1; } }
+  // frost along the top where the canopy meets it
+  for (let x = 0; x < w; x++) { set(x, 0, PAL.frost); if (r() < .5) set(x, 1, '#cfe3ee'); }
+  return (WALLTEX[key] = { w, h, d });
+}
+// Frosted strands hanging from the canopy over the trail.
+function hangSprite(v) {
+  return RDG.tile('hang' + v, 12, 40, set => {
+    const r = FW.rng(v * 977 + 13);
+    for (let s = 0; s < 4; s++) {
+      let x = 1 + Math.floor(r() * 10); const l = 14 + Math.floor(r() * 24);
+      for (let y = 0; y < l; y++) { set(x, y, y > l - 3 ? '#e8f4fa' : y % 5 === 0 ? '#6f8f3a' : '#4a6428'); if (y % 7 === 3) set(x + 1, y, '#cfe3ee'); if (r() < .15) x += r() < .5 ? -1 : 1; x = Math.max(0, Math.min(11, x)); }
     }
   });
 }

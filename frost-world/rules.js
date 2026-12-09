@@ -12,11 +12,11 @@ const FW = (() => {
   function newSave() {
     const T = W.TUNE, b = W.AREAS.base;
     return {
-      v: 1, day: 1, t: 0,
+      v: 2, day: 1, t: 0,
       health: T.healthMax, energy: T.energyMax, money: T.money,
       pack: { slots: T.packSlots, items: Array(T.packSlots).fill(null) },
       quick: Array(T.quickSlots).fill(null),
-      mapped: {}, taken: {}, opened: {}, today: {}, beetles: {}, drops: {}, spread: 0,
+      mapped: {}, seen: {}, taken: {}, opened: {}, today: {}, beetles: {}, drops: {}, spread: 0,
       counts: { smash: 0, save: 0, read: 0, craft: 0, sneak: 0, find: 0 },
       upgrades: {}, stash: {},
       where: { area: 'base', x: b.start.x, y: b.start.y },
@@ -33,6 +33,10 @@ const FW = (() => {
     for (let i = 0; i < items.length && left; i++) if (!items[i]) { const k = Math.min(max, left); items[i] = { id, n: k }; left -= k; }
     return n - left;
   }
+  // Room for one more of id: a free space or a stack of it with space. Checked
+  // before work is spent (the 2a review: with a full pack, each A on a moss
+  // spot cost energy and gave nothing).
+  const hasRoom = (s, id) => s.pack.items.some(it => !it || (it.id === id && it.n < W.TUNE.stack));
   const count = (s, id) => s.pack.items.reduce((a, it) => a + (it && it.id === id ? it.n : 0), 0);
   function remove(s, id, n = 1) {
     if (count(s, id) < n) return false;
@@ -154,13 +158,26 @@ const FW = (() => {
     if (!solid(Math.floor(b.x), Math.floor(ny))) b.y = ny;
     return d - stop < .1;
   }
+  // Walking its round: a straight line to the next point, so a block or a
+  // pillar in the way could hold it there for good (found by the 2a review:
+  // 42 stuck in 400 starts in the room). Barely moving for a second, it
+  // gives up on that point and heads for the next.
+  function roundStep(b, v, dt, solid) {
+    const [tx, ty] = b.route[b.ri], x0 = b.x, y0 = b.y;
+    const there = bugMove(b, tx + .5, ty + .5, v, dt, solid);
+    b.stuck = Math.hypot(b.x - x0, b.y - y0) < v * dt * .25 ? (b.stuck || 0) + dt : 0;
+    if (there || b.stuck > 1) { b.ri = (b.ri + 1) % b.route.length; b.stuck = 0; }
+  }
   // o: { solid(tx, ty), sees, sunny, use }. Returns { stung, freed }.
   function beetleStep(b, p, dt, o) {
     const T = W.TUNE, out = { stung: false, freed: false };
-    b.cool = Math.max(0, b.cool - dt); b.back = Math.max(0, (b.back || 0) - dt);
-    if (b.plain) { const [tx, ty] = b.route[b.ri]; if (bugMove(b, tx + .5, ty + .5, .6, dt, o.solid)) b.ri = (b.ri + 1) % b.route.length; return out; }
+    b.cool = Math.max(0, b.cool - dt); b.back = Math.max(0, (b.back || 0) - dt); b.calm = Math.max(0, (b.calm || 0) - dt);
+    if (b.plain) { roundStep(b, .6, dt, o.solid); return out; }
     const slow = !!o.sunny;
-    if (o.sees) b.seen = 3; else b.seen = Math.max(0, b.seen - dt);
+    // after a sting it ignores you for a while and goes back to its round
+    // (2a: in first person it saw you again the moment it stopped backing
+    // off, and stung you down from the front all the same)
+    if (o.sees && !b.calm) b.seen = 3; else b.seen = b.calm ? 0 : Math.max(0, b.seen - dt);
     // while you shatter its frost it holds still (the first try let it walk
     // off mid-ring, so freeing was all but impossible)
     if (b.ring > 0) { /* held */ }
@@ -170,13 +187,13 @@ const FW = (() => {
       b.ang = Math.atan2(-dy, -dx);
     }
     else if (b.seen > 0) bugMove(b, p.x, p.y, slow ? 1.2 : 2.2, dt, o.solid, T.beetleStop);
-    else { const [tx, ty] = b.route[b.ri]; if (bugMove(b, tx + .5, ty + .5, slow ? .5 : 1, dt, o.solid)) b.ri = (b.ri + 1) % b.route.length; }
+    else roundStep(b, slow ? .5 : 1, dt, o.solid);
     if (o.use && canFree(b, p, slow)) {
       b.ring += dt / T.freeHold;
       if (b.ring >= 1) { b.ring = 0; out.freed = true; }
     } else b.ring = 0;
     if (Math.hypot(p.x - b.x, p.y - b.y) < T.beetleReach && b.cool <= 0 && !behind(b, p)) {
-      b.cool = T.beetleCool; b.back = T.beetleBack; b.ring = 0; out.stung = true;
+      b.cool = T.beetleCool; b.back = T.beetleBack; b.calm = T.beetleCalm; b.ring = 0; out.stung = true;
     }
     return out;
   }
@@ -185,17 +202,87 @@ const FW = (() => {
   // with a history (DESIGN.md).
   function note(s, what) { s.counts[what] = (s.counts[what] || 0) + 1; }
 
-  // ---------- Paths ----------
-  // Unknown ground is first person; once you've walked a segment to its end
-  // it's mapped and goes top-down. A thing's key is its place in the
-  // segment's things list.
+  // ---------- Version 2 saves and what you've seen ----------
+  // Version 1 saves start fresh (Randi, 8 Dec: nobody but her had played
+  // it, so carrying the old path's keys over wasn't worth it).
+  const fresh = s => s && s.v === 2 ? s : newSave();
+  // The tangle remembers each tile you've seen, so the map can show the
+  // places you've found and known ground can go side-on (slice 2b).
+  const see = (s, x, y) => { s.seen[x + ',' + y] = true; };
+  const isSeen = (s, x, y) => !!s.seen[x + ',' + y];
+  function found(s, place) {
+    if (place === 'journey') return !!s.mapped.journey;
+    if (place === 'clearing') {
+      const r = W.AREAS.tangle.room;
+      return Object.keys(s.seen).some(k => { const [x, y] = k.split(',').map(Number); return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; });
+    }
+    return false;
+  }
+  // The log road to the peddler is marked found once walked to its end.
   const mapSeg = (s, seg) => { s.mapped[seg] = true; };
-  const view = (s, seg) => s.mapped[seg] ? 'top' : 'first';
-  const thingKey = (seg, j) => `${seg}:${j}`;
+  // Finds and the ice wall are kept by name.
   const take = (s, key) => { s.taken[key] = true; };
   const isTaken = (s, key) => !!s.taken[key];
   const open = (s, key) => { s.opened[key] = true; };
   const isOpen = (s, key) => !!s.opened[key];
+
+  // ---------- First person: rays, walking, sight ----------
+  // a: an area ({ w, h, rows }). The canyon (x) is low: it stops your feet,
+  // not your eyes. The ice wall is solid until it's opened.
+  function tileIn(a, x, y) { return x < 0 || y < 0 || x >= a.w || y >= a.h ? 'm' : a.rows[y][x]; }
+  function solidAt(a, s, x, y) {
+    const ch = tileIn(a, Math.floor(x), Math.floor(y));
+    if (ch === 'i') return !isOpen(s, 'icewall');
+    return W.SOLID.includes(ch);
+  }
+  const blocksSight = (a, s, tx, ty) => { const ch = tileIn(a, tx, ty); return ch !== 'x' && (ch === 'i' ? !isOpen(s, 'icewall') : W.SOLID.includes(ch)); };
+  // Grid stepping (DDA) from (x, y) along ang to the first tile that blocks
+  // sight, up to max tiles. d is the straight distance (the view corrects
+  // the fisheye); u is where along the wall face it hit, for the texture.
+  function castRay(a, s, x, y, ang, max) {
+    const dx = Math.cos(ang), dy = Math.sin(ang);
+    let tx = Math.floor(x), ty = Math.floor(y);
+    const sx = dx < 0 ? -1 : 1, sy = dy < 0 ? -1 : 1;
+    const ddx = Math.abs(1 / (dx || 1e-9)), ddy = Math.abs(1 / (dy || 1e-9));
+    let nx = (dx < 0 ? x - tx : tx + 1 - x) * ddx, ny = (dy < 0 ? y - ty : ty + 1 - y) * ddy;
+    let low = null;
+    for (;;) {
+      let d, side;
+      if (nx < ny) { d = nx; nx += ddx; tx += sx; side = 0; } else { d = ny; ny += ddy; ty += sy; side = 1; }
+      if (d > max) return { d: max, ch: null, u: 0, low, tx, ty };
+      const ch = tileIn(a, tx, ty);
+      if (ch === 'x') { if (!low) low = { d, tx, ty }; continue; }
+      if (blocksSight(a, s, tx, ty)) {
+        const hx = x + dx * d, hy = y + dy * d;
+        let u = side ? hx - Math.floor(hx) : hy - Math.floor(hy);
+        if ((side === 0 && dx < 0) || (side === 1 && dy > 0)) u = 1 - u;
+        return { d, ch, u, low, tx, ty, side };
+      }
+    }
+  }
+  // Move by (dx, dy) keeping r from any solid tile; x and y are tried apart,
+  // so pushing into a wall at an angle slides you along it.
+  function slide(a, s, x, y, dx, dy, r) {
+    const clear = (px, py) => !solidAt(a, s, px - r, py - r) && !solidAt(a, s, px + r, py - r) && !solidAt(a, s, px - r, py + r) && !solidAt(a, s, px + r, py + r);
+    if (clear(x + dx, y)) x += dx;
+    if (clear(x, y + dy)) y += dy;
+    return { x, y };
+  }
+  // The beetle sees you inside its cone, within range, with nothing tall
+  // between (it sees over the canyon).
+  function sees(a, s, b, px, py) {
+    const T = W.TUNE, d = Math.hypot(px - b.x, py - b.y);
+    if (d > T.beetleRange) return false;
+    let off = Math.atan2(py - b.y, px - b.x) - b.ang;
+    while (off > Math.PI) off -= 2 * Math.PI; while (off < -Math.PI) off += 2 * Math.PI;
+    if (Math.abs(off) > T.beetleCone * Math.PI / 180) return false;
+    for (let k = .3; k < d; k += .2) { const x = b.x + (px - b.x) * k / d, y = b.y + (py - b.y) * k / d; if (blocksSight(a, s, Math.floor(x), Math.floor(y))) return false; }
+    return true;
+  }
+  // It chases only while it sees you and you're near its home; past the
+  // leash it gives up and goes back, so it never gets lost in the tangle.
+  // round is how far its round reaches from home; the leash counts from there.
+  const chase = (b, home, px, py, seen, round = 0) => seen && Math.hypot(px - home.x, py - home.y) <= round + W.TUNE.beetleLeash ? 'chase' : 'home';
 
   // ---------- The day's end ----------
   // Sun-up, the bed, or fainting. Fainting costs half of what you carried
@@ -215,10 +302,10 @@ const FW = (() => {
   }
 
   return {
-    use, newSave, add, remove, count, tick, sun, lit, crystals, melted, takeToday, resume, rng, hash,
+    use, newSave, add, remove, count, hasRoom, tick, sun, lit, crystals, melted, takeToday, resume, rng, hash,
     canCraft, craft, sell, buy, work, walked, speed, eat, hurt,
     beetle, frostbit, smash, free, spreadFrost, note, beetleStep, canFree, behind,
-    mapSeg, view, thingKey, take, isTaken, open, isOpen, endDay,
+    solidAt, castRay, slide, sees, chase, fresh, see, isSeen, found, mapSeg, take, isTaken, open, isOpen, endDay,
   };
 })();
 if (typeof module === 'object') module.exports = FW;
