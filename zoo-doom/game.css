@@ -22,6 +22,12 @@ canvas{display:block;image-rendering:pixelated;background:var(--sky);touch-actio
 .tool .cost{font-family:"Press Start 2P",monospace;font-size:.5rem;color:var(--soft)}
 .tool[aria-pressed="true"]{background:var(--gold);border-color:var(--ink)}
 .tool:disabled{opacity:.55;border-style:dashed;cursor:default}
+.tools{flex:none}
+.kinds{border-top:3px dashed var(--line);padding-top:.6rem}
+.kinds[hidden]{display:none}
+.else{margin:.5rem 0}
+.else summary{font-weight:700;cursor:pointer;padding:.3rem 0}
+.else .grid{margin-top:.4rem}
 .acts{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:flex-end;margin-top:auto}
 .dayinfo{background:var(--panel);border:3px solid var(--line);padding:.6rem;box-shadow:.2rem .2rem 0 var(--shadow)}
 .clock{height:.9rem;border:2px solid var(--ink);background:#e7dfc4}

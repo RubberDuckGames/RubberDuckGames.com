@@ -50,16 +50,26 @@ const STR = {
     build: ['Paths and exhibits', 'Build a path from the gate, then an exhibit next to it. Visitors only walk on paths.'],
     order: ['Animals', 'Tap an exhibit to order animals. The truck brings them when you open the gates.'],
     feed: ['Feeding', 'In the exhibit, tap the food its animals eat. A hungry animal shows its food in a bubble. Food costs $2 a day.'],
-    likes: ['Happy animals', 'Every animal likes one thing: rocks, water, a tree or a heat lamp. A happy animal gets a WOW.'],
+    likes: ['Happy animals', 'Every animal likes one thing, like rocks, water or a tree. A happy animal gets a WOW.'],
     money: ['Money', 'Every visitor pays $4 at the gate. Hire someone for a stand, and visitors buy snacks and toys too.'],
     oops: ['Oops', 'Every day something goes wrong. Fix it, or make it part of the fun: a laugh counts twice as much as a wow.'],
   },
-  helpBtn: 'How to play', soundBtn: 'Sounds on or off', closeHelp: 'Close help', map: 'Your zoo. Arrow keys move, Space taps.',
+  helpBtn: 'How to play', soundBtn: 'Sounds on or off', closeHelp: 'Close help', map: 'Your zoo. Arrow keys move, Space taps. Drag to look around.',
+  // more land (8 Dec, "bigger zoos")
+  land: {
+    title: 'More land', sale: 'FOR SALE',
+    ask: 'This land is for sale. Buy it for ${c} and your zoo gets bigger.',
+    hint: 'Your zoo can get bigger! Drag the map to look at the land for sale.',
+    buy: 'Buy it', far: 'Buy the land next to it first.', sold: 'It\'s yours! Your zoo just got bigger.',
+  },
   helpTitle: 'How to play',
   help: [
     'Pick something to build, then tap the map. Visitors walk on paths, so every exhibit and stand needs a path next to it.',
+    'Your zoo can get bigger: tap land with a FOR SALE sign to buy it. Drag the map to look around.',
     'Move: tap an exhibit or a stand, then tap where it goes. It\'s free, and its animals, food, things and staff go with it.',
-    'Tap an exhibit to order animals, put out food, and add rocks, water, a tree or a heat lamp.',
+    'Tap an exhibit to order animals, put out food, and add rocks, water, a tree, a heat lamp, climbing ropes or a cave.',
+    'Each kind of exhibit has its own animals at the top of its list. The others would rather live somewhere else.',
+    'Decorations are just for looks, but a visitor who walks past three of them says wow.',
     'Feeding: in the exhibit, tap the food its animals eat. Each food costs $2 a day. A hungry animal shows its food in a thought bubble.',
     'An animal is happy with the right exhibit, its food and the thing it likes. Visitors say wow at happy animals.',
     'Money: every visitor pays $4 to get in. More exhibits with animals bring more visitors.',
@@ -68,12 +78,13 @@ const STR = {
     'Wages and food are paid when the day ends.',
     'Open the gates. Something will go wrong. Pick a fix, or lean into it.',
     'The visitors rate the day. A laugh counts twice as much as a wow.',
-    'Keys: arrows move, Space taps, 1 to 9 pick a tool, Esc puts it down, G opens the gates, H opens this.',
+    'Keys: arrows move, Space taps, 1 to 6 pick a tool (again for the next kind), Esc puts it down, G opens the gates, H opens this.',
     'Controller: the cross pad moves, A taps, X or the shoulder buttons pick a tool, B puts it down, Start opens the gates.',
   ],
   day: 'Day {d}', money: '${m}', moneyNeg: '-${m}',
   open: 'Open the gates', nextMorning: 'Next morning',
-  tools: { path: 'Path', savanna: 'Savanna', pool: 'Pool', aviary: 'Aviary', reptile: 'Reptile house', snack: 'Snack stand', gift: 'Gift stand', move: 'Move', doze: 'Take down' },
+  tools: { path: 'Path', savanna: 'Savanna', pool: 'Pool', aviary: 'Aviary', reptile: 'Reptile house', jungle: 'Jungle', arctic: 'Arctic', snack: 'Snack stand', gift: 'Gift stand', drink: 'Lemonade stand', flowers: 'Flowers', bush: 'Bush', bench: 'Bench', fountain: 'Fountain', statue: 'Uncle Barnaby statue', move: 'Move', doze: 'Take down' },
+  groups: { exhibits: 'Exhibits', stands: 'Stands', decor: 'Decorations' },
   costEach: '${c}', free: 'Free',
   cantAfford: 'Not enough money.', cantHere: 'That doesn\'t fit there.', movePick: 'Tap an exhibit or a stand to move it.', moveDrop: 'Now tap where the {k} goes.', needPath: 'Visitors can\'t reach that yet. Build a path next to it.',
   noPaths: 'Build a path from the gate first.',
@@ -86,16 +97,16 @@ const STR = {
     spotted: 'Alligators spotted: {n} today, {all} in all',
   },
   // exhibits
-  kinds: { savanna: 'Savanna', pool: 'Pool', aviary: 'Aviary', reptile: 'Reptile house', snack: 'Snack stand', gift: 'Gift stand' },
+  kinds: { savanna: 'Savanna', pool: 'Pool', aviary: 'Aviary', reptile: 'Reptile house', jungle: 'Jungle', arctic: 'Arctic', snack: 'Snack stand', gift: 'Gift stand', drink: 'Lemonade stand', flowers: 'Flowers', bush: 'Bush', bench: 'Bench', fountain: 'Fountain', statue: 'Uncle Barnaby statue' },
   inHere: 'Who lives here', nobody: 'Nobody yet.',
   onTruck: 'On the truck, coming when the gates open:', cancelOrder: 'Cancel the order',
-  order: 'Order an animal', full: 'This one is full.',
+  order: 'Order an animal', full: 'This one is full.', orderElse: 'They\'d rather live somewhere else',
   food: 'Food', foodCost: '${c} a day', stuff: 'In the exhibit', stuffCost: '${c}',
   takeSign: 'Take the sign down', signSays: 'The sign says: This is {a} now.',
   takeDown: 'Take it down', takeDownAsk: 'Take down the {k}? {who}You get ${c} back.', takeDownWho: 'The animals in it go to another zoo. ',
   moods: { 3: 'Happy', 2: 'Okay', 1: 'Sad', 0: 'Sad' },
-  foods: { meat: 'Meat', plants: 'Hay and leaves', fish: 'Fish', seeds: 'Seeds and fruit' },
-  extras: { rocks: 'Rocks', water: 'Water hole', tree: 'Tree', lamp: 'Heat lamp' },
+  foods: { meat: 'Meat', plants: 'Hay and leaves', fish: 'Fish', seeds: 'Seeds', fruit: 'Fruit', bugs: 'Bugs' },
+  extras: { rocks: 'Rocks', water: 'Water hole', tree: 'Tree', lamp: 'Heat lamp', ropes: 'Climbing ropes', cave: 'Cave' },
   // stands
   runBy: '{n} runs this stand.', nobodyWorks: 'Nobody works here yet. A stand sells nothing without someone to run it.',
   hire: 'Hire {n} (${c} a day)', letGo: 'Let {n} go', campfireNow: 'It\'s a campfire stand now.',
@@ -142,39 +153,51 @@ const STR = {
   taskHose: 'Tap the flames to put them out.',
   taskPoop: 'Tap the poop to scoop it. {n} left.',
   taskCushion: 'Tap the whoopee cushions to pop them. {n} left.',
+  taskSplat: 'Tap the pudding to mop it. {n} left.',
+  taskSnow: 'Tap the snow to shovel it. {n} left.',
+  taskBees: 'Tap the bees to shoo them. {n} left.',
+  taskGhosts: 'Tap the ghosts to shoo them. {n} left.',
+  taskKid: 'Tap the lost kid.',
+  taskSkunk: 'Tap the skunk to shoo it out.',
   // mishaps
   wrong: {
     title: 'The wrong delivery',
+    show: 'Put on a {pl} show', showWhy: 'They do tricks. Badly.',
     text: 'You ordered {a}. Here are 5 {pl}.',
     surprise: 'You didn\'t order anything. Here are 5 {pl} anyway.',
-    change: 'Turn the {k} into a {h}', changeWhy: { pool: 'Flood it with water.', savanna: 'Drain it and plant grass.', aviary: 'Put a big net over it.', reptile: 'Build warm glass walls round it.' },
+    change: 'Turn the {k} into a {h}', changeWhy: { pool: 'Flood it with water.', savanna: 'Drain it and plant grass.', aviary: 'Put a big net over it.', reptile: 'Build warm glass walls round it.', jungle: 'Plant a jungle in it.', arctic: 'Fill it with ice.' },
     sign: 'Put up a sign: This is {a} now', signWhy: 'Nobody will notice.',
     back: 'Send them back', backWhy: 'The truck takes them away, and your money comes back.',
   },
   pyro: {
     title: 'Fire at the {k}!',
-    text: '{n} has set the {k} on fire. Again.',
+    text: ['{n} has set the {k} on fire. Again.', '{n} tried to toast a marshmallow. The whole {k} is toast now.', '{n} says it was like this when they got here. The {k} is on fire.'],
     hose: 'Grab the hose', hoseWhy: 'Tap the flames to put them out.',
-    camp: 'Make it a campfire stand', campWhy: { snack: 'Roasted marshmallows for everyone!', gift: 'Sell toasty hand warmers.' },
+    camp: 'Make it a campfire stand', campWhy: { snack: 'Roasted marshmallows for everyone!', gift: 'Sell toasty hand warmers.', drink: 'Hot cocoa by the fire!' },
     swap: 'Hire someone else', swapWhy: '{n} starts right now.',
+    truck: 'Call the fire truck', truckWhy: 'Nee-naw! It\'s out in a second.',
   },
   plush: {
     title: 'The stuffed animals aren\'t stuffed',
     text: 'The gift stand\'s toy {pl} are real, and they just hopped off the shelf.',
     catch: 'Round them up', catchWhy: 'Tap each one. They\'ll move into an exhibit that suits them, if you have one.',
     pet: 'Open a petting zoo', petWhy: 'Visitors can pet them. The gift stand sells nothing more today.',
+    sell: 'Sell them as real toys', sellWhy: 'They hop back on the shelf. Real toys cost ${c} today!',
   },
   power: {
     title: 'The power went out',
-    text: 'Every pen door just swung open.',
+    text: ['Every pen door just swung open.', 'A squirrel chewed through the cable. Every pen door just swung open.', 'Somebody plugged in a waffle iron. Every pen door just swung open.'],
     catch: 'Round them up', catchWhy: 'Tap each animal to send it home.',
     parade: 'Call it a parade', paradeWhy: 'The keepers lead them round the paths, then home.',
+    gen: 'Start the backup generator', genWhy: 'The doors shut and everyone hops home.',
+    disco: 'Lights-out disco!', discoWhy: 'Glow sticks for everyone. The animals dance round the paths, then home.',
   },
   sick: {
     title: 'Someone keeps throwing up',
-    text: 'A visitor ate four corn dogs and rode the gift shop\'s spinning chair.',
+    text: ['A visitor ate four corn dogs and rode the gift shop\'s spinning chair.', 'A visitor had six cotton candies, then spun round and round to see if they could fly.', 'A visitor ate a chili dog, a milkshake and a pickle. In that order. Fast.'],
     mop: 'Mop it up', mopWhy: 'Ginger ale for the queasy one. Tap each puddle.',
     slide: 'It\'s a slip \'n\' slide now', slideWhy: 'Whee!',
+    art: 'Call it modern art', artWhy: 'Put a little sign by each one.',
   },
   baby: {
     title: 'Who is in the back room?',
@@ -182,12 +205,15 @@ const STR = {
     who: { baby: 'A baby', puppy: 'A puppy' },
     out: 'Carry {w} out', outWhy: 'The buttons go back to normal. Tap any loose animals to send them home.',
     dj: 'Let {w} be the zoo DJ', djWhy: 'Only the music button still works.',
+    teddy: 'Give {w} a teddy', teddyWhy: 'A hug, a yawn, and no more buttons. Tap any loose animals to send them home.',
   },
   swap: {
     title: 'Someone mixed up the keys',
-    text: 'The {a} and the {b} swapped homes!',
+    text: ['The {a} and the {b} swapped homes!', 'Somebody hung the keys on the wrong hooks. The {a} and the {b} swapped homes!'],
     back: 'Swap them back', backWhy: 'It takes the keepers a while.',
     sign: 'New exhibits! Put up signs', signWhy: 'Who says {a} can\'t live in a {k}?',
+    vote: 'Let the animals vote', voteWhy: 'Whatever they pick, it\'s a show.',
+    voteBack: 'The animals voted to go home.', voteStay: 'The animals voted to stay. New exhibits!',
   },
   heat: {
     title: 'A heat wave!',
@@ -195,31 +221,79 @@ const STR = {
     ice: 'Hand out ice', iceWhy: 'Ice for the animals, ice pops for the visitors.',
     sprinkler: 'Sprinkler party!', sprinklerWhy: 'Soak the visitors. The animals still need to cool off.',
     cream: 'Sell ice cream', creamWhy: 'The snack stand sells it for $5.',
+    fans: 'Big fans everywhere', fansWhy: 'The animals cool off. The visitors are still hot.',
+    pool: 'Pool party!', poolWhy: 'Everybody cools off at the pool with the animals.',
   },
   // more mishaps (8 Dec, the testers wanted more)
   poop: {
     title: 'Poop. Everywhere.',
-    text: 'A visitor shared a bucket of chili with the {pl}. Now there\'s poop on the paths.',
+    text: ['A visitor shared a bucket of chili with the {pl}. Now there\'s poop on the paths.', 'Somebody gave the {pl} prune juice. Now there\'s poop on the paths.', 'The {pl} found the bean dip. Now there\'s poop on the paths.'],
     scoop: 'Scoop it up', scoopWhy: 'Tap each pile.',
     doo: 'Sell it as Zoo Doo', dooWhy: 'Gardeners pay ${c} a bag for it. Really!',
+    art: 'Call it modern art', artWhy: 'Put a little sign by each pile.',
   },
   whoopee: {
     title: 'Whoopee cushions!',
     text: 'Somebody hid whoopee cushions all over the paths. Every visitor who steps on one goes PFFFT.',
     pop: 'Find them all', popWhy: 'Tap each one to pop it.',
     keep: 'Leave them there', keepWhy: 'Everybody loves a whoopee cushion.',
+    contest: 'Loudest PFFT wins!', contestWhy: 'A prize for the best one.',
   },
   gull: {
     title: 'Seagulls at the snack stand!',
-    text: 'A gang of seagulls is stealing everyone\'s fries.',
+    text: ['A gang of seagulls is stealing everyone\'s fries.', 'Seagulls! Hundreds of them! Well, four. They want fries.'],
     shoo: 'Shoo them away', shooWhy: 'Tap each seagull.',
     show: 'Put on a seagull show', showWhy: 'They catch fries in the air, and the snack stand sells again.',
+    fries: 'Throw them a bag of fries', friesWhy: 'They grab it and fly off.',
   },
   rain: {
     title: 'A thunderstorm!',
     text: 'Rain, rain and more rain. Everyone is getting soaked.',
     brella: 'Hand out umbrellas', brellaWhy: 'Nobody gets wet.',
     party: 'Puddle-jumping party!', partyWhy: 'Rain boots for everyone.',
+    ducks: 'Rubber ducks in every puddle', ducksWhy: 'Quack!',
+  },
+  // more mishaps, round two (8 Dec, "more variety of mishaps and solutions")
+  bees: {
+    title: 'Bees!',
+    text: ['A swarm of bees moved into the {k}.', 'Somebody brought a beehive for show and tell. Now the bees are at the {k}.'],
+    shoo: 'Shoo them away', shooWhy: 'Tap each bee.',
+    smoke: 'Call the beekeeper', smokeWhy: 'A puff of smoke and they all buzz off.',
+    honey: 'Free honey on toast!', honeyWhy: 'The bees make it, the visitors eat it.',
+  },
+  splat: {
+    title: 'Food fight!',
+    text: ['Somebody threw a pudding cup. Then everybody threw a pudding cup.', 'A kid yelled FOOD FIGHT. Pudding everywhere.'],
+    mop: 'Mop it up', mopWhy: 'Tap each splat.',
+    wrestle: 'Pudding wrestling!', wrestleWhy: 'If you can\'t beat them, slide in.',
+    art: 'Call it modern art', artWhy: 'Put a little sign by each splat.',
+  },
+  lostkid: {
+    title: 'A lost kid',
+    text: ['A kid lost their grown-up. Or the grown-up lost the kid. Somebody is lost.', 'A kid wandered off to find the alligators.'],
+    find: 'Find the kid', findWhy: 'Tap them and they run back to their grown-up.',
+    announce: 'Make an announcement', announceWhy: 'Their grown-up hears it and comes running.',
+    guide: 'Let the kid give tours', guideWhy: 'They know every animal\'s name. Most of them are wrong.',
+  },
+  ghosts: {
+    title: 'Uncle Barnaby brought friends',
+    text: ['Four more ghosts floated in through the gate. They didn\'t buy tickets.', 'Uncle Barnaby invited his ghost friends from the great big zoo in the sky.'],
+    shoo: 'Shoo them away', shooWhy: 'Tap each ghost and it floats off.',
+    tours: 'Haunted zoo tours', toursWhy: 'Tickets cost $2 more today. Visitors love a spooky zoo.',
+  },
+  snow: {
+    title: 'Snow!',
+    text: ['It\'s snowing. In the middle of the zoo. Only in the middle of the zoo.', 'A snow cloud got lost and parked over the zoo.'],
+    shovel: 'Shovel the paths', shovelWhy: 'Tap each snow pile.',
+    fight: 'Snowball fight!', fightWhy: 'Everybody grab a snowball.',
+    men: 'Build snowmen', menWhy: 'One on every pile.',
+  },
+  skunk: {
+    title: 'A skunk got in',
+    text: ['A skunk walked in with the visitors. It didn\'t buy a ticket either.', 'A skunk is here. You can tell.'],
+    catch: 'Shoo it out', catchWhy: 'Tap the skunk and it waddles off.',
+    tomato: 'Tomato juice baths', tomatoWhy: 'The skunk leaves, and nobody smells anymore.',
+    perfume: 'Sell skunk perfume', perfumeWhy: 'Eau de Skunk. It\'s very rare.',
   },
   music: ['Polka', 'Disco', 'Bagpipes', 'Kazoo band', 'Opera', 'Robot beeps'],
   musicNow: '♪ {m}',
@@ -251,7 +325,29 @@ const STR = {
     gullShow: ['The seagull caught a fry!', 'Best seagull show ever!'],
     rain: ['I\'m soaked!', 'So much rain!'],
     splash: ['SPLASH!', 'Puddle jumping!'],
+    show: ['They\'re doing tricks! Sort of!', 'Best {pl} show ever!'],
+    realToy: ['A real toy! It\'s breathing!', 'Mine just blinked!'],
+    disco: ['Disco zoo!', 'The {pl} can dance!'],
+    art: ['Is that art?', 'I don\'t get it, but I love it.', 'Very modern.'],
+    vote: ['The animals voted!', 'Democracy!'],
+    poolParty: ['Pool party!', 'So cool!'],
+    contest: ['That one was LOUD!', 'PFFFT! I win!'],
+    ducks: ['A rubber duck!', 'Quack!'],
+    bees: ['Bees! Run!', 'Bzzz! Get it away!'],
+    honey: ['Free honey!', 'Yum, honey toast!'],
+    pudding: ['Pudding slide!', 'SPLAT! Ha ha!'],
+    guide: ['That\'s not a giraffe, kid.', 'The kid says the lion is called Steve.'],
+    spook: ['A ghost!', 'Eek! A ghost!'],
+    spooky: ['A haunted zoo!', 'Spooky!'],
+    brr: ['Brr! Snow!', 'My socks are wet.'],
+    snowball: ['Snowball fight!', 'Got you!'],
+    snowman: ['A snowman!', 'Look at that snowman!'],
+    lost: ['Have you seen my grown-up?', 'I\'m not lost. They are.'],
+    skunk: ['Pee-yoo!', 'What is that smell?!'],
+    perfume: ['Eau de Skunk!', 'I bought skunk perfume!'],
     snack: ['Yum!', 'Snacks!'],
+    pretty: ['What a pretty zoo!', 'Look at all the flowers!', 'So pretty!'],
+    statue: ['Did that statue just wink?', 'I think the statue moved.', 'That statue is giggling.'],
     gift: ['I got a toy {s}!'],
     snore: ['Somebody is snoring behind the counter!', 'Shh! They\'re asleep!'],
     sing: ['A song about penguins!', 'I love this song!'],
@@ -280,8 +376,10 @@ const TUNE = {
   start: 300,        // money on day 1
   dayLen: 80,        // seconds a day is open
   spawnUntil: 52,    // visitors stop coming in after this
-  ticket: 4, snack: 3, gift: 4, iceCream: 5,
-  snackOdds: .6, giftOdds: .45,
+  ticket: 4, snack: 3, gift: 4, iceCream: 5, drink: 2,
+  snackOdds: .6, giftOdds: .45, drinkOdds: .5, drinkHot: .9,
+  pretty: 3,         // decorations a visitor walks past before saying wow
+  statue: .35,       // the share of visitors the statue gets a laugh from
   wage: 10, food: 2, extra: 15, path: 2,
   walk: 2.2,         // visitors, tiles a second
   look: 1.4,         // seconds a visitor stops at each thing
@@ -290,6 +388,8 @@ const TUNE = {
   secondFrom: 3,     // from this day on, two things go wrong in a day
   bonus: 25,         // each mishap animal happy in its new home at closing
   doo: 3,            // a bag of Zoo Doo
+  recent: 6,         // mishaps seen lately that sit out
+  realToy: 8,        // a gift stand critter sold as a real toy
 };
 // Staff quirks: what each does is in look(), napping in stepDay, the wage
 // in wage(), the alligator in openGates and the fire in the pyro mishap.
@@ -328,44 +428,113 @@ const ANIMALS = {
   owl:     { home: 'aviary',  food: 'meat',   likes: 'tree',  cost: 25, s: 'owl', pl: 'owls', a: 'an owl' },
   snake:   { home: 'reptile', food: 'meat',   likes: 'lamp',  cost: 20, s: 'snake', pl: 'snakes', a: 'a snake' },
   tortoise:{ home: 'reptile', food: 'plants', likes: 'lamp',  cost: 25, s: 'tortoise', pl: 'tortoises', a: 'a tortoise' },
+  // more animals (8 Dec, "more options"), real likes again: elephants wallow
+  // at the water, meerkats dig burrows, flamingos wade, toucans eat fruit up
+  // in the trees, chameleons hunt bugs on branches, monkeys and gorillas
+  // climb, tigers love a swim, sloths hang in trees, polar bears swim,
+  // arctic foxes den, walruses haul out on rocks.
+  elephant:{ home: 'savanna', food: 'plants', likes: 'water', cost: 60, s: 'elephant', pl: 'elephants', a: 'an elephant' },
+  meerkat: { home: 'savanna', food: 'bugs',   likes: 'cave',  cost: 15, s: 'meerkat', pl: 'meerkats', a: 'a meerkat' },
+  flamingo:{ home: 'aviary',  food: 'fish',   likes: 'water', cost: 30, s: 'flamingo', pl: 'flamingos', a: 'a flamingo' },
+  toucan:  { home: 'aviary',  food: 'fruit',  likes: 'tree',  cost: 25, s: 'toucan', pl: 'toucans', a: 'a toucan' },
+  chameleon:{ home: 'reptile', food: 'bugs',  likes: 'tree',  cost: 20, s: 'chameleon', pl: 'chameleons', a: 'a chameleon' },
+  monkey:  { home: 'jungle',  food: 'fruit',  likes: 'ropes', cost: 30, s: 'monkey', pl: 'monkeys', a: 'a monkey' },
+  gorilla: { home: 'jungle',  food: 'plants', likes: 'ropes', cost: 55, s: 'gorilla', pl: 'gorillas', a: 'a gorilla' },
+  tiger:   { home: 'jungle',  food: 'meat',   likes: 'water', cost: 50, s: 'tiger', pl: 'tigers', a: 'a tiger' },
+  sloth:   { home: 'jungle',  food: 'plants', likes: 'tree',  cost: 30, s: 'sloth', pl: 'sloths', a: 'a sloth' },
+  polarbear:{ home: 'arctic', food: 'fish',   likes: 'water', cost: 55, s: 'polar bear', pl: 'polar bears', a: 'a polar bear' },
+  arcticfox:{ home: 'arctic', food: 'meat',   likes: 'cave',  cost: 30, s: 'arctic fox', pl: 'arctic foxes', a: 'an arctic fox' },
+  walrus:  { home: 'arctic',  food: 'fish',   likes: 'rocks', cost: 40, s: 'walrus', pl: 'walruses', a: 'a walrus' },
   // never in the shop: baby alligators only come as a wrong delivery. Real
   // ones live in water, eat fish and bask in the warm (the heat lamp).
   gator:   { home: 'pool',    food: 'fish',   likes: 'lamp',  cost: 30, s: 'baby alligator', pl: 'baby alligators', a: 'a baby alligator', hidden: true },
 };
 const SPECIES = Object.keys(ANIMALS).filter(sp => !ANIMALS[sp].hidden);
-const FOODS = ['meat', 'plants', 'fish', 'seeds'];
-const EXTRAS = ['rocks', 'water', 'tree', 'lamp'];
+const FOODS = ['meat', 'plants', 'fish', 'seeds', 'fruit', 'bugs'];
+const EXTRAS = ['rocks', 'water', 'tree', 'lamp', 'ropes', 'cave'];
 const KINDS = {
   savanna: { w: 3, h: 3, cost: 50, pen: true },
   pool:    { w: 3, h: 3, cost: 60, pen: true },
   aviary:  { w: 3, h: 3, cost: 55, pen: true },
   reptile: { w: 3, h: 3, cost: 55, pen: true },
+  jungle:  { w: 3, h: 3, cost: 60, pen: true },
+  arctic:  { w: 3, h: 3, cost: 65, pen: true },
   snack:   { w: 2, h: 2, cost: 35, stand: true },
   gift:    { w: 2, h: 2, cost: 35, stand: true },
+  drink:   { w: 2, h: 2, cost: 30, stand: true },
+  // decorations: one tile, just for looks (and a wow from a visitor who
+  // passes three, `TUNE.pretty`)
+  flowers: { w: 1, h: 1, cost: 5, decor: true },
+  bush:    { w: 1, h: 1, cost: 5, decor: true },
+  bench:   { w: 1, h: 1, cost: 8, decor: true },
+  fountain:{ w: 1, h: 1, cost: 20, decor: true },
+  statue:  { w: 1, h: 1, cost: 25, decor: true },
 };
 // Move (7 Dec, the testers wanted to rearrange without taking things down
 // and losing the animals): it only changes where a thing stands, so its
 // animals, orders, food, extras and staff all go with it, and it's free.
-const TOOLS = ['path', 'savanna', 'pool', 'aviary', 'reptile', 'snack', 'gift', 'move', 'doze'];
+// With six exhibits, three stands and five decorations there were too many
+// buttons for one panel (8 Dec), so tools come in groups: picking a group
+// shows its kinds in a second row (`#kinds`). TOOLS is every tool in a row,
+// for a controller stepping through them.
+const GROUPS = [
+  { id: 'path' },
+  { id: 'exhibits', kinds: ['savanna', 'pool', 'aviary', 'reptile', 'jungle', 'arctic'] },
+  { id: 'stands', kinds: ['snack', 'gift', 'drink'] },
+  { id: 'decor', kinds: ['flowers', 'bush', 'bench', 'fountain', 'statue'] },
+  { id: 'move' }, { id: 'doze' },
+];
+const TOOLS = GROUPS.flatMap(g => g.kinds || [g.id]);
+const groupOf = k => GROUPS.find(g => g.id === k || g.kinds?.includes(k));
+const decor = () => S.things.filter(o => KINDS[o.kind].decor);
 
 // ---------- The map ----------
-// 18 x 12 tiles. The bottom row is the road visitors come along; the gate is
-// two path tiles above it in the middle, and the back room (where the staff
-// keep the buttons) sits by the gate. A short path from the gate comes built.
-const T = 16, W = 18, H = 12, LW = W * T, LH = H * T;
+// 36 x 20 tiles. The bottom row is the road visitors come along; the gate is
+// two path tiles above it, and the back room (where the staff keep the
+// buttons) sits by it. A short path from the gate comes built.
+// Bigger zoos (8 Dec, the testers' ask): the zoo starts on an 18 x 12 plot
+// in the middle at the bottom, the size the whole map was before, and the
+// land round it is for sale in plots (`LAND`), each one beside land you own.
+// The screen shows 20 x 13 tiles, so the land for sale peeks in round the
+// first plot (12 x 12 on a phone held upright, so the tiles are bigger for
+// a thumb), and it scrolls (`cam`).
+const T = 16, W = 36, H = 20, LW = W * T, LH = H * T;
 const ROAD = H - 1;
-const GATE = [[8, 10], [9, 10]];
-const BACK = { x: 4, y: 9, w: 2, h: 2 };
+const GATE = [[17, 18], [18, 18]];
+const BACK = { x: 13, y: 17, w: 2, h: 2 };
+// the plots, and which plot each needs next to it first. Prices go up with
+// each one bought (`landCost`). Numbers ours.
+const LAND = {
+  start: { x: 9, y: 8, w: 18, h: 12 },
+  west:  { x: 0, y: 8, w: 9, h: 12, next: ['start'] },
+  east:  { x: 27, y: 8, w: 9, h: 12, next: ['start'] },
+  north: { x: 9, y: 0, w: 18, h: 8, next: ['start'] },
+  nw:    { x: 0, y: 0, w: 9, h: 8, next: ['west', 'north'] },
+  ne:    { x: 27, y: 0, w: 9, h: 8, next: ['east', 'north'] },
+};
+const landAt = (x, y) => Object.keys(LAND).find(k => { const l = LAND[k]; return x >= l.x && x < l.x + l.w && y >= l.y && y < l.y + l.h; });
+const owned = (x, y) => (S.land || ['start']).includes(landAt(x, y));
+const landCost = () => 150 + 100 * ((S.land || ['start']).length - 1);
+const canBuy = k => LAND[k].next?.some(n => S.land.includes(n));
+// a file from before the bigger map: everything moves over to the middle plot
+function biggerMap(d) {
+  const dx = LAND.start.x, dy = LAND.start.y, old = d.path || '';
+  const p = Array(W * H).fill('0');
+  for (let i = 0; i < old.length; i++) if (old[i] === '1') p[(Math.floor(i / 18) + dy) * W + (i % 18) + dx] = '1';
+  d.path = p.join('');
+  for (const o of d.things || []) { o.x += dx; o.y += dy; }
+  d.land = ['start'];
+}
 const isGate = (x, y) => GATE.some(([a, b]) => a === x && b === y);
 const inBack = (x, y) => x >= BACK.x && x < BACK.x + BACK.w && y >= BACK.y && y < BACK.y + BACK.h;
-const starterPath = () => { const p = Array(W * H).fill('0'); for (let y = 7; y <= 10; y++) { p[y * W + 8] = '1'; p[y * W + 9] = '1'; } return p.join(''); };
+const starterPath = () => { const p = Array(W * H).fill('0'); for (let y = ROAD - 4; y < ROAD; y++) { p[y * W + GATE[0][0]] = '1'; p[y * W + GATE[1][0]] = '1'; } return p.join(''); };
 
 // ---------- Saves ----------
 // Three save files (shared/files.js), the rule for every new game. A file is
 // the zoo: money, the day, the paths, everything built, the animals and any
 // orders. Sound and the help having opened once are the device's.
 const KEY = 'zoo-doom';
-const DEF = () => ({ letter: false, metGhost: false, day: 1, money: TUNE.start, rep: 0, best: 0, total: 0, gators: 0, path: starterPath(), things: [], animals: [], orders: [], uid: 1, mishaps: {} });
+const DEF = () => ({ letter: false, metGhost: false, day: 1, money: TUNE.start, rep: 0, best: 0, total: 0, gators: 0, path: starterPath(), things: [], animals: [], orders: [], uid: 1, mishaps: {}, land: ['start'] });
 const DEV = { sound: true, seenHelp: false };
 const store = SaveFiles.split(KEY, Object.keys(DEV));
 const S = Object.assign(DEF(), DEV, store.settings());
@@ -429,6 +598,35 @@ const ART = {
   cushion: ['..cccc...', '.cccccc..', 'ccwcccccc', 'cccccccRR', '.cccccc..', '..cccc...'],
   gull: ['......ww.', '.....wkwo', '.....www.', 'gg..wwww.', '.gggwwww.', '..wwwwww.', '....o.o..'],
   cloud: ['..gggg..', '.gwwwgg.', 'gwwwwwgg', 'gggggggg', '.i.i.i..', 'i.i.i...'],
+  duck: ['....YY..', '...YYkoo', '....YY..', 'YYYYYY..', '.YYYYY..', '..YYY...'],
+  bee: ['.ww..', 'YkYkk', '.YkY.'],
+  splat: ['..nn..n', '.nnnnn.', 'nnNnnnn', '.nnnnNn', 'n.nn...'],
+  kid: ['.hh.', '.ss.', 'cccc', '.cc.', '.dd.', '.d.d'],
+  spook: ['.www.', 'wwwww', 'wkwkw', 'wwwww', 'wwwww', 'w.w.w'],
+  snow: ['..ww..', '.wwiw.', 'wwwwww', 'iwwwwi'],
+  snowman: ['.kkk.', 'kkkkk', '.wkw.', '.wow.', 'wwkww', 'wwwww', '.www.'],
+  skunk: ['.......kk', 'kk....kwk', 'kwk..kkkk', 'kwwkkkkk.', '.kwwwwkk.', '..kkkkk..', '..k.k.k..'],
+  elephant: ['...gggggg...', '..gggggggg..', '.ggGggggggGg', '.gGGggggggkg', '.ggGgggggggg', '.gggggggggGg', '.gg.gg.gg..g', '.gg.gg.gg...'],
+  meerkat: ['.uu.', 'ukuu', '.uu.', '.ut.', '.ut.', '.uu.', 'u..u'],
+  flamingo: ['..cc..', '.cckc.', '..ccok', '..c...', '..c...', 'cccc..', '.ccc..', '..k...', '..k...', '..k...'],
+  toucan: ['..kkk...', '.kwkFFoo', '.kwwkFo.', '.kkkk...', '.kkkk...', '..kk....', '..n.n...'],
+  chameleon: ['.....xx..', '....xxkx.', 'xxxxxxxx.', '.xxxxxxx.', 'x.x...x..', 'xx.......'],
+  monkey: ['...nnn..', '..ntttn.', '..tktk..', '...tt...', '.nnnnn..', 'n.nnn.n.', '..n.n...', '.n...n..'],
+  gorilla: ['...kkkk...', '..kGGGGk..', '..kGkGkk..', '..kkGGkk..', '.kkkkkkkk.', 'kk.kkkk.kk', 'k..kkkk..k', '...kk.kk..'],
+  tiger: ['........oo..', '.......ooko.', 'o......ooooo', '.o.....owoo.', '..okokokoo..', '..oookokoo..', '..okokokoo..', '..o.o..o.o..', '..k.k..k.k..'],
+  sloth: ['NNNNNNNNN', '.n.....n.', '.nuuuuun.', 'nutkutkun', '.nuuuuun.', '..nnnnn..'],
+  polarbear: ['.........ww.', '........wwkw', '.wwwwwwwwwww', 'wwwwwwwwwwk.', 'wwwwwwwwww..', '.ww.ww.ww...', '.ww.ww.ww...'],
+  arcticfox: ['.......w.w', '.......wwk', 'ww....wwww', '.ww.wwwww.', '..wwwwww..', '..w.w.w.w.'],
+  walrus: ['........nnn.', '.......nnknn', '.......nwnwn', '......nnwnw.', '..nnnnnnn...', '.nnnnnnnn...', 'nn..n....n..'],
+  fruit: ['...e....', '..rr.YY.', '.rrrrYYY', '.rrrr.YY', '..rr....'],
+  bugs: ['k.k..', '.kk..', 'kkkk.', '.kk.k', 'k..k.'],
+  ropes: ['nnnnnnn', '.n...n.', '.n...n.', '.nnnnn.', '.n...n.', '.n...n.'],
+  cave: ['..GGGG..', '.GggggG.', 'GggkkggG', 'GgkkkkgG', 'GgkkkkgG'],
+  lemonade: ['...q..', '.wwqw.', '.wYYw.', '.wYYw.', '.wYYw.', '.wwww.'],
+  flowers: ['.r.c.Y.', 'rYrcYcY', '.r.c.Y.', '.e.e.e.', 'EeEeEeE'],
+  bush: ['..eee..', '.eEeee.', 'eeeEeEe', 'eEeeeee', '.eeEee.'],
+  bench: ['nnnnnnnn', 'NNNNNNNN', 'nnnnnnnn', 'G......G', 'G......G'],
+  fountain: ['...i...', '..iqi..', '.i.q.i.', 'ggqqqgg', 'gbbbbbg', 'ggggggg'],
   crate: ['nnnnnnnn', 'nNNNNNNn', 'nNnNNnNn', 'nNNnnNNn', 'nNNnnNNn', 'nNnNNnNn', 'nNNNNNNn', 'nnnnnnnn'],
 };
 // visitors come in a few colours each (the sprite cache goes by the colour
@@ -438,6 +636,7 @@ const PALS = Array.from({ length: 12 }, (_, i) => ({ ...C, s: SKIN[i % 4], h: HA
 const SICK = { ...C, s: '#9ccf5a', h: '#4a3020', c: '#e8e0d0' };
 const UNCLE = { ...C, h: '#e8e0d0', c: '#c7a26a', d: '#6b4a2a' };
 const STAFF = { ...C, c: '#2f8a4a', h: '#f2c230', s: '#e8b890' };
+const STONE = { ...C, u: '#8a8680', w: '#b8b4ac', k: '#4a4a4a', g: '#6e6a64' };
 const spr = (k, o = {}) => RDG.sprite(ART[k], o.colors || C, { flip: !!o.flip });
 function picSrc(k, colors = C) {
   const s = spr(k, { colors }); const n = Math.max(s.width, s.height);
@@ -445,7 +644,7 @@ function picSrc(k, colors = C) {
   c.getContext('2d').drawImage(s, Math.floor((n - s.width) / 2), Math.floor((n - s.height) / 2));
   return c.toDataURL();
 }
-const ICON = { path: 'pathIcon', savanna: 'zebra', pool: 'sealion', aviary: 'parrot', reptile: 'snake', snack: 'ice', gift: 'teddy', move: 'move', doze: 'doze' };
+const ICON = { path: 'pathIcon', savanna: 'zebra', pool: 'sealion', aviary: 'parrot', reptile: 'snake', jungle: 'monkey', arctic: 'polarbear', snack: 'ice', gift: 'teddy', drink: 'lemonade', flowers: 'flowers', bush: 'bush', bench: 'bench', fountain: 'fountain', statue: 'uncle', move: 'move', doze: 'doze' };
 
 // ---------- Map helpers ----------
 const isPath = (x, y) => x >= 0 && y >= 0 && x < W && y < H && (S.path[y * W + x] === '1' || isGate(x, y));
@@ -455,7 +654,7 @@ const inThing = (o, x, y) => x >= o.x && x < o.x + KINDS[o.kind].w && y >= o.y &
 const thingAt = (x, y) => S.things.find(o => inThing(o, x, y));
 const walkable = (x, y) => x >= 0 && x < W && y >= 0 && y < H && (y === ROAD || isPath(x, y));
 // skip: the thing being moved, which can land over where it stands now
-const freeTile = (x, y, skip) => x >= 0 && x < W && y >= 0 && y < ROAD && !isGate(x, y) && !inBack(x, y) && (!thingAt(x, y) || thingAt(x, y) === skip) && !isPath(x, y);
+const freeTile = (x, y, skip) => x >= 0 && x < W && y >= 0 && y < ROAD && owned(x, y) && !isGate(x, y) && !inBack(x, y) && (!thingAt(x, y) || thingAt(x, y) === skip) && !isPath(x, y);
 function canPlace(kind, x, y, skip) {
   if (kind === 'path') return freeTile(x, y);
   const k = KINDS[kind];
@@ -498,7 +697,7 @@ const stands = () => S.things.filter(o => KINDS[o.kind].stand);
 // How an animal feels: its home, its food and the thing it likes. On a heat
 // wave an animal with no water or shade feels it, except the reptiles, who
 // like it hot.
-function cool(o) { return o.kind === 'pool' || o.extras.water || o.extras.tree; }
+function cool(o) { return o.kind === 'pool' || o.kind === 'arctic' || o.extras.water || o.extras.tree; }
 function mood(a) {
   const o = thingById(a.home); if (!o) return 0;
   const A = ANIMALS[a.sp];
@@ -521,16 +720,29 @@ function wants(a) {
 // pointing cx at its own canvas for a moment (`onBook`)
 const cv = $('#cv');
 let cx = cv.getContext('2d');
-cv.width = LW; cv.height = LH; cx.imageSmoothingEnabled = false;
 cv.setAttribute('aria-label', t('map'));
+// the view: VW x VH tiles of the map, from cam (in map pixels)
+let VW = 20, VH = 13;
+const cam = { x: 0, y: 0 };
+function camClamp() { cam.x = clamp(Math.round(cam.x), 0, LW - VW * T); cam.y = clamp(Math.round(cam.y), 0, LH - VH * T); }
+function camOn(x, y) { cam.x = x * T - VW * T / 2; cam.y = y * T - VH * T / 2; camClamp(); }
+// keep a tile in view, a tile or two from the edge (the keyboard cursor)
+function camKeep(x, y) {
+  const m = 2 * T, X = x * T, Y = y * T;
+  if (X < cam.x + m) cam.x = X - m; if (X + T > cam.x + VW * T - m) cam.x = X + T - VW * T + m;
+  if (Y < cam.y + m) cam.y = Y - m; if (Y + T > cam.y + VH * T - m) cam.y = Y + T - VH * T + m;
+  camClamp();
+}
 function resize() {
   const narrow = innerWidth < 704 || (innerHeight > innerWidth && innerWidth < 960);
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  VW = narrow && innerHeight > innerWidth ? 12 : 20; VH = narrow && innerHeight > innerWidth ? 12 : 13;
+  cv.width = VW * T; cv.height = VH * T; cx.imageSmoothingEnabled = false; camClamp();
   const aw = narrow ? innerWidth - 16 : innerWidth - 15 * rem - 48;
   const ah = narrow ? innerHeight * .62 - 3.2 * rem : innerHeight - 4.6 * rem;
-  let k = Math.max(.5, Math.min(aw / LW, ah / LH));
+  let k = Math.max(.5, Math.min(aw / cv.width, ah / cv.height));
   if (k >= 2) k = Math.floor(k * 4) / 4;
-  cv.style.width = Math.floor(LW * k) + 'px'; cv.style.height = Math.floor(LH * k) + 'px';
+  cv.style.width = Math.floor(cv.width * k) + 'px'; cv.style.height = Math.floor(cv.height * k) + 'px';
 }
 addEventListener('resize', resize);
 
@@ -562,9 +774,29 @@ function paintGround() {
       if (!isPath(x + 1, y)) g.fillRect(X + T - 2, Y, 2, T);
     }
   }
+  // land not bought yet: long grass, a few trees, darker, and a sign
+  for (const k of Object.keys(LAND)) {
+    if (S.land.includes(k)) continue;
+    const l = LAND[k], h = l.y + l.h > ROAD ? ROAD - l.y : l.h;
+    g.fillStyle = 'rgba(20,40,10,.32)'; g.fillRect(l.x * T, l.y * T, l.w * T, h * T);
+    for (let i = 0; i < l.w * h / 5; i++) { const x = l.x * T + (i * 53 % (l.w * T)), y = l.y * T + (i * 29 % (h * T)); g.fillStyle = '#4e8a36'; g.fillRect(x, y, 1, 4); g.fillRect(x + 2, y + 1, 1, 3); }
+    for (let i = 0; i < l.w * h / 24; i++) g.drawImage(spr('tree'), l.x * T + (i * 71 % (l.w * T - 10)), l.y * T + (i * 43 % (h * T - 10)));
+    const sx = (l.x + l.w / 2) * T - 18, sy = (l.y + h / 2) * T - 8, price = '$' + landCost();
+    g.fillStyle = '#4e2d14'; g.fillRect(sx + 16, sy + 12, 3, 10);
+    g.fillStyle = '#1b1410'; g.fillRect(sx - 1, sy - 1, 38, 15); g.fillStyle = '#fbf8ef'; g.fillRect(sx, sy, 36, 13);
+    RDG.text(g, t('land.sale'), sx + 2, sy + 1, '#d0453a'); RDG.text(g, price, sx + 18 - RDG.textWidth(price) / 2, sy + 7, '#1b1410');
+  }
+  // the edge of the zoo: a hedge where owned land meets land for sale
+  for (let y = 0; y < ROAD; y++) for (let x = 0; x < W; x++) {
+    if (!owned(x, y)) continue;
+    g.fillStyle = '#2f6b22';
+    if (x > 0 && !owned(x - 1, y)) g.fillRect(x * T, y * T, 2, T);
+    if (x < W - 1 && !owned(x + 1, y)) g.fillRect(x * T + T - 2, y * T, 2, T);
+    if (y > 0 && !owned(x, y - 1)) g.fillRect(x * T, y * T, T, 2);
+  }
   // the fence along the road, open at the gate
   for (let x = 0; x < W; x++) {
-    if (isGate(x, 10)) continue;
+    if (isGate(x, ROAD - 1)) continue;
     const Y = ROAD * T - 4;
     g.fillStyle = '#7a4a22'; g.fillRect(x * T, Y, T, 2); g.fillRect(x * T, Y + 3, T, 1);
     g.fillStyle = '#4e2d14'; g.fillRect(x * T + 2, Y - 2, 2, 6); g.fillRect(x * T + 10, Y - 2, 2, 6);
@@ -577,7 +809,7 @@ let mode = 'title';       // title, build, day, end
 let tool = null;          // the build tool picked
 let moving = null;        // the thing Move has picked up
 let D = null;             // the open day
-const cur = { x: 8, y: 6, on: false };   // the keyboard cursor
+const cur = { x: 17, y: 14, on: false };   // the keyboard cursor
 let hover = null;         // where the mouse is, for the ghost
 const RT = new Map();     // where each animal is in its exhibit (not saved)
 let msgUntil = 0;
@@ -602,22 +834,48 @@ function hud() {
 const toolCost = k => k === 'path' ? TUNE.path : k === 'doze' || k === 'move' ? 0 : KINDS[k].cost;
 function buildPanel() {
   $('#panel').hidden = false;
-  $('#tools').hidden = mode !== 'build'; $('#dayinfo').hidden = mode !== 'day';
+  $('#tools').hidden = mode !== 'build'; $('#dayinfo').hidden = mode !== 'day'; if (mode !== 'build') $('#kinds').hidden = true;
   if (mode === 'build') {
-    $('#tools').innerHTML = TOOLS.map((k, i) => `<button class="tool" type="button" data-tool="${k}" aria-pressed="${tool === k}" aria-keyshortcuts="${i + 1}"><img src="${picSrc(ICON[k])}" alt="">${t('tools.' + k)}<span class="cost">${!toolCost(k) ? '' : t('costEach', { c: toolCost(k) })}</span></button>`).join('');
+    renderTools();
     $('#acts').innerHTML = `<button class="btn go" type="button" id="openBtn">${t('open')}</button>`;
   } else if (mode === 'day') {
     $('#acts').innerHTML = '';
   } else $('#acts').innerHTML = '';
 }
-$('#tools').addEventListener('click', e => {
+// the groups, and under them the kinds of the open group. A group remembers
+// the kind last picked in it (`lastIn`).
+let group = null;
+const lastIn = {};
+const toolBtn = (k, attrs) => `<button class="tool" type="button" ${attrs} aria-pressed="${tool === k}"><img src="${picSrc(ICON[k], k === 'statue' ? STONE : C)}" alt="">${t('tools.' + k)}<span class="cost">${!toolCost(k) ? '' : t('costEach', { c: toolCost(k) })}</span></button>`;
+function renderTools() {
+  const had = document.activeElement?.closest('#panel') && document.activeElement.dataset;
+  $('#tools').innerHTML = GROUPS.map((g, i) => g.kinds
+    ? `<button class="tool" type="button" data-group="${g.id}" aria-expanded="${group === g.id}" aria-pressed="${groupOf(tool) === g}" aria-keyshortcuts="${i + 1}"><img src="${picSrc(ICON[lastIn[g.id] || g.kinds[0]], lastIn[g.id] === 'statue' ? STONE : C)}" alt="">${t('groups.' + g.id)}<span class="cost">▾</span></button>`
+    : toolBtn(g.id, `data-tool="${g.id}" aria-keyshortcuts="${i + 1}"`)).join('');
+  const open = GROUPS.find(g => g.id === group && g.kinds);
+  $('#kinds').hidden = !open;
+  $('#kinds').innerHTML = open ? open.kinds.map(k => toolBtn(k, `data-tool="${k}"`)).join('') : '';
+  if (had) { const f = $('#panel').querySelector(had.tool ? `[data-tool="${had.tool}"]` : had.group ? `[data-group="${had.group}"]` : null); f?.focus({ preventScroll: true }); }
+}
+function pickGroup(id) {
+  const g = GROUPS.find(x => x.id === id); if (!g) return;
+  if (!g.kinds) { group = null; return setTool(tool === id ? null : id); }
+  // the same group again steps to its next kind, so number keys reach them all
+  if (group === id && groupOf(tool) === g) { const i = g.kinds.indexOf(tool); return setTool(g.kinds[(i + 1) % g.kinds.length]); }
+  group = id; setTool(lastIn[id] || g.kinds[0]);
+}
+$('#panel').addEventListener('click', e => {
+  const gb = e.target.closest('[data-group]');
+  if (gb) { const g = gb.dataset.group; if (group === g) { group = null; setTool(null); } else pickGroup(g); return; }
   const b = e.target.closest('[data-tool]'); if (!b) return;
   setTool(tool === b.dataset.tool ? null : b.dataset.tool);
 });
 function setTool(k) {
   tool = k; moving = null;
+  const g = k && groupOf(k);
+  if (g?.kinds) { group = g.id; lastIn[g.id] = k; } else if (k) group = null;
   if (k === 'move') say(t('movePick'), picSrc(ICON.move), 2000);
-  document.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === tool));
+  if (mode === 'build') renderTools();
 }
 $('#acts').addEventListener('click', e => { if (e.target.closest('#openBtn')) openGates(); });
 
@@ -634,9 +892,9 @@ function place(x, y) {
   else {
     const o = { id: newId(), kind, x, y };
     if (KINDS[kind].pen) { o.food = {}; o.extras = {}; o.sign = null; }
-    else { o.staff = null; o.campfire = false; }
+    else if (KINDS[kind].stand) { o.staff = null; o.campfire = false; }
     S.things.push(o);
-    if (!reachable(o)) say(t('needPath'));
+    if (!KINDS[kind].decor && !reachable(o)) say(t('needPath'));
   }
   SFX.place(); save(); hud();
 }
@@ -655,11 +913,13 @@ function moveTap(x, y) {
   }
   o.x = nx; o.y = ny; moving = null;
   SFX.place(); save();
-  if (!reachable(o)) say(t('needPath'));
+  if (!k.decor && !reachable(o)) say(t('needPath'));
 }
 function doze(x, y) {
   if (isGate(x, y)) return say(t('gateStays'));
   const o = thingAt(x, y);
+  // a decoration just comes up, half back
+  if (o && KINDS[o.kind].decor) { S.money += Math.floor(KINDS[o.kind].cost / 2); S.things = S.things.filter(x => x !== o); SFX.place(); save(); hud(); return; }
   if (o) {
     const back = Math.floor(KINDS[o.kind].cost / 2), who = animalsIn(o).length || ordersFor(o).length;
     openCard(`<h2 id="cardTitle">${t('takeDown')}</h2><p>${t('takeDownAsk', { k: t('kinds.' + o.kind), who: who ? t('takeDownWho') : '', c: back })}</p>
@@ -679,11 +939,26 @@ function dozeThing(id) {
   save(); hud(); closeCard();
 }
 
-// Tapping something with no tool picked opens its card.
+function landCard(k) {
+  const c = landCost();
+  if (!canBuy(k)) return say(t('land.far'));
+  openCard(`<h2 id="cardTitle">${t('land.title')}</h2><p>${t('land.ask', { c })}</p>
+    <div class="row"><button class="btn" data-act="close">${t('cancel')}</button><button class="btn go" data-act="buyLand" data-k="${k}"${S.money < c ? ' disabled' : ''}>${t('land.buy')} · ${t('costEach', { c })}</button></div>`);
+}
+function buyLand(k) {
+  const c = landCost();
+  if (S.land.includes(k) || !canBuy(k) || S.money < c) return;
+  S.money -= c; S.land.push(k); groundDirty = true;
+  SFX.coin(); save(); hud(); closeCard(); say(t('land.sold'));
+}
+// Tapping something with no tool picked opens its card; land for sale offers itself.
 function tapBuild(x, y) {
+  if (y < ROAD && !owned(x, y) && landAt(x, y)) return landCard(landAt(x, y));
   if (tool) return place(x, y);
   const o = thingAt(x, y);
-  if (o) (KINDS[o.kind].pen ? exhibitCard : standCard)(o);
+  if (o && KINDS[o.kind].pen) exhibitCard(o);
+  else if (o && KINDS[o.kind].stand) standCard(o);
+  else if (o) say(t('tools.' + o.kind), picSrc(ICON[o.kind], o.kind === 'statue' ? STONE : C), 1400);
 }
 
 // ---------- Exhibit and stand cards ----------
@@ -691,12 +966,15 @@ function exhibitCard(o, keep) {
   const here = animalsIn(o), coming = ordersFor(o), room = TUNE.room - here.length - coming.length;
   const who = here.length ? `<div class="grid">${here.map(a => `<div class="pick"><img src="${picSrc(a.sp)}" alt="">${ANIMALS[a.sp].s}<span class="cost">${t('moods.' + mood(a))}</span></div>`).join('')}</div>` : `<p class="soft">${t('nobody')}</p>`;
   const truck = coming.length ? `<p>${t('onTruck')}</p><div class="who">${coming.map(r => `<img src="${picSrc(r.sp)}" alt="${ANIMALS[r.sp].s}">`).join('')}</div><div class="row"><button class="btn" data-act="unorder" data-id="${o.id}">${t('cancelOrder')}</button></div>` : '';
-  const shop = SPECIES.map(sp => `<button class="pick" type="button" data-act="order" data-sp="${sp}" data-id="${o.id}"${room <= 0 || S.money < ANIMALS[sp].cost ? ' disabled' : ''}><img src="${picSrc(sp)}" alt="">${ANIMALS[sp].s}<span class="cost">${t('costEach', { c: ANIMALS[sp].cost })}</span></button>`).join('');
+  const shopBtn = sp => `<button class="pick" type="button" data-act="order" data-sp="${sp}" data-id="${o.id}"${room <= 0 || S.money < ANIMALS[sp].cost ? ' disabled' : ''}><img src="${picSrc(sp)}" alt="">${ANIMALS[sp].s}<span class="cost">${t('costEach', { c: ANIMALS[sp].cost })}</span></button>`;
+  const shop = SPECIES.filter(sp => ANIMALS[sp].home === o.kind).map(shopBtn).join('');
+  const elsewhere = SPECIES.filter(sp => ANIMALS[sp].home !== o.kind).map(shopBtn).join('');
   const food = FOODS.map(f => `<button class="pick" type="button" data-act="food" data-f="${f}" data-id="${o.id}" aria-pressed="${!!o.food[f]}"><img src="${picSrc(f)}" alt="">${t('foods.' + f)}<span class="cost">${t('foodCost', { c: TUNE.food })}</span></button>`).join('');
   const stuff = EXTRAS.map(f => `<button class="pick" type="button" data-act="extra" data-f="${f}" data-id="${o.id}" aria-pressed="${!!o.extras[f]}"${!o.extras[f] && S.money < TUNE.extra ? ' disabled' : ''}><img src="${picSrc(f)}" alt="">${t('extras.' + f)}<span class="cost">${t('stuffCost', { c: TUNE.extra })}</span></button>`).join('');
   const sign = o.sign ? `<p>${t('signSays', { a: ANIMALS[o.sign].a })}</p><div class="row"><button class="btn" data-act="unsign" data-id="${o.id}">${t('takeSign')}</button></div>` : '';
   openCard(`<h2 id="cardTitle">${t('kinds.' + o.kind)}</h2>${sign}<h3>${t('inHere')}</h3>${who}${truck}
     <h3>${t('order')}</h3>${room <= 0 ? `<p class="soft">${t('full')}</p>` : ''}<div class="grid">${shop}</div>
+    <details class="else"><summary>${t('orderElse')}</summary><div class="grid">${elsewhere}</div></details>
     <h3>${t('food')}</h3><div class="grid">${food}</div>
     <h3>${t('stuff')}</h3><div class="grid">${stuff}</div>
     <div class="row"><button class="btn go" data-act="close">${t('close')}</button></div>`, 'button.pick', keep);
@@ -747,6 +1025,7 @@ $('#card').addEventListener('click', e => {
   else if (a === 'ownBack') openCard(D.mish[+b.dataset.m].html, '.fix');
   else if (a === 'ownGo') applyOwn(b.dataset.m, b.dataset.who, b.dataset.what);
   else if (a === 'next') nextMorning();
+  else if (a === 'buyLand') buyLand(b.dataset.k);
   else if (a === 'keys') startBuild();
   else if (a === 'book') openBook('welcome');
   else if (a === 'titleBook') openBook('title');
@@ -757,7 +1036,9 @@ function fileSum(d) { return d.day ? t('fileSum', { d: d.day, b: d.best || 0 }) 
 function useFile(n, m) {
   me = n;
   for (const k in S) delete S[k];
-  Object.assign(S, DEF(), DEV, store.load(n));
+  const d = store.load(n);
+  if (d && d.path && !d.land) biggerMap(d);
+  Object.assign(S, DEF(), DEV, d);
   RT.clear(); groundDirty = true; D = null; tool = null;
   SaveFiles.badge($('#whoBtn'), n, m);
   save();
@@ -787,6 +1068,8 @@ function letterCard() {
 }
 function startBuild() {
   closeCard(); mode = 'build'; D = null; setTool(null); hud(); buildPanel();
+  if (!startBuild.once) { startBuild.once = true; resize(); camOn(GATE[0][0] + 1, ROAD - 5); }
+  if (!S.sawLand) { S.sawLand = true; save(); say(t('land.hint'), null, 4200); }
   if (!S.seenHelp) { S.seenHelp = true; save(); welcomeCard(); }
   resize();
 }
@@ -887,7 +1170,7 @@ function openGates() {
     truck: S.orders.length ? { x: -2, arrived: false } : null,
     spawnAt: [], lastMishap: null,
   };
-  const n = Math.min(30, 5 + 3 * exhibits().filter(o => animalsIn(o).length || ordersFor(o).length).length + 2 * Math.round(S.rep) + Math.min(5, S.day));
+  const n = Math.min(30 + 5 * (S.land.length - 1), 5 + 3 * exhibits().filter(o => animalsIn(o).length || ordersFor(o).length).length + 2 * Math.round(S.rep) + Math.min(5, S.day));
   for (let i = 0; i < n; i++) D.spawnAt.push(1 + (TUNE.spawnUntil - 1) * i / n + rnd(0, 1.5));
   planGators();
   for (const o of stands()) if (o.staff && quirk(o.staff) === 'gator') D.gators.push({ where: 'stand', x: o.x + 1.4, y: o.y + 1.7, t: 0, seen: new Set(), face: -1, pet: true });
@@ -897,11 +1180,17 @@ function openGates() {
 // Which mishaps can happen today, and when. The wrong delivery comes with the
 // truck, so on a day with orders it's likelier, and the first day with
 // orders always gets it (the card's own example).
+// The testers found it "the same over and over" (8 Dec): a mishap seen in
+// the last few (`S.recent`, `TUNE.recent`) sits out while there's anything
+// else, and the wrong delivery, once a file has had it, is no likelier than
+// the rest.
 function planMishaps() {
-  const ok = Object.keys(MISHAPS).filter(id => MISHAPS[id].ok());
+  const can = Object.keys(MISHAPS).filter(id => MISHAPS[id].ok());
+  const fresh = can.filter(id => !(S.recent || []).includes(id));
+  const ok = fresh.length ? fresh : can;
   const pool = [];
   const matches = stands().some(o => o.staff && !o.campfire && quirk(o.staff) === 'matches');
-  for (const id of ok) pool.push(...Array(id === 'wrong' && S.orders.length ? (S.mishaps.wrong ? 3 : 20) : id === 'pyro' && matches ? QUIRK.matchesOdds : 2).fill(id));
+  for (const id of ok) pool.push(...Array(id === 'wrong' && S.orders.length ? (S.mishaps.wrong ? 2 : 20) : id === 'pyro' && matches ? QUIRK.matchesOdds : 2).fill(id));
   const first = pick(pool.length ? pool : ['sick']);
   D.queue.push({ id: first, at: first === 'wrong' && D.truck ? 4 : rnd(10, 22) });
   if (S.day >= TUNE.secondFrom) {
@@ -964,11 +1253,13 @@ function look(v, o) {
     if (q === 'juggler') react(v, 'wow', 'say.juggle', {}, 'WOW');
     if (q === 'chatty') { react(v, 'meh', 'say.chat', {}, 'BLAH'); v.wait = QUIRK.chatWait; }
     if (o.campfire && Math.random() < .5) react(v, 'laugh', 'say.camp', {}, 'YUM');
-    if (Math.random() < (k === 'snack' ? TUNE.snackOdds : TUNE.giftOdds) + (QUIRK[q] || 0)) {
+    const hot = D.heat === 'hot' && !D.iced;
+    const odds = k === 'snack' ? TUNE.snackOdds : k === 'drink' ? (hot ? TUNE.drinkHot : TUNE.drinkOdds) : TUNE.giftOdds;
+    if (Math.random() < odds + (QUIRK[q] || 0)) {
       if (q === 'generous' && Math.random() < QUIRK.free) return react(v, 'laugh', 'say.free', {}, 'FREE');
-      const price = k === 'snack' ? (D.cream ? TUNE.iceCream : TUNE.snack) : TUNE.gift;
-      S.money += price; D[k === 'snack' ? 'snacks' : 'gifts'] += price; SFX.coin();
-      if (k === 'snack' && D.cream) v.cooled = true;
+      const price = k === 'snack' ? (D.cream ? TUNE.iceCream : TUNE.snack) : k === 'drink' ? TUNE.drink : D.realToy ? TUNE.realToy : TUNE.gift;
+      S.money += price; D[k === 'gift' ? 'gifts' : 'snacks'] += price; SFX.coin();
+      if ((k === 'snack' && D.cream) || k === 'drink') v.cooled = true;
       v.bubble = { text: '$', until: D.t + 1.2 };
     }
     return;
@@ -1020,6 +1311,7 @@ const MISHAPS = {
       m.signSp = signSp;
       fixes.push({ id: 'sign', label: t('wrong.sign', { a: ANIMALS[signSp].a }), why: t('wrong.signWhy'), cost: 5, lean: true });
       fixes.push({ id: 'back', label: t('wrong.back'), why: t('wrong.backWhy'), cost: 0 });
+      fixes.push({ id: 'show', label: t('wrong.show', { pl: A.pl }), why: t('wrong.showWhy'), cost: 10, lean: true });
       return { title: t('wrong.title'), text: was ? t('wrong.text', { a: ANIMALS[was].a, pl: A.pl }) + ' ' + t('uncle.slip', { pl: A.pl }) : t('wrong.surprise', { pl: A.pl }), pic: sp, fixes };
     },
     fix(m, f) {
@@ -1027,6 +1319,7 @@ const MISHAPS = {
       if (f === 'change') { o.kind = ANIMALS[m.sp].home; SFX.splash(); }
       if (f === 'sign') { o.sign = m.signSp; everyone('laugh', 'say.sign', { s: ANIMALS[m.signSp].s, pl: ANIMALS[m.signSp].pl }, 3); }
       if (f === 'back') { S.animals = S.animals.filter(a => !m.added.includes(a.id)); S.money += m.cost; }
+      if (f === 'show') everyone('laugh', 'say.show', { pl: ANIMALS[m.sp].pl }, 2);
     },
   },
   pyro: {
@@ -1040,12 +1333,14 @@ const MISHAPS = {
         { id: 'hose', label: t('pyro.hose'), why: t('pyro.hoseWhy'), cost: 0 },
         { id: 'camp', label: t('pyro.camp'), why: t('pyro.campWhy.' + o.kind), cost: 0, lean: true },
         { id: 'swap', label: t('pyro.swap'), why: t('pyro.swapWhy', { n: m.newName }), cost: 10 },
+        { id: 'truck', label: t('pyro.truck'), why: t('pyro.truckWhy'), cost: 15 },
       ] };
     },
     fix(m, f) {
       const o = thingById(m.o);
       if (f === 'hose') m.task = 'hose';
       if (f === 'camp') { o.fire = 0; o.campfire = true; everyone('laugh', 'say.camp', {}, 2); }
+      if (f === 'truck') { o.fire = 0; SFX.splash(); }
       if (f === 'swap') { o.fire = 0; o.staff = { name: m.newName, q: pick(QUIRK.keys.filter(q => q !== 'matches')) }; }
     },
     task: m => m.task === 'hose' && (thingById(m.o)?.fire > 0) ? t('taskHose') : null,
@@ -1061,11 +1356,13 @@ const MISHAPS = {
       return { title: t('plush.title'), text: t('plush.text', { pl: A.pl }), pic: sp, fixes: [
         { id: 'catch', label: t('plush.catch'), why: t('plush.catchWhy'), cost: 0 },
         { id: 'pet', label: t('plush.pet'), why: t('plush.petWhy'), cost: 0, lean: true },
+        { id: 'sell', label: t('plush.sell'), why: t('plush.sellWhy', { c: TUNE.realToy }), cost: 0, lean: true },
       ] };
     },
     fix(m, f) {
       const o = thingById(m.o);
       if (f === 'catch') { m.task = 'catch'; D.loose.filter(l => l.why === 'plush').forEach(l => l.mode = 'catch'); }
+      if (f === 'sell') { D.realToy = m.sp; D.loose.filter(l => l.why === 'plush').forEach(l => { l.mode = 'home'; l.home = null; }); D.plushFrom = o.id; everyone('laugh', 'say.realToy', {}, 1); }
       if (f === 'pet') { D.pet = { sp: m.sp, o: o.id }; D.petDone = true; D.loose.filter(l => l.why === 'plush').forEach(l => l.mode = 'pet'); everyone('laugh', 'say.pet', { s: ANIMALS[m.sp].s, pl: ANIMALS[m.sp].pl }, 2); }
     },
     task: m => m.task === 'catch' ? looseTask('plush') : null,
@@ -1077,10 +1374,14 @@ const MISHAPS = {
       return { title: t('power.title'), text: t('power.text'), pic: 'lion', fixes: [
         { id: 'catch', label: t('power.catch'), why: t('power.catchWhy'), cost: 0 },
         { id: 'parade', label: t('power.parade'), why: t('power.paradeWhy'), cost: 0, lean: true },
+        { id: 'gen', label: t('power.gen'), why: t('power.genWhy'), cost: 20 },
+        { id: 'disco', label: t('power.disco'), why: t('power.discoWhy'), cost: 5, lean: true },
       ] };
     },
     fix(m, f) {
       if (f === 'catch') { m.task = 'catch'; D.loose.filter(l => l.why === 'power').forEach(l => l.mode = 'catch'); }
+      if (f === 'gen') D.loose.filter(l => l.why === 'power').forEach(l => { l.mode = 'home'; burst(l.x, l.y, '#fff'); });
+      if (f === 'disco') { D.disco = true; D.loose.filter(l => l.why === 'power').forEach(l => { l.mode = 'parade'; l.t = 20; }); const sp = D.loose.find(l => l.why === 'power')?.sp || 'lion'; everyone('laugh', 'say.disco', { pl: ANIMALS[sp].pl }, 2); }
       if (f === 'parade') { D.loose.filter(l => l.why === 'power').forEach(l => { l.mode = 'parade'; l.t = 20; }); const sp = D.loose.find(l => l.why === 'power')?.sp || 'lion'; everyone('laugh', 'say.parade', { pl: ANIMALS[sp].pl }, 2); }
     },
     task: m => m.task === 'catch' ? looseTask('power') : null,
@@ -1097,11 +1398,13 @@ const MISHAPS = {
       return { title: t('sick.title'), text: t('sick.text'), pic: 'person', picPal: SICK, fixes: [
         { id: 'mop', label: t('sick.mop'), why: t('sick.mopWhy'), cost: 0 },
         { id: 'slide', label: t('sick.slide'), why: t('sick.slideWhy'), cost: 0, lean: true },
+        { id: 'art', label: t('sick.art'), why: t('sick.artWhy'), cost: 5, lean: true },
       ] };
     },
     fix(m, f) {
       if (f === 'mop') { m.v.sick = false; m.task = 'mop'; }
       if (f === 'slide') { D.slide = true; everyone('laugh', 'say.whee', {}, 1); }
+      if (f === 'art') { artOf('puke'); everyone('laugh', 'say.art', {}, 1); }
     },
     task: m => m.task === 'mop' && piles('puke') ? t('taskMop', { n: piles('puke') }) : null,
   },
@@ -1114,12 +1417,13 @@ const MISHAPS = {
       return { title: t('baby.title'), text: t('baby.text', { w }), pic: m.who, fixes: [
         { id: 'out', label: t('baby.out', { w: w.toLowerCase() }), why: t('baby.outWhy'), cost: 0 },
         { id: 'dj', label: t('baby.dj', { w: w.toLowerCase() }), why: t('baby.djWhy'), cost: 0, lean: true },
+        { id: 'teddy', label: t('baby.teddy', { w: w.toLowerCase() }), why: t('baby.teddyWhy'), cost: 5 },
       ] };
     },
     fix(m, f) {
       D.price = TUNE.ticket;
       const loose = D.loose.some(l => l.why === 'baby');
-      if (f === 'out') { m.on = null; D.music = null; if (loose) m.task = 'catch'; D.loose.filter(l => l.why === 'baby').forEach(l => l.mode = 'catch'); }
+      if (f === 'out' || f === 'teddy') { m.on = null; D.music = null; if (loose) m.task = 'catch'; D.loose.filter(l => l.why === 'baby').forEach(l => l.mode = 'catch'); }
       if (f === 'dj') { m.on = 'music'; m.next = D.t + 5; if (loose) m.task = 'catch'; D.loose.filter(l => l.why === 'baby').forEach(l => l.mode = 'catch'); }
     },
     tick(m) {
@@ -1142,15 +1446,17 @@ const MISHAPS = {
       return { title: t('swap.title'), text: t('swap.text', { a: ANIMALS[spA].pl, b: ANIMALS[spB].pl }), pic: spA, fixes: [
         { id: 'back', label: t('swap.back'), why: t('swap.backWhy'), cost: 10 },
         { id: 'sign', label: t('swap.sign'), why: t('swap.signWhy', { a: ANIMALS[spA].pl, k: t('kinds.' + b.kind).toLowerCase() }), cost: 10, lean: true },
+        { id: 'vote', label: t('swap.vote'), why: t('swap.voteWhy'), cost: 0, lean: true },
       ] };
     },
     fix(m, f) {
+      if (f === 'vote') { f = Math.random() < .5 ? 'back' : 'sign'; laughNow('say.vote', 'VOTE'); say(t(f === 'back' ? 'swap.voteBack' : 'swap.voteStay')); }
       if (f === 'back') { for (const a of S.animals) { if (m.inA.includes(a.id)) a.home = m.a; if (m.inB.includes(a.id)) a.home = m.b; RT.delete(a.id); } }
       if (f === 'sign') { thingById(m.b).sign = m.spA; thingById(m.a).sign = m.spB; everyone('laugh', 'say.sign', { s: ANIMALS[m.spA].s, pl: ANIMALS[m.spA].pl }, 2); }
     },
   },
   heat: {
-    ok: () => someAnimals().length > 0 && !D?.rain,
+    ok: () => someAnimals().length > 0 && !D?.rain && !D?.snow,
     start(m) {
       D.heat = 'hot';
       for (const v of D.visitors) if (!v.out) react(v, 'grumble', 'say.hot', {}, 'HOT');
@@ -1159,12 +1465,16 @@ const MISHAPS = {
         { id: 'sprinkler', label: t('heat.sprinkler'), why: t('heat.sprinklerWhy'), cost: 0, lean: true },
       ];
       if (stands().some(o => o.kind === 'snack' && o.staff)) fixes.push({ id: 'cream', label: t('heat.cream'), why: t('heat.creamWhy'), cost: 0 });
+      fixes.push({ id: 'fans', label: t('heat.fans'), why: t('heat.fansWhy'), cost: 10 });
+      if (exhibits().some(o => o.kind === 'pool')) fixes.push({ id: 'pool', label: t('heat.pool'), why: t('heat.poolWhy'), cost: 0, lean: true });
       return { title: t('heat.title'), text: t('heat.text'), pic: 'ice', fixes };
     },
     fix(m, f) {
       if (f === 'ice') { D.iced = true; D.heat = 'done'; }
       if (f === 'sprinkler') { D.heat = 'hot'; D.soaked = true; everyone('laugh', 'say.soaked', {}, 1); }
       if (f === 'cream') { D.cream = true; }
+      if (f === 'fans') { D.iced = true; }
+      if (f === 'pool') { D.iced = true; D.heat = 'done'; everyone('laugh', 'say.poolParty', {}, 1); }
     },
   },
   // More mishaps (8 Dec, the testers wanted more). Each uses a piece the
@@ -1178,10 +1488,12 @@ const MISHAPS = {
       return { title: t('poop.title'), text: t('poop.text', { pl: ANIMALS[sp].pl }), pic: sp, fixes: [
         { id: 'scoop', label: t('poop.scoop'), why: t('poop.scoopWhy'), cost: 0 },
         { id: 'doo', label: t('poop.doo'), why: t('poop.dooWhy', { c: TUNE.doo }), cost: 0, lean: true },
+        { id: 'art', label: t('poop.art'), why: t('poop.artWhy'), cost: 5, lean: true },
       ] };
     },
     fix(m, f) {
       if (f === 'scoop') m.task = 'mop';
+      if (f === 'art') { artOf('poop'); everyone('laugh', 'say.art', {}, 1); }
       if (f === 'doo') { D.doo = true; const n = piles('poop'); S.money += n * TUNE.doo; SFX.coin(); everyone('laugh', 'say.doo', {}, 1); }
     },
     task: m => m.task === 'mop' && piles('poop') ? t('taskPoop', { n: piles('poop') }) : null,
@@ -1194,11 +1506,13 @@ const MISHAPS = {
       return { title: t('whoopee.title'), text: t('whoopee.text'), pic: 'cushion', fixes: [
         { id: 'pop', label: t('whoopee.pop'), why: t('whoopee.popWhy'), cost: 0 },
         { id: 'keep', label: t('whoopee.keep'), why: t('whoopee.keepWhy'), cost: 0, lean: true },
+        { id: 'contest', label: t('whoopee.contest'), why: t('whoopee.contestWhy'), cost: 10, lean: true },
       ] };
     },
     fix(m, f) {
       if (f === 'pop') m.task = 'mop';
       if (f === 'keep') { D.whoopee = true; everyone('laugh', 'say.pfft', {}, 1); }
+      if (f === 'contest') { D.whoopee = true; everyone('laugh', 'say.contest', {}, 2); }
     },
     task: m => m.task === 'mop' && piles('cushion') ? t('taskCushion', { n: piles('cushion') }) : null,
   },
@@ -1210,31 +1524,154 @@ const MISHAPS = {
       return { title: t('gull.title'), text: t('gull.text'), pic: 'gull', fixes: [
         { id: 'shoo', label: t('gull.shoo'), why: t('gull.shooWhy'), cost: 0 },
         { id: 'show', label: t('gull.show'), why: t('gull.showWhy'), cost: 0, lean: true },
+        { id: 'fries', label: t('gull.fries'), why: t('gull.friesWhy'), cost: 5 },
       ] };
     },
     fix(m, f) {
       const gulls = D.loose.filter(l => l.why === 'gull');
       if (f === 'shoo') { m.task = 'catch'; gulls.forEach(l => l.mode = 'catch'); }
+      if (f === 'fries') gulls.forEach(l => l.mode = 'home');
       if (f === 'show') { gulls.forEach(l => l.mode = 'pet'); everyone('laugh', 'say.gullShow', {}, 2); }
     },
     task: m => m.task === 'catch' ? looseTask('gull') : null,
   },
   rain: {
-    ok: () => !D?.heat,
+    ok: () => !D?.heat && !D?.snow,
     start(m) {
       D.rain = 'storm';
       for (const v of D.visitors) if (!v.out && v.paid) { v.seen.add('rain'); react(v, 'grumble', 'say.rain', {}, 'WET'); }
       return { title: t('rain.title'), text: t('rain.text'), pic: 'cloud', fixes: [
         { id: 'brella', label: t('rain.brella'), why: t('rain.brellaWhy'), cost: 15 },
         { id: 'party', label: t('rain.party'), why: t('rain.partyWhy'), cost: 0, lean: true },
+        { id: 'ducks', label: t('rain.ducks'), why: t('rain.ducksWhy'), cost: 10, lean: true },
       ] };
     },
     fix(m, f) {
       if (f === 'brella') D.rain = 'brella';
+      if (f === 'ducks') { D.rain = 'ducks'; scatter('duck', 6); everyone('laugh', 'say.ducks', {}, 1); }
       if (f === 'party') { D.rain = 'party'; everyone('laugh', 'say.splash', {}, 1); }
     },
   },
+  // Round two (8 Dec, "more variety of mishaps and solutions"): bees,
+  // ghosts, a skunk and a lost kid are loose things to tap like the gulls
+  // (`stray`), the food fight and the snow are things on the paths like
+  // the poop.
+  bees: {
+    ok: () => exhibits().length > 0,
+    start(m) {
+      const o = pick(exhibits()); m.o = o.id;
+      for (let i = 0; i < 5; i++) stray('bees', 'bee', o.x + rnd(0, 3), o.y + 3, { near: o.id, fly: true, say: 'say.bees', word: 'BZZ', kind: 'grumble' });
+      return { title: t('bees.title'), text: t('bees.text', { k: t('kinds.' + o.kind).toLowerCase() }), pic: 'bee', fixes: [
+        { id: 'shoo', label: t('bees.shoo'), why: t('bees.shooWhy'), cost: 0 },
+        { id: 'smoke', label: t('bees.smoke'), why: t('bees.smokeWhy'), cost: 10 },
+        { id: 'honey', label: t('bees.honey'), why: t('bees.honeyWhy'), cost: 5, lean: true },
+      ] };
+    },
+    fix(m, f) {
+      const bees = D.loose.filter(l => l.why === 'bees');
+      if (f === 'shoo') { m.task = 'catch'; bees.forEach(l => l.mode = 'catch'); }
+      if (f === 'smoke') bees.forEach(l => { l.mode = 'home'; burst(l.x, l.y, '#c7c7c7'); });
+      if (f === 'honey') { bees.forEach(l => l.mode = 'pet'); everyone('laugh', 'say.honey', {}, 2); }
+    },
+    task: m => m.task === 'catch' && looseCount('bees') ? t('taskBees', { n: looseCount('bees') }) : null,
+  },
+  splat: {
+    ok: () => pathCount() >= 4,
+    start(m) {
+      m.k = 'splat'; scatter('splat', 5);
+      return { title: t('splat.title'), text: t('splat.text'), pic: 'splat', fixes: [
+        { id: 'mop', label: t('splat.mop'), why: t('splat.mopWhy'), cost: 0 },
+        { id: 'wrestle', label: t('splat.wrestle'), why: t('splat.wrestleWhy'), cost: 0, lean: true },
+        { id: 'art', label: t('splat.art'), why: t('splat.artWhy'), cost: 5, lean: true },
+      ] };
+    },
+    fix(m, f) {
+      if (f === 'mop') m.task = 'mop';
+      if (f === 'wrestle') { D.pudding = true; everyone('laugh', 'say.pudding', {}, 1); }
+      if (f === 'art') { artOf('splat'); everyone('laugh', 'say.art', {}, 1); }
+    },
+    task: m => m.task === 'mop' && piles('splat') ? t('taskSplat', { n: piles('splat') }) : null,
+  },
+  lostkid: {
+    ok: () => pathCount() >= 4,
+    start(m) {
+      const [x, y] = pick(pathTiles());
+      stray('lostkid', 'kid', x, y, { away: true, say: 'say.lost', word: '?', kind: 'meh' });
+      return { title: t('lostkid.title'), text: t('lostkid.text'), pic: 'kid', fixes: [
+        { id: 'find', label: t('lostkid.find'), why: t('lostkid.findWhy'), cost: 0 },
+        { id: 'announce', label: t('lostkid.announce'), why: t('lostkid.announceWhy'), cost: 0 },
+        { id: 'guide', label: t('lostkid.guide'), why: t('lostkid.guideWhy'), cost: 0, lean: true },
+      ] };
+    },
+    fix(m, f) {
+      const kid = D.loose.filter(l => l.why === 'lostkid');
+      if (f === 'find') { m.task = 'catch'; kid.forEach(l => l.mode = 'catch'); }
+      if (f === 'announce') { m.task = 'catch'; kid.forEach(l => l.mode = 'catch'); m.auto = D.t + 8; }
+      if (f === 'guide') { kid.forEach(l => { l.mode = 'parade'; l.t = 40; l.say = 'say.guide'; l.word = 'HA'; l.kind = 'laugh'; }); everyone('laugh', 'say.guide', {}, 1); }
+    },
+    task: m => m.task === 'catch' && looseCount('lostkid') ? t('taskKid') : null,
+  },
+  ghosts: {
+    ok: () => S.metGhost,
+    start(m) {
+      for (let i = 0; i < 4; i++) stray('ghosts', 'spook', GATE[0][0] + rnd(-2, 3), ROAD - 1.5 - rnd(0, 2), { fly: true, say: 'say.spook', word: 'EEK', kind: 'grumble' });
+      return { title: t('ghosts.title'), text: t('ghosts.text'), pic: 'spook', fixes: [
+        { id: 'shoo', label: t('ghosts.shoo'), why: t('ghosts.shooWhy'), cost: 0 },
+        { id: 'tours', label: t('ghosts.tours'), why: t('ghosts.toursWhy'), cost: 0, lean: true },
+      ] };
+    },
+    fix(m, f) {
+      const g = D.loose.filter(l => l.why === 'ghosts');
+      if (f === 'shoo') { m.task = 'catch'; g.forEach(l => l.mode = 'catch'); }
+      if (f === 'tours') { D.price = TUNE.ticket + 2; g.forEach(l => { l.mode = 'parade'; l.t = 60; l.say = 'say.spooky'; l.word = 'BOO'; l.kind = 'laugh'; }); everyone('laugh', 'say.spooky', {}, 1); }
+    },
+    task: m => m.task === 'catch' && looseCount('ghosts') ? t('taskGhosts', { n: looseCount('ghosts') }) : null,
+  },
+  snow: {
+    ok: () => pathCount() >= 4 && !D?.heat && !D?.rain,
+    start(m) {
+      m.k = 'snow'; D.snow = 'snow'; scatter('snow', 6);
+      return { title: t('snow.title'), text: t('snow.text'), pic: 'snowman', fixes: [
+        { id: 'shovel', label: t('snow.shovel'), why: t('snow.shovelWhy'), cost: 0 },
+        { id: 'fight', label: t('snow.fight'), why: t('snow.fightWhy'), cost: 0, lean: true },
+        { id: 'men', label: t('snow.men'), why: t('snow.menWhy'), cost: 5, lean: true },
+      ] };
+    },
+    fix(m, f) {
+      if (f === 'shovel') m.task = 'mop';
+      if (f === 'fight') { D.snow = 'fight'; everyone('laugh', 'say.snowball', {}, 1); }
+      if (f === 'men') { D.snow = 'men'; everyone('laugh', 'say.snowman', {}, 1); }
+    },
+    task: m => m.task === 'mop' && piles('snow') ? t('taskSnow', { n: piles('snow') }) : null,
+  },
+  skunk: {
+    ok: () => pathCount() >= 4,
+    start(m) {
+      const [x, y] = pick(pathTiles());
+      stray('skunk', 'skunk', x, y, { away: true, say: 'say.skunk', word: 'PEE-YOO', kind: 'grumble', reach: 2.5 });
+      return { title: t('skunk.title'), text: t('skunk.text'), pic: 'skunk', fixes: [
+        { id: 'catch', label: t('skunk.catch'), why: t('skunk.catchWhy'), cost: 0 },
+        { id: 'tomato', label: t('skunk.tomato'), why: t('skunk.tomatoWhy'), cost: 5 },
+        { id: 'perfume', label: t('skunk.perfume'), why: t('skunk.perfumeWhy'), cost: 0, lean: true },
+      ] };
+    },
+    fix(m, f) {
+      const sk = D.loose.filter(l => l.why === 'skunk');
+      if (f === 'catch') { m.task = 'catch'; sk.forEach(l => l.mode = 'catch'); }
+      if (f === 'tomato') sk.forEach(l => l.mode = 'home');
+      if (f === 'perfume') { sk.forEach(l => { l.say = 'say.perfume'; l.word = 'HA'; l.kind = 'laugh'; }); everyone('laugh', 'say.perfume', {}, 1); }
+    },
+    task: m => m.task === 'catch' && looseCount('skunk') ? t('taskSkunk') : null,
+  },
 };
+// something loose to tap that isn't one of the zoo's animals: it says its
+// own line to visitors who pass (`say`, `word`, `kind`, within `reach`),
+// and when it's sent off it flies up (`fly`) or walks off the map (`away`)
+function stray(why, sp, x, y, o = {}) { D.loose.push({ id: newId(), sp, x, y, why, mode: 'wander', home: null, t: 99, ...o }); }
+const looseCount = why => D.loose.filter(l => l.why === why && (l.mode === 'catch' || l.mode === 'wander')).length;
+const pathTiles = () => [...Array(W * H).keys()].filter(i => S.path[i] === '1').map(i => [i % W, Math.floor(i / W)]);
+// modern art: the things of that kind on the paths get a laugh, not an ew
+function artOf(k) { D.art = D.art || new Set(); D.art.add(k); }
 // the baby or puppy pressing buttons: a gate, the music, the prices
 function buttons(m, all) {
   const which = all ? ['gate', 'music', 'price'] : m.on === 'music' ? ['music'] : [pick(['gate', 'music', 'price'])];
@@ -1263,8 +1700,13 @@ function startMishap(id) {
   const m = { id, fixed: false };
   const card = MISHAPS[id].start(m);
   if (!card) return;
+  // a different mix each time: up to two tidy fixes and one that leans in,
+  // picked from the mishap's own (8 Dec)
+  const tidy = shuffle(card.fixes.filter(f => !f.lean)).slice(0, 2), lean = shuffle(card.fixes.filter(f => f.lean)).slice(0, 1);
+  card.fixes = card.fixes.filter(f => tidy.includes(f) || lean.includes(f));
   m.fixes = card.fixes;
   D.mish.push(m); S.mishaps[id] = (S.mishaps[id] || 0) + 1;
+  S.recent = [...(S.recent || []).filter(x => x !== id), id].slice(-TUNE.recent);
   SFX.oops();
   const pic = `<img class="bigpic" src="${picSrc(card.pic, card.picPal || C)}" alt="">`;
   const fixes = card.fixes.map(f => `<button class="btn fix${f.lean ? ' go' : ''}" type="button" data-act="fix" data-m="${D.mish.length - 1}" data-fix="${f.id}"${S.money < f.cost ? ' disabled' : ''}><span>${f.label}<small>${f.why}</small></span><span>${f.cost ? t('costEach', { c: f.cost }) : ''}</span></button>`).join('');
@@ -1369,7 +1811,7 @@ function stepDay(dt) {
   // the delivery truck drives in along the road and drops off the orders
   if (D.truck && !D.truck.arrived) {
     D.truck.x += dt * 4;
-    if (D.truck.x >= 6.5) {
+    if (D.truck.x >= GATE[0][0] - 1.5) {
       D.truck.arrived = true; D.arrived = [];
       for (const r of S.orders) { const a = { id: newId(), sp: r.sp, home: r.home }; S.animals.push(a); D.arrived.push({ ...r, aid: a.id }); }
       S.orders = []; say(t('truck'));
@@ -1421,16 +1863,28 @@ function onTile(v) {
   const p = D.puddles.find(q => q.x === v.x && q.y === v.y);
   if (p && !v.seen.has('p' + p.x + ',' + p.y)) {
     v.seen.add('p' + p.x + ',' + p.y);
-    if (p.k === 'cushion') { SFX.pfft(); D.whoopee ? react(v, 'laugh', 'say.pfft', {}, 'PFFT') : react(v, 'grumble', 'say.notMe', {}, 'PFFT'); }
+    if (D.art?.has(pk(p))) react(v, 'laugh', 'say.art', {}, 'ART');
+    else if (p.k === 'duck') react(v, 'laugh', 'say.ducks', {}, 'QUACK');
+    else if (p.k === 'splat') D.pudding ? react(v, 'laugh', 'say.pudding', {}, 'SPLAT') : react(v, 'grumble', 'say.ew', {}, 'EW');
+    else if (p.k === 'snow') D.snow === 'fight' ? react(v, 'laugh', 'say.snowball', {}, 'POOF') : D.snow === 'men' ? react(v, 'laugh', 'say.snowman', {}, 'HA') : react(v, 'grumble', 'say.brr', {}, 'BRR');
+    else if (p.k === 'cushion') { SFX.pfft(); D.whoopee ? react(v, 'laugh', 'say.pfft', {}, 'PFFT') : react(v, 'grumble', 'say.notMe', {}, 'PFFT'); }
     else if (p.k === 'poop') D.doo ? react(v, 'laugh', 'say.doo', {}, 'HA') : react(v, 'grumble', 'say.ew', {}, 'EW');
     else D.slide ? react(v, 'laugh', 'say.whee', {}, 'WHEE') : react(v, 'grumble', 'say.ew', {}, 'EW');
   }
+  // decorations: three different ones passed is a wow, the statue a laugh now and then
+  if (v.paid) for (const o of decor()) {
+    if (Math.abs(o.x - v.x) > 1 || Math.abs(o.y - v.y) > 1 || v.seen.has('d' + o.id)) continue;
+    v.seen.add('d' + o.id); v.pretty = (v.pretty || 0) + 1;
+    if (v.pretty === TUNE.pretty) react(v, 'wow', 'say.pretty', {}, 'WOW');
+    if (o.kind === 'statue' && Math.random() < TUNE.statue) react(v, 'laugh', 'say.statue', {}, 'HA');
+  }
   if (D.rain && !v.seen.has('rain') && v.paid) { v.seen.add('rain'); if (D.rain === 'storm') react(v, 'grumble', 'say.rain', {}, 'WET'); if (D.rain === 'party') react(v, 'laugh', 'say.splash', {}, 'SPLASH'); }
   for (const l of D.loose) {
-    if (Math.hypot(l.x - v.x, l.y - v.y) > 1.5 || v.seen.has('l' + l.id) || l.mode === 'home' || l.mode === 'pet' || l.why === 'gull') continue;
+    if (Math.hypot(l.x - v.x, l.y - v.y) > (l.reach || 1.5) || v.seen.has('l' + l.id) || l.mode === 'home' || (l.mode === 'pet' && !l.say) || l.why === 'gull') continue;
     v.seen.add('l' + l.id);
+    if (l.say) { react(v, l.kind, l.say, {}, l.word); continue; }
     const A = ANIMALS[l.sp];
-    if (l.mode === 'parade') react(v, 'laugh', 'say.parade', { pl: A.pl });
+    if (l.mode === 'parade') react(v, 'laugh', D.disco ? 'say.disco' : 'say.parade', { pl: A.pl }, D.disco ? 'DISCO' : undefined);
     else if (l.sp === 'lion') react(v, 'grumble', 'say.lion', {}, 'EEK');
     else react(v, 'laugh', 'say.loose', { a: A.a, A: A.a[0].toUpperCase() + A.a.slice(1) }, 'HA');
   }
@@ -1447,7 +1901,7 @@ function stepLoose(l, dt) {
       for (let i = 0; i < 12; i++) {
         const cx0 = g ? g.x + .5 : l.x, cy0 = g ? g.y + 2.2 : l.y, r = g ? 1.4 : 2.5;
         const x = clamp(cx0 + rnd(-r, r), 0, W - 1), y = clamp(cy0 + rnd(-r, r), 0, ROAD - .6), X = Math.round(x), Y = Math.round(y);
-        if (thingAt(X, Y) || inBack(X, Y)) continue;
+        if (thingAt(X, Y) || inBack(X, Y) || !owned(X, Y)) continue;
         if (l.mode === 'parade' && !isPath(X, Y)) continue;
         l.to = l.mode === 'parade' ? [X, Y] : [x, y]; break;
       }
@@ -1456,7 +1910,8 @@ function stepLoose(l, dt) {
     const sp = TUNE.loose * (l.mode === 'parade' ? .8 : 1);
     moveTo(l, l.to[0], l.to[1], sp * dt);
   } else if (l.mode === 'home') {
-    if (l.why === 'gull') { l.y -= 4 * dt; l.x += 2 * dt; if (l.y < -1) l.gone = true; return; }
+    if (l.why === 'gull' || l.fly) { l.y -= 4 * dt; l.x += 2 * dt; if (l.y < -1) l.gone = true; return; }
+    if (l.away) { if (moveTo(l, l.x < W / 2 ? -1 : W, ROAD, 3 * dt)) l.gone = true; return; }
     const o = l.home ? thingById(l.home) : null;
     if (!o) { // a gift stand critter with no exhibit to go to goes back to the shelf
       const g = thingById(D.plushFrom) || stands().find(s => s.kind === 'gift');
@@ -1645,6 +2100,8 @@ const KIND_FLOOR = {
   savanna: (g, X, Y, n) => { g.fillStyle = '#d8c06a'; g.fillRect(X, Y, 48, 48); g.fillStyle = '#b89a48'; for (let i = 0; i < 14; i++) g.fillRect(X + (i * 37 % 44) + 2, Y + (i * 23 % 42) + 3, 2, 1); g.fillStyle = '#9aa040'; for (let i = 0; i < 6; i++) g.fillRect(X + (i * 29 % 40) + 4, Y + (i * 17 % 38) + 6, 1, 3); },
   pool: (g, X, Y, n) => { g.fillStyle = '#9a9690'; g.fillRect(X, Y, 48, 48); g.fillStyle = '#3a8fd0'; g.fillRect(X + 3, Y + 3, 42, 42); g.fillStyle = '#5aaee8'; for (let i = 0; i < 5; i++) { const o = (n / 300 + i * 9) % 38; g.fillRect(X + 5 + (i * 13) % 32, Y + 5 + o, 6, 1); } },
   aviary: (g, X, Y) => { g.fillStyle = '#6aa84a'; g.fillRect(X, Y, 48, 48); g.fillStyle = '#4e8a36'; for (let i = 0; i < 12; i++) g.fillRect(X + (i * 31 % 44) + 2, Y + (i * 19 % 42) + 3, 2, 2); },
+  jungle: (g, X, Y) => { g.fillStyle = '#3d7a2c'; g.fillRect(X, Y, 48, 48); g.fillStyle = '#2f6b22'; for (let i = 0; i < 16; i++) g.fillRect(X + (i * 29 % 44) + 2, Y + (i * 17 % 42) + 3, 3, 2); g.fillStyle = '#6aa84a'; for (let i = 0; i < 8; i++) g.fillRect(X + (i * 37 % 40) + 4, Y + (i * 23 % 40) + 5, 1, 2); },
+  arctic: (g, X, Y) => { g.fillStyle = '#e8f4ff'; g.fillRect(X, Y, 48, 48); g.fillStyle = '#bfe0f4'; for (let i = 0; i < 12; i++) g.fillRect(X + (i * 31 % 42) + 3, Y + (i * 19 % 40) + 4, 4, 1); g.fillStyle = '#9ad0ee'; g.fillRect(X + 26, Y + 28, 16, 10); g.fillStyle = '#c8ecff'; g.fillRect(X + 28, Y + 30, 5, 1); },
   reptile: (g, X, Y) => { g.fillStyle = '#7a6a50'; g.fillRect(X, Y, 48, 48); g.fillStyle = '#d8b878'; g.fillRect(X + 3, Y + 6, 42, 39); g.fillStyle = '#c49c58'; for (let i = 0; i < 10; i++) g.fillRect(X + 4 + (i * 31 % 38), Y + 8 + (i * 17 % 34), 3, 1); g.fillStyle = '#a04a20'; g.fillRect(X, Y, 48, 6); },
 };
 function drawExhibit(o, now) {
@@ -1655,13 +2112,17 @@ function drawExhibit(o, now) {
   if (e.rocks) g.drawImage(spr('rocks'), X + 3, Y + 37);
   if (e.lamp) { g.globalAlpha = .25 + .08 * Math.sin(now / 300); g.fillStyle = '#ffd23a'; g.beginPath(); g.arc(X + 9, Y + 14, 10, 0, 7); g.fill(); g.globalAlpha = 1; g.drawImage(spr('lamp'), X + 4, Y + 7); }
   if (e.tree) g.drawImage(spr('tree'), X + 36, Y + 2);
+  if (e.cave) { g.fillStyle = '#62676d'; g.beginPath(); g.ellipse(X + 8, Y + 30, 7, 6, 0, Math.PI, 0); g.fill(); g.fillRect(X + 1, Y + 30, 14, 2); g.fillStyle = '#1b1410'; g.beginPath(); g.ellipse(X + 8, Y + 31, 4, 4, 0, Math.PI, 0); g.fill(); }
+  if (e.ropes) { g.fillStyle = '#8a5a2e'; g.fillRect(X + 16, Y + 5, 2, 18); g.fillRect(X + 30, Y + 5, 2, 18); g.fillStyle = '#c7a26a'; for (let i = 0; i < 4; i++) g.fillRect(X + 18, Y + 8 + i * 4, 12, 1); }
   // food bowls along the bottom edge
-  FOODS.filter(f => o.food[f]).forEach((f, i) => { g.fillStyle = '#6a6a70'; g.fillRect(X + 16 + i * 7, Y + 42, 6, 3); g.drawImage(spr(f), 0, 0, spr(f).width, spr(f).height, X + 16 + i * 7, Y + 38, 6, 5); });
+  FOODS.filter(f => o.food[f]).forEach((f, i) => { g.fillStyle = '#6a6a70'; g.fillRect(X + 13 + i * 5, Y + 42, 5, 3); g.drawImage(spr(f), 0, 0, spr(f).width, spr(f).height, X + 13 + i * 5, Y + 38, 5, 5); });
 }
 function drawExhibitTop(o, now) {
   const X = o.x * T, Y = o.y * T, g = cx;
   if (o.kind === 'savanna') { g.fillStyle = '#7a4a22'; g.fillRect(X, Y, 48, 2); g.fillRect(X, Y + 46, 48, 2); g.fillRect(X, Y, 2, 48); g.fillRect(X + 46, Y, 2, 48); g.fillStyle = '#4e2d14'; for (let i = 0; i < 48; i += 8) { g.fillRect(X + i, Y, 2, 3); g.fillRect(X + i, Y + 45, 2, 3); g.fillRect(X, Y + i, 3, 2); g.fillRect(X + 45, Y + i, 3, 2); } }
   if (o.kind === 'aviary') { g.fillStyle = 'rgba(30,30,30,.35)'; for (let i = 0; i < 48; i += 6) { g.fillRect(X + i, Y, 1, 48); g.fillRect(X, Y + i, 48, 1); } g.fillStyle = '#62676d'; g.fillRect(X, Y, 48, 2); g.fillRect(X, Y + 46, 48, 2); g.fillRect(X, Y, 2, 48); g.fillRect(X + 46, Y, 2, 48); }
+  if (o.kind === 'jungle') { g.fillStyle = '#2f6b22'; g.fillRect(X, Y, 48, 2); g.fillRect(X, Y + 46, 48, 2); g.fillRect(X, Y, 2, 48); g.fillRect(X + 46, Y, 2, 48); g.fillStyle = '#5aa83a'; for (let i = 2; i < 46; i += 6) { g.fillRect(X + i, Y + 2, 2, 3); g.fillRect(X + 2, Y + i, 3, 2); g.fillRect(X + 43, Y + i + 3, 3, 2); } }
+  if (o.kind === 'arctic') { g.fillStyle = '#9be0f0'; g.fillRect(X, Y, 48, 2); g.fillRect(X, Y + 46, 48, 2); g.fillRect(X, Y, 2, 48); g.fillRect(X + 46, Y, 2, 48); g.fillStyle = '#fff'; for (let i = 0; i < 48; i += 8) { g.fillRect(X + i, Y, 3, 1); g.fillRect(X + i + 2, Y + 47, 3, 1); } }
   if (o.kind === 'reptile') { g.fillStyle = 'rgba(190,240,255,.35)'; g.fillRect(X + 3, Y + 6, 42, 3); g.fillStyle = '#9be0f0'; g.fillRect(X + 2, Y + 6, 1, 40); g.fillRect(X + 45, Y + 6, 1, 40); g.fillRect(X + 2, Y + 45, 44, 1); RDG.text(g, 'REPTILES', X + 9, Y + 1, '#f2d06a'); }
   if (o.sign) { g.fillStyle = '#4e2d14'; g.fillRect(X + 22, Y - 4, 2, 8); g.fillStyle = '#e8d2a0'; g.fillRect(X + 12, Y - 12, 22, 10); g.strokeStyle = '#4e2d14'; g.strokeRect(X + 12.5, Y - 11.5, 21, 9); const s = spr(o.sign); g.drawImage(s, 0, 0, s.width, s.height, X + 17, Y - 11, 12, 8); }
   if (mode === 'build' && ordersFor(o).length) { g.drawImage(spr('crate'), X + 20, Y + 20); RDG.text(g, String(ordersFor(o).length), X + 23, Y + 31, '#fff'); }
@@ -1683,7 +2144,7 @@ function drawAnimals(o, now, dt) {
     if (m < 3 && ((now / 1000 + r.think) % 6) < 2.2) drawThought(kX + r.px, kY + r.py - s.height - 2, wants(a));
   }
 }
-const SWATCH = { savanna: '#d8c06a', pool: '#3a8fd0', aviary: '#6aa84a', reptile: '#d8b878' };
+const SWATCH = { savanna: '#d8c06a', pool: '#3a8fd0', aviary: '#6aa84a', reptile: '#d8b878', jungle: '#2f6b22', arctic: '#e8f4ff' };
 function drawThought(x, y, want) {
   if (!want) return;
   x = Math.round(x); y = Math.round(y);
@@ -1692,16 +2153,26 @@ function drawThought(x, y, want) {
   else { const s = spr(want); const k = Math.min(10 / s.width, 8 / s.height); cx.drawImage(s, 0, 0, s.width, s.height, x - Math.round(s.width * k / 2), y - 10, Math.round(s.width * k), Math.round(s.height * k)); }
 }
 function drawStand(o, now) {
-  const X = o.x * T, Y = o.y * T, g = cx, stripe = o.kind === 'snack' ? '#d0453a' : '#3a6fd0';
+  const X = o.x * T, Y = o.y * T, g = cx, stripe = { snack: '#d0453a', gift: '#3a6fd0', drink: '#e3a93c' }[o.kind];
   g.fillStyle = '#8a5a2e'; g.fillRect(X + 2, Y + 12, 28, 18); g.fillStyle = '#c7a26a'; g.fillRect(X + 2, Y + 22, 28, 8);
   if (o.staff) g.drawImage(spr('person', { colors: STAFF }), X + 12, Y + 10);
   g.fillStyle = '#c7a26a'; g.fillRect(X + 2, Y + 20, 28, 3);
   for (let i = 0; i < 7; i++) { g.fillStyle = i % 2 ? '#fbf8ef' : stripe; g.fillRect(X + i * 4 + 2, Y + 2, 4, 9); }
   g.fillStyle = '#1b1410'; g.fillRect(X + 2, Y + 11, 28, 1);
-  const icon = spr(o.kind === 'snack' ? 'ice' : 'teddy'); g.drawImage(icon, X + 4, Y + 22);
+  const icon = spr(ICON[o.kind]); g.drawImage(icon, X + 4, Y + 22);
   if (o.campfire) { g.fillStyle = '#62676d'; g.fillRect(X + 18, Y + 28, 10, 3); flame(X + 23, Y + 28, 4, now); }
   if (napping(o)) { const b = Math.floor(now / 400) % 3; for (let i = 0; i <= b; i++) RDG.text(g, 'Z', X + 18 + i * 4, Y + 6 - i * 4, '#fbf8ef'); }
   if (o.fire > 0) for (let i = 0; i < o.fire; i++) flame(X + 6 + i * 7, Y + 6, 6, now + i * 130);
+}
+function drawDecor(o, now) {
+  const X = o.x * T, Y = o.y * T;
+  if (o.kind === 'statue') {
+    cx.fillStyle = '#8a8680'; cx.fillRect(X + 3, Y + 11, 10, 4); cx.fillStyle = '#6e6a64'; cx.fillRect(X + 3, Y + 14, 10, 1);
+    cx.drawImage(spr('uncle', { colors: STONE }), X + 4, Y + 1);
+    return;
+  }
+  const s = spr(o.kind); cx.drawImage(s, X + 8 - (s.width >> 1), Y + 14 - s.height);
+  if (o.kind === 'fountain' && Math.floor(now / 250) % 2) { cx.fillStyle = '#c8ecff'; cx.fillRect(X + 7, Y + 3, 1, 1); cx.fillRect(X + 9, Y + 4, 1, 1); }
 }
 function flame(x, y, s, now) {
   const f = Math.sin(now / 90) * 1.5;
@@ -1748,7 +2219,7 @@ function drawTruck() {
 }
 function drawPuddle(p) {
   const X = p.x * T, Y = p.y * T;
-  if (p.k) { const s = spr(p.k === 'poop' && D.doo ? 'doo' : p.k); cx.drawImage(s, X + 8 - (s.width >> 1), Y + 13 - s.height); return; }
+  if (p.k) { const s = spr(p.k === 'poop' && D.doo ? 'doo' : p.k === 'snow' && D.snow === 'men' ? 'snowman' : p.k); cx.drawImage(s, X + 8 - (s.width >> 1), Y + 13 - s.height); return; }
   cx.fillStyle = '#7fb83a'; cx.beginPath(); cx.ellipse(X + 8, Y + 9, 6, 3.5, p.seed, 0, 7); cx.fill();
   cx.fillStyle = '#b8e070'; cx.fillRect(X + 5, Y + 7, 3, 1); cx.fillStyle = '#d0453a'; cx.fillRect(X + 10, Y + 9, 1, 1);
   if (D.slide) { cx.fillStyle = '#8ed8ff'; cx.fillRect(X + 3, Y + 12, 10, 1); }
@@ -1769,12 +2240,15 @@ function frame(now) {
 }
 function draw(now, dt) {
   if (groundDirty) paintGround();
+  cx.setTransform(1, 0, 0, 1, -cam.x, -cam.y);
+  cx.fillStyle = '#7cbc4e'; cx.fillRect(0, 0, LW, LH);
   cx.drawImage(ground, 0, 0);
   drawBack(now); drawGate();
   for (const o of exhibits()) drawExhibit(o, now);
   for (const o of exhibits()) drawAnimals(o, now, dt);
   for (const o of exhibits()) drawExhibitTop(o, now);
   for (const o of stands()) drawStand(o, now);
+  for (const o of decor()) drawDecor(o, now);
   if (D) {
     for (const p of D.puddles) drawPuddle(p);
     const people = D.visitors.filter(v => !v.out).map(v => ({ y: v.y, f: () => { drawPerson(v.x, v.y, v.sick ? SICK : v.pal, v.face, v.bubble?.text, v.bubble?.kind); if (D.rain === 'brella' && v.paid) drawBrella(v); } }));
@@ -1785,12 +2259,15 @@ function draw(now, dt) {
     if (D.ghost) { const g = D.ghost, s = spr('uncle'); cx.globalAlpha = .7 * (1 - g.t / 4); cx.drawImage(s, Math.round((g.x + Math.sin(g.t * 3) * .4) * T), Math.round((g.y - g.t * .8) * T)); cx.globalAlpha = 1; }
     for (const f of D.fx) { cx.fillStyle = f.col; cx.fillRect(Math.round((f.x + f.vx * (.5 - f.t)) * T), Math.round((f.y + f.vy * (.5 - f.t)) * T), 2, 2); }
     if (D.heat === 'hot' && !D.iced) { cx.fillStyle = 'rgba(255,140,40,.12)'; cx.fillRect(0, 0, LW, LH); }
-    if (D.rain) { cx.fillStyle = D.rain === 'brella' ? 'rgba(30,50,100,.1)' : 'rgba(30,50,100,.2)'; cx.fillRect(0, 0, LW, LH); cx.fillStyle = '#bfe4ff'; for (let i = 0; i < 30; i++) cx.fillRect((i * 47 + now / 6) % LW | 0, (i * 29 + now / 3) % LH | 0, 1, 3); }
+    if (D.rain) { cx.fillStyle = D.rain === 'brella' ? 'rgba(30,50,100,.1)' : 'rgba(30,50,100,.2)'; cx.fillRect(0, 0, LW, LH); cx.fillStyle = '#bfe4ff'; for (let i = 0; i < 90; i++) cx.fillRect((i * 47 + now / 6) % LW | 0, (i * 29 + now / 3) % LH | 0, 1, 3); }
+    if (D.snow) { cx.fillStyle = 'rgba(230,240,255,.18)'; cx.fillRect(0, 0, LW, LH); cx.fillStyle = '#fff'; for (let i = 0; i < 78; i++) cx.fillRect((i * 47 + Math.sin(now / 700 + i) * 6 + LW) % LW | 0, (i * 29 + now / 30) % LH | 0, 2, 2); }
+    if (D.disco && D.loose.some(l => l.why === 'power' && l.mode === 'parade')) { const c = ['rgba(240,80,160,.12)', 'rgba(80,160,240,.12)', 'rgba(240,210,60,.12)'][Math.floor(now / 300) % 3]; cx.fillStyle = c; cx.fillRect(0, 0, LW, LH); }
     if (D.soaked) for (let i = 0; i < 18; i++) { cx.fillStyle = '#8ed8ff'; cx.fillRect((i * 53 + now / 8) % LW | 0, (i * 37 + now / 5) % (LH - 16) | 0, 1, 3); }
-    if (D.music) { const w = RDG.textWidth(D.music.toUpperCase()) + 12; cx.fillStyle = '#1b1410'; cx.fillRect(LW - w - 3, 2, w + 2, 9); cx.fillStyle = '#f2c230'; cx.fillRect(LW - w - 2, 3, w, 7); RDG.text(cx, '♪ ' + D.music, LW - w, 4, '#1b1410'); }
+    if (D.music) { const w = RDG.textWidth(D.music.toUpperCase()) + 12, R = cam.x + VW * T, Y0 = cam.y; cx.fillStyle = '#1b1410'; cx.fillRect(R - w - 3, Y0 + 2, w + 2, 9); cx.fillStyle = '#f2c230'; cx.fillRect(R - w - 2, Y0 + 3, w, 7); RDG.text(cx, '♪ ' + D.music, R - w, Y0 + 4, '#1b1410'); }
     if (D.price !== TUNE.ticket) { const s = '$' + D.price; cx.fillStyle = '#1b1410'; cx.fillRect(GATE[0][0] * T + 6, ROAD * T + 4, RDG.textWidth(s) + 4, 8); RDG.text(cx, s, GATE[0][0] * T + 8, ROAD * T + 5, '#f2d06a'); }
   }
   drawGhost();
+  cx.setTransform(1, 0, 0, 1, 0, 0);
 }
 // the ghost of what the tool would build, and the keyboard cursor
 function drawGhost() {
@@ -1810,21 +2287,41 @@ function drawGhost() {
 }
 
 // ---------- Input ----------
-const tileAt = e => { const r = cv.getBoundingClientRect(); return { fx: (e.clientX - r.left - cv.clientLeft) / cv.clientWidth * W, fy: (e.clientY - r.top - cv.clientTop) / cv.clientHeight * H }; };
-let painting = false;
+// Since the map scrolls (8 Dec), a drag looks around and a tap acts when the
+// finger comes up, except with Path or Take down, where a drag paints as it
+// always did and the view slides along when the finger nears an edge.
+const tileAt = e => { const r = cv.getBoundingClientRect(); return { fx: (e.clientX - r.left - cv.clientLeft) / cv.clientWidth * VW + cam.x / T, fy: (e.clientY - r.top - cv.clientTop) / cv.clientHeight * VH + cam.y / T }; };
+let painting = false, drag = null;
 cv.addEventListener('pointerdown', e => {
   if (cardOpen()) return;
   const { fx, fy } = tileAt(e), x = Math.floor(fx), y = Math.floor(fy);
   cur.on = false; cv.focus({ preventScroll: true });
-  if (mode === 'build') {
-    if (tool === 'path' || (tool === 'doze')) { painting = true; try { cv.setPointerCapture(e.pointerId); } catch (err) { } }
-    tapBuild(x, y);
-  } else if (mode === 'day') tapDay(fx, fy);
+  try { cv.setPointerCapture(e.pointerId); } catch (err) { }
+  if (mode === 'build' && (tool === 'path' || tool === 'doze')) { painting = true; tapBuild(x, y); return; }
+  drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y, moved: false };
 });
+cv.addEventListener('pointerup', e => {
+  if (!drag || drag.id !== e.pointerId) return;
+  const d = drag; drag = null;
+  if (d.moved || cardOpen()) return;
+  const { fx, fy } = tileAt(e);
+  if (mode === 'build') tapBuild(Math.floor(fx), Math.floor(fy)); else if (mode === 'day') tapDay(fx, fy);
+});
+cv.addEventListener('wheel', e => { if (mode === 'title') return; e.preventDefault(); cam.x += e.deltaX || (e.shiftKey ? e.deltaY : 0); cam.y += e.shiftKey ? 0 : e.deltaY; camClamp(); }, { passive: false });
 cv.addEventListener('pointermove', e => {
-  if (cardOpen()) { painting = false; return; }
+  if (cardOpen()) { painting = false; drag = null; return; }
+  if (drag && drag.id === e.pointerId) {
+    const k = cv.width / cv.clientWidth, dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+    if (Math.hypot(dx, dy) > 8) drag.moved = true;
+    if (drag.moved) { cam.x = drag.cx - dx * k; cam.y = drag.cy - dy * k; camClamp(); }
+    return;
+  }
   const { fx, fy } = tileAt(e), x = Math.floor(fx), y = Math.floor(fy);
   if (e.pointerType === 'mouse') hover = { x, y };
+  if (painting) {
+    const r = cv.getBoundingClientRect(), ex = (e.clientX - r.left) / r.width, ey = (e.clientY - r.top) / r.height, s = 4;
+    if (ex < .08) cam.x -= s; if (ex > .92) cam.x += s; if (ey < .08) cam.y -= s; if (ey > .92) cam.y += s; camClamp();
+  }
   if (painting && mode === 'build' && x >= 0 && y >= 0 && x < W && y < H) {
     if (tool === 'path' && canPlace('path', x, y)) place(x, y);
     if (tool === 'doze' && isPath(x, y) && !isGate(x, y) && !thingAt(x, y)) doze(x, y);
@@ -1832,6 +2329,7 @@ cv.addEventListener('pointermove', e => {
 });
 cv.addEventListener('pointerleave', () => { hover = null; });
 ['pointerup', 'pointercancel'].forEach(ev => cv.addEventListener(ev, () => { painting = false; }));
+cv.addEventListener('pointercancel', () => { drag = null; });
 addEventListener('keydown', e => {
   if (cardOpen() || e.target.closest?.('input')) return;
   const k = e.key;
@@ -1840,14 +2338,20 @@ addEventListener('keydown', e => {
   if (mode === 'title') return;
   const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
   const onMap = document.activeElement === cv || document.activeElement === document.body;
-  if (d && onMap) { e.preventDefault(); if (cur.on) { cur.x = clamp(cur.x + d[0], 0, W - 1); cur.y = clamp(cur.y + d[1], 0, H - 1); } cur.on = true; return; }
+  if (d && onMap) {
+    e.preventDefault();
+    // the cursor starts in the middle of what's on screen, and the view follows it
+    if (cur.on) { cur.x = clamp(cur.x + d[0], 0, W - 1); cur.y = clamp(cur.y + d[1], 0, H - 1); }
+    else { cur.x = Math.floor(cam.x / T + VW / 2); cur.y = Math.floor(cam.y / T + VH / 2); }
+    cur.on = true; camKeep(cur.x, cur.y); return;
+  }
   if ((k === ' ' || k === 'Enter') && onMap) {
     e.preventDefault(); cur.on = true;
     if (mode === 'build') tapBuild(cur.x, cur.y); else if (mode === 'day') tapDay(cur.x + .5, cur.y + .5);
     return;
   }
   if (k === 'Escape' && mode === 'build') { setTool(null); return; }
-  if (mode === 'build' && /^[1-9]$/.test(k)) { setTool(TOOLS[+k - 1]); return; }
+  if (mode === 'build' && /^[1-9]$/.test(k)) { if (GROUPS[+k - 1]) pickGroup(GROUPS[+k - 1].id); if (tool) say(t('tools.' + tool), picSrc(ICON[tool]), 1200); return; }
   // a controller has no number keys: X or the shoulder buttons step through the tools, Start opens the gates
   const step = { t: 1, e: 1, q: -1 }[k.toLowerCase()];
   if (mode === 'build' && step) { const i = TOOLS.indexOf(tool); setTool(TOOLS[(i + step + TOOLS.length + 1) % (TOOLS.length + 1)] || null); if (tool) say(t('tools.' + tool), picSrc(ICON[tool]), 1200); return; }
