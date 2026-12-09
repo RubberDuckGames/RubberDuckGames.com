@@ -26,12 +26,14 @@ const STR = {
   doTrader: 'Space: trade',
   doClimb: 'Up and down: climb the vine',
   doFree: 'Hold E: shatter the frost off',
+  doBehind: 'Sneak behind it, then hold E to free it',
   doFork: 'Left or right: pick a path',
   doRead: 'Space: look at the bridge',
 
   // lines
   packFull: 'Your pack is full.',
   tooTired: 'Too tired to work. Eat something, or sleep.',
+  getBehind: 'It sees you coming. Sneak round behind it, then hold E.',
   needPick: 'You need a frost pick for that. Make one at the bench.',
   gotThing: '+{n} {what}',
   gotDew: 'It melted. +1 dew',

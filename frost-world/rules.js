@@ -138,6 +138,49 @@ const FW = (() => {
     s.spread++;
     if (s.spread % W.TUNE.spreadDays === 0 && !frostbit(s).length) s.beetles['b' + (knownBeetles(s).length + 1)] = 'frostbit';
   }
+  // Up close, frame by frame (top.js draws it and says what happened). The
+  // first version chased to your exact spot, stung every second and knocked
+  // you back only if no wall was behind you, so with your back to a wall it
+  // sat on you until you fainted (Randi, 8 Dec). Now it stops short, and
+  // after a sting it backs off and waits before the next.
+  const turnFrom = (b, x, y) => { let a = Math.atan2(y - b.y, x - b.x) - b.ang; while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return Math.abs(a); };
+  const behind = (b, p) => turnFrom(b, p.x, p.y) > 100 * Math.PI / 180;
+  const canFree = (b, p, sunny) => !b.plain && Math.hypot(p.x - b.x, p.y - b.y) < 1.4 && (behind(b, p) || !!sunny);
+  function bugMove(b, tx, ty, v, dt, solid, stop = 0, face = true) {
+    const dx = tx - b.x, dy = ty - b.y, d = Math.hypot(dx, dy); if (d <= stop + .05) return true;
+    const st = Math.min(d - stop, v * dt), nx = b.x + dx / d * st, ny = b.y + dy / d * st;
+    if (face) b.ang = Math.atan2(dy, dx);
+    if (!solid(Math.floor(nx), Math.floor(b.y))) b.x = nx;
+    if (!solid(Math.floor(b.x), Math.floor(ny))) b.y = ny;
+    return d - stop < .1;
+  }
+  // o: { solid(tx, ty), sees, sunny, use }. Returns { stung, freed }.
+  function beetleStep(b, p, dt, o) {
+    const T = W.TUNE, out = { stung: false, freed: false };
+    b.cool = Math.max(0, b.cool - dt); b.back = Math.max(0, (b.back || 0) - dt);
+    if (b.plain) { const [tx, ty] = b.route[b.ri]; if (bugMove(b, tx + .5, ty + .5, .6, dt, o.solid)) b.ri = (b.ri + 1) % b.route.length; return out; }
+    const slow = !!o.sunny;
+    if (o.sees) b.seen = 3; else b.seen = Math.max(0, b.seen - dt);
+    // while you shatter its frost it holds still (the first try let it walk
+    // off mid-ring, so freeing was all but impossible)
+    if (b.ring > 0) { /* held */ }
+    else if (b.back > 0) {   // backing away, still facing you
+      const dx = b.x - p.x, dy = b.y - p.y, d = Math.hypot(dx, dy) || 1;
+      bugMove(b, b.x + dx / d, b.y + dy / d, 1.2, dt, o.solid, 0, false);
+      b.ang = Math.atan2(-dy, -dx);
+    }
+    else if (b.seen > 0) bugMove(b, p.x, p.y, slow ? 1.2 : 2.2, dt, o.solid, T.beetleStop);
+    else { const [tx, ty] = b.route[b.ri]; if (bugMove(b, tx + .5, ty + .5, slow ? .5 : 1, dt, o.solid)) b.ri = (b.ri + 1) % b.route.length; }
+    if (o.use && canFree(b, p, slow)) {
+      b.ring += dt / T.freeHold;
+      if (b.ring >= 1) { b.ring = 0; out.freed = true; }
+    } else b.ring = 0;
+    if (Math.hypot(p.x - b.x, p.y - b.y) < T.beetleReach && b.cool <= 0 && !behind(b, p)) {
+      b.cool = T.beetleCool; b.back = T.beetleBack; b.ring = 0; out.stung = true;
+    }
+    return out;
+  }
+
   // What you've done, counted from version 1, so the five directions arrive
   // with a history (DESIGN.md).
   function note(s, what) { s.counts[what] = (s.counts[what] || 0) + 1; }
@@ -174,7 +217,7 @@ const FW = (() => {
   return {
     use, newSave, add, remove, count, tick, sun, lit, crystals, melted, takeToday, resume, rng, hash,
     canCraft, craft, sell, buy, work, walked, speed, eat, hurt,
-    beetle, frostbit, smash, free, spreadFrost, note,
+    beetle, frostbit, smash, free, spreadFrost, note, beetleStep, canFree, behind,
     mapSeg, view, thingKey, take, isTaken, open, isOpen, endDay,
   };
 })();

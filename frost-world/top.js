@@ -60,7 +60,7 @@ VIEWS.top = (() => {
       const route = A.beetles[0].route;
       FW.frostbit(S).concat(Object.keys(S.beetles).filter(b => S.beetles[b] === 'saved')).forEach((bid, n) => {
         const r = n % 2 ? route.slice().reverse() : route;
-        beetles.push({ id: bid, x: r[0][0] + .5, y: r[0][1] + .5, route: r, ri: 1, ang: 0, seen: 0, hits: 0, ring: 0, cool: 0, flash: 0, plain: FW.beetle(S, bid) === 'saved', leaving: false });
+        beetles.push({ id: bid, x: r[0][0] + .5, y: r[0][1] + .5, route: r, ri: 1, ang: 0, seen: 0, hits: 0, ring: 0, cool: 0, back: 0, flash: 0, plain: FW.beetle(S, bid) === 'saved', leaving: false });
       });
     }
     camTo(true);
@@ -104,7 +104,7 @@ VIEWS.top = (() => {
     if (o.kind === 'stash') return t('doStash');
     if (o.kind === 'bench') return t('doBench');
     if (o.kind === 'bridge') return t('doRead');
-    if (o.kind === 'beetle') return canFree(o.b) ? t('doFree') : t('doHit');
+    if (o.kind === 'beetle') return canFree(o.b) ? t('doFree') : FW.count(S, 'frost_pick') ? t('doHit') : t('doBehind');
     return '';
   }
   function give(idr, n, then) {
@@ -137,16 +137,16 @@ VIEWS.top = (() => {
   }
 
   // ---------- Frostbit beetles ----------
-  const ang = (b, x, y) => { let a = Math.atan2(y - b.y, x - b.x) - b.ang; while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return Math.abs(a); };
   const sunny = b => FW.lit(area(), Math.floor(b.x), Math.floor(b.y), sun());
+  const behind = b => FW.behind(b, P);
+  const canFree = b => FW.canFree(b, P, sunny(b));
   function sees(b) {
     const d = Math.hypot(P.x - b.x, P.y - b.y);
-    if (d > 5 || ang(b, P.x, P.y) > 25 * Math.PI / 180) return false;
+    if (d > 5 || turnTo(b) > 25 * Math.PI / 180) return false;
     for (let k = .5; k < d; k += .4) { const x = b.x + (P.x - b.x) * k / d, y = b.y + (P.y - b.y) * k / d; if (W.SOLID.includes(tileAt(Math.floor(x), Math.floor(y)))) return false; }
     return true;
   }
-  const behind = b => ang(b, P.x, P.y) > 100 * Math.PI / 180;
-  const canFree = b => !b.plain && Math.hypot(P.x - b.x, P.y - b.y) < 1.4 && (behind(b) || sunny(b));
+  const turnTo = b => { let a = Math.atan2(P.y - b.y, P.x - b.x) - b.ang; while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return Math.abs(a); };
   function hitBeetle(b) {
     if (!FW.count(S, 'frost_pick')) { SFX.no(); return msg('needPick'); }
     if (!FW.work(S)) { SFX.no(); return msg('tooTired'); }
@@ -156,37 +156,22 @@ VIEWS.top = (() => {
       beetles = beetles.filter(x => x !== b); SFX.crack(); msg('smashed'); save();
     }
   }
-  function moveBug(b, tx, ty, v, dt) {
-    const dx = tx - b.x, dy = ty - b.y, d = Math.hypot(dx, dy); if (d < .05) return true;
-    const st = Math.min(d, v * dt), nx = b.x + dx / d * st, ny = b.y + dy / d * st;
-    b.ang = Math.atan2(dy, dx);
-    if (!solid(Math.floor(nx), Math.floor(b.y))) b.x = nx;
-    if (!solid(Math.floor(b.x), Math.floor(ny))) b.y = ny;
-    return d < .1;
-  }
   function stepBeetle(b, dt) {
-    b.cool = Math.max(0, b.cool - dt); b.flash = Math.max(0, b.flash - dt);
-    if (b.plain) {   // a freed beetle wanders its old round, slowly
-      const [tx, ty] = b.route[b.ri]; if (moveBug(b, tx + .5, ty + .5, .6, dt)) b.ri = (b.ri + 1) % b.route.length; return;
-    }
-    const slow = sunny(b), d = Math.hypot(P.x - b.x, P.y - b.y);
-    if (sees(b)) { if (!b.seen) { msg('seen'); SFX.no(); } b.seen = 3; }
-    else b.seen = Math.max(0, b.seen - dt);
-    // while you shatter its frost it holds still (the first try let it walk
-    // off mid-ring, so freeing was all but impossible)
-    if (b.ring > 0) { /* held */ }
-    else if (b.seen > 0) moveBug(b, P.x, P.y, slow ? 1.2 : 2.2, dt);
-    else { const [tx, ty] = b.route[b.ri]; if (moveBug(b, tx + .5, ty + .5, slow ? .5 : 1, dt)) b.ri = (b.ri + 1) % b.route.length; }
-    if (!sneakNoted && !b.seen && d < 2.5 && behind(b)) { sneakNoted = true; FW.note(S, 'sneak'); }
-    // shatter free: hold Use from behind, or while it's slow in the sun
-    if (IN.use() && canFree(b)) {
-      b.ring += dt / 2.5;
-      if (b.ring >= 1) { FW.free(S, b.id); b.plain = true; b.ring = 0; SFX.rare(); msg('freed'); save(); }
-    } else b.ring = 0;
-    if (d < .7 && b.cool <= 0 && !b.plain && !behind(b)) {
-      b.cool = 1; b.ring = 0; SFX.hurt(); msg('hurt'); FW.hurt(S, TUNE.beetleHit); save(); hud();
-      const k = .8 / Math.max(.1, d), nx = P.x + (P.x - b.x) * k, ny = P.y + (P.y - b.y) * k;
-      if (!blocked(nx, ny)) { P.x = nx; P.y = ny; }
+    b.flash = Math.max(0, b.flash - dt);
+    const wasSeen = b.seen > 0, d = Math.hypot(P.x - b.x, P.y - b.y), seeing = !b.plain && sees(b);
+    if (seeing && !wasSeen) { msg('seen'); SFX.no(); }
+    if (!b.plain && !sneakNoted && !b.seen && d < 2.5 && behind(b)) { sneakNoted = true; FW.note(S, 'sneak'); }
+    // holding Use in front of it does nothing, so say where to stand
+    if (IN.use() && !b.plain && d < 1.4 && !canFree(b) && !b.told) { b.told = true; msg('getBehind'); }
+    const r = FW.beetleStep(b, P, dt, { solid, sees: seeing, sunny: !b.plain && sunny(b), use: IN.use() });
+    if (r.freed) { FW.free(S, b.id); b.plain = true; SFX.rare(); msg('freed'); save(); }
+    if (r.stung) {
+      b.told = false; SFX.hurt(); msg('hurt'); FW.hurt(S, TUNE.beetleHit); save(); hud();
+      // knocked back away from it, sliding along a wall if one is behind you
+      const k = .8 / Math.max(.1, d), dx = (P.x - b.x) * k, dy = (P.y - b.y) * k;
+      if (!blocked(P.x + dx, P.y + dy)) { P.x += dx; P.y += dy; }
+      else if (!blocked(P.x + dx, P.y)) P.x += dx;
+      else if (!blocked(P.x, P.y + dy)) P.y += dy;
     }
   }
 

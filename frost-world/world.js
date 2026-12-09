@@ -8,6 +8,10 @@ const FW_WORLD = (() => {
     packSlots: 8, packSlotsBig: 12, quickSlots: 4, stack: 20,
     walkEnergyPerTile: .04, workEnergy: 3, tiredSpeed: .5,
     beetleHit: 15, faintKeep: .5, spreadDays: 3, pickHits: 3,
+    // the beetle up close: it stops this far from you, stings within reach,
+    // then backs off for a moment and waits before the next sting (8 Dec:
+    // it walked onto you and stung once a second, so you couldn't get away)
+    beetleStop: .6, beetleReach: .7, beetleBack: 1.5, beetleCool: 2.5, freeHold: 2.5,
   };
 
   // kind: crystal, res (free resource), food, tool. sell is what the peddler pays.
