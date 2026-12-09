@@ -45,6 +45,10 @@ VIEWS.first = (() => {
       if (th.kind === 'crystal' || th.kind === 'res') return !S.today['path:' + th.key];
       if (th.kind === 'find') return !FW.isTaken(S, th.key);
       if (th.kind === 'behind') return !FW.isTaken(S, th.key) && FW.isOpen(S, FW.thingKey(sid, th.j - 1));
+      // a broken wall is gone: it shares its spot with what's behind it, and
+      // left in, it stayed the nearest thing, so Space kept hitting it and the
+      // rainbow behind could never be taken (Randi's first play, 8 Dec)
+      if (th.kind === 'icewall') return !FW.isOpen(S, th.key);
       return true;
     });
   }
