@@ -98,7 +98,10 @@ const STR = {
   },
   // exhibits
   kinds: { savanna: 'Savanna', pool: 'Pool', aviary: 'Aviary', reptile: 'Reptile house', jungle: 'Jungle', arctic: 'Arctic', snack: 'Snack stand', gift: 'Gift stand', drink: 'Lemonade stand', flowers: 'Flowers', bush: 'Bush', bench: 'Bench', fountain: 'Fountain', statue: 'Uncle Barnaby statue' },
-  inHere: 'Who lives here', nobody: 'Nobody yet.',
+  inHere: 'Who lives here', nobody: 'Nobody yet.', tapToMove: 'Tap an animal to move it.',
+  // moving an animal (8 Dec, the testers: animals stuck in the wrong exhibit)
+  moveTitle: 'Move the {a}', moveAsk: 'Where should it live?', itsHome: 'Its kind of home',
+  holds: '{n} of {m} live here', fullShort: 'Full', back: 'Back', moved: 'The {a} moved in!', noOther: 'Build another exhibit first.',
   onTruck: 'On the truck, coming when the gates open:', cancelOrder: 'Cancel the order',
   order: 'Order an animal', full: 'This one is full.', orderElse: 'They\'d rather live somewhere else',
   food: 'Food', foodCost: '${c} a day', stuff: 'In the exhibit', stuffCost: '${c}',
@@ -721,30 +724,50 @@ function wants(a) {
 const cv = $('#cv');
 let cx = cv.getContext('2d');
 cv.setAttribute('aria-label', t('map'));
-// the view: VW x VH tiles of the map, from cam (in map pixels)
+// The view: VW x VH tiles of the map (not always whole), from cam, in map
+// pixels. Full screen since 8 Dec (Randi: "i feel like it could be full
+// screen"): the canvas is the whole window, and the bar on top and the tool
+// panel (on the right, or along the bottom of a phone held upright) float
+// over it. `IN` is how much of the view they cover, in map pixels, so the
+// camera can scroll the map's edges out from under them and centres in the
+// part that's left.
 let VW = 20, VH = 13;
-const cam = { x: 0, y: 0 };
-function camClamp() { cam.x = clamp(Math.round(cam.x), 0, LW - VW * T); cam.y = clamp(Math.round(cam.y), 0, LH - VH * T); }
-function camOn(x, y) { cam.x = x * T - VW * T / 2; cam.y = y * T - VH * T / 2; camClamp(); }
+const cam = { x: 0, y: 0 }, IN = { t: 0, r: 0, b: 0 };
+function camClamp() {
+  const fit = (v, lo, hi) => hi < lo ? (lo + hi) / 2 : clamp(v, lo, hi);
+  cam.x = Math.round(fit(cam.x, 0, LW - VW * T + IN.r));
+  cam.y = Math.round(fit(cam.y, -IN.t, LH - VH * T + IN.b));
+}
+function camOn(x, y) { cam.x = x * T - (VW * T - IN.r) / 2; cam.y = y * T - (VH * T + IN.t - IN.b) / 2; camClamp(); }
 // keep a tile in view, a tile or two from the edge (the keyboard cursor)
 function camKeep(x, y) {
   const m = 2 * T, X = x * T, Y = y * T;
-  if (X < cam.x + m) cam.x = X - m; if (X + T > cam.x + VW * T - m) cam.x = X + T - VW * T + m;
-  if (Y < cam.y + m) cam.y = Y - m; if (Y + T > cam.y + VH * T - m) cam.y = Y + T - VH * T + m;
+  if (X < cam.x + m) cam.x = X - m; if (X + T > cam.x + VW * T - IN.r - m) cam.x = X + T - VW * T + IN.r + m;
+  if (Y < cam.y + IN.t + m) cam.y = Y - IN.t - m; if (Y + T > cam.y + VH * T - IN.b - m) cam.y = Y + T - VH * T + IN.b + m;
   camClamp();
 }
+// Scale: about 14 tiles across the short side of the window, and never
+// under 2 screen pixels a game pixel (32 px tiles on a phone, for a thumb).
+let SCALE = 2;
 function resize() {
-  const narrow = innerWidth < 704 || (innerHeight > innerWidth && innerWidth < 960);
-  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  VW = narrow && innerHeight > innerWidth ? 12 : 20; VH = narrow && innerHeight > innerWidth ? 12 : 13;
-  cv.width = VW * T; cv.height = VH * T; cx.imageSmoothingEnabled = false; camClamp();
-  const aw = narrow ? innerWidth - 16 : innerWidth - 15 * rem - 48;
-  const ah = narrow ? innerHeight * .62 - 3.2 * rem : innerHeight - 4.6 * rem;
-  let k = Math.max(.5, Math.min(aw / cv.width, ah / cv.height));
-  if (k >= 2) k = Math.floor(k * 4) / 4;
-  cv.style.width = Math.floor(cv.width * k) + 'px'; cv.style.height = Math.floor(cv.height * k) + 'px';
+  const w = innerWidth, h = innerHeight;
+  SCALE = Math.max(2, Math.min(w, h) / (14 * T));
+  cv.width = Math.ceil(w / SCALE); cv.height = Math.ceil(h / SCALE);
+  cv.style.width = w + 'px'; cv.style.height = h + 'px';
+  VW = cv.width / T; VH = cv.height / T; cx.imageSmoothingEnabled = false;
+  insets();
+}
+function insets() {
+  const bar = $('.bar').getBoundingClientRect(), pn = $('#panel');
+  IN.t = bar.bottom / SCALE; IN.r = 0; IN.b = 0;
+  if (!pn.hidden) {
+    const r = pn.getBoundingClientRect();
+    if (r.left > innerWidth / 3) IN.r = (innerWidth - r.left) / SCALE; else IN.b = (innerHeight - r.top) / SCALE;
+  }
+  camClamp();
 }
 addEventListener('resize', resize);
+new ResizeObserver(insets).observe($('#panel'));
 
 // The ground is painted once and again whenever a path changes: grass, the
 // road with its dashes, the fence along it, and the paths with darker edges
@@ -964,7 +987,8 @@ function tapBuild(x, y) {
 // ---------- Exhibit and stand cards ----------
 function exhibitCard(o, keep) {
   const here = animalsIn(o), coming = ordersFor(o), room = TUNE.room - here.length - coming.length;
-  const who = here.length ? `<div class="grid">${here.map(a => `<div class="pick"><img src="${picSrc(a.sp)}" alt="">${ANIMALS[a.sp].s}<span class="cost">${t('moods.' + mood(a))}</span></div>`).join('')}</div>` : `<p class="soft">${t('nobody')}</p>`;
+  // the animals are buttons: tapping one moves it to another exhibit (`moveCard`)
+  const who = here.length ? `<p class="soft">${t('tapToMove')}</p><div class="grid">${here.map(a => `<button class="pick" type="button" data-act="pickAnimal" data-aid="${a.id}" data-id="${o.id}"><img src="${picSrc(a.sp)}" alt="">${ANIMALS[a.sp].s}<span class="cost">${t('moods.' + mood(a))}</span></button>`).join('')}</div>` : `<p class="soft">${t('nobody')}</p>`;
   const truck = coming.length ? `<p>${t('onTruck')}</p><div class="who">${coming.map(r => `<img src="${picSrc(r.sp)}" alt="${ANIMALS[r.sp].s}">`).join('')}</div><div class="row"><button class="btn" data-act="unorder" data-id="${o.id}">${t('cancelOrder')}</button></div>` : '';
   const shopBtn = sp => `<button class="pick" type="button" data-act="order" data-sp="${sp}" data-id="${o.id}"${room <= 0 || S.money < ANIMALS[sp].cost ? ' disabled' : ''}><img src="${picSrc(sp)}" alt="">${ANIMALS[sp].s}<span class="cost">${t('costEach', { c: ANIMALS[sp].cost })}</span></button>`;
   const shop = SPECIES.filter(sp => ANIMALS[sp].home === o.kind).map(shopBtn).join('');
@@ -978,6 +1002,22 @@ function exhibitCard(o, keep) {
     <h3>${t('food')}</h3><div class="grid">${food}</div>
     <h3>${t('stuff')}</h3><div class="grid">${stuff}</div>
     <div class="row"><button class="btn go" data-act="close">${t('close')}</button></div>`, 'button.pick', keep);
+}
+// Where an animal can go: every other exhibit, its own kind of home first.
+// A full one is greyed out. Free, and only between days, since the cards
+// only open in build. A mishap animal keeps its `oops`, so moving it into a
+// home it likes still earns the bonus at closing.
+function moveCard(a, from) {
+  const A = ANIMALS[a.sp], others = exhibits().filter(o => o.id !== from.id);
+  if (!others.length) return say(t('noOther'), picSrc(a.sp));
+  others.sort((p, q) => (q.kind === A.home) - (p.kind === A.home));
+  const btn = o => {
+    const n = animalsIn(o).length + ordersFor(o).length, full = n >= TUNE.room;
+    return `<button class="pick" type="button" data-act="moveTo" data-aid="${a.id}" data-to="${o.id}" data-id="${from.id}"${full ? ' disabled' : ''}><img src="${picSrc(ICON[o.kind])}" alt="">${t('kinds.' + o.kind)}${o.kind === A.home ? `<span class="cost">${t('itsHome')}</span>` : ''}<span class="cost">${full ? t('fullShort') : t('holds', { n, m: TUNE.room })}</span></button>`;
+  };
+  openCard(`<h2 id="cardTitle">${t('moveTitle', { a: A.s })}</h2><img class="bigpic" src="${picSrc(a.sp)}" alt=""><p>${t('moveAsk')}</p>
+    <div class="grid">${others.map(btn).join('')}</div>
+    <div class="row"><button class="btn go" data-act="moveBack" data-id="${from.id}">${t('back')}</button></div>`, 'button.pick:not(:disabled)');
 }
 function standCard(o) {
   let body;
@@ -1015,6 +1055,12 @@ $('#card').addEventListener('click', e => {
   else if (a === 'unorder' && o) { for (const r of ordersFor(o)) S.money += ANIMALS[r.sp].cost; S.orders = S.orders.filter(r => r.home !== o.id); save(); hud(); exhibitCard(o, true); }
   else if (a === 'food' && o) { o.food[b.dataset.f] = !o.food[b.dataset.f]; save(); exhibitCard(o, true); }
   else if (a === 'extra' && o) { const f = b.dataset.f; if (o.extras[f]) { o.extras[f] = false; S.money += TUNE.extra; } else if (S.money >= TUNE.extra) { S.money -= TUNE.extra; o.extras[f] = true; SFX.place(); } save(); hud(); exhibitCard(o, true); }
+  else if (a === 'pickAnimal' && o) { const an = S.animals.find(x => x.id === +b.dataset.aid); if (an) moveCard(an, o); }
+  else if (a === 'moveBack' && o) exhibitCard(o);
+  else if (a === 'moveTo' && o) {
+    const an = S.animals.find(x => x.id === +b.dataset.aid), to = S.things.find(x => x.id === +b.dataset.to);
+    if (an && to && animalsIn(to).length + ordersFor(to).length < TUNE.room) { an.home = to.id; SFX.place(); save(); exhibitCard(o); say(t('moved', { a: ANIMALS[an.sp].s }), picSrc(an.sp)); }
+  }
   else if (a === 'unsign' && o) { o.sign = null; save(); exhibitCard(o, true); }
   else if (a === 'hire' && o) { o.staff = { name: o.applicant.name, q: quirk(o.applicant) }; o.applicant = null; SFX.coin(); save(); standCard(o); }
   else if (a === 'nextApp' && o) { o.applicant = newApplicant(o.applicant); save(); standCard(o); }
@@ -2240,6 +2286,7 @@ function frame(now) {
 }
 function draw(now, dt) {
   if (groundDirty) paintGround();
+  cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = '#2f4a22'; cx.fillRect(0, 0, cv.width, cv.height);
   cx.setTransform(1, 0, 0, 1, -cam.x, -cam.y);
   cx.fillStyle = '#7cbc4e'; cx.fillRect(0, 0, LW, LH);
   cx.drawImage(ground, 0, 0);
@@ -2263,7 +2310,7 @@ function draw(now, dt) {
     if (D.snow) { cx.fillStyle = 'rgba(230,240,255,.18)'; cx.fillRect(0, 0, LW, LH); cx.fillStyle = '#fff'; for (let i = 0; i < 78; i++) cx.fillRect((i * 47 + Math.sin(now / 700 + i) * 6 + LW) % LW | 0, (i * 29 + now / 30) % LH | 0, 2, 2); }
     if (D.disco && D.loose.some(l => l.why === 'power' && l.mode === 'parade')) { const c = ['rgba(240,80,160,.12)', 'rgba(80,160,240,.12)', 'rgba(240,210,60,.12)'][Math.floor(now / 300) % 3]; cx.fillStyle = c; cx.fillRect(0, 0, LW, LH); }
     if (D.soaked) for (let i = 0; i < 18; i++) { cx.fillStyle = '#8ed8ff'; cx.fillRect((i * 53 + now / 8) % LW | 0, (i * 37 + now / 5) % (LH - 16) | 0, 1, 3); }
-    if (D.music) { const w = RDG.textWidth(D.music.toUpperCase()) + 12, R = cam.x + VW * T, Y0 = cam.y; cx.fillStyle = '#1b1410'; cx.fillRect(R - w - 3, Y0 + 2, w + 2, 9); cx.fillStyle = '#f2c230'; cx.fillRect(R - w - 2, Y0 + 3, w, 7); RDG.text(cx, '♪ ' + D.music, R - w, Y0 + 4, '#1b1410'); }
+    if (D.music) { const w = RDG.textWidth(D.music.toUpperCase()) + 12, R = cam.x + VW * T - IN.r, Y0 = cam.y + IN.t; cx.fillStyle = '#1b1410'; cx.fillRect(R - w - 3, Y0 + 2, w + 2, 9); cx.fillStyle = '#f2c230'; cx.fillRect(R - w - 2, Y0 + 3, w, 7); RDG.text(cx, '♪ ' + D.music, R - w, Y0 + 4, '#1b1410'); }
     if (D.price !== TUNE.ticket) { const s = '$' + D.price; cx.fillStyle = '#1b1410'; cx.fillRect(GATE[0][0] * T + 6, ROAD * T + 4, RDG.textWidth(s) + 4, 8); RDG.text(cx, s, GATE[0][0] * T + 8, ROAD * T + 5, '#f2d06a'); }
   }
   drawGhost();

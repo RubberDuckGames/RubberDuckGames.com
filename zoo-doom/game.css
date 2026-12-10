@@ -10,19 +10,24 @@ button:focus-visible,a:focus-visible,canvas:focus-visible{outline:3px solid var(
 .bar>*{pointer-events:auto}
 .bar .grow{flex:1}
 .pill{background:var(--panel);border:2px solid var(--line);padding:.375rem .875rem;font-weight:700;white-space:nowrap;text-decoration:none;color:inherit;font-family:"Press Start 2P",monospace;font-size:.7rem;line-height:1.6;box-shadow:.25rem .25rem 0 var(--shadow)}
-.wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;gap:1rem;padding:3.6rem .8rem .8rem}
-.stagebox{position:relative;flex:none}
-canvas{display:block;image-rendering:pixelated;background:var(--sky);touch-action:none;border:4px solid var(--shadow)}
+/* full screen (8 Dec): the map is the whole window and everything floats */
+.stagebox{position:fixed;inset:0}
+canvas{display:block;image-rendering:pixelated;background:var(--bg);touch-action:none}
+canvas:focus-visible{outline-offset:-6px}
 
-/* the tools: a column beside the map, the day's actions at the bottom right */
-.panel{display:flex;flex-direction:column;gap:.7rem;width:15rem;align-self:stretch;max-height:calc(100vh - 4.4rem)}
+/* the tools: a column floating on the right, the day's actions at its foot */
+.panel{position:fixed;z-index:10;right:.8rem;top:3.6rem;bottom:.8rem;display:flex;flex-direction:column;gap:.7rem;width:15rem;pointer-events:none}
+.panel>*{pointer-events:auto}
 .tools{display:grid;grid-template-columns:1fr 1fr;gap:.45rem;overflow:auto;padding:.2rem .3rem .4rem .2rem}
 .tool{display:flex;flex-direction:column;align-items:center;gap:.15rem;background:var(--panel);border:3px solid var(--line);padding:.35rem .2rem;font-size:.8rem;font-weight:700;line-height:1.2;box-shadow:.2rem .2rem 0 var(--shadow);text-align:center}
 .tool img{width:2.4rem;height:2.4rem;image-rendering:pixelated;object-fit:contain}
 .tool .cost{font-family:"Press Start 2P",monospace;font-size:.5rem;color:var(--soft)}
 .tool[aria-pressed="true"]{background:var(--gold);border-color:var(--ink)}
 .tool:disabled{opacity:.55;border-style:dashed;cursor:default}
-.tools{flex:none}
+/* on a short screen (a phone sideways) the tools shrink and scroll, so Open
+   the gates stays at the foot of the panel */
+.tools{flex:0 1 auto;min-height:3.5rem}
+@media (max-height:32rem){.panel{width:13rem;gap:.4rem}.tools{grid-template-columns:repeat(3,1fr);gap:.3rem}.tool{font-size:.6rem;padding:.2rem .1rem}.tool img{width:1.6rem;height:1.6rem}.help{right:15rem}.msg{left:calc(50% - 7rem);max-width:calc(100% - 16rem)}}
 .kinds{border-top:3px dashed var(--line);padding-top:.6rem}
 .kinds[hidden]{display:none}
 .else{margin:.5rem 0}
@@ -36,14 +41,14 @@ canvas{display:block;image-rendering:pixelated;background:var(--sky);touch-actio
 .task{margin:.4rem 0 0;font-weight:800;color:var(--accent)}
 
 /* the ? help */
-.help{position:absolute;left:.5rem;right:.5rem;top:.5rem;z-index:6;background:var(--panel);border:3px solid var(--ink);padding:.6rem .9rem;box-shadow:.3rem .3rem 0 rgba(0,0,0,.3);max-height:calc(100% - 1rem);overflow:auto}
+.help{position:absolute;left:.5rem;right:17rem;top:3.6rem;z-index:6;background:var(--panel);border:3px solid var(--ink);padding:.6rem .9rem;box-shadow:.3rem .3rem 0 rgba(0,0,0,.3);max-height:calc(100% - 4.4rem);overflow:auto}
 .helpTop{display:flex;gap:.75rem;align-items:flex-start}
 .help h2{margin:0 0 .4rem;font-size:1rem;flex:1}
 .help ul{margin:.2rem 0;padding-left:1.1rem}
 .help li{margin:.2rem 0}
 
 /* one short line at a time, with the face of whoever said it */
-.msg{position:absolute;left:50%;bottom:.6rem;transform:translateX(-50%);z-index:5;margin:0;max-width:calc(100% - 1rem);display:flex;align-items:center;gap:.6rem;background:var(--panel);border:3px solid var(--ink);padding:.35rem .8rem .35rem .4rem;font-weight:700;box-shadow:.25rem .25rem 0 rgba(0,0,0,.3);pointer-events:none}
+.msg{position:absolute;left:calc(50% - 8rem);bottom:.8rem;transform:translateX(-50%);z-index:5;margin:0;max-width:calc(100% - 18rem);display:flex;align-items:center;gap:.6rem;background:var(--panel);border:3px solid var(--ink);padding:.35rem .8rem .35rem .4rem;font-weight:700;box-shadow:.25rem .25rem 0 rgba(0,0,0,.3);pointer-events:none}
 .msg img{width:2.4rem;height:2.4rem;image-rendering:pixelated;background:#e8f0cc;border:2px solid var(--line);flex:none;object-fit:contain}
 .msg img[hidden]{display:none}
 
@@ -86,8 +91,9 @@ canvas{display:block;image-rendering:pixelated;background:var(--sky);touch-actio
 
 /* a phone held upright: the map on top, the tools in rows under it */
 @media (max-width:44rem),(orientation:portrait) and (max-width:60rem){
-  .wrap{flex-direction:column;justify-content:flex-start;padding:3.2rem .3rem .3rem;gap:.5rem}
-  .panel{width:100%;max-height:none}
+  .panel{left:.3rem;right:.3rem;top:auto;bottom:.3rem;width:auto;gap:.4rem;max-height:55vh}
+  .help{right:.5rem;top:3.2rem;max-height:calc(100% - 4rem)}
+  .msg{left:50%;bottom:auto;top:3.4rem;max-width:calc(100% - 1rem)}
   .tools{grid-template-columns:repeat(auto-fill,minmax(4.4rem,1fr));gap:.35rem;padding:.1rem}
   .tool{font-size:.7rem;padding:.25rem .1rem}
   .tool img{width:1.9rem;height:1.9rem}
