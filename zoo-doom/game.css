@@ -11,8 +11,10 @@ button:focus-visible,a:focus-visible,canvas:focus-visible{outline:3px solid var(
 .bar .grow{flex:1}
 .pill{background:var(--panel);border:2px solid var(--line);padding:.375rem .875rem;font-weight:700;white-space:nowrap;text-decoration:none;color:inherit;font-family:"Press Start 2P",monospace;font-size:.7rem;line-height:1.6;box-shadow:.25rem .25rem 0 var(--shadow)}
 /* full screen (8 Dec): the map is the whole window and everything floats */
-.stagebox{position:fixed;inset:0}
-canvas{display:block;image-rendering:pixelated;background:var(--bg);touch-action:none}
+/* The canvas is fixed, not the box round it: a fixed box made its own
+   stacking layer, so the cards inside it (z 20) drew under the tool panel
+   (z 10). */
+canvas{position:fixed;inset:0;display:block;image-rendering:pixelated;background:var(--bg);touch-action:none}
 canvas:focus-visible{outline-offset:-6px}
 
 /* the tools: a column floating on the right, the day's actions at its foot */

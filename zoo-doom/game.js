@@ -98,10 +98,13 @@ const STR = {
   },
   // exhibits
   kinds: { savanna: 'Savanna', pool: 'Pool', aviary: 'Aviary', reptile: 'Reptile house', jungle: 'Jungle', arctic: 'Arctic', snack: 'Snack stand', gift: 'Gift stand', drink: 'Lemonade stand', flowers: 'Flowers', bush: 'Bush', bench: 'Bench', fountain: 'Fountain', statue: 'Uncle Barnaby statue' },
-  inHere: 'Who lives here', nobody: 'Nobody yet.', tapToMove: 'Tap an animal to move it.',
+  inHere: 'Who lives here', nobody: 'Nobody yet.', tapToMove: 'Tap an animal to move it or sell it.',
   // moving an animal (8 Dec, the testers: animals stuck in the wrong exhibit)
   moveTitle: 'Move the {a}', moveAsk: 'Where should it live?', itsHome: 'Its kind of home',
-  holds: '{n} of {m} live here', fullShort: 'Full', back: 'Back', moved: 'The {a} moved in!', noOther: 'Build another exhibit first.',
+  holds: '{n} of {m} live here', fullShort: 'Full', swapShort: 'Full: swap',
+  sellAnimal: 'Sell it · ${c}', soldTo: ['The {a} went to another zoo. +${c}', 'A farm took the {a}. +${c}'],
+  soldGator: ['See you later, alligator! A swamp tour took it. +${c}', 'In a while, crocodile! The alligator rescue took it. +${c}'],
+  swapTitle: 'Swap the {a}', swapAsk: 'Who trades places with it?', swapped: 'The {a} and the {b} swapped homes!', back: 'Back', moved: 'The {a} moved in!', noOther: 'Build another exhibit first.',
   onTruck: 'On the truck, coming when the gates open:', cancelOrder: 'Cancel the order',
   order: 'Order an animal', full: 'This one is full.', orderElse: 'They\'d rather live somewhere else',
   food: 'Food', foodCost: '${c} a day', stuff: 'In the exhibit', stuffCost: '${c}',
@@ -377,6 +380,7 @@ const t = (key, v = {}) => {
 // ---------- Tuning ----------
 const TUNE = {
   start: 300,        // money on day 1
+  resell: .5,        // selling an animal pays this much of what it costs to order (ours)
   dayLen: 80,        // seconds a day is open
   spawnUntil: 52,    // visitors stop coming in after this
   ticket: 4, snack: 3, gift: 4, iceCream: 5, drink: 2,
@@ -1004,20 +1008,31 @@ function exhibitCard(o, keep) {
     <div class="row"><button class="btn go" data-act="close">${t('close')}</button></div>`, 'button.pick', keep);
 }
 // Where an animal can go: every other exhibit, its own kind of home first.
-// A full one is greyed out. Free, and only between days, since the cards
+// A full one offers a swap (`swapCard`, 9 Dec, the testers: a lion stuck in
+// the pool couldn't go home while the savanna was full); one full of
+// animals still on the truck can't, so it's greyed out. Free, and only between days, since the cards
 // only open in build. A mishap animal keeps its `oops`, so moving it into a
 // home it likes still earns the bonus at closing.
 function moveCard(a, from) {
   const A = ANIMALS[a.sp], others = exhibits().filter(o => o.id !== from.id);
-  if (!others.length) return say(t('noOther'), picSrc(a.sp));
   others.sort((p, q) => (q.kind === A.home) - (p.kind === A.home));
   const btn = o => {
-    const n = animalsIn(o).length + ordersFor(o).length, full = n >= TUNE.room;
-    return `<button class="pick" type="button" data-act="moveTo" data-aid="${a.id}" data-to="${o.id}" data-id="${from.id}"${full ? ' disabled' : ''}><img src="${picSrc(ICON[o.kind])}" alt="">${t('kinds.' + o.kind)}${o.kind === A.home ? `<span class="cost">${t('itsHome')}</span>` : ''}<span class="cost">${full ? t('fullShort') : t('holds', { n, m: TUNE.room })}</span></button>`;
+    const n = animalsIn(o).length + ordersFor(o).length, full = n >= TUNE.room, none = full && !animalsIn(o).length;
+    return `<button class="pick" type="button" data-act="${full ? 'swapIn' : 'moveTo'}" data-aid="${a.id}" data-to="${o.id}" data-id="${from.id}"${none ? ' disabled' : ''}><img src="${picSrc(ICON[o.kind])}" alt="">${t('kinds.' + o.kind)}${o.kind === A.home ? `<span class="cost">${t('itsHome')}</span>` : ''}<span class="cost">${none ? t('fullShort') : full ? t('swapShort') : t('holds', { n, m: TUNE.room })}</span></button>`;
   };
-  openCard(`<h2 id="cardTitle">${t('moveTitle', { a: A.s })}</h2><img class="bigpic" src="${picSrc(a.sp)}" alt=""><p>${t('moveAsk')}</p>
-    <div class="grid">${others.map(btn).join('')}</div>
-    <div class="row"><button class="btn go" data-act="moveBack" data-id="${from.id}">${t('back')}</button></div>`, 'button.pick:not(:disabled)');
+  openCard(`<h2 id="cardTitle">${t('moveTitle', { a: A.s })}</h2><img class="bigpic" src="${picSrc(a.sp)}" alt="">${others.length ? `<p>${t('moveAsk')}</p><div class="grid">${others.map(btn).join('')}</div>` : `<p class="soft">${t('noOther')}</p>`}
+    <div class="row"><button class="btn" data-act="sellAnimal" data-aid="${a.id}" data-id="${from.id}">${t('sellAnimal', { c: sellPrice(a) })}</button><button class="btn go" data-act="moveBack" data-id="${from.id}">${t('back')}</button></div>`, 'button.pick:not(:disabled)');
+}
+// Selling (9 Dec, the testers: a crowded exhibit, or "sell off some
+// alligators"): half what it costs to order, `TUNE.resell`.
+const sellPrice = a => Math.round(ANIMALS[a.sp].cost * TUNE.resell);
+// a full exhibit: pick which of its animals trades places, the ones who'd
+// rather live where this one lives now first
+function swapCard(a, from, to) {
+  const A = ANIMALS[a.sp], them = animalsIn(to).sort((p, q) => (ANIMALS[q.sp].home === from.kind) - (ANIMALS[p.sp].home === from.kind));
+  openCard(`<h2 id="cardTitle">${t('swapTitle', { a: A.s })}</h2><img class="bigpic" src="${picSrc(a.sp)}" alt=""><p>${t('swapAsk')}</p>
+    <div class="grid">${them.map(b => `<button class="pick" type="button" data-act="swapWith" data-aid="${a.id}" data-bid="${b.id}" data-id="${from.id}"><img src="${picSrc(b.sp)}" alt="">${ANIMALS[b.sp].s}${ANIMALS[b.sp].home === from.kind ? `<span class="cost">${t('itsHome')}</span>` : ''}</button>`).join('')}</div>
+    <div class="row"><button class="btn go" data-act="pickAnimal" data-aid="${a.id}" data-id="${from.id}">${t('back')}</button></div>`, 'button.pick');
 }
 function standCard(o) {
   let body;
@@ -1057,6 +1072,15 @@ $('#card').addEventListener('click', e => {
   else if (a === 'extra' && o) { const f = b.dataset.f; if (o.extras[f]) { o.extras[f] = false; S.money += TUNE.extra; } else if (S.money >= TUNE.extra) { S.money -= TUNE.extra; o.extras[f] = true; SFX.place(); } save(); hud(); exhibitCard(o, true); }
   else if (a === 'pickAnimal' && o) { const an = S.animals.find(x => x.id === +b.dataset.aid); if (an) moveCard(an, o); }
   else if (a === 'moveBack' && o) exhibitCard(o);
+  else if (a === 'sellAnimal' && o) {
+    const an = S.animals.find(x => x.id === +b.dataset.aid);
+    if (an) { const c = sellPrice(an); S.money += c; S.animals = S.animals.filter(x => x !== an); SFX.coin(); save(); hud(); exhibitCard(o); say(t(an.sp === 'gator' ? 'soldGator' : 'soldTo', { a: ANIMALS[an.sp].s, c }), picSrc(an.sp)); }
+  }
+  else if (a === 'swapIn' && o) { const an = S.animals.find(x => x.id === +b.dataset.aid), to = thingById(+b.dataset.to); if (an && to) swapCard(an, o, to); }
+  else if (a === 'swapWith' && o) {
+    const an = S.animals.find(x => x.id === +b.dataset.aid), bn = S.animals.find(x => x.id === +b.dataset.bid);
+    if (an && bn) { [an.home, bn.home] = [bn.home, an.home]; SFX.place(); save(); exhibitCard(o); say(t('swapped', { a: ANIMALS[an.sp].s, b: ANIMALS[bn.sp].s }), picSrc(an.sp)); }
+  }
   else if (a === 'moveTo' && o) {
     const an = S.animals.find(x => x.id === +b.dataset.aid), to = S.things.find(x => x.id === +b.dataset.to);
     if (an && to && animalsIn(to).length + ordersFor(to).length < TUNE.room) { an.home = to.id; SFX.place(); save(); exhibitCard(o); say(t('moved', { a: ANIMALS[an.sp].s }), picSrc(an.sp)); }
