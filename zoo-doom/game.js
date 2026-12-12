@@ -82,9 +82,10 @@ const STR = {
     'Controller: the cross pad moves, A taps, X or the shoulder buttons pick a tool, B puts it down, Start opens the gates.',
   ],
   day: 'Day {d}', money: '${m}', moneyNeg: '-${m}',
-  open: 'Open the gates', nextMorning: 'Next morning',
+  open: 'Open the gates', closeEarly: 'Close early', nextMorning: 'Next morning',
   tools: { path: 'Path', savanna: 'Savanna', pool: 'Pool', aviary: 'Aviary', reptile: 'Reptile house', jungle: 'Jungle', arctic: 'Arctic', snack: 'Snack stand', gift: 'Gift stand', drink: 'Lemonade stand', flowers: 'Flowers', bush: 'Bush', bench: 'Bench', fountain: 'Fountain', statue: 'Uncle Barnaby statue', move: 'Move', doze: 'Take down' },
   groups: { exhibits: 'Exhibits', stands: 'Stands', decor: 'Decorations' },
+  sizes: { 2: 'Small', 3: 'Medium', 4: 'Big' }, sizeHolds: '{n} animals', sizeLabel: 'Exhibit size',
   costEach: '${c}', free: 'Free',
   cantAfford: 'Not enough money.', cantHere: 'That doesn\'t fit there.', movePick: 'Tap an exhibit or a stand to move it.', moveDrop: 'Now tap where the {k} goes.', needPath: 'Visitors can\'t reach that yet. Build a path next to it.',
   noPaths: 'Build a path from the gate first.',
@@ -98,7 +99,7 @@ const STR = {
   },
   // exhibits
   kinds: { savanna: 'Savanna', pool: 'Pool', aviary: 'Aviary', reptile: 'Reptile house', jungle: 'Jungle', arctic: 'Arctic', snack: 'Snack stand', gift: 'Gift stand', drink: 'Lemonade stand', flowers: 'Flowers', bush: 'Bush', bench: 'Bench', fountain: 'Fountain', statue: 'Uncle Barnaby statue' },
-  inHere: 'Who lives here', nobody: 'Nobody yet.', tapToMove: 'Tap an animal to move it or sell it.',
+  inHere: 'Who lives here', nobody: 'Nobody yet.', tapToMove: 'Tap an animal to move it or sell it.', crowded: 'Crowded! {n} animals in room for {m}. They won\'t be happy until some move out.',
   // moving an animal (8 Dec, the testers: animals stuck in the wrong exhibit)
   moveTitle: 'Move the {a}', moveAsk: 'Where should it live?', itsHome: 'Its kind of home',
   holds: '{n} of {m} live here', fullShort: 'Full', swapShort: 'Full: swap',
@@ -391,7 +392,7 @@ const TUNE = {
   walk: 2.2,         // visitors, tiles a second
   look: 1.4,         // seconds a visitor stops at each thing
   loose: 1.3,        // loose animals, tiles a second
-  room: 6,           // animals an exhibit holds; since 12 Dec mishaps keep to it too
+  room: 6,           // animals a medium exhibit holds (`SIZES` for the others); mishaps keep to it too
   secondFrom: 3,     // from this day on, two things go wrong in a day
   bonus: 25,         // each mishap animal happy in its new home at closing
   doo: 3,            // a bag of Zoo Doo
@@ -484,6 +485,23 @@ const KINDS = {
 // buttons for one panel (8 Dec), so tools come in groups: picking a group
 // shows its kinds in a second row (`#kinds`). TOOLS is every tool in a row,
 // for a controller stepping through them.
+// Exhibit sizes (12 Dec, the testers' ask): 2, 3 or 4 tiles square. A
+// medium one is what every exhibit was before (`o.size` missing means 3),
+// and each size has its own cap. Caps and prices ours.
+const SIZES = { 2: { cap: 3, cost: .6 }, 3: { cap: TUNE.room, cost: 1 }, 4: { cap: 10, cost: 1.6 } };
+let exSize = 3;
+const sizeOf = o => o.size || 3;
+const capOf = o => SIZES[sizeOf(o)].cap;
+// Wiggle room (12 Dec, Randi: "allow wiggle room in the number and then
+// have them move the animals after"): a mishap may fill an exhibit to half
+// again its cap. Over the cap it's Crowded: nobody there can be Happy, and
+// they think "!!" until some move out. Ordering and moving keep to the cap.
+const crowdCap = o => Math.ceil(capOf(o) * 1.5);
+const crowded = o => animalsIn(o).length > capOf(o);
+// how many tiles a thing takes: an exhibit by its size, anything else by its kind
+const dims = (kind, size) => KINDS[kind].pen ? { w: size || 3, h: size || 3 } : KINDS[kind];
+const dimsOf = o => dims(o.kind, o.size);
+const priceOf = (kind, size) => KINDS[kind].pen ? Math.round(KINDS[kind].cost * SIZES[size || 3].cost) : KINDS[kind].cost;
 const GROUPS = [
   { id: 'path' },
   { id: 'exhibits', kinds: ['savanna', 'pool', 'aviary', 'reptile', 'jungle', 'arctic'] },
@@ -657,20 +675,20 @@ const ICON = { path: 'pathIcon', savanna: 'zebra', pool: 'sealion', aviary: 'par
 const isPath = (x, y) => x >= 0 && y >= 0 && x < W && y < H && (S.path[y * W + x] === '1' || isGate(x, y));
 const setPath = (x, y, on) => { const a = S.path.split(''); a[y * W + x] = on ? '1' : '0'; S.path = a.join(''); };
 const thingById = id => S.things.find(o => o.id === id);
-const inThing = (o, x, y) => x >= o.x && x < o.x + KINDS[o.kind].w && y >= o.y && y < o.y + KINDS[o.kind].h;
+const inThing = (o, x, y) => { const k = dimsOf(o); return x >= o.x && x < o.x + k.w && y >= o.y && y < o.y + k.h; };
 const thingAt = (x, y) => S.things.find(o => inThing(o, x, y));
 const walkable = (x, y) => x >= 0 && x < W && y >= 0 && y < H && (y === ROAD || isPath(x, y));
 // skip: the thing being moved, which can land over where it stands now
 const freeTile = (x, y, skip) => x >= 0 && x < W && y >= 0 && y < ROAD && owned(x, y) && !isGate(x, y) && !inBack(x, y) && (!thingAt(x, y) || thingAt(x, y) === skip) && !isPath(x, y);
-function canPlace(kind, x, y, skip) {
+function canPlace(kind, x, y, skip, size) {
   if (kind === 'path') return freeTile(x, y);
-  const k = KINDS[kind];
+  const k = dims(kind, size);
   for (let j = 0; j < k.h; j++) for (let i = 0; i < k.w; i++) if (!freeTile(x + i, y + j, skip)) return false;
   return true;
 }
 // the path tiles next to a thing, where visitors stand to look
 function viewTiles(o) {
-  const k = KINDS[o.kind], out = [];
+  const k = dimsOf(o), out = [];
   for (let j = -1; j <= k.h; j++) for (let i = -1; i <= k.w; i++) {
     const edge = (i === -1 || i === k.w) !== (j === -1 || j === k.h);
     if (edge && isPath(o.x + i, o.y + j)) out.push([o.x + i, o.y + j]);
@@ -710,12 +728,14 @@ function mood(a) {
   const A = ANIMALS[a.sp];
   let m = (o.kind === A.home) + !!o.food[A.food] + !!o.extras[A.likes];
   if (D && D.heat === 'hot' && !cool(o) && A.home !== 'reptile' && !D.iced) m--;
+  if (crowded(o)) m--;
   return clamp(m, 0, 3);
 }
 // what a sad animal is thinking about: the first thing it's missing
 function wants(a) {
   const o = thingById(a.home), A = ANIMALS[a.sp];
   if (o.kind !== A.home) return 'home:' + A.home;
+  if (crowded(o)) return 'crowd';
   if (!o.food[A.food]) return A.food;
   if (!o.extras[A.likes]) return A.likes;
   if (D && D.heat === 'hot' && !cool(o)) return 'water';
@@ -875,7 +895,7 @@ function hud() {
   $('#soundBtn').setAttribute('aria-label', t('soundBtn'));
   $('#helpBtn').setAttribute('aria-label', t('helpBtn'));
 }
-const toolCost = k => k === 'path' ? TUNE.path : k === 'doze' || k === 'move' ? 0 : KINDS[k].cost;
+const toolCost = k => k === 'path' ? TUNE.path : k === 'doze' || k === 'move' ? 0 : priceOf(k, exSize);
 function buildPanel() {
   $('#panel').hidden = false; $('#zoom').hidden = false; zoomButtons();
   $('#tools').hidden = mode !== 'build'; $('#dayinfo').hidden = mode !== 'day'; if (mode !== 'build') $('#kinds').hidden = true;
@@ -883,7 +903,9 @@ function buildPanel() {
     renderTools();
     $('#acts').innerHTML = `<button class="btn go" type="button" id="openBtn">${t('open')}</button>`;
   } else if (mode === 'day') {
-    $('#acts').innerHTML = '';
+    // closing early (12 Dec, the testers' ask): the day ends now, so fewer
+    // visitors come, and wages and food are the same as a whole day
+    $('#acts').innerHTML = `<button class="btn" type="button" id="closeBtn">${t('closeEarly')}</button>`;
   } else $('#acts').innerHTML = '';
 }
 // the groups, and under them the kinds of the open group. A group remembers
@@ -898,7 +920,9 @@ function renderTools() {
     : toolBtn(g.id, `data-tool="${g.id}" aria-keyshortcuts="${i + 1}"`)).join('');
   const open = GROUPS.find(g => g.id === group && g.kinds);
   $('#kinds').hidden = !open;
-  $('#kinds').innerHTML = open ? open.kinds.map(k => toolBtn(k, `data-tool="${k}"`)).join('') : '';
+  // the Exhibits row starts with the three sizes; the prices under the kinds follow the size picked
+  const sizes = open?.id === 'exhibits' ? `<div class="sizes" role="group" aria-label="${t('sizeLabel')}">${[2, 3, 4].map(n => `<button class="tool size" type="button" data-size="${n}" aria-pressed="${exSize === n}"><b>${n}×${n}</b>${t('sizes.' + n)}<span class="cost">${t('sizeHolds', { n: SIZES[n].cap })}</span></button>`).join('')}</div>` : '';
+  $('#kinds').innerHTML = open ? sizes + open.kinds.map(k => toolBtn(k, `data-tool="${k}"`)).join('') : '';
   if (had) { const f = $('#panel').querySelector(had.tool ? `[data-tool="${had.tool}"]` : had.group ? `[data-group="${had.group}"]` : null); f?.focus({ preventScroll: true }); }
 }
 function pickGroup(id) {
@@ -909,6 +933,8 @@ function pickGroup(id) {
   group = id; setTool(lastIn[id] || g.kinds[0]);
 }
 $('#panel').addEventListener('click', e => {
+  const sb = e.target.closest('[data-size]');
+  if (sb) { exSize = +sb.dataset.size; renderTools(); return; }
   const gb = e.target.closest('[data-group]');
   if (gb) { const g = gb.dataset.group; if (group === g) { group = null; setTool(null); } else pickGroup(g); return; }
   const b = e.target.closest('[data-tool]'); if (!b) return;
@@ -921,21 +947,22 @@ function setTool(k) {
   if (k === 'move') say(t('movePick'), picSrc(ICON.move), 2000);
   if (mode === 'build') renderTools();
 }
-$('#acts').addEventListener('click', e => { if (e.target.closest('#openBtn')) openGates(); });
+$('#acts').addEventListener('click', e => { if (e.target.closest('#openBtn')) openGates(); else if (e.target.closest('#closeBtn') && mode === 'day' && !cardOpen()) endDay(); });
 
 // ---------- Building ----------
 function place(x, y) {
   if (tool === 'doze') return doze(x, y);
   if (tool === 'move') return moveTap(x, y);
   const kind = tool, cost = toolCost(kind);
-  if (kind !== 'path') { x -= Math.floor((KINDS[kind].w - 1) / 2); y -= Math.floor((KINDS[kind].h - 1) / 2); }
-  if (!canPlace(kind, x, y)) { if (kind !== 'path' || !isPath(x, y)) say(t('cantHere')); return; }
+  const size = KINDS[kind]?.pen ? exSize : undefined;
+  if (kind !== 'path') { const k = dims(kind, size); x -= Math.floor((k.w - 1) / 2); y -= Math.floor((k.h - 1) / 2); }
+  if (!canPlace(kind, x, y, null, size)) { if (kind !== 'path' || !isPath(x, y)) say(t('cantHere')); return; }
   if (S.money < cost) { say(t('cantAfford')); SFX.bad(); return; }
   S.money -= cost;
   if (kind === 'path') { setPath(x, y, true); groundDirty = true; }
   else {
     const o = { id: newId(), kind, x, y };
-    if (KINDS[kind].pen) { o.food = {}; o.extras = {}; o.sign = null; }
+    if (KINDS[kind].pen) { o.food = {}; o.extras = {}; o.sign = null; o.size = size; }
     else if (KINDS[kind].stand) { o.staff = null; o.campfire = false; }
     S.things.push(o);
     if (!KINDS[kind].decor && !reachable(o)) say(t('needPath'));
@@ -950,14 +977,14 @@ function moveTap(x, y) {
     if (!at) return say(t('movePick'));
     moving = at.id; SFX.place(); return say(t('moveDrop', { k: t('kinds.' + at.kind) }), null, 2000);
   }
-  const k = KINDS[o.kind], nx = x - Math.floor((k.w - 1) / 2), ny = y - Math.floor((k.h - 1) / 2);
-  if (!canPlace(o.kind, nx, ny, o)) {
+  const k = dimsOf(o), nx = x - Math.floor((k.w - 1) / 2), ny = y - Math.floor((k.h - 1) / 2);
+  if (!canPlace(o.kind, nx, ny, o, o.size)) {
     if (at && at !== o) { moving = at.id; SFX.place(); return say(t('moveDrop', { k: t('kinds.' + at.kind) }), null, 2000); }
     return say(t('cantHere'));
   }
   o.x = nx; o.y = ny; moving = null;
   SFX.place(); save();
-  if (!k.decor && !reachable(o)) say(t('needPath'));
+  if (!KINDS[o.kind].decor && !reachable(o)) say(t('needPath'));
 }
 function doze(x, y) {
   if (isGate(x, y)) return say(t('gateStays'));
@@ -965,7 +992,7 @@ function doze(x, y) {
   // a decoration just comes up, half back
   if (o && KINDS[o.kind].decor) { S.money += Math.floor(KINDS[o.kind].cost / 2); S.things = S.things.filter(x => x !== o); SFX.place(); save(); hud(); return; }
   if (o) {
-    const back = Math.floor(KINDS[o.kind].cost / 2), who = animalsIn(o).length || ordersFor(o).length;
+    const back = Math.floor(priceOf(o.kind, o.size) / 2), who = animalsIn(o).length || ordersFor(o).length;
     openCard(`<h2 id="cardTitle">${t('takeDown')}</h2><p>${t('takeDownAsk', { k: t('kinds.' + o.kind), who: who ? t('takeDownWho') : '', c: back })}</p>
       <div class="row"><button class="btn" data-act="close">${t('cancel')}</button><button class="btn go" data-act="doze" data-id="${o.id}">${t('takeDown')}</button></div>`);
     return;
@@ -974,7 +1001,7 @@ function doze(x, y) {
 }
 function dozeThing(id) {
   const o = thingById(id); if (!o) return;
-  S.money += Math.floor(KINDS[o.kind].cost / 2);
+  S.money += Math.floor(priceOf(o.kind, o.size) / 2);
   // an order still on the truck is paid back
   for (const r of ordersFor(o)) S.money += ANIMALS[r.sp].cost;
   S.orders = S.orders.filter(r => r.home !== id);
@@ -1007,7 +1034,7 @@ function tapBuild(x, y) {
 
 // ---------- Exhibit and stand cards ----------
 function exhibitCard(o, keep) {
-  const here = animalsIn(o), coming = ordersFor(o), room = TUNE.room - here.length - coming.length;
+  const here = animalsIn(o), coming = ordersFor(o), room = capOf(o) - here.length - coming.length;
   // the animals are buttons: tapping one moves it to another exhibit (`moveCard`)
   const who = here.length ? `<p class="soft">${t('tapToMove')}</p><div class="grid">${here.map(a => `<button class="pick" type="button" data-act="pickAnimal" data-aid="${a.id}" data-id="${o.id}"><img src="${picSrc(a.sp)}" alt="">${ANIMALS[a.sp].s}<span class="cost">${t('moods.' + mood(a))}</span></button>`).join('')}</div>` : `<p class="soft">${t('nobody')}</p>`;
   const truck = coming.length ? `<p>${t('onTruck')}</p><div class="who">${coming.map(r => `<img src="${picSrc(r.sp)}" alt="${ANIMALS[r.sp].s}">`).join('')}</div><div class="row"><button class="btn" data-act="unorder" data-id="${o.id}">${t('cancelOrder')}</button></div>` : '';
@@ -1017,7 +1044,7 @@ function exhibitCard(o, keep) {
   const food = FOODS.map(f => `<button class="pick" type="button" data-act="food" data-f="${f}" data-id="${o.id}" aria-pressed="${!!o.food[f]}"><img src="${picSrc(f)}" alt="">${t('foods.' + f)}<span class="cost">${t('foodCost', { c: TUNE.food })}</span></button>`).join('');
   const stuff = EXTRAS.map(f => `<button class="pick" type="button" data-act="extra" data-f="${f}" data-id="${o.id}" aria-pressed="${!!o.extras[f]}"${!o.extras[f] && S.money < TUNE.extra ? ' disabled' : ''}><img src="${picSrc(f)}" alt="">${t('extras.' + f)}<span class="cost">${t('stuffCost', { c: TUNE.extra })}</span></button>`).join('');
   const sign = o.sign ? `<p>${t('signSays', { a: ANIMALS[o.sign].a })}</p><div class="row"><button class="btn" data-act="unsign" data-id="${o.id}">${t('takeSign')}</button></div>` : '';
-  openCard(`<h2 id="cardTitle">${t('kinds.' + o.kind)}</h2>${sign}<h3>${t('inHere')}</h3>${who}${truck}
+  openCard(`<h2 id="cardTitle">${t('kinds.' + o.kind)}</h2>${sign}<h3>${t('inHere')}</h3>${crowded(o) ? `<p class="warn">${t('crowded', { n: animalsIn(o).length, m: capOf(o) })}</p>` : ''}${who}${truck}
     <h3>${t('order')}</h3>${room <= 0 ? `<p class="soft">${t('full')}</p>` : ''}<div class="grid">${shop}</div>
     <details class="else"><summary>${t('orderElse')}</summary><div class="grid">${elsewhere}</div></details>
     <h3>${t('food')}</h3><div class="grid">${food}</div>
@@ -1034,8 +1061,8 @@ function moveCard(a, from) {
   const A = ANIMALS[a.sp], others = exhibits().filter(o => o.id !== from.id);
   others.sort((p, q) => (q.kind === A.home) - (p.kind === A.home));
   const btn = o => {
-    const n = animalsIn(o).length + ordersFor(o).length, full = n >= TUNE.room, none = full && !animalsIn(o).length;
-    return `<button class="pick" type="button" data-act="${full ? 'swapIn' : 'moveTo'}" data-aid="${a.id}" data-to="${o.id}" data-id="${from.id}"${none ? ' disabled' : ''}><img src="${picSrc(ICON[o.kind])}" alt="">${t('kinds.' + o.kind)}${o.kind === A.home ? `<span class="cost">${t('itsHome')}</span>` : ''}<span class="cost">${none ? t('fullShort') : full ? t('swapShort') : t('holds', { n, m: TUNE.room })}</span></button>`;
+    const n = animalsIn(o).length + ordersFor(o).length, full = n >= capOf(o), none = full && !animalsIn(o).length;
+    return `<button class="pick" type="button" data-act="${full ? 'swapIn' : 'moveTo'}" data-aid="${a.id}" data-to="${o.id}" data-id="${from.id}"${none ? ' disabled' : ''}><img src="${picSrc(ICON[o.kind])}" alt="">${t('kinds.' + o.kind)}${o.kind === A.home ? `<span class="cost">${t('itsHome')}</span>` : ''}<span class="cost">${none ? t('fullShort') : full ? t('swapShort') : t('holds', { n, m: capOf(o) })}</span></button>`;
   };
   openCard(`<h2 id="cardTitle">${t('moveTitle', { a: A.s })}</h2><img class="bigpic" src="${picSrc(a.sp)}" alt="">${others.length ? `<p>${t('moveAsk')}</p><div class="grid">${others.map(btn).join('')}</div>` : `<p class="soft">${t('noOther')}</p>`}
     <div class="row"><button class="btn" data-act="sellAnimal" data-aid="${a.id}" data-id="${from.id}">${t('sellAnimal', { c: sellPrice(a) })}</button><button class="btn go" data-act="moveBack" data-id="${from.id}">${t('back')}</button></div>`, 'button.pick:not(:disabled)');
@@ -1100,7 +1127,7 @@ $('#card').addEventListener('click', e => {
   }
   else if (a === 'moveTo' && o) {
     const an = S.animals.find(x => x.id === +b.dataset.aid), to = S.things.find(x => x.id === +b.dataset.to);
-    if (an && to && animalsIn(to).length + ordersFor(to).length < TUNE.room) { an.home = to.id; SFX.place(); save(); exhibitCard(o); say(t('moved', { a: ANIMALS[an.sp].s }), picSrc(an.sp)); }
+    if (an && to && animalsIn(to).length + ordersFor(to).length < capOf(to)) { an.home = to.id; SFX.place(); save(); exhibitCard(o); say(t('moved', { a: ANIMALS[an.sp].s }), picSrc(an.sp)); }
   }
   else if (a === 'unsign' && o) { o.sign = null; save(); exhibitCard(o, true); }
   else if (a === 'hire' && o) { o.staff = { name: o.applicant.name, q: quirk(o.applicant) }; o.applicant = null; SFX.coin(); save(); standCard(o); }
@@ -1381,15 +1408,17 @@ const gullsOut = () => D.loose.some(l => l.why === 'gull' && (l.mode === 'wander
 // used to add animals with no limit (12 Dec, the testers: a pool of 40
 // after a few wrong deliveries), so the wrong delivery brings only what
 // fits and the gift stand critters move in only where there's room.
-const roomIn = o => TUNE.room - animalsIn(o).length - ordersFor(o).length;
+const roomIn = o => capOf(o) - animalsIn(o).length - ordersFor(o).length;
+const crowdRoom = o => crowdCap(o) - animalsIn(o).length - ordersFor(o).length;
+const swapPairs = () => { const ex = exhibits().filter(o => animalsIn(o).length), out = []; for (const p of ex) for (const q of ex) if (p.id < q.id && animalsIn(p).length <= crowdCap(q) && animalsIn(q).length <= crowdCap(p)) out.push([p, q]); return out; };
 const MISHAPS = {
   wrong: {
     // an order always has room, since the animal it replaces goes away
-    ok: () => (D.arrived || []).length > 0 || exhibits().some(o => roomIn(o) > 0),
+    ok: () => (D.arrived || []).length > 0 || exhibits().some(o => crowdRoom(o) > 0),
     start(m) {
       // the order that went wrong (the dearest), or a surprise for any exhibit
       const r = [...(D.arrived || [])].sort((a, b) => ANIMALS[b.sp].cost - ANIMALS[a.sp].cost)[0];
-      const o = r ? thingById(r.home) : pick(exhibits().filter(o => roomIn(o) > 0));
+      const o = r ? thingById(r.home) : pick(exhibits().filter(o => crowdRoom(o) > 0));
       const was = r ? r.sp : null;
       // baby alligators a third of the time (the testers' running gag), else
       // often octopuses (the card's own example)
@@ -1397,7 +1426,7 @@ const MISHAPS = {
       let sp = roll < .33 && was !== 'gator' ? 'gator' : roll < .63 && was !== 'octopus' ? 'octopus' : pick(SPECIES.filter(s => s !== was));
       if (r) { const gone = S.animals.find(a => a.id === r.aid); if (gone) S.animals = S.animals.filter(a => a !== gone); }
       m.added = [];
-      const n = clamp(roomIn(o), 1, 5); m.n = n;
+      const n = clamp(crowdRoom(o), 1, 5); m.n = n;
       for (let i = 0; i < n; i++) { const a = { id: newId(), sp, home: o.id, oops: true }; S.animals.push(a); m.added.push(a.id); }
       Object.assign(m, { o: o.id, sp, was, cost: r ? ANIMALS[r.sp].cost : 0 });
       const A = ANIMALS[sp], fixes = [];
@@ -1529,10 +1558,12 @@ const MISHAPS = {
     task: m => m.task === 'catch' ? looseTask('baby') : null,
   },
   swap: {
-    ok: () => exhibits().filter(o => animalsIn(o).length).length >= 2 && new Set(someAnimals().map(a => a.sp)).size >= 2,
+    // only two exhibits whose animals fit in each other's (since exhibit
+    // sizes: a big pool's 10 swapped into a small savanna overfilled it)
+    ok: () => swapPairs().length > 0 && new Set(someAnimals().map(a => a.sp)).size >= 2,
     start(m) {
-      const full = shuffle(exhibits().filter(o => animalsIn(o).length));
-      const a = full[0], b = full.find(o => animalsIn(o).some(x => !animalsIn(a).some(y => y.sp === x.sp))) || full[1];
+      const pairs = shuffle(swapPairs());
+      const [a, b] = pairs.find(([p, q]) => animalsIn(q).some(x => !animalsIn(p).some(y => y.sp === x.sp))) || pairs[0];
       const inA = animalsIn(a), inB = animalsIn(b);
       inA.forEach(x => { x.home = b.id; RT.delete(x.id); }); inB.forEach(x => { x.home = a.id; RT.delete(x.id); });
       Object.assign(m, { a: a.id, b: b.id, inA: inA.map(x => x.id), inB: inB.map(x => x.id) });
@@ -1787,7 +1818,7 @@ function everyone(kind, key, vars, max) {
 function letOut(a, why, secs) {
   const o = thingById(a.home), r = RT.get(a.id) || animalHome(a);
   r.out = true;
-  D.loose.push({ id: newId(), aid: a.id, sp: a.sp, x: o.x + 1.5, y: o.y + KINDS[o.kind].h + .2, why, mode: 'wander', home: o.id, t: secs });
+  D.loose.push({ id: newId(), aid: a.id, sp: a.sp, x: o.x + sizeOf(o) / 2, y: o.y + dimsOf(o).h + .2, why, mode: 'wander', home: o.id, t: secs });
 }
 function looseTask(why) { const n = D.loose.filter(l => l.why === why && (l.mode === 'catch' || l.mode === 'wander')).length; return n ? t('taskCatch', { n }) : null; }
 
@@ -2017,7 +2048,7 @@ function stepLoose(l, dt) {
       l.gone = true;
       if (l.aid) { const r = RT.get(l.aid); if (r) r.out = false; }
       // another critter may have taken the last spot on the way: back to the shelf
-      else if (l.why === 'plush') { if (roomIn(o) > 0) S.animals.push({ id: newId(), sp: l.sp, home: o.id, oops: true }); else { l.home = null; l.gone = false; } }
+      else if (l.why === 'plush') { if (crowdRoom(o) > 0) S.animals.push({ id: newId(), sp: l.sp, home: o.id, oops: true }); else { l.home = null; l.gone = false; } }
     }
   }
 }
@@ -2028,7 +2059,7 @@ function moveTo(l, x, y, s) {
   l.x += dx / d * s; l.y += dy / d * s; return false;
 }
 // a gift stand critter's new home: an exhibit it suits with room, else none
-function plushHome(sp) { return exhibits().find(o => o.kind === ANIMALS[sp].home && roomIn(o) > 0); }
+function plushHome(sp) { return exhibits().find(o => o.kind === ANIMALS[sp].home && crowdRoom(o) > 0); }
 
 // ---------- Tapping during the day ----------
 function tapDay(fx, fy) {
@@ -2189,7 +2220,7 @@ function nextMorning() { D = null; RT.forEach(r => { r.out = false; }); startBui
 // where each animal stands in its exhibit, wandering a little
 function animalHome(a) {
   let r = RT.get(a.id);
-  if (!r) { r = { px: rnd(10, 38), py: rnd(14, 40), tx: 0, ty: 0, face: Math.random() < .5 ? 1 : -1, next: 0, think: rnd(1, 6), out: false }; RT.set(a.id, r); }
+  if (!r) { const P = sizeOf(thingById(a.home) || {}) * T; r = { px: rnd(10, P - 10), py: rnd(14, P - 8), tx: 0, ty: 0, face: Math.random() < .5 ? 1 : -1, next: 0, think: rnd(1, 6), out: false }; RT.set(a.id, r); }
   return r;
 }
 const KIND_FLOOR = {
@@ -2200,35 +2231,55 @@ const KIND_FLOOR = {
   arctic: (g, X, Y) => { g.fillStyle = '#e8f4ff'; g.fillRect(X, Y, 48, 48); g.fillStyle = '#bfe0f4'; for (let i = 0; i < 12; i++) g.fillRect(X + (i * 31 % 42) + 3, Y + (i * 19 % 40) + 4, 4, 1); g.fillStyle = '#9ad0ee'; g.fillRect(X + 26, Y + 28, 16, 10); g.fillStyle = '#c8ecff'; g.fillRect(X + 28, Y + 30, 5, 1); },
   reptile: (g, X, Y) => { g.fillStyle = '#7a6a50'; g.fillRect(X, Y, 48, 48); g.fillStyle = '#d8b878'; g.fillRect(X + 3, Y + 6, 42, 39); g.fillStyle = '#c49c58'; for (let i = 0; i < 10; i++) g.fillRect(X + 4 + (i * 31 % 38), Y + 8 + (i * 17 % 34), 3, 1); g.fillStyle = '#a04a20'; g.fillRect(X, Y, 48, 6); },
 };
+// Any size from the one 48 px drawing: draw it on a spare canvas, then lay
+// its 16 px tiles out at the exhibit's size, corners in the corners, the
+// edge tiles repeated along the edges and the middle one inside, so the
+// pixels stay whole (a stretched drawing came out blurry at 2/3 and 4/3).
+const pen = document.createElement('canvas'); pen.width = pen.height = 48;
+const pg = pen.getContext('2d');
+function laidOut(o, paint) {
+  const n = sizeOf(o), X = o.x * T, Y = o.y * T;
+  pg.clearRect(0, 0, 48, 48); paint(pg, 0, 0);
+  if (n === 3) return cx.drawImage(pen, X, Y);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const si = i === 0 ? 0 : i === n - 1 ? 2 : 1, sj = j === 0 ? 0 : j === n - 1 ? 2 : 1;
+    cx.drawImage(pen, si * T, sj * T, T, T, X + i * T, Y + j * T, T, T);
+  }
+}
 function drawExhibit(o, now) {
-  const X = o.x * T, Y = o.y * T, g = cx;
-  KIND_FLOOR[o.kind](g, X, Y, now);
+  const X = o.x * T, Y = o.y * T, g = cx, P = sizeOf(o) * T;
+  laidOut(o, (pg, x, y) => KIND_FLOOR[o.kind](pg, x, y, now));
   const e = o.extras;
-  if (e.water && o.kind !== 'pool') { g.fillStyle = '#3a8fd0'; g.beginPath(); g.ellipse(X + 34, Y + 36, 9, 5, 0, 0, 7); g.fill(); g.fillStyle = '#8ed8ff'; g.fillRect(X + 30, Y + 34, 5, 1); }
-  if (e.rocks) g.drawImage(spr('rocks'), X + 3, Y + 37);
+  if (e.water && o.kind !== 'pool') { g.fillStyle = '#3a8fd0'; g.beginPath(); g.ellipse(X + P - 14, Y + P - 12, 9, 5, 0, 0, 7); g.fill(); g.fillStyle = '#8ed8ff'; g.fillRect(X + P - 18, Y + P - 14, 5, 1); }
+  if (e.rocks) g.drawImage(spr('rocks'), X + 3, Y + P - 11);
   if (e.lamp) { g.globalAlpha = .25 + .08 * Math.sin(now / 300); g.fillStyle = '#ffd23a'; g.beginPath(); g.arc(X + 9, Y + 14, 10, 0, 7); g.fill(); g.globalAlpha = 1; g.drawImage(spr('lamp'), X + 4, Y + 7); }
-  if (e.tree) g.drawImage(spr('tree'), X + 36, Y + 2);
-  if (e.cave) { g.fillStyle = '#62676d'; g.beginPath(); g.ellipse(X + 8, Y + 30, 7, 6, 0, Math.PI, 0); g.fill(); g.fillRect(X + 1, Y + 30, 14, 2); g.fillStyle = '#1b1410'; g.beginPath(); g.ellipse(X + 8, Y + 31, 4, 4, 0, Math.PI, 0); g.fill(); }
-  if (e.ropes) { g.fillStyle = '#8a5a2e'; g.fillRect(X + 16, Y + 5, 2, 18); g.fillRect(X + 30, Y + 5, 2, 18); g.fillStyle = '#c7a26a'; for (let i = 0; i < 4; i++) g.fillRect(X + 18, Y + 8 + i * 4, 12, 1); }
+  if (e.tree) g.drawImage(spr('tree'), X + P - 12, Y + 2);
+  if (e.cave) { g.fillStyle = '#62676d'; g.beginPath(); g.ellipse(X + 8, Y + P - 18, 7, 6, 0, Math.PI, 0); g.fill(); g.fillRect(X + 1, Y + P - 18, 14, 2); g.fillStyle = '#1b1410'; g.beginPath(); g.ellipse(X + 8, Y + P - 17, 4, 4, 0, Math.PI, 0); g.fill(); }
+  if (e.ropes) { g.fillStyle = '#8a5a2e'; const rx = X + P / 2 - 8; g.fillRect(rx, Y + 5, 2, 18); g.fillRect(rx + 14, Y + 5, 2, 18); g.fillStyle = '#c7a26a'; for (let i = 0; i < 4; i++) g.fillRect(rx + 2, Y + 8 + i * 4, 12, 1); }
   // food bowls along the bottom edge
-  FOODS.filter(f => o.food[f]).forEach((f, i) => { g.fillStyle = '#6a6a70'; g.fillRect(X + 13 + i * 5, Y + 42, 5, 3); g.drawImage(spr(f), 0, 0, spr(f).width, spr(f).height, X + 13 + i * 5, Y + 38, 5, 5); });
+  FOODS.filter(f => o.food[f]).forEach((f, i) => { g.fillStyle = '#6a6a70'; const fx = X + P / 2 - 11 + i * 5; g.fillRect(fx, Y + P - 6, 5, 3); g.drawImage(spr(f), 0, 0, spr(f).width, spr(f).height, fx, Y + P - 10, 5, 5); });
 }
 function drawExhibitTop(o, now) {
-  const X = o.x * T, Y = o.y * T, g = cx;
+  const X0 = o.x * T, Y0 = o.y * T, P = sizeOf(o) * T;
+  laidOut(o, (g, X, Y) => topBorder(o, g, X, Y));
+  const g = cx, X = X0, Y = Y0;
+  if (o.kind === 'reptile') RDG.text(g, 'REPTILES', X + P / 2 - 15, Y + 1, '#f2d06a');
+  if (o.sign) { const sx = X + P / 2 - 24; g.fillStyle = '#4e2d14'; g.fillRect(sx + 22, Y - 4, 2, 8); g.fillStyle = '#e8d2a0'; g.fillRect(sx + 12, Y - 12, 22, 10); g.strokeStyle = '#4e2d14'; g.strokeRect(sx + 12.5, Y - 11.5, 21, 9); const s = spr(o.sign); g.drawImage(s, 0, 0, s.width, s.height, sx + 17, Y - 11, 12, 8); }
+  if (mode === 'build' && ordersFor(o).length) { const c = X + P / 2 - 4, m = Y + P / 2 - 4; g.drawImage(spr('crate'), c, m); RDG.text(g, String(ordersFor(o).length), c + 3, m + 11, '#fff'); }
+}
+function topBorder(o, g, X, Y) {
   if (o.kind === 'savanna') { g.fillStyle = '#7a4a22'; g.fillRect(X, Y, 48, 2); g.fillRect(X, Y + 46, 48, 2); g.fillRect(X, Y, 2, 48); g.fillRect(X + 46, Y, 2, 48); g.fillStyle = '#4e2d14'; for (let i = 0; i < 48; i += 8) { g.fillRect(X + i, Y, 2, 3); g.fillRect(X + i, Y + 45, 2, 3); g.fillRect(X, Y + i, 3, 2); g.fillRect(X + 45, Y + i, 3, 2); } }
   if (o.kind === 'aviary') { g.fillStyle = 'rgba(30,30,30,.35)'; for (let i = 0; i < 48; i += 6) { g.fillRect(X + i, Y, 1, 48); g.fillRect(X, Y + i, 48, 1); } g.fillStyle = '#62676d'; g.fillRect(X, Y, 48, 2); g.fillRect(X, Y + 46, 48, 2); g.fillRect(X, Y, 2, 48); g.fillRect(X + 46, Y, 2, 48); }
   if (o.kind === 'jungle') { g.fillStyle = '#2f6b22'; g.fillRect(X, Y, 48, 2); g.fillRect(X, Y + 46, 48, 2); g.fillRect(X, Y, 2, 48); g.fillRect(X + 46, Y, 2, 48); g.fillStyle = '#5aa83a'; for (let i = 2; i < 46; i += 6) { g.fillRect(X + i, Y + 2, 2, 3); g.fillRect(X + 2, Y + i, 3, 2); g.fillRect(X + 43, Y + i + 3, 3, 2); } }
   if (o.kind === 'arctic') { g.fillStyle = '#9be0f0'; g.fillRect(X, Y, 48, 2); g.fillRect(X, Y + 46, 48, 2); g.fillRect(X, Y, 2, 48); g.fillRect(X + 46, Y, 2, 48); g.fillStyle = '#fff'; for (let i = 0; i < 48; i += 8) { g.fillRect(X + i, Y, 3, 1); g.fillRect(X + i + 2, Y + 47, 3, 1); } }
-  if (o.kind === 'reptile') { g.fillStyle = 'rgba(190,240,255,.35)'; g.fillRect(X + 3, Y + 6, 42, 3); g.fillStyle = '#9be0f0'; g.fillRect(X + 2, Y + 6, 1, 40); g.fillRect(X + 45, Y + 6, 1, 40); g.fillRect(X + 2, Y + 45, 44, 1); RDG.text(g, 'REPTILES', X + 9, Y + 1, '#f2d06a'); }
-  if (o.sign) { g.fillStyle = '#4e2d14'; g.fillRect(X + 22, Y - 4, 2, 8); g.fillStyle = '#e8d2a0'; g.fillRect(X + 12, Y - 12, 22, 10); g.strokeStyle = '#4e2d14'; g.strokeRect(X + 12.5, Y - 11.5, 21, 9); const s = spr(o.sign); g.drawImage(s, 0, 0, s.width, s.height, X + 17, Y - 11, 12, 8); }
-  if (mode === 'build' && ordersFor(o).length) { g.drawImage(spr('crate'), X + 20, Y + 20); RDG.text(g, String(ordersFor(o).length), X + 23, Y + 31, '#fff'); }
+  if (o.kind === 'reptile') { g.fillStyle = 'rgba(190,240,255,.35)'; g.fillRect(X + 3, Y + 6, 42, 3); g.fillStyle = '#9be0f0'; g.fillRect(X + 2, Y + 6, 1, 40); g.fillRect(X + 45, Y + 6, 1, 40); g.fillRect(X + 2, Y + 45, 44, 1); }
 }
 function drawAnimals(o, now, dt) {
   const kX = o.x * T, kY = o.y * T;
   for (const a of animalsIn(o)) {
     const r = animalHome(a); if (r.out) continue;
     if (mode === 'day' || mode === 'build') {
-      if (now > r.next) { r.tx = rnd(8, 40); r.ty = rnd(14, 40); r.next = now + rnd(1500, 4000); }
+      const P = sizeOf(o) * T; if (now > r.next || r.px > P - 4 || r.py > P - 2) { r.tx = rnd(8, P - 8); r.ty = rnd(14, P - 8); r.next = now + rnd(1500, 4000); }
       const dx = r.tx - r.px, dy = r.ty - r.py, d = Math.hypot(dx, dy), s = 10 * dt;
       if (d > s) { r.px += dx / d * s; r.py += dy / d * s; if (Math.abs(dx) > .5) r.face = dx > 0 ? 1 : -1; }
     }
@@ -2245,7 +2296,8 @@ function drawThought(x, y, want) {
   if (!want) return;
   x = Math.round(x); y = Math.round(y);
   cx.fillStyle = '#1b1410'; cx.fillRect(x - 7, y - 12, 14, 12); cx.fillStyle = '#fff'; cx.fillRect(x - 6, y - 11, 12, 10); cx.fillRect(x - 1, y - 1, 2, 2);
-  if (want.startsWith('home:')) { const k = want.slice(5); cx.fillStyle = SWATCH[k]; cx.fillRect(x - 4, y - 9, 8, 6); if (k === 'aviary') { cx.fillStyle = '#333'; cx.fillRect(x - 1, y - 9, 1, 6); cx.fillRect(x - 4, y - 7, 8, 1); } if (k === 'pool') { cx.fillStyle = '#8ed8ff'; cx.fillRect(x - 3, y - 7, 4, 1); } }
+  if (want === 'crowd') RDG.text(cx, '!!', x - 4, y - 9, '#d0453a');
+  else if (want.startsWith('home:')) { const k = want.slice(5); cx.fillStyle = SWATCH[k]; cx.fillRect(x - 4, y - 9, 8, 6); if (k === 'aviary') { cx.fillStyle = '#333'; cx.fillRect(x - 1, y - 9, 1, 6); cx.fillRect(x - 4, y - 7, 8, 1); } if (k === 'pool') { cx.fillStyle = '#8ed8ff'; cx.fillRect(x - 3, y - 7, 4, 1); } }
   else { const s = spr(want); const k = Math.min(10 / s.width, 8 / s.height); cx.drawImage(s, 0, 0, s.width, s.height, x - Math.round(s.width * k / 2), y - 10, Math.round(s.width * k), Math.round(s.height * k)); }
 }
 function drawStand(o, now) {
@@ -2370,11 +2422,11 @@ function draw(now, dt) {
 function drawGhost() {
   // what Move has picked up gets a gold outline, with or without a pointer (a phone has none)
   const mv = mode === 'build' && tool === 'move' && moving && thingById(moving);
-  if (mv) { const k = KINDS[mv.kind]; cx.strokeStyle = '#f2c230'; cx.lineWidth = 2; cx.strokeRect(mv.x * T + 1, mv.y * T + 1, k.w * T - 2, k.h * T - 2); }
+  if (mv) { const k = dimsOf(mv); cx.strokeStyle = '#f2c230'; cx.lineWidth = 2; cx.strokeRect(mv.x * T + 1, mv.y * T + 1, k.w * T - 2, k.h * T - 2); }
   const at = cur.on ? cur : hover; if (!at) return;
   if (mode === 'build' && tool && tool !== 'doze' && (tool !== 'move' || mv)) {
-    const kind = mv ? mv.kind : tool, k = kind === 'path' ? { w: 1, h: 1 } : KINDS[kind];
-    const x = at.x - Math.floor((k.w - 1) / 2), y = at.y - Math.floor((k.h - 1) / 2), ok = canPlace(kind, x, y, mv);
+    const kind = mv ? mv.kind : tool, size = mv ? mv.size : KINDS[kind]?.pen ? exSize : undefined, k = kind === 'path' ? { w: 1, h: 1 } : dims(kind, size);
+    const x = at.x - Math.floor((k.w - 1) / 2), y = at.y - Math.floor((k.h - 1) / 2), ok = canPlace(kind, x, y, mv, size);
     cx.fillStyle = ok ? 'rgba(255,255,255,.35)' : 'rgba(208,69,58,.45)'; cx.fillRect(x * T, y * T, k.w * T, k.h * T);
     cx.strokeStyle = ok ? '#fff' : '#d0453a'; cx.lineWidth = 1; cx.strokeRect(x * T + .5, y * T + .5, k.w * T - 1, k.h * T - 1);
   } else if (cur.on) {

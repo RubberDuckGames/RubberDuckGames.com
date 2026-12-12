@@ -32,6 +32,9 @@ canvas:focus-visible{outline-offset:-6px}
 @media (max-height:32rem){.panel{width:13rem;gap:.4rem}.tools{grid-template-columns:repeat(3,1fr);gap:.3rem}.tool{font-size:.6rem;padding:.2rem .1rem}.tool img{width:1.6rem;height:1.6rem}.help{right:15rem}.msg{left:calc(50% - 7rem);max-width:calc(100% - 16rem)}}
 .kinds{border-top:3px dashed var(--line);padding-top:.6rem}
 .kinds[hidden]{display:none}
+/* the exhibit sizes, a row of three across the top of the Exhibits kinds */
+.sizes{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:.35rem;padding-bottom:.4rem;border-bottom:2px dotted var(--line)}
+.tool.size b{font-family:"Press Start 2P",monospace;font-size:.6rem}
 .else{margin:.5rem 0}
 .else summary{font-weight:700;cursor:pointer;padding:.3rem 0}
 .else .grid{margin-top:.4rem}
@@ -40,6 +43,7 @@ canvas:focus-visible{outline-offset:-6px}
 .clock{height:.9rem;border:2px solid var(--ink);background:#e7dfc4}
 .clock i{display:block;height:100%;width:0;background:var(--accent)}
 .tally{margin:.4rem 0 0;font-weight:700}
+.warn{font-weight:800;color:var(--accent)}
 .task{margin:.4rem 0 0;font-weight:800;color:var(--accent)}
 
 /* zoom: bottom left on a wide screen, top left under the bar on a phone */
