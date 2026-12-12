@@ -124,6 +124,12 @@ const STR = {
   foods: { meat: 'Meat', plants: 'Hay and leaves', fish: 'Fish', seeds: 'Seeds', fruit: 'Fruit', bugs: 'Bugs' },
   extras: { rocks: 'Rocks', water: 'Water hole', tree: 'Tree', lamp: 'Heat lamp', ropes: 'Climbing ropes', cave: 'Cave' },
   // stands
+  shelf: {
+    title: 'On the shelves', stock: '{n} left', none: 'Sold out', price: 'Price ${p}',
+    order: 'Order {n} · ${c}', cheaper: 'Lower the price', dearer: 'Raise the price',
+    fair: 'Most people pay about ${p}.', soldOut: 'Sold out today: {l}',
+    items: { popcorn: 'Popcorn', hotdog: 'Hot dog', ice: 'Ice cream', lemonade: 'Lemonade', soda: 'Soda', smoothie: 'Smoothie', teddy: 'Teddy bear', hat: 'Zoo hat', balloon: 'Balloon' },
+  },
   runBy: '{n} runs this stand.', nobodyWorks: 'Nobody works here yet. A stand sells nothing without someone to run it.',
   hire: 'Hire {n} (${c} a day)', letGo: 'Let {n} go', campfireNow: 'It\'s a campfire stand now.',
   applicant: '{n} wants the job. "{line}"',
@@ -344,6 +350,8 @@ const STR = {
     dirty: ['Ew, it smells in there.', 'Somebody needs to clean that.', 'So much poop!'],
     litter: ['Who dropped that?', 'Litter! Gross.'],
     keeperTalk: ['A keeper told me a fun fact!', 'I learned something!'],
+    soldOut: ['Aw, they\'re sold out.', 'Nothing left to buy!'],
+    tooMuch: ['${p} for that?!', 'Way too much money.'],
     best: ['Best zoo ever!', 'This zoo is amazing!', 'Can we live here?', 'Best day ever!'],
     wow: ['Look at the {pl}!', 'The {pl} are so happy!', 'Wow, {a}!'],
     sad: ['That {s} looks sad.', 'Is the {s} okay?'],
@@ -436,6 +444,7 @@ const TUNE = {
   dayLen: 80,        // seconds a day is open
   spawnUntil: 52,    // visitors stop coming in after this
   ticket: 4, snack: 3, gift: 4, iceCream: 5, drink: 2,
+  box: 10, maxPrice: 20,   // stock comes in boxes of this many; prices go up to this
   snackOdds: .6, giftOdds: .45, drinkOdds: .5, drinkHot: .9,
   pretty: 3,         // decorations a visitor walks past before saying wow
   statue: .35,       // the share of visitors the statue gets a laugh from
@@ -470,6 +479,26 @@ function newApplicant(prev) {
   return { name: pick(STR.names.filter(n => n !== prev?.name)), q: pick(QUIRK.keys.filter(q => q !== prev?.q)) };
 }
 const napping = o => D?.nap?.[o.id]?.asleep;
+// Shelves (12 Dec, the testers: "more involved with the inventory in the
+// shops and prices"). Each stand sells three things (`ITEMS`), each with its
+// own stock and price (`o.shelf[id] = { n, p }`). Stock is ordered between
+// days in boxes of `TUNE.box` at the wholesale price (`buy`); a visitor
+// picks one thing that's in stock. The fairer the price, the likelier they
+// buy (`priceOdds`: the fair price over yours, from .15 to 1.4 times the
+// stand's usual odds), and way over fair some grumble. Out of everything, a
+// visitor who would have bought says it's sold out. A stand from before
+// shelves starts with a box of each. All numbers ours.
+const ITEMS = {
+  snack: [{ id: 'popcorn', fair: 3, buy: 1 }, { id: 'hotdog', fair: 4, buy: 2 }, { id: 'ice', fair: 3, buy: 1 }],
+  drink: [{ id: 'lemonade', fair: 2, buy: 1 }, { id: 'soda', fair: 2, buy: 1 }, { id: 'smoothie', fair: 4, buy: 2 }],
+  gift:  [{ id: 'teddy', fair: 5, buy: 2 }, { id: 'hat', fair: 4, buy: 2 }, { id: 'balloon', fair: 3, buy: 1 }],
+};
+function shelf(o) {
+  o.shelf = o.shelf || {};
+  for (const it of ITEMS[o.kind] || []) if (!o.shelf[it.id]) o.shelf[it.id] = { n: TUNE.box, p: it.fair };
+  return o.shelf;
+}
+const priceOdds = (it, p) => clamp((it.fair / Math.max(1, p)) ** 1.3, .15, 1.4);
 // The crew (12 Dec, the testers: "hire zoo keepers", "and a part janitor
 // too"). Hired in the staff room (tap the STAFF building), kept in
 // `S.crew`: { id, name, job, q, at } where `at` is the exhibit a keeper
@@ -712,6 +741,12 @@ const ART = {
   bugs: ['k.k..', '.kk..', 'kkkk.', '.kk.k', 'k..k.'],
   ropes: ['nnnnnnn', '.n...n.', '.n...n.', '.nnnnn.', '.n...n.', '.n...n.'],
   cave: ['..GGGG..', '.GggggG.', 'GggkkggG', 'GgkkkkgG', 'GgkkkkgG'],
+  popcorn: ['.YwY.', 'YwYwY', 'rwrwr', 'rwrwr', 'rwrwr', '.rwr.'],
+  hotdog: ['......', '.mmmm.', 'mrrrrm', 'myyyym', '.mmmm.'],
+  soda: ['..k.', '.rr.', 'rwwr', 'rrrr', 'rwwr', 'rrrr'],
+  smoothie: ['...k', '.ppk', 'pPpp', 'pppp', '.pp.', '.pp.'],
+  hat: ['......', '..rr..', '.rrrr.', '.rrrr.', 'rrrrrr', 'rwwwwr'],
+  balloon: ['.rr.', 'rrwr', 'rrrr', 'rrrr', '.rr.', '..k.', '.k..', '..k.'],
   toilet: ['.wwww.', '.wkkw.', '.wwww.', 'wwwwww', 'wkkkkw', '.wwww.', '..ww..', '.wwww.'],
   lemonade: ['...q..', '.wwqw.', '.wYYw.', '.wYYw.', '.wYYw.', '.wwww.'],
   flowers: ['.r.c.Y.', 'rYrcYcY', '.r.c.Y.', '.e.e.e.', 'EeEeEeE'],
@@ -1210,7 +1245,7 @@ function designCard(o) {
   ['pointerup', 'pointercancel'].forEach(ev => dc.addEventListener(ev, () => { if (down) { down = false; save(); } }));
   redraw();
 }
-function standCard(o) {
+function standCard(o, keep) {
   let body;
   const what = st => `<p class="soft">${t('quirks.' + quirk(st) + '.what', { c: QUIRK.snackyWage })}</p>`;
   if (o.staff) body = `<p>${t('runBy', { n: o.staff.name })}</p>${what(o.staff)}${o.campfire ? `<p>${t('campfireNow')}</p>` : ''}<div class="row"><button class="btn" data-act="fire" data-id="${o.id}">${t('letGo', { n: o.staff.name })}</button><button class="btn go" data-act="close">${t('close')}</button></div>`;
@@ -1219,7 +1254,11 @@ function standCard(o) {
     const ap = o.applicant, q = quirk(ap);
     body = `<p>${t('nobodyWorks')}</p><p>${t('applicant', { n: ap.name, line: t('quirks.' + q + '.line') })}</p>${what(ap)}<div class="row"><button class="btn" data-act="close">${t('close')}</button><button class="btn" data-act="nextApp" data-id="${o.id}">${t('someoneElse')}</button><button class="btn go" data-act="hire" data-id="${o.id}">${t('hire', { n: ap.name, c: q === 'snacky' ? QUIRK.snackyWage : TUNE.wage })}</button></div>`;
   }
-  openCard(`<h2 id="cardTitle">${t('kinds.' + o.kind)}</h2><img class="bigpic" src="${picSrc(o.staff ? 'person' : ICON[o.kind], o.staff ? STAFF : C)}" alt="">${body}`);
+  const sh = ITEMS[o.kind] ? shelf(o) : null;
+  const shelves = sh ? `<h3>${t('shelf.title')}</h3>${ITEMS[o.kind].map(it => { const x = sh[it.id], c = it.buy * TUNE.box; return `<div class="shelfRow"><img src="${picSrc(it.id)}" alt=""><div><b>${t('shelf.items.' + it.id)}</b> · ${x.n ? t('shelf.stock', { n: x.n }) : `<span class="warn">${t('shelf.none')}</span>`}<br><span class="soft">${t('shelf.fair', { p: it.fair })}</span></div>
+      <div class="price"><button class="btn small" data-act="price" data-it="${it.id}" data-d="-1" data-id="${o.id}" aria-label="${t('shelf.cheaper')}"${x.p <= 1 ? ' disabled' : ''}>−</button><span>${t('shelf.price', { p: x.p })}</span><button class="btn small" data-act="price" data-it="${it.id}" data-d="1" data-id="${o.id}" aria-label="${t('shelf.dearer')}"${x.p >= TUNE.maxPrice ? ' disabled' : ''}>+</button></div>
+      <button class="btn small" data-act="restock" data-it="${it.id}" data-id="${o.id}"${S.money < c ? ' disabled' : ''}>${t('shelf.order', { n: TUNE.box, c })}</button></div>`; }).join('')}` : '';
+  openCard(`<h2 id="cardTitle">${t('kinds.' + o.kind)}</h2><img class="bigpic" src="${picSrc(o.staff ? 'person' : ICON[o.kind], o.staff ? STAFF : C)}" alt="">${shelves ? (() => { const i = body.lastIndexOf('<div class="row">'); return body.slice(0, i) + shelves + body.slice(i); })() : body}`, null, keep);
 }
 
 // ---------- Cards ----------
@@ -1262,6 +1301,8 @@ $('#card').addEventListener('click', e => {
     if (an && to && animalsIn(to).length + ordersFor(to).length < capOf(to)) { an.home = to.id; SFX.place(); save(); exhibitCard(o); say(t('moved', { a: ANIMALS[an.sp].s }), picSrc(an.sp)); }
   }
   else if (a === 'design' && o) designCard(o);
+  else if (a === 'price' && o) { const x = shelf(o)[b.dataset.it]; x.p = clamp(x.p + +b.dataset.d, 1, TUNE.maxPrice); save(); standCard(o, true); }
+  else if (a === 'restock' && o) { const it = ITEMS[o.kind].find(i => i.id === b.dataset.it), c = it.buy * TUNE.box; if (S.money >= c) { S.money -= c; shelf(o)[it.id].n += TUNE.box; SFX.coin(); save(); hud(); standCard(o, true); } }
   else if (a === 'crewHire') { const job = b.dataset.job, ap = S.apps[job]; S.crew.push({ id: newId(), name: ap.name, job, q: ap.q, at: null }); S.apps[job] = crewApplicant(job, ap); SFX.coin(); save(); crewCard(true); }
   else if (a === 'crewNext') { const job = b.dataset.job; S.apps[job] = crewApplicant(job, S.apps[job]); save(); crewCard(true); }
   else if (a === 'crewFire') { S.crew = S.crew.filter(c => c.id !== +b.dataset.cid); save(); crewCard(true); }
@@ -1516,9 +1557,16 @@ function look(v, o) {
     if (o.campfire && Math.random() < .5) react(v, 'laugh', 'say.camp', {}, 'YUM');
     const hot = D.heat === 'hot' && !D.iced;
     const odds = k === 'snack' ? TUNE.snackOdds : k === 'drink' ? (hot ? TUNE.drinkHot : TUNE.drinkOdds) : TUNE.giftOdds;
-    if (Math.random() < odds + (QUIRK[q] || 0)) {
+    // what's on the shelves: one thing in stock, picked at random (ice cream
+    // first when the ice cream fix is on, toys when the critters are toys)
+    const sh = shelf(o), stocked = (ITEMS[k] || []).filter(it => sh[it.id].n > 0);
+    if (!stocked.length) { if (Math.random() < odds) { D.soldOut = D.soldOut || new Set(); (ITEMS[k] || []).forEach(it => D.soldOut.add(it.id)); return react(v, 'grumble', 'say.soldOut', {}, 'AW'); } return; }
+    const it = (D.cream && stocked.find(i => i.id === 'ice')) || (D.realToy && stocked.find(i => i.id === 'teddy')) || pick(stocked);
+    const price = it.id === 'ice' && D.cream ? TUNE.iceCream : it.id === 'teddy' && D.realToy ? TUNE.realToy : sh[it.id].p;
+    if (price > it.fair * 1.6 && Math.random() < .35) return react(v, 'grumble', 'say.tooMuch', { p: price }, '$$$');
+    if (Math.random() < (odds + (QUIRK[q] || 0)) * priceOdds(it, price)) {
+      sh[it.id].n--; if (!sh[it.id].n) { D.soldOut = D.soldOut || new Set(); D.soldOut.add(it.id); }
       if (q === 'generous' && Math.random() < QUIRK.free) return react(v, 'laugh', 'say.free', {}, 'FREE');
-      const price = k === 'snack' ? (D.cream ? TUNE.iceCream : TUNE.snack) : k === 'drink' ? TUNE.drink : D.realToy ? TUNE.realToy : TUNE.gift;
       S.money += price; D[k === 'gift' ? 'gifts' : 'snacks'] += price; SFX.coin();
       if ((k === 'snack' && D.cream) || k === 'drink') v.cooled = true;
       if (k !== 'gift' && Math.random() < TUNE.litterOdds) v.litter = D.t + rnd(4, 12);
@@ -2442,7 +2490,7 @@ function endDay() {
     <p class="score">${t('laughsWows', { l: D.laughs, w: D.wows, g: D.grumbles })}</p>
     ${bonusLine ? `<p><b>${bonusLine}</b></p>` : ''}
     ${D.gatorTaps ? `<p>${t('gator.spotted', { n: D.gatorTaps, all: S.gators })}</p>` : ''}
-    <p>${t('made', { t: D.tickets, s: D.snacks, g: D.gifts })}</p><p>${t('spent', { w: wages, f: food })}</p>
+    <p>${t('made', { t: D.tickets, s: D.snacks, g: D.gifts })}</p>${D.soldOut?.size ? `<p class="warn">${t('shelf.soldOut', { l: [...D.soldOut].map(i => t('shelf.items.' + i)).join(', ') })}</p>` : ''}<p>${t('spent', { w: wages, f: food })}</p>
     <p class="score">${t('dayScore', { n: score })}${newBest ? ' · ' + t('newBest') : ' · ' + t('bestScore', { n: S.best })}</p>
     <div class="row"><button class="btn go" data-act="next">${t('nextMorning')}</button></div>`);
 }
