@@ -56,29 +56,42 @@ const STR = {
     switch: ['Switches', 'Where tracks meet, tap the switch to change the way trains go.'],
     port: ['The port', 'Ships bring crates to the port and take coal and logs away.'],
     drive: ['Drive', 'Tap a train, then Drive it. Go faster or slower, and pick the way at switches.'],
+    duty: ['Duties', 'Each train has a job: freight, passengers, mail, or a work train that clears the line.'],
+    crew: ['The crew', 'Every train needs a driver and a fireman. They get paid at midnight.'],
+    newT: 'New on the line', news: 'Trains now have duties, crews and schedules, and there can be trouble on the line. Want to see how it all works?',
+    sched: ['Schedules', 'Give a train a schedule: a list of stops. It goes to each one in order and finds its own way.'],
+    trouble: ['Trouble on the line', 'Rock slides and fallen trees block the line. A work train or a repair crew clears them.'],
+    shed: ['Engine sheds', 'Engines wear out and can break down. Run them through an engine shed to mend them.'],
   },
-  tools: { look: 'Look', track: 'Track', up: 'Take up', trains: 'Trains' },
+  tools: { look: 'Look', track: 'Track', up: 'Take up', shed: 'Engine shed', trains: 'Trains', crew: 'Crew' },
   toolSay: {
     look: 'Tap a train, a switch or a place. Drag to look around.',
     track: 'Drag across the land to lay track.',
-    up: 'Drag over track to take it up.',
+    up: 'Drag over track to take it up. Tap an engine shed to take it down.',
+    shed: 'Tap a straight piece of track to build an engine shed on it. Engines are mended there.',
   },
   coins: '{c} coins', stars: '★ {s}',
   ordersT: 'Orders', order: '{p}: {k}', orderLine: '{p} wants {n} {k}',
   orderDone: '{p} got all its {k}! +{b} coins and a star.',
   places: { mine: 'Mine', lumber: 'Lumber camp', farm: 'Farm', oak: 'Oakville', bay: 'Bayside', port: 'Port' },
   signs: { mine: 'MINE', lumber: 'LUMBER CAMP', farm: 'FARM', oak: 'OAKVILLE', bay: 'BAYSIDE', port: 'PORT' },
-  cargo: { coal: 'coal', logs: 'logs', grain: 'grain', goods: 'crates', people: 'people' },
-  cargoCap: { coal: 'Coal', logs: 'Logs', grain: 'Grain', goods: 'Crates', people: 'People' },
+  cargo: { coal: 'coal', logs: 'logs', grain: 'grain', goods: 'crates', people: 'people', mail: 'mail' },
+  cargoCap: { coal: 'Coal', logs: 'Logs', grain: 'Grain', goods: 'Crates', people: 'People', mail: 'Mail', crane: 'Crane car' },
   makes: 'Makes', wants: 'Wants', waiting: '{n} waiting', nothing: 'Nothing',
   portNote: 'Ships bring the crates. Coal and logs go out on the next ship.',
-  townNote: 'People ride to the other town.',
+  townNote: 'People ride to the other town, and the mail goes to the other town or the port.',
+  // the engines: a name, a line, and the wheel arrangement steam engines
+  // were known by (front wheels, driving wheels, back wheels)
   engines: {
-    tank: ['Tank engine', 'Small and cheap.'],
-    mogul: ['Big Mogul', 'Slow, but pulls the most cars.'],
-    express: ['Express', 'The fastest engine on the line.'],
+    tank: ['Tank engine', 'Small and cheap. Carries its own water.', '0-4-0'],
+    american: ['American', 'The old-time engine with the big smokestack and the cowcatcher.', '4-4-0'],
+    ten: ['Ten-wheeler', 'Good at everything.', '4-6-0'],
+    mogul: ['Big Mogul', 'Slow and strong. Pulls lots of cars.', '2-6-0'],
+    express: ['Express', 'The fastest engine on the line.', '4-4-2'],
+    mallet: ['Mallet', 'A giant with two sets of wheels. Pulls the most of all.', '2-6-6-2'],
   },
-  speed: 'Speed', pulls: 'Pulls', pullsN: '{n} cars', cost: '{c} coins', free: 'Free',
+  wheels: 'Wheels {w}', trainName: 'No. {n} {e}',
+  speed: 'Speed', pulls: 'Pulls', sturdy: 'Sturdy', pullsN: '{n} cars', cost: '{c} coins', free: 'Free',
   shopT: 'Pick an engine', shopNote: 'Then tap a track to put it on.',
   carsT: 'Cars', carsNote: 'Tap a car to change what it carries.', noCar: 'No car', loaded: 'Full', empty: 'Empty',
   driveIt: 'Drive it', takeOff: 'Take it off', takeOffBack: 'Take it off · +{c}',
@@ -91,8 +104,58 @@ const STR = {
   end: 'End of the line. Back up to go the other way.', ahead: 'A train is in the way.',
   noSwitch: 'No switch ahead.', switchSet: 'The next switch is set.',
   ship: 'A ship is coming into the port!',
+  // the clock, schedules, duties, crew and trouble (round 2, 12 Dec)
+  clock: 'Day {d} · {h}', hour: '{h}:00',   // the clock pill drops "Day 1 · " on a phone
+  duties: { freight: 'Freight', passenger: 'Passengers', mail: 'Mail', work: 'Work train' },
+  dutyNote: {
+    freight: 'Carries coal, logs, grain and crates.',
+    passenger: 'Carries people between the towns.',
+    mail: 'Carries the mail. Mail pays more.',
+    work: 'Clears rock slides and fallen trees, and mends broken engines on the line.',
+  },
+  dutyT: 'Duty', scheduleT: 'Schedule', schedBtn: 'Schedule', schedNone: 'No schedule. It stops wherever it goes.',
+  schedHelp: 'The train goes to each stop in order, then starts again. It finds its own way.',
+  addStop: 'Add a stop', clearSched: 'Clear the schedule', stopPick: 'Add which stop?',
+  acts: { both: 'Load and unload', load: 'Load only', unload: 'Unload only', mend: 'Mend the engine' },
+  full: 'Wait until full', notFull: 'Don\'t wait', leaveAny: 'Leave any time', leaveAt: 'Leave at {h}',
+  up1: 'Move up', remove: 'Remove', shedName: 'Engine shed {n}',
+  nextStop: 'Next stop: {s}', lost: 'Can\'t find the way to {s}.',
+  crewT: 'Crew', driver: 'Driver', fireman: 'Fireman', repair: 'Repair crew', repairs: 'Repair crews',
+  jobs: { driver: 'Drivers', fireman: 'Firemen', repair: 'Repair crews' },
+  traits: {
+    careful: ['Careful', 'Drives gently, so the engine wears out slower.'],
+    speedy: ['Speedy', 'Drives fast, but the engine wears out quicker.'],
+    steady: ['Steady', 'Always on time.'],
+    strong: ['Strong', 'Shovels coal fast, so the train goes a little faster.'],
+    tidy: ['Tidy', 'Keeps the engine clean, so it wears out slower.'],
+    jolly: ['Jolly', 'Sings the whole way.'],
+    quick: ['Quick', 'Fixes things fast.'],
+    brave: ['Brave', 'Not scared of rock slides.'],
+  },
+  wageDay: '{c} coins a day', freeWage: 'Free',
+  hire: 'Hire {n}', someoneElse: 'Someone else', letGo: 'Let go', change: 'Change', onTrain: 'On No. {n}', idle: 'Not on a train',
+  needCrew: 'Needs a driver and a fireman.', pickPerson: 'Pick a {j}', nobodyFree: 'Nobody free. Hire someone new.',
+  payday: 'Payday! The crew got {c} coins.', paydayFree: 'Payday!',
+  wear: 'Wear', wearNote: { ok: 'In good shape.', worn: 'Getting worn. Send it to an engine shed.', bad: 'Worn out! It could break down any time.' },
+  broken: 'Broken down!', brokeNews: 'No. {n} broke down! Send a work train or a repair crew.',
+  mended: 'No. {n} is mended. -{c} coins', mendedFree: 'No. {n} is mended.',
+  shedCost: '{c} coins', shedNeedsStraight: 'Build it on a straight piece of track.', shedThere: 'There\'s already a shed there.', shedNear: 'Not right next to a station.',
+  trouble: { rock: 'A rock slide is blocking the line!', tree: 'A tree fell across the line!', fixing: 'The repair crew is on it.' },
+  troubleT: { rock: 'Rock slide', tree: 'Fallen tree' },
+  troubleNote: 'Trains can\'t get past. A work train clears it by itself, or send a repair crew.',
+  sendCrew: 'Send a repair crew · {c} coins', sendCrewFree: 'Send a repair crew', hireCrew: 'Hire a repair crew first',
+  cleared: 'The line is clear again!', crewBusy: 'All the repair crews are busy.',
+  troubleOn: 'Trouble on the line: On', troubleOff: 'Trouble on the line: Off',
+  troubleBox: 'Rock slides, fallen trees and engines breaking down.',
+  rosterT: 'Your trains', buyEngine: 'Buy an engine', find: 'Find', open: 'Open',
+  status: { run: 'Running', stop: 'Stopped at {p}', broken: 'Broken down!', crew: 'Needs a crew', lost: 'Lost', idle: 'Waiting for work', fixing: 'Clearing the line', blocked: 'Blocked' },
   helpTitle: 'How to play',
   help: [
+    'Trains: buy engines and see all your trains. Tap a train to pick its duty, its cars, its crew and its schedule.',
+    'A schedule is a list of stops. At each stop the train can load, unload, wait until it\'s full, or wait for a time on the clock.',
+    'Crew: every train needs a driver and a fireman. They get paid every day at midnight. Repair crews fix trouble on the line.',
+    'Engines wear out as they run. A worn-out engine can break down. Run it through an engine shed to mend it.',
+    'Rock slides and fallen trees block the line. A work train clears them by itself, or tap one to send a repair crew.',
     'Pick Track and drag across the land to lay it. Track through a hill is a tunnel and over the river is a bridge. They cost more.',
     'Where three tracks meet there is a switch. Tap it to change the way trains go. The yellow mark shows the way.',
     'Pick Trains to buy an engine, then tap a track to put it on. It runs by itself and turns back at the end of the line.',
@@ -101,7 +164,7 @@ const STR = {
     'Tap a place to see what it makes and what it wants.',
     'Orders: deliver what the orders ask for to earn a star and extra coins.',
     'Take up gives back half of what the track cost.',
-    'Keys: arrows move the cursor, Space taps, 1 to 4 pick a tool. With Track, Space starts and stops laying as the cursor moves. H opens this.',
+    'Keys: arrows move the cursor, Space taps, 1 to 6 pick a tool. With Track, Space starts and stops laying as the cursor moves. H opens this.',
     'Driving: up and down change speed, left and right set the next switch, Space whistles, Esc hops out.',
     'Controller: the cross pad moves, A taps, X picks the next tool, B puts it down.',
   ],
@@ -125,17 +188,43 @@ const TUNE = {
   blockWait: 2.5,      // a train stuck behind another turns back after this
   accel: 1.6,          // tiles a second, each second
   shipEvery: 50, shipStay: 8, shipGoods: 4, goodsMax: 8,
-  maxTrains: 10, refund: .5,
+  maxTrains: 16, refund: .5,
   orders: 3, orderN: [3, 6], orderBonus: 12,
+  // round 2 (12 Dec): the clock, crew, wear and trouble
+  hour: 5,                       // seconds of play in a game hour, so a day is 2 minutes
+  wage: { driver: 3, fireman: 2, repair: 4 },
+  mailPay: 1.5,                  // mail pays half again
+  wornAt: 70, breakAt: 100,      // wear: "getting worn", and when it can break down
+  breakRate: .04,                // the chance a second of breaking down once worn out
+  shedCost: 80, shedStop: 3, mendPer: 4,   // a shed; seconds to mend; 1 coin a mend for every 4 wear
+  troubleEvery: [55, 95],        // seconds between rock slides and fallen trees
+  workFix: 4, crewFix: 14, crewCost: 20,   // seconds a work train and a repair crew take, and the crew's call-out
+  waitFullMax: 60,               // the longest a train waits to fill up
+  shedNear: 1,
 };
 const COST = { '.': 2, b: 2, t: 3, h: 8, w: 8 };   // grass, beach, forest (clearing it), tunnel, bridge
+// speed in tiles a second, cars pulled, wear a tile (sturdier engines wear
+// slower), length from above in pixels, and which side picture (art)
 const ENGINES = {
-  tank: { cost: 60, speed: 2.2, pull: 2, boiler: '#3f8a4a', cab: '#d0453a' },
-  mogul: { cost: 110, speed: 1.7, pull: 5, boiler: '#3a3a46', cab: '#8e2a22' },
-  express: { cost: 160, speed: 3.6, pull: 3, boiler: '#3a6fd0', cab: '#f2c230' },
+  tank: { cost: 60, speed: 2.2, pull: 2, wear: .5, len: 14, art: 'engine', boiler: '#3f8a4a', cab: '#d0453a' },
+  american: { cost: 90, speed: 2.8, pull: 3, wear: .45, len: 15, art: 'american', boiler: '#8e2a22', cab: '#f2c230' },
+  ten: { cost: 130, speed: 2.6, pull: 4, wear: .35, len: 16, art: 'engine', boiler: '#3a5a3a', cab: '#d08a20' },
+  mogul: { cost: 110, speed: 1.7, pull: 5, wear: .4, len: 16, art: 'engine', boiler: '#3a3a46', cab: '#8e2a22' },
+  express: { cost: 160, speed: 3.6, pull: 3, wear: .5, len: 16, art: 'engine', boiler: '#3a6fd0', cab: '#f2c230' },
+  mallet: { cost: 240, speed: 1.5, pull: 8, wear: .45, len: 22, art: 'mallet', boiler: '#2b2b33', cab: '#6b4a2a' },
 };
 const ENGINE_KEYS = Object.keys(ENGINES);
-const CARGO = ['coal', 'logs', 'grain', 'goods', 'people'];
+const CARGO = ['coal', 'logs', 'grain', 'goods', 'people', 'mail'];
+// what each duty's cars can carry; a work train has its crane car
+const DUTY = { freight: ['coal', 'logs', 'grain', 'goods'], passenger: ['people'], mail: ['mail'], work: ['crane'] };
+const DUTIES = Object.keys(DUTY);
+// crew traits: what they change (speed, wear, fix time)
+const TRAITS = {
+  driver: { careful: { speed: .92, wear: .6 }, speedy: { speed: 1.12, wear: 1.5 }, steady: {} },
+  fireman: { strong: { speed: 1.06 }, tidy: { wear: .8 }, jolly: {} },
+  repair: { quick: { fix: .6 }, brave: {}, steady: {} },
+};
+const NAMES = ['Mabel', 'Otis', 'Hazel', 'Walt', 'Edna', 'Gus', 'Ruth', 'Clyde', 'Pearl', 'Hank', 'Opal', 'Earl', 'June', 'Amos', 'Ivy', 'Rufus', 'Nell', 'Silas', 'Dot', 'Abe', 'Lou', 'Bess', 'Cy', 'Fern'];
 
 // ---------- The map ----------
 const T = 16, W = 40, H = 24, LW = W * T, LH = H * T;
@@ -152,11 +241,16 @@ const PLACES = [
   { id: 'mine', x: 4, y: 3, makes: 'coal', every: 6, wants: [] },
   { id: 'lumber', x: 5, y: 17, makes: 'logs', every: 7, wants: [] },
   { id: 'farm', x: 17, y: 14, makes: 'grain', every: 6, wants: [] },
-  { id: 'oak', x: 14, y: 5, makes: 'people', every: 9, wants: ['grain', 'goods', 'coal', 'people'] },
-  { id: 'bay', x: 27, y: 16, makes: 'people', every: 9, wants: ['grain', 'goods', 'coal', 'people'] },
-  { id: 'port', x: 32, y: 7, makes: 'goods', ship: true, wants: ['coal', 'logs'] },
+  { id: 'oak', x: 14, y: 5, makes: 'people', also: 'mail', every: 9, wants: ['grain', 'goods', 'coal', 'people', 'mail'] },
+  { id: 'bay', x: 27, y: 16, makes: 'people', also: 'mail', every: 9, wants: ['grain', 'goods', 'coal', 'people', 'mail'] },
+  { id: 'port', x: 32, y: 7, makes: 'goods', ship: true, wants: ['coal', 'logs', 'mail'] },
 ];
 const PLACE = Object.fromEntries(PLACES.map(p => [p.id, p]));
+// a place makes one kind of cargo, and the towns make mail as well (round 2)
+const makesOf = p => p.also ? [p.makes, p.also] : [p.makes];
+// how much of a kind a place has waiting: G.stock[id] for what it makes,
+// G.stock[id + ':' + kind] for the mail
+const skey = (p, k) => k === p.makes ? p.id : p.id + ':' + k;
 const DOCK = [[34, 8], [35, 8], [36, 8]];   // the pier out from the port
 const SHIP_AT = 35.3;                         // where a ship ties up, in tiles
 
@@ -205,7 +299,7 @@ const dist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 // between Orders and Free build never throws a railway away. Sound, the zoom
 // and having seen How to play are the device's.
 const KEY = 'steam-train';
-const DEV = { sound: true, seenBook: false, zoom: 1 };
+const DEV = { sound: true, seenBook: false, seenNew: false, zoom: 1 };
 const store = SaveFiles.split(KEY, Object.keys(DEV));
 const S = Object.assign({ worlds: {}, mode: null }, DEV, store.settings());
 let me = null, G = null;   // the open file, and the line being played (S.worlds[S.mode])
@@ -214,13 +308,14 @@ const free = () => S.mode === 'free';
 
 function newWorld(mode) {
   const w = { mode, coins: TUNE.start, stars: 0, track: {}, sw: {}, trains: [], stock: {}, pile: 0, orders: [], uid: 1, delivered: 0 };
+  upgrade(w);
   for (const p of PLACES) w.stock[p.id] = p.ship ? 4 : 2;
   // the first line: a tank engine already running grain from the farm to Oakville
   STARTER.forEach((i, n) => { w.track[i] = (n ? 1 : 0) | (n < STARTER.length - 1 ? 4 : 0); });
   const keep = G; G = w;
   const tr = newTrain('tank', STARTER[6]);
   tr.cars = [{ k: 'grain', load: null }, { k: 'grain', load: null }];
-  backfill(tr); load(tr, PLACE.farm); w.trains.push(tr);
+  backfill(tr); load(tr, PLACE.farm); w.trains.push(tr); staff(tr);
   if (mode === 'orders') { w.orders.push({ p: 'oak', k: 'grain', n: 4, got: 0 }); while (w.orders.length < TUNE.orders) w.orders.push(newOrder(w)); }
   G = keep;
   return w;
@@ -234,6 +329,51 @@ function newOrder(w = G) {
   }
   return { p: 'bay', k: 'goods', n: 3, got: 0 };
 }
+// Round 2 (12 Dec) added the clock, crew, sheds, trouble, duties and
+// schedules. A line saved before then gets them here, with a crew for each
+// train it already has, so nothing stops running.
+function upgrade(w) {
+  w.time ??= 6; w.day ??= 1; w.crew ??= []; w.apps ??= {}; w.sheds ??= []; w.blocks ??= [];
+  w.troubleOn ??= w.mode === 'orders'; w.nextTrouble ??= TUNE.troubleEvery[1]; w.trainNo ??= 1;
+  const keep = G; G = w;
+  for (const tr of w.trains) {
+    tr.duty ??= tr.cars.some(c => c.k === 'people') ? 'passenger' : 'freight';
+    tr.sched ??= []; tr.si ??= 0; tr.wear ??= 0; tr.num ??= w.trainNo++;
+    staff(tr);
+  }
+  G = keep;
+}
+
+// ---------- Crew ----------
+// Randi, 12 Dec: duties are both a job for each train and the people who
+// work it. Every train needs a driver and a fireman; repair crews clear
+// trouble on the line. Each person has a trait that changes something
+// (TRAITS), and everyone is paid at midnight. A new engine comes with a
+// driver and a fireman (staff), so no train ever sits waiting for a kid to
+// find the Crew card; the card is for swapping and hiring by trait.
+// names aren't used twice while there are names left
+function newPerson(job) {
+  const used = new Set([...G.crew.map(c => c.name), ...Object.values(G.apps).filter(Boolean).map(c => c.name)]);
+  const left = NAMES.filter(n => !used.has(n));
+  return { id: G.uid++, name: pick(left.length ? left : NAMES), job, trait: pick(Object.keys(TRAITS[job])), train: null };
+}
+function applicant(job) { return G.apps[job] || (G.apps[job] = newPerson(job)); }
+function hire(job) { const p = applicant(job); G.apps[job] = null; G.crew.push(p); return p; }
+const crewOf = (tr, job) => G.crew.find(c => c.train === tr.id && c.job === job);
+const freeCrew = job => G.crew.filter(c => c.job === job && c.train == null);
+function staff(tr) {
+  for (const job of ['driver', 'fireman']) if (!crewOf(tr, job)) (freeCrew(job)[0] || hire(job)).train = tr.id;
+}
+const crewed = tr => free() || (crewOf(tr, 'driver') && crewOf(tr, 'fireman'));
+// what the crew's traits do to a train: multiplied together
+function crewMul(tr, what) {
+  let m = 1;
+  for (const job of ['driver', 'fireman']) { const c = crewOf(tr, job); if (c) m *= TRAITS[job][c.trait]?.[what] ?? 1; }
+  return m;
+}
+const wageOf = c => free() ? 0 : TUNE.wage[c.job];
+const busyRepair = () => G.blocks.filter(b => b.crew).length + G.trains.filter(tr => tr.crewFix).length;
+const idleRepair = () => G.crew.filter(c => c.job === 'repair').length - busyRepair();
 
 // ---------- Sounds ----------
 const tone = RDG.sound({ on: () => S.sound, type: 'square', vol: .045 });
@@ -262,6 +402,34 @@ const ART = {
   grain: ['...y...', '..YyY..', '.fffff.', 'fffffff', 'ffYffff', 'fffffff', '.fffff.'],
   goods: ['FFFFFFFF', 'FffFfffF', 'FffFfffF', 'FFFFFFFF', 'FfffFffF', 'FFFFFFFF'],
   people: ['.ss...ss.', 'ssss.ssss', '.ss...ss.', '.bb...rr.', 'bbbb.rrrr', 'bbbb.rrrr', '.b.b..r.r'],
+  mail: ['wwwwwwwww', 'wrwwwwwrw', 'wwrwwwrww', 'wwwrwrwww', 'wwwwrwwww', 'wwwwwwwww'],
+  crane: ['......yy.', '.....yy..', '....yy...', '...yy....', '..yy..G..', '.GGGG.G..', 'GGGGGGGGG', 'G.G...G.G'],
+  rock: ['....GG....', '..GGggG...', '.GgggGGG..', 'GGgGGggGG.', 'GggGGGggGG', 'GGGGGGGGGG'],
+  tree: ['......EEE.', '.....EeeEE', 'nnnnnnEEeE', 'NnNnNnnEE.', 'nnnnnnn...'],
+  worker: ['.yyy.', 'ysssy', '.sss.', 'bbbbb', 'sbbbs', '.b.b.', '.N.N.'],
+  wrench: ['..g.g', '..ggg', '.ggg.', 'ggg..', 'gg...'],
+  bang: ['rr', 'rr', 'rr', '..', 'rr'],
+  american: [
+    '.DDDD.................',
+    '..DD....y...cccccc....',
+    '..DD...yyy..cllllc....',
+    '.BBBBBBBBBBBcllllc....',
+    'yBBBBBBBBBBBcccccc....',
+    'rBByBBBBBBBBccccccD...',
+    'rrDDDDDDDDDDDDDDDDDD..',
+    'rrr..DgD..DgD..DggD...',
+    '......D....D....DD....',
+  ],
+  mallet: [
+    '..DD..............................',
+    '..DD..................cccccccc....',
+    '.BBBBBBBBBBBBBBBBBBBBBcllcllcc....',
+    'BBBBBBBBBBBBBBBBBBBBBBcccccccc....',
+    'BBBByBBBBBBBBBBByBBBBBccccccccD...',
+    '.DDDDDDDDDDDDDDDDDDDDDDDDDDDDDD...',
+    '..DgD.DgD.DgD..DgD.DgD.DgD..DgD...',
+    '...D...D...D....D...D...D....D....',
+  ],
   star: ['...y...', '..yyy..', 'yyyyyyy', '.yyyyy.', '..yYy..', '.yy.yy.', 'yy...yy'],
   // an engine from the side, facing left: smokestack, boiler, cab (the
   // boiler and cab colours change per engine)
@@ -299,7 +467,7 @@ const ART = {
 const engColors = {};
 for (const k of ENGINE_KEYS) engColors[k] = { ...C, B: ENGINES[k].boiler, c: ENGINES[k].cab };
 const spr = (k, o = {}) => RDG.sprite(ART[k], o.colors || C, { flip: !!o.flip });
-const engSpr = (k, flip) => RDG.sprite(ART.engine, engColors[k], { flip });
+const engSpr = (k, flip) => RDG.sprite(ART[ENGINES[k].art], engColors[k], { flip });
 function picSrc(img) {
   const c = document.createElement('canvas'), n = Math.max(img.width, img.height) + 2;
   c.width = n; c.height = Math.round(n * .8); c.getContext('2d').drawImage(img, (n - img.width) >> 1, (c.height - img.height) >> 1);
@@ -308,6 +476,7 @@ function picSrc(img) {
 const PIC = {};
 const pic = (k, maker) => PIC[k] || (PIC[k] = picSrc(maker()));
 const cargoPic = k => pic('c' + k, () => spr(k));
+const troubleSprite = k => spr(k === 'tree' ? 'tree' : 'rock');
 const engPic = k => pic('e' + k, () => engSpr(k));
 // the tool icons, drawn small
 function toolPic(k) {
@@ -318,6 +487,8 @@ function toolPic(k) {
       g.drawImage(trackTile(10), 2, 0);
       if (k === 'up') { g.strokeStyle = C.r; g.lineWidth = 2; g.beginPath(); g.moveTo(3, 2); g.lineTo(17, 14); g.moveTo(17, 2); g.lineTo(3, 14); g.stroke(); }
     } else if (k === 'trains') g.drawImage(engSpr('tank'), -1, 3);
+    else if (k === 'shed') drawShed(g, 2, 0, 10);
+    else if (k === 'crew') { g.drawImage(spr('worker'), 2, 3); g.drawImage(spr('worker', { colors: { ...C, b: C.r, y: C.D } }), 11, 3); }
     else g.drawImage(spr('look'), 5, 3);
     return c;
   });
@@ -414,6 +585,13 @@ function paintCell(g, X, Y, ch, mask, nbr) {
     }
   } else g.drawImage(trackTile(mask), X, Y);
 }
+// an engine shed over a straight tile of track (round 2): a long roof with
+// open doors at each end, so trains go in one end and out the other
+function drawShed(g, X, Y, mask) {
+  const f = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(X + x, Y + y, w, h); };
+  if (mask === 5) { f(1, 0, 14, 16, C.k); f(2, 0, 12, 16, '#a8302f'); f(7, 0, 2, 16, '#6e1e1a'); for (let y = 2; y < 16; y += 4) { f(2, y, 5, 1, '#8e2a22'); f(9, y, 5, 1, '#8e2a22'); } f(4, 0, 8, 2, C.k); f(4, 14, 8, 2, C.k); }
+  else { f(0, 1, 16, 14, C.k); f(0, 2, 16, 12, '#a8302f'); f(0, 7, 16, 2, '#6e1e1a'); for (let x = 2; x < 16; x += 4) { f(x, 2, 1, 5, '#8e2a22'); f(x, 9, 1, 5, '#8e2a22'); } f(0, 4, 2, 8, C.k); f(14, 4, 2, 8, C.k); }
+}
 // the places, 32 x 32, drawn in code
 function drawPlace(g, id, X, Y) {
   const f = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(X + x, Y + y, w, h); };
@@ -474,15 +652,20 @@ function paintGround() {
 // distance apart. A step whose in and out are the same side is the end of
 // the line. Turning back reverses the path, so what was the back is the
 // front, and `rev` says the engine is now at the back, pushing.
-const SP = .95, HALF = .45;   // tiles between vehicles, and from the front to the first one's middle
-const vehicles = tr => 1 + tr.cars.filter(c => c.k).length;
-const trainLen = tr => HALF * 2 + (vehicles(tr) - 1) * SP;
+const SP = .95, HALF = .45;   // the book's trains: tiles between vehicles, and from the front to the first one's middle
+const CAR = 13, GAP = 1.5;    // a car's length from above, and the gap between vehicles, in pixels
+const realCars = tr => tr.cars.filter(c => c.k);
+const vehicles = tr => 1 + realCars(tr).length;
+// each vehicle's length, front first (the Mallet is long, round 2)
+function lens(tr) { const l = [ENGINES[tr.kind].len, ...realCars(tr).map(() => CAR)]; return tr.rev ? l.reverse() : l; }
+const trainLen = tr => (lens(tr).reduce((a, b) => a + b, 0) + GAP * (vehicles(tr) - 1)) / T;
 function newTrain(kind, i) {
   const cs = conns(maskAt(i)), b = cs[0];
   const a = cs.length > 1 ? (cs.includes(opp(b)) ? opp(b) : cs[1]) : opp(b);
-  const tr = { id: G.uid++, kind, cars: [], path: [[i, a, b]], p: .5, rev: false, v: 0, wait: 0, block: 0, last: ADJ[i]?.id || null };
+  const tr = { id: G.uid++, num: G.trainNo++, kind, duty: 'freight', home: i, cars: [], sched: [], si: 0, wear: 0, path: [[i, a, b]], p: .5, rev: false, v: 0, wait: 0, block: 0, last: ADJ[i]?.id || null };
   return tr;
 }
+const trainName = tr => t('trainName', { n: tr.num, e: t('engines.' + tr.kind + '.0') });
 // fill in track behind a train just put down, so its cars aren't all in a heap
 function backfill(tr) {
   let hd = tr.path.length - 1 + tr.p;
@@ -496,15 +679,85 @@ function backfill(tr) {
     tr.path.unshift([P, ex.includes(a) ? a : ex[0], b2]); hd += 1;
   }
 }
-// which side a train leaves a tile by, coming in at side e
-function exitFrom(i, e) {
+// the ways out of a tile coming in at side e: a crossing only goes straight
+function exits(i, e) {
   const ex = conns(maskAt(i)).filter(d => d !== e);
+  return ex.length === 3 ? [opp(e)] : ex;
+}
+// which side a train leaves a tile by, coming in at side e. A train with a
+// stop to go to (a schedule, or a work train going to trouble) picks its own
+// way at a switch; the rest go the way the switch is set.
+function exitFrom(i, e, tr) {
+  const ex = exits(i, e);
   if (!ex.length) return null;
   if (ex.length === 1) return ex[0];
-  if (ex.length === 3) return opp(e);   // a crossing: straight over
+  if (tr && tr.duty === 'work') { const x = ex.find(x => blockAt(nb(i, x))); if (x != null) return x; }
+  if (tr) { const r = route(i, e, goalOf(tr)); if (r != null) return r; }
   const s = G.sw[i];
   if (s != null && ex.includes(s)) return s;
   return ex.includes(opp(e)) ? opp(e) : ex[0];
+}
+// ---------- Finding the way ----------
+// Breadth first over (tile, side it came in by). A train can only turn back
+// at the end of the line, so that's the one place the search turns round,
+// and trouble on a tile closes it. Returns the side to leave tile i by, or
+// null when there's no way (or no goal). goal(i) says a tile is where it's going.
+const blockAt = i => G.blocks.some(b => b.i === i);
+function route(i, e, goal) { const r = routeFull(i, e, goal); return r ? r.first : null; }
+function routeFull(i, e, goal) {
+  if (!goal) return null;
+  const seen = new Set([i * 4 + e]), q = [];
+  for (const x of exits(i, e)) q.push([i, x, x, 1]);
+  if (!exits(i, e).length) q.push([i, e, e, 1]);
+  while (q.length) {
+    const [ti, x, first, d] = q.shift();
+    const n = nb(ti, x);
+    if (n < 0 || !(maskAt(n) & (1 << opp(x))) || blockAt(n)) continue;
+    const ne = opp(x), key = n * 4 + ne;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (goal(n)) return { first, d };
+    const ex = exits(n, ne);
+    if (!ex.length) q.push([n, ne, first, d + 1]);   // the end of the line: back the way it came
+    for (const y of ex) q.push([n, y, first, d + 1]);
+  }
+  return null;
+}
+// where a train is heading: its schedule's stop, or for a work train the
+// nearest trouble. Returns a test for a tile, or null.
+// A work train with nothing to fix and no schedule goes back to its home,
+// the tile it was put on (or where it was when it became a work train), so
+// it doesn't sit on the main line in everyone's way.
+function goalOf(tr) {
+  if (tr.duty === 'work' && tr.reach !== false) { const g = troubleGoal(); if (g) return g; }
+  const st = tr.sched[tr.si];
+  if (!st) return tr.duty === 'work' && tr.home != null && maskAt(tr.home) ? (i => i === tr.home) : null;
+  if (st.shed != null) return i => i === st.shed;
+  const pl = PLACE[st.p];
+  return pl ? (i => ADJ[i] === pl) : null;
+}
+// how far the train has to go from where its front is now, the way it
+// faces (Infinity if it can't get there that way)
+function wayTo(tr) {
+  const g = goalOf(tr); if (!g) return 0;
+  const [i, a, b] = tr.path[tr.path.length - 1];
+  if (a === b) return Infinity;   // facing the end of the line
+  const n = nb(i, b);
+  if (n < 0 || !(maskAt(n) & (1 << opp(b))) || blockAt(n)) return Infinity;
+  if (g(n)) return 1;
+  const r = routeFull(n, opp(b), g);
+  return r ? r.d + 1 : Infinity;
+}
+// after a stop (or a new schedule): turn round now if that's the shorter
+// way to the next stop. Going on to the end of the line and coming back
+// counts as a way, but a long one.
+function headOff(tr) {
+  if (!goalOf(tr)) { tr.lost = false; return; }
+  const on = wayTo(tr);
+  reverseTrain(tr);
+  const back = wayTo(tr);
+  if (on <= back) reverseTrain(tr);
+  tr.lost = Math.min(on, back) === Infinity;
 }
 // a point `f` of the way through a step, in map pixels, and which way it faces
 function stepPoint(st, f) {
@@ -526,12 +779,13 @@ function pointAt(tr, d) {
   const k = Math.min(tr.path.length - 1, Math.floor(d));
   return stepPoint(tr.path[k], d - k);
 }
-// every vehicle's place, front first: { x, y, ang, tile, eng (the engine), car }
+// every vehicle's place, front first: { x, y, ang, tile, len, eng (the engine), car }
 function placeVehicles(tr) {
-  const list = [{ eng: true }, ...tr.cars.filter(c => c.k).map(c => ({ car: c }))];
+  const list = [{ eng: true }, ...realCars(tr).map(c => ({ car: c }))];
   if (tr.rev) list.reverse();
-  const hd = headDist(tr);
-  return list.map((v, k) => Object.assign(v, pointAt(tr, hd - HALF - k * SP)));
+  const hd = headDist(tr), ls = lens(tr);
+  let off = 0;
+  return list.map((v, k) => { const p = Object.assign(v, pointAt(tr, hd - (off + ls[k] / 2) / T), { len: ls[k] }); off += ls[k] + GAP; return p; });
 }
 function reverseTrain(tr) {
   const P = tr.path.length, hd = headDist(tr), tail = Math.max(0, hd - trainLen(tr));
@@ -545,13 +799,15 @@ function advance(tr, d) {
     const st = tr.path[tr.path.length - 1], dead = st[1] === st[2], end = dead ? .5 : 1, room = Math.max(0, end - tr.p), was = tr.p;
     const step = Math.min(d, room);
     tr.p += step; d -= step;
+    tr.wear += step * ENGINES[tr.kind].wear * crewMul(tr, 'wear');
     if (was < .5 && tr.p >= .5) arrive(tr, st[0]);
     if (tr.wait > 0 && !tr.driven) return;
     if (tr.p < end - 1e-9) return;
     if (dead) { endOfLine(tr); return; }
     const n = nb(st[0], st[2]), e = opp(st[2]);
     if (n < 0 || !(maskAt(n) & (1 << e))) { endOfLine(tr); return; }
-    const ex = exitFrom(n, e);
+    if (blockAt(n)) { tr.v = 0; tr.stuck = n; return; }   // trouble on the next tile: wait at the edge of it
+    const ex = exitFrom(n, e, tr.driven ? null : tr);
     tr.path.push([n, e, ex == null ? e : ex]); tr.p = 0;
     while (tr.path.length > 2 && headDist(tr) - 1 > trainLen(tr) + 1) tr.path.shift();
   }
@@ -561,20 +817,53 @@ function endOfLine(tr) {
   reverseTrain(tr); tr.wait = Math.max(tr.wait, TUNE.endWait);
 }
 // The front reaches the middle of a tile. A tile next to a place is that
-// place's station: unload, load, and (unless someone's driving) wait a bit.
+// place's station. A train with no schedule stops at every station it
+// passes; one with a schedule stops only at its next stop, doing what the
+// stop says. An engine shed mends whatever goes through it.
 function arrive(tr, i) {
+  if (G.sheds.includes(i)) { atShed(tr, i); return; }
+  if (tr.duty === 'work' && !tr.sched.length) return;   // a work train has no cargo to stop for
   const pl = ADJ[i];
   if (!pl) { tr.last = null; return; }
+  const st = tr.sched[tr.si];
+  if (tr.sched.length && !tr.driven) {
+    // a place that isn't its next stop: it goes straight past
+    if (!st || st.p !== pl.id || tr.duty === 'work' && troubleGoal() || pl.id === tr.last) return;
+    tr.last = pl.id;
+    if (st.act !== 'load') unload(tr, pl);
+    if (st.act !== 'unload') load(tr, pl);
+    tr.wait = TUNE.stop; tr.at = pl.id; tr.waitMax = st.full ? TUNE.waitFullMax : 0; tr.stop = st; tr.v = 0;
+    return;
+  }
   if (pl.id === tr.last) return;
   tr.last = pl.id;
   unload(tr, pl); load(tr, pl);
-  if (!tr.driven) { tr.wait = TUNE.stop; tr.at = pl.id; tr.waitMax = TUNE.stopLoad; tr.v = 0; }
+  if (!tr.driven) { tr.wait = TUNE.stop; tr.at = pl.id; tr.waitMax = TUNE.stopLoad; tr.stop = null; tr.v = 0; }
+}
+// the stop is done: on to the next one, and turn round if that's the way
+function nextStop(tr) {
+  tr.stop = null;
+  if (!tr.sched.length) return;
+  tr.si = (tr.si + 1) % tr.sched.length;
+  headOff(tr);
+}
+function atShed(tr, i) {
+  const st = tr.sched[tr.si], mine = st && st.shed === i;
+  if (tr.wear < 5 && !tr.broken) { if (mine && !tr.driven) nextStop(tr); return; }
+  const c = free() ? 0 : Math.ceil(tr.wear / TUNE.mendPer);
+  G.coins -= c; tr.wear = 0; tr.broken = false; hud();
+  const v = placeVehicles(tr)[0];
+  say(t(free() ? 'mendedFree' : 'mended', { n: tr.num, c }), engPic(tr.kind));
+  if (onScreen(v.x, v.y)) SFX.place();
+  if (!tr.driven) { tr.wait = TUNE.shedStop; tr.v = 0; tr.at = null; if (mine) tr.afterWait = true; }
 }
 function unload(tr, pl) {
   let paid = 0, n = 0;
   for (const c of tr.cars) {
     if (!c.load || c.load.from === pl.id || !pl.wants.includes(c.load.k)) continue;
-    const from = PLACE[c.load.from], pay = TUNE.pay + Math.round((from ? dist(from, pl) : 0) / TUNE.payPer);
+    const from = PLACE[c.load.from];
+    let pay = TUNE.pay + Math.round((from ? dist(from, pl) : 0) / TUNE.payPer);
+    if (c.load.k === 'mail') pay = Math.round(pay * TUNE.mailPay);
     paid += pay; n++;
     G.delivered++;
     if (pl.ship) G.pile++;
@@ -589,12 +878,13 @@ function unload(tr, pl) {
 function load(tr, pl) {
   let got = 0;
   for (const c of tr.cars) {
-    if (!c.k || c.load || c.k !== pl.makes || (G.stock[pl.id] || 0) < 1) continue;
-    G.stock[pl.id]--; c.load = { k: c.k, from: pl.id }; got++;
+    if (!c.k || c.load || !makesOf(pl).includes(c.k) || (G.stock[skey(pl, c.k)] || 0) < 1) continue;
+    G.stock[skey(pl, c.k)]--; c.load = { k: c.k, from: pl.id }; got++;
   }
   return got;
 }
-const wantsMore = (tr, pl) => tr.cars.some(c => c.k && !c.load && c.k === pl.makes);
+const wantsMore = (tr, pl) => tr.cars.some(c => c.k && !c.load && makesOf(pl).includes(c.k));
+const stockFor = (tr, pl) => tr.cars.some(c => c.k && !c.load && makesOf(pl).includes(c.k) && (G.stock[skey(pl, c.k)] || 0) > 0);
 function countOrder(p, k) {
   const o = G.orders.find(o => o.p === p && o.k === k);
   if (!o) return;
@@ -608,37 +898,88 @@ function countOrder(p, k) {
   }
   renderOrders(); hud();
 }
-// is there another train just ahead of this one's front?
+// another train just ahead of this one's front, or null. It looks along the
+// track the train is about to take (through a switch the way it will go),
+// not straight ahead: straight ahead, a work train turning off at a switch
+// waited for a train on the other branch (12 Dec).
+function peekStep(tr) {
+  const st = tr.path[tr.path.length - 1];
+  if (st[1] === st[2]) return null;
+  const n = nb(st[0], st[2]), e = opp(st[2]);
+  if (n < 0 || !(maskAt(n) & (1 << e))) return null;
+  const key = n * 4 + e;
+  if (!tr.peek || tr.peek.key !== key) tr.peek = { key, ex: exitFrom(n, e, tr.driven ? null : tr) };
+  return [n, e, tr.peek.ex == null ? e : tr.peek.ex];
+}
 function blocked(tr) {
-  const hd = headDist(tr), h = pointAt(tr, hd), back = pointAt(tr, Math.max(0, hd - .3));
-  const hx = h.x - back.x, hy = h.y - back.y, hl = Math.hypot(hx, hy) || 1;
+  const st = tr.path[tr.path.length - 1], end = st[1] === st[2] ? .5 : 1, ns = peekStep(tr), pts = [];
+  for (const f of [tr.p, tr.p + .3, tr.p + .6, tr.p + .9]) {
+    if (f <= end) pts.push(stepPoint(st, f));
+    else if (ns) pts.push(stepPoint(ns, Math.min(1, f - end)));
+  }
   for (const o of G.trains) {
     if (o === tr) continue;
-    for (const v of placeVehicles(o)) {
-      // just ahead on the same line; a train on the track beside it is fine
-      const dx = v.x - h.x, dy = v.y - h.y, along = (dx * hx + dy * hy) / hl, side = Math.abs(dx * hy - dy * hx) / hl;
-      if (along > -2 && along < T * 1.05 && side < 7) return true;
-    }
+    for (const v of placeVehicles(o)) if (pts.some(q => Math.hypot(v.x - q.x, v.y - q.y) < 9)) return o;
   }
-  return false;
+  return null;
 }
 function stepTrain(tr, dt) {
   const E = ENGINES[tr.kind];
+  if (tr.broken) { tr.v = 0; return; }
+  // a worn-out engine can break down, if trouble is on
+  if (G.troubleOn && tr.wear >= TUNE.breakAt && tr.v > .1 && Math.random() < TUNE.breakRate * dt) { breakDown(tr); return; }
+  if (tr.fixing) { workStep(tr, dt); return; }
   if (tr.wait > 0) {
     tr.wait -= dt;
     const pl = tr.at && PLACE[tr.at];
-    if (pl) { load(tr, pl); if (tr.wait <= 0 && wantsMore(tr, pl) && (tr.waitMax -= .5) > 0 && G.stock[pl.id] < 1) tr.wait = .5; }
+    if (pl) {
+      if (!tr.stop || tr.stop.act !== 'unload') load(tr, pl);
+      // wait a little for cargo it has room for, and with "wait until full", longer
+      if (tr.wait <= 0 && wantsMore(tr, pl) && !stockFor(tr, pl) && (tr.waitMax -= .5) > 0 && (!tr.stop || tr.stop.full)) tr.wait = .5;
+      // "leave at": wait for that hour on the clock
+      if (tr.wait <= 0 && tr.stop && tr.stop.leave != null && Math.floor(G.time) !== tr.stop.leave) tr.wait = .25;
+    }
     if (tr.wait > 0) return;
+    if (tr.at && tr.stop) nextStop(tr);
+    else if (tr.afterWait) { tr.afterWait = false; nextStop(tr); }
     tr.at = null;
   }
-  const want = tr.driven ? E.speed * (tr.throttle || 0) / 3 : E.speed;
-  if (want > 0 && blocked(tr)) {
+  if (!crewed(tr)) { tr.v = 0; return; }
+  // a work train looks again whenever trouble starts or ends: can it get
+  // there? If not (another line), it treats it as nothing to fix
+  if (tr.duty === 'work' && !tr.driven) {
+    const sig = G.blocks.filter(b => !b.crew).length + ':' + G.trains.filter(o => o.broken && !o.crewFix).length;
+    if (sig !== tr.sig) { tr.sig = sig; tr.reach = true; if (troubleGoal()) { headOff(tr); tr.reach = !tr.lost; tr.lost = false; } tr.homing = false; }
+  }
+  if (tr.duty === 'work' && !tr.driven && !tr.sched.length && (!troubleGoal() || tr.reach === false)) {   // nothing to fix: home, then wait
+    const hd = tr.path[tr.path.length - 1][0];
+    if (tr.home == null || hd === tr.home || !maskAt(tr.home)) { tr.v = 0; return; }
+    if (!tr.homing) { tr.homing = true; headOff(tr); }
+  } else tr.homing = false;
+  if (tr.stuck != null) {
+    if (!blockAt(tr.stuck)) tr.stuck = null;
+    else {
+      tr.v = 0;
+      if (tr.duty === 'work') { startFix(tr, G.blocks.find(b => b.i === tr.stuck)); return; }
+      tr.block += dt;
+      if (!tr.driven && tr.block > TUNE.blockWait + (tr.id % 3) * .7) { tr.block = 0; tr.stuck = null; reverseTrain(tr); tr.wait = TUNE.endWait; }
+      return;
+    }
+  }
+  const want = (tr.driven ? E.speed * (tr.throttle || 0) / 3 : E.speed) * crewMul(tr, 'speed');
+  const other = want > 0 && blocked(tr);
+  if (other) {
     tr.v = 0;
+    if (tr.duty === 'work' && other.broken) { startFix(tr, other); return; }
+    // a train stuck at a rock slide is in the work train's way on a single
+    // line: the crew walks past it and clears the slide anyway
+    if (tr.duty === 'work' && other.stuck != null && blockAt(other.stuck)) { startFix(tr, G.blocks.find(b => b.i === other.stuck)); return; }
     if (tr.driven) { if (!tr.saidBlock) { say(t('ahead')); tr.saidBlock = true; } return; }
     // a little longer for some trains than others, so two trains nose to
     // nose don't both turn back at the same moment and meet again
+    // a work train holds its ground longer, so the other train backs off first
     tr.block += dt;
-    if (tr.block > TUNE.blockWait + (tr.id % 3) * .7) { tr.block = 0; reverseTrain(tr); tr.wait = TUNE.endWait; }
+    if (tr.block > TUNE.blockWait + (tr.id % 3) * .7 + (tr.duty === 'work' ? 4 : 0)) { tr.block = 0; reverseTrain(tr); tr.wait = TUNE.endWait; tr.homing = false; tr.sig = null; }
     return;
   }
   tr.block = 0; tr.saidBlock = false;
@@ -647,17 +988,87 @@ function stepTrain(tr, dt) {
 }
 const trainTiles = tr => new Set(tr.path.map(s => s[0]));
 const trainOnTile = i => G.trains.some(tr => trainTiles(tr).has(i));
-// a new train's cars: what the places along its line make and the others want
+// a new train's cars: for freight, what the places along its line make and
+// the others want; for the other duties, the duty's own car
 function defaultCars(tr) {
+  const n = ENGINES[tr.kind].pull;
+  if (tr.duty === 'work') { tr.cars = [{ k: 'crane', load: null }]; return; }
+  if (tr.duty !== 'freight') { tr.cars = Array.from({ length: n }, () => ({ k: DUTY[tr.duty][0], load: null })); return; }
   const seen = new Set([tr.path[tr.path.length - 1][0]]), q = [...seen], at = new Set();
   while (q.length && seen.size < 400) {
     const i = q.shift(); if (ADJ[i]) at.add(ADJ[i]);
-    for (const d of conns(maskAt(i))) { const n = nb(i, d); if (n >= 0 && !seen.has(n)) { seen.add(n); q.push(n); } }
+    for (const d of conns(maskAt(i))) { const m = nb(i, d); if (m >= 0 && !seen.has(m)) { seen.add(m); q.push(m); } }
   }
   const pl = [...at], good = [];
-  for (const a of pl) if (pl.some(b => b !== a && b.wants.includes(a.makes)) && !good.includes(a.makes)) good.push(a.makes);
-  const list = good.length ? good : pl.length ? [...new Set(pl.map(p => p.makes))] : ['goods'];
-  tr.cars = Array.from({ length: ENGINES[tr.kind].pull }, (_, k) => ({ k: list[k % list.length], load: null }));
+  for (const a of pl) if (DUTY.freight.includes(a.makes) && pl.some(b => b !== a && b.wants.includes(a.makes)) && !good.includes(a.makes)) good.push(a.makes);
+  const list = good.length ? good : ['goods'];
+  tr.cars = Array.from({ length: n }, (_, k) => ({ k: list[k % list.length], load: null }));
+}
+
+// ---------- Trouble on the line ----------
+// Randi's round 2 (12 Dec), from the oldest kid tester: rock slides, fallen
+// trees and engines breaking down from wear. A rock slide comes down on track
+// beside a hill and a tree falls on track beside the woods; trains can't get
+// past either. Fixed by a work train, which goes to the nearest trouble by
+// itself, or by sending a repair crew (tap it), who take a while. In Free
+// build it's off unless switched on.
+function troubleGoal() {
+  if (!G.blocks.some(b => !b.crew) && !G.trains.some(o => o.broken && !o.crewFix)) return null;
+  const near = new Set();
+  for (const b of G.blocks) if (!b.crew) for (const d of conns(maskAt(b.i))) { const n = nb(b.i, d); if (n >= 0) near.add(n); }
+  for (const o of G.trains) if (o.broken && !o.crewFix) {
+    for (const s of [o.path[0], o.path[o.path.length - 1]]) for (const d of conns(maskAt(s[0]))) { const n = nb(s[0], d); if (n >= 0 && !trainTiles(o).has(n)) near.add(n); }
+  }
+  return i => near.has(i);
+}
+function spawnTrouble() {
+  const busy = new Set(G.trains.flatMap(tr => [...trainTiles(tr)]));
+  const near = (i, ch) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = tx(i) + dx, y = ty(i) + dy; if (inMap(x, y) && TER[idx(x, y)] === ch) return true; } return false; };
+  const spots = [];
+  for (const k in G.track) {
+    const i = +k;
+    if (busy.has(i) || blockAt(i) || G.sheds.includes(i) || ADJ[i] || TER[i] === 'h' || TER[i] === 'w') continue;
+    if (near(i, 'h')) spots.push({ i, kind: 'rock' });
+    else if (near(i, 't')) spots.push({ i, kind: 'tree' });
+  }
+  if (!spots.length || G.blocks.length >= 3) return;   // never more than three at once
+  const b = pick(spots);
+  G.blocks.push({ i: b.i, kind: b.kind, crew: null });
+  say(t('trouble.' + b.kind), pic('tr' + b.kind, () => troubleSprite(b.kind)), 3600);
+  SFX.thunk(); save();
+}
+function breakDown(tr) {
+  tr.broken = true; tr.v = 0; tr.throttle = 0;
+  say(t('brokeNews', { n: tr.num }), engPic(tr.kind), 3600); SFX.thunk();
+  if (tr.driven) renderDrive();
+  save();
+}
+// a work train at the trouble: it stops and works on it for a few seconds
+function startFix(tr, what) { if (what) { tr.fixing = { what, t: TUNE.workFix }; tr.v = 0; } }
+function workStep(tr, dt) {
+  const f = tr.fixing; f.t -= dt;
+  if (f.t > 0) return;
+  tr.fixing = null; tr.stuck = null; tr.homing = false;
+  if (f.what.path) mendOnLine(f.what); else clearBlock(f.what);
+}
+function clearBlock(b) { G.blocks = G.blocks.filter(x => x !== b); say(t('cleared'), pic('tr' + b.kind, () => troubleSprite(b.kind))); SFX.star(); groundDirty = true; save(); }
+function mendOnLine(o) { o.broken = false; o.crewFix = null; o.wear = Math.min(o.wear, TUNE.wornAt - 10); say(t('mendedFree', { n: o.num }), engPic(o.kind)); SFX.place(); save(); }
+// a repair crew sent by hand: it takes them TUNE.crewFix seconds (less if quick)
+function sendCrew(what) {
+  if (idleRepair() < 1) { say(t('crewBusy')); return false; }
+  const c = free() ? 0 : TUNE.crewCost;
+  if (c > G.coins) { say(t('poor')); return false; }
+  G.coins -= c; hud();
+  const crew = G.crew.filter(x => x.job === 'repair').find(x => !G.blocks.some(b => b.crew === x.id) && !G.trains.some(o => o.crewFix?.crew === x.id));
+  const job = { crew: crew.id, t: TUNE.crewFix * (TRAITS.repair[crew.trait]?.fix ?? 1) };
+  if (what.path) what.crewFix = job; else { what.crew = job.crew; what.t = job.t; }   // a train, or a rock slide or tree
+  say(t('trouble.fixing')); save();
+  return true;
+}
+function stepTrouble(dt) {
+  if (G.troubleOn && (G.nextTrouble -= dt) <= 0) { G.nextTrouble = TUNE.troubleEvery[0] + Math.random() * (TUNE.troubleEvery[1] - TUNE.troubleEvery[0]); spawnTrouble(); }
+  for (const b of [...G.blocks]) if (b.crew && (b.t -= dt) <= 0) clearBlock(b);
+  for (const o of G.trains) if (o.crewFix && (o.crewFix.t -= dt) <= 0) mendOnLine(o);
 }
 
 // ---------- Ships ----------
@@ -734,14 +1145,21 @@ function drawVehicle(g, v, kind, now) {
   g.save(); g.translate(v.x, v.y); g.rotate(v.ang + (v.eng && v.back ? Math.PI : 0));
   const f = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
   if (v.eng) {
-    const E = ENGINES[kind];
-    f(-7.5, -4.5, 15, 9, C.k);
-    f(-7, -4, 4, 8, E.cab); f(-7, -4, 4, 1, 'rgba(255,255,255,.25)'); f(-6, -2, 2, 4, C.k);
-    f(-3, -3, 9, 6, E.boiler); f(-3, -3, 9, 1, 'rgba(255,255,255,.3)'); f(1, -3, 1, 6, C.y);
-    f(3.5, -1.5, 2.5, 3, C.k); f(6, -3, 1.5, 6, C.r);
+    // the same shape stretched to the engine's length: cab at the back,
+    // boiler, a brass band, the smokestack near the front
+    const E = ENGINES[kind], h = E.len / 2;
+    f(-h - .5, -4.5, E.len + 1, 9, C.k);
+    f(-h, -4, 4, 8, E.cab); f(-h, -4, 4, 1, 'rgba(255,255,255,.25)'); f(-h + 1, -2, 2, 4, C.k);
+    f(-h + 4, -3, E.len - 5.5, 6, E.boiler); f(-h + 4, -3, E.len - 5.5, 1, 'rgba(255,255,255,.3)'); f(-h + 8, -3, 1, 6, C.y);
+    if (kind === 'mallet') { f(-1, -3, 1, 6, C.y); f(1, -1.5, 2.5, 3, C.k); }
+    if (kind === 'american') { f(h - 5, -2.5, 3.5, 5, C.k); f(h - 1.5, -4, 2, 8, C.r); f(h + .5, -2.5, 1, 5, C.r); }
+    else { f(h - 4.5, -1.5, 2.5, 3, C.k); f(h - 1.5, -3, 1.5, 6, C.r); }
+    if (v.broken) { f(-h + 4, -3, E.len - 5.5, 6, 'rgba(40,30,30,.45)'); }
   } else {
     const c = v.car, k = c.k, ld = c.load;
     f(-6.5, -4.5, 13, 9, C.k);
+    if (k === 'mail') { f(-6, -4, 12, 8, '#e8e0d0'); f(-6, -1, 12, 2, C.r); f(-6, -4, 12, 1, '#fff'); if (ld) { f(-4, 2, 2, 1, C.b); f(2, 2, 2, 1, C.b); } g.restore(); return; }
+    if (k === 'crane') { f(-6, -4, 12, 8, C.G); f(-6, -4, 12, 1, C.g); f(-3, -2, 4, 4, C.D); f(0, -1, 7, 2, C.y); f(5, -1, 1, 2, C.Y); g.restore(); return; }
     if (k === 'coal') { f(-6, -4, 12, 8, '#5e5e66'); f(-5, -3, 10, 6, ld ? C.k : '#3a3a40'); if (ld) { f(-3, -2, 1, 1, C.G); f(1, 0, 1, 1, C.G); f(3, -2, 1, 1, C.G); } }
     else if (k === 'logs') { f(-6, -4, 12, 8, C.n); if (ld) { f(-6, -3, 12, 2, '#c08a50'); f(-6, -1, 12, 2, '#a8703a'); f(-6, 1, 12, 2, '#c08a50'); } else for (let x = -5; x < 6; x += 3) f(x, -4, 1, 8, C.N); f(-6, -4, 1, 1, C.k); f(5, 3, 1, 1, C.k); }
     else if (k === 'grain') { f(-6, -4, 12, 8, '#a07820'); f(-5, -3, 10, 6, ld ? '#f2d06a' : '#7a5a18'); if (ld) f(-3, -2, 6, 1, '#fff0a0'); }
@@ -753,8 +1171,8 @@ function drawVehicle(g, v, kind, now) {
 function drawTrain(tr, now) {
   const vs = placeVehicles(tr);
   for (const v of vs) {
-    if (TER[v.tile] === 'h') continue;   // in a tunnel
-    if (v.eng) v.back = tr.rev;
+    if (TER[v.tile] === 'h' || G.sheds.includes(v.tile)) continue;   // in a tunnel or a shed
+    if (v.eng) { v.back = tr.rev; v.broken = tr.broken; }
     drawVehicle(cx, v, tr.kind, now);
   }
   const e = vs.find(v => v.eng);
@@ -763,6 +1181,17 @@ function drawTrain(tr, now) {
     L.puffs.push({ x: e.x + Math.cos(a) * 4.5, y: e.y + Math.sin(a) * 4.5, t: 0 });
   }
   if (tr.driven && e) { cx.strokeStyle = C.y; cx.lineWidth = 1; cx.strokeRect(Math.round(e.x) - 9.5, Math.round(e.y) - 9.5, 19, 19); }
+  // broken: dark smoke and a red mark; worn: a spanner; no crew: a "?"
+  if (e) {
+    const bob = Math.round(Math.sin(now / 250));
+    if (tr.broken) {
+      if (now - (tr.puff || 0) > 300) { tr.puff = now; L.puffs.push({ x: e.x, y: e.y, t: 0, dark: true }); }
+      cx.drawImage(spr('bang'), Math.round(e.x) - 2, Math.round(e.y) - 16 + bob);
+      if (tr.crewFix) cx.drawImage(spr('worker'), Math.round(e.x) + 6, Math.round(e.y) - 4 + bob);
+    } else if (tr.fixing) cx.drawImage(spr('crane'), Math.round(e.x) - 5, Math.round(e.y) - 18 + bob);
+    else if (!crewed(tr)) RDG.text(cx, '?', e.x - 1, e.y - 15 + bob, C.y);
+    else if (tr.wear >= TUNE.wornAt) cx.drawImage(spr('wrench'), Math.round(e.x) - 3, Math.round(e.y) - 15 + bob);
+  }
 }
 function floater(x, y, text, col) { L.fx.push({ x, y, text, col, t: 0 }); }
 let msgUntil = 0;
@@ -793,14 +1222,25 @@ function draw(now, dt) {
     }
     // what each place has waiting, and a star on the places with an order
     for (const p of PLACES) {
-      const n = G.stock[p.id] || 0, X = p.x * T, Y = p.y * T, s = spr(p.makes);
-      cx.fillStyle = 'rgba(29,26,22,.85)'; cx.fillRect(X, Y + 23, 22, 9);
-      cx.drawImage(s, X + 1, Y + 24 + Math.round((7 - s.height) / 2), Math.min(s.width, 11), Math.min(s.height, 8));
-      RDG.text(cx, String(n), X + 14, Y + 25, n ? '#f6dfa6' : '#8a8478');
+      const X = p.x * T, Y = p.y * T;
+      makesOf(p).forEach((k, j) => {
+        const n = G.stock[skey(p, k)] || 0, s = spr(k), y = Y + 23 - j * 10;
+        cx.fillStyle = 'rgba(29,26,22,.85)'; cx.fillRect(X, y, 22, 9);
+        cx.drawImage(s, X + 1, y + 1 + Math.round((7 - Math.min(s.height, 8)) / 2), Math.min(s.width, 11), Math.min(s.height, 8));
+        RDG.text(cx, String(n), X + 14, y + 2, n ? '#f6dfa6' : '#8a8478');
+      });
       if (!free() && G.orders.some(o => o.p === p.id)) { const st = spr('star'); cx.drawImage(st, X + 26, Y - 13 + Math.round(Math.sin(now / 300) * 1.5)); }
     }
     if (G.pile) for (let k = 0; k < Math.min(4, G.pile); k++) { const s = spr(k % 2 ? 'logs' : 'coal'); cx.drawImage(s, 34 * T + 1 + k * 4, 8 * T + 2 - (k % 2) * 3); }
     for (const tr of G.trains) drawTrain(tr, now);
+    for (const i of G.sheds) drawShed(cx, tx(i) * T, ty(i) * T, maskAt(i));
+    // rock slides and fallen trees, and the repair crew at work on one
+    for (const b of G.blocks) {
+      const X = tx(b.i) * T, Y = ty(b.i) * T, s = troubleSprite(b.kind);
+      cx.drawImage(s, X + 8 - (s.width >> 1), Y + 8 - (s.height >> 1));
+      if (b.crew) { const bob = Math.round(Math.sin(now / 200)); cx.drawImage(spr('worker'), X - 3, Y + 2 + bob); cx.drawImage(spr('worker'), X + 13, Y + 4 - bob); }
+      else if (Math.floor(now / 400) % 2) { cx.strokeStyle = C.r; cx.lineWidth = 1; cx.strokeRect(X + .5, Y + .5, T - 1, T - 1); }
+    }
   }
   // the ship and its tugboat
   const s = L.ship;
@@ -812,7 +1252,7 @@ function draw(now, dt) {
     cx.drawImage(tug, s.state === 'out' ? X - tug.width - 2 : X + img.width + 1, Y + 2);
   }
   // steam, and coins floating up
-  for (const p of L.puffs) { const r = 1.5 + p.t * 3; cx.fillStyle = `rgba(240,240,236,${Math.max(0, .85 - p.t)})`; cx.fillRect(Math.round(p.x - r + p.t * 3), Math.round(p.y - r - p.t * 4), Math.round(r * 2), Math.round(r * 2)); }
+  for (const p of L.puffs) { const r = 1.5 + p.t * 3; cx.fillStyle = p.dark ? `rgba(50,44,40,${Math.max(0, .8 - p.t)})` : `rgba(240,240,236,${Math.max(0, .85 - p.t)})`; cx.fillRect(Math.round(p.x - r + p.t * 3), Math.round(p.y - r - p.t * 4), Math.round(r * 2), Math.round(r * 2)); }
   for (const f of L.fx) { const w = RDG.textWidth(f.text); cx.fillStyle = C.k; cx.fillRect(Math.round(f.x - w / 2) - 1, Math.round(f.y - f.t * 10) - 1, w + 2, 7); RDG.text(cx, f.text, f.x - w / 2, f.y - f.t * 10, f.col); }
   drawCursor();
   cx.setTransform(1, 0, 0, 1, 0, 0);
@@ -831,25 +1271,34 @@ let hover = null;
 function hud() {
   const play = screen === 'play';
   $('#helpBtn').hidden = !play; $('#zoom').hidden = !play;
-  $('#coinPill').hidden = !play || free(); $('#starPill').hidden = !play || free();
-  if (G) { $('#coinPill').textContent = t('coins', { c: G.coins }); $('#starPill').textContent = t('stars', { s: G.stars }); }
+  $('#coinPill').hidden = !play || free(); $('#starPill').hidden = !play || free(); $('#clockPill').hidden = !play;
+  if (G) { $('#coinPill').textContent = t('coins', { c: G.coins }); $('#starPill').textContent = t('stars', { s: G.stars }); clockText(); }
   $('#soundBtn').textContent = S.sound ? '🔔' : '🔕';
 }
-const TOOLS = ['look', 'track', 'up', 'trains'];
+// on a phone only the time shows, so the bar fits (the day is in the label)
+const clockText = () => {
+  const h = t('hour', { h: Math.floor(G.time) }), full = t('clock', { d: G.day, h });
+  const el = $('#clockPill'); el.innerHTML = `<span class="day">${esc(full.slice(0, full.length - h.length))}</span>${esc(h)}`; el.setAttribute('aria-label', full);
+};
+const TOOLS = ['look', 'track', 'up', 'shed', 'trains', 'crew'];
 function renderTools() {
   $('#tools').innerHTML = TOOLS.map(k => `<button class="tool" type="button" data-tool="${k}" aria-pressed="${k === tool || (k === 'trains' && tool === 'place')}"><img src="${toolPic(k)}" alt="">${t('tools.' + k)}</button>`).join('');
 }
 $('#tools').addEventListener('click', e => { const b = e.target.closest('[data-tool]'); if (b) setTool(b.dataset.tool); });
+$('#orders').addEventListener('click', e => { if (e.target.closest('#troubleBtn')) { G.troubleOn = !G.troubleOn; save(); renderOrders(); $('#troubleBtn').focus(); } });
 function setTool(k) {
   cur.lay = false;
-  if (k === 'trains') { shopCard(); return; }
+  if (k === 'trains') { rosterCard(); return; }
+  if (k === 'crew') { crewCard(); return; }
   tool = k; placing = null; renderTools();
   say(t('toolSay.' + k), toolPic(k), 2200);
 }
 function renderOrders() {
   const box = $('#orders');
-  box.hidden = free() || !!driving || screen !== 'play';
+  box.hidden = !!driving || screen !== 'play';
   if (box.hidden || !G) return;
+  // Free build has no orders: the box holds the switch for trouble instead
+  if (free()) { box.innerHTML = `<p class="soft">${t('troubleBox')}</p><button class="btn" type="button" id="troubleBtn" aria-pressed="${!!G.troubleOn}">${t(G.troubleOn ? 'troubleOn' : 'troubleOff')}</button>`; return; }
   box.innerHTML = `<h2>${t('ordersT')}</h2><ul>${G.orders.map(o => `<li class="order" aria-label="${esc(t('orderLine', { p: t('places.' + o.p), n: o.n, k: t('cargo.' + o.k) }))}"><img src="${cargoPic(o.k)}" alt=""><span>${esc(t('places.' + o.p))}</span><span class="n">${o.got}/${o.n}</span><span class="bar2"><i style="width:${Math.round(o.got / o.n * 100)}%"></i></span></li>`).join('')}</ul>`;
 }
 function renderDrive() {
@@ -945,6 +1394,9 @@ function layTo(a, b) {
 function takeUp(i) {
   const m = maskAt(i); if (!m) return;
   if (trainOnTile(i)) { say(t('trainOn')); return; }
+  // a shed comes down first (half its cost back), then the track under it
+  if (G.sheds.includes(i)) { G.sheds = G.sheds.filter(x => x !== i); if (!free()) G.coins += Math.floor(TUNE.shedCost * TUNE.refund); SFX.up(); hud(); return; }
+  G.blocks = G.blocks.filter(b => b.i !== i);
   // a neighbour left joined to nothing goes too, and gives its half back
   const gone = [i];
   for (const d of conns(m)) { const n = nb(i, d); if (n >= 0 && G.track[n]) { G.track[n] &= ~(1 << opp(d)); if (!G.track[n]) { delete G.track[n]; gone.push(n); } } }
@@ -960,7 +1412,7 @@ function putTrain(i) {
   const E = ENGINES[placing], cost = free() ? 0 : E.cost;
   if (cost > G.coins) { say(t('poor')); return; }
   G.coins -= cost;
-  const tr = newTrain(placing, i); defaultCars(tr); backfill(tr); G.trains.push(tr);
+  const tr = newTrain(placing, i); defaultCars(tr); backfill(tr); G.trains.push(tr); staff(tr);
   say(t('placed', { e: t('engines.' + placing + '.0') }), engPic(placing)); SFX.whistle();
   placing = null; tool = 'look'; renderTools(); hud(); save();
 }
@@ -969,6 +1421,17 @@ function trainAt(px, py) {
   for (const tr of G.trains) for (const v of placeVehicles(tr)) { const d = Math.hypot(v.x - px, v.y - py); if (d < bd) { bd = d; best = tr; } }
   return best;
 }
+// an engine shed goes on a straight piece of track, not at a station
+function buildShed(i) {
+  const m = maskAt(i);
+  if (m !== 5 && m !== 10 || TER[i] === 'h' || TER[i] === 'w') { say(t('shedNeedsStraight')); return; }
+  if (G.sheds.includes(i)) { say(t('shedThere')); return; }
+  if (ADJ[i]) { say(t('shedNear')); return; }
+  const c = free() ? 0 : TUNE.shedCost;
+  if (c > G.coins) { say(t('poor')); return; }
+  G.coins -= c; G.sheds.push(i); if (c) floater(tx(i) * T + 8, ty(i) * T, '-' + c, '#ffb0a0');
+  SFX.place(); hud(); save();
+}
 // a tap on the map, at (fx, fy) in tiles
 function tapMap(fx, fy) {
   const x = Math.floor(fx), y = Math.floor(fy); if (!inMap(x, y)) return;
@@ -976,8 +1439,10 @@ function tapMap(fx, fy) {
   if (driving) { if (conns(maskAt(i)).length === 3) flipSwitch(i); return; }
   if (tool === 'place') { putTrain(i); return; }
   if (tool === 'up') { takeUp(i); save(); return; }
+  if (tool === 'shed') { buildShed(i); return; }
   if (tool === 'look') {
     const tr = trainAt(fx * T, fy * T); if (tr) { trainCard(tr); return; }
+    const b = G.blocks.find(b => b.i === i); if (b) { troubleCard(b); return; }
   }
   if (conns(maskAt(i)).length === 3) { flipSwitch(i); return; }
   if (tool === 'look' && OCC[i] && OCC[i] !== 'dock') placeCard(PLACE[OCC[i]]);
@@ -996,48 +1461,155 @@ const meter = (v, max) => `<span class="meter" style="width:${Math.round(v / max
 function shopCard() {
   const rows = ENGINE_KEYS.map(k => {
     const E = ENGINES[k], can = free() || G.coins >= E.cost;
-    return `<button class="btn choice${k === 'tank' ? ' go' : ''}" type="button" data-act="buy" data-k="${k}"${can ? '' : ' disabled'}><img src="${engPic(k)}" alt=""><span>${esc(t('engines.' + k + '.0'))} · ${free() ? t('free') : t('cost', { c: E.cost })}<small>${esc(t('engines.' + k + '.1'))}</small><span class="stats"><span>${t('speed')}</span><span>${meter(E.speed, 3.6)}</span><span>${t('pulls')}</span><span>${t('pullsN', { n: E.pull })}</span></span></span></button>`;
+    return `<button class="btn choice${k === 'tank' ? ' go' : ''}" type="button" data-act="buy" data-k="${k}"${can ? '' : ' disabled'}><img src="${engPic(k)}" alt=""><span>${esc(t('engines.' + k + '.0'))} · ${free() ? t('free') : t('cost', { c: E.cost })}<small>${esc(t('engines.' + k + '.1'))} ${t('wheels', { w: t('engines.' + k + '.2') })}</small><span class="stats"><span>${t('speed')}</span><span>${meter(E.speed, 3.6)}</span><span>${t('pulls')}</span><span>${t('pullsN', { n: E.pull })}</span><span>${t('sturdy')}</span><span>${meter(.3 / E.wear, 1)}</span></span></span></button>`;
   }).join('');
-  openCard(`<h2 id="cardTitle">${t('shopT')}</h2><p>${t('shopNote')}</p><div class="choices">${rows}</div><div class="row"><button class="btn" type="button" data-act="close">${t('close')}</button></div>`, '.choice:not(:disabled)');
+  openCard(`<h2 id="cardTitle">${t('shopT')}</h2><p>${t('shopNote')}</p><div class="choices">${rows}</div><div class="row"><button class="btn" type="button" data-act="roster">${t('back')}</button></div>`, '.choice:not(:disabled)');
 }
-const CYCLE = [...CARGO, null];
-function trainCard(tr) {
-  const cars = tr.cars.map((c, n) => `<button class="carbtn" type="button" data-act="car" data-n="${n}">${c.k ? `<img src="${cargoPic(c.k)}" alt="">${esc(t('cargoCap.' + c.k))}<small>${c.load ? t('loaded') : t('empty')}</small>` : `<span class="none"></span>${t('noCar')}`}</button>`).join('');
+// what a train is doing, in a few words
+function statusOf(tr) {
+  if (tr.broken) return t('status.broken');
+  if (!crewed(tr)) return t('status.crew');
+  if (tr.fixing) return t('status.fixing');
+  if (tr.lost) return t('status.lost');
+  if (tr.stuck != null) return t('status.blocked');
+  if (tr.at) return t('status.stop', { p: t('places.' + tr.at) });
+  if (tr.duty === 'work' && !goalOf(tr)) return t('status.idle');
+  return t('status.run');
+}
+const stopName = st => st.shed != null ? t('shedName', { n: G.sheds.indexOf(st.shed) + 1 }) : t('places.' + st.p);
+const trainById = id => G.trains.find(x => x.id === +id);
+let cardTrain = null;   // the train the open card is about
+function rosterCard() {
+  cardTrain = null;
+  const rows = G.trains.map(tr => `<li class="rrow"><img src="${engPic(tr.kind)}" alt=""><span><b>${esc(trainName(tr))}</b><small>${esc(t('duties.' + tr.duty))} · ${esc(statusOf(tr))}${tr.sched.length ? ' · ' + esc(t('nextStop', { s: stopName(tr.sched[tr.si] || tr.sched[0]) })) : ''}</small></span><button class="btn" type="button" data-act="find" data-id="${tr.id}">${t('find')}</button><button class="btn go" type="button" data-act="open" data-id="${tr.id}">${t('open')}</button></li>`).join('');
+  openCard(`<h2 id="cardTitle">${t('rosterT')}</h2><div class="row start"><button class="btn go" type="button" data-act="shop">${t('buyEngine')}</button></div><ul class="roster">${rows}</ul><div class="row"><button class="btn" type="button" data-act="close">${t('close')}</button></div>`, '[data-act="shop"]');
+}
+function trainCard(tr, focus) {
+  cardTrain = tr;
+  const cyc = [...DUTY[tr.duty], null];
+  const cars = tr.duty === 'work' ? '' : `<h3>${t('carsT')}</h3><p class="soft">${t('carsNote')}</p><div class="cars">${tr.cars.map((c, n) => `<button class="carbtn" type="button" data-act="car" data-n="${n}">${c.k ? `<img src="${cargoPic(c.k)}" alt="">${esc(t('cargoCap.' + c.k))}<small>${c.load ? t('loaded') : t('empty')}</small>` : `<span class="none"></span>${t('noCar')}`}</button>`).join('')}</div>`;
+  const duty = DUTIES.map(d => `<button class="carbtn" type="button" data-act="duty" data-k="${d}" aria-pressed="${tr.duty === d}"><img src="${cargoPic(DUTY[d][0])}" alt="">${esc(t('duties.' + d))}</button>`).join('');
+  const person = job => { const c = crewOf(tr, job); return `<li><b>${t(job)}:</b> ${c ? `${esc(c.name)} · ${esc(t('traits.' + c.trait + '.0'))}` : '—'} <button class="btn small" type="button" data-act="crewPick" data-k="${job}">${t('change')}</button></li>`; };
+  const w = Math.min(100, Math.round(tr.wear)), note = tr.wear >= TUNE.breakAt ? 'bad' : tr.wear >= TUNE.wornAt ? 'worn' : 'ok';
+  const sched = tr.sched.length ? `<ol class="stoplist">${tr.sched.map((st, n) => `<li${n === tr.si ? ' class="next"' : ''}>${esc(stopName(st))}</li>`).join('')}</ol>` : `<p class="soft">${t('schedNone')}</p>`;
   const back = Math.floor(ENGINES[tr.kind].cost * TUNE.refund), canSell = free() || G.trains.length > 1 || G.coins + back >= ENGINES.tank.cost;
-  openCard(`<h2 id="cardTitle">${esc(t('engines.' + tr.kind + '.0'))}</h2><img class="bigpic" src="${engPic(tr.kind)}" alt="">
-    <h3>${t('carsT')}</h3><p class="soft">${t('carsNote')}</p><div class="cars" data-train="${tr.id}">${cars}</div>
+  openCard(`<h2 id="cardTitle">${esc(trainName(tr))}</h2><img class="bigpic" src="${engPic(tr.kind)}" alt="">
+    <p class="soft">${t('wheels', { w: t('engines.' + tr.kind + '.2') })} · ${esc(statusOf(tr))}</p>
+    ${tr.broken ? `<p class="warn">${t('broken')}</p><div class="row start">${tr.crewFix ? `<span>${t('trouble.fixing')}</span>` : `<button class="btn go" type="button" data-act="crewTrain">${free() ? t('sendCrewFree') : t('sendCrew', { c: TUNE.crewCost })}</button>`}</div>` : ''}
+    ${tr.lost && tr.sched.length ? `<p class="warn">${esc(t('lost', { s: stopName(tr.sched[tr.si]) }))}</p>` : ''}
+    <h3>${t('dutyT')}</h3><div class="cars duties">${duty}</div><p class="soft">${t('dutyNote.' + tr.duty)}</p>
+    ${cars}
+    <h3>${t('crewT')}</h3><ul class="crewlist">${person('driver')}${person('fireman')}</ul>
+    <h3>${t('wear')}</h3><div class="wearbar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${w}" aria-label="${t('wear')}"><i class="${note}" style="width:${w}%"></i></div><p class="soft">${t('wearNote.' + note)}</p>
+    <h3>${t('scheduleT')}</h3>${sched}<div class="row start"><button class="btn" type="button" data-act="sched">${t('schedBtn')}</button></div>
     ${canSell ? '' : `<p class="soft">${t('lastTrain')}</p>`}
-    <div class="row"><button class="btn" type="button" data-act="close">${t('close')}</button><button class="btn" type="button" data-act="sell" data-id="${tr.id}"${canSell ? '' : ' disabled'}>${free() ? t('takeOff') : t('takeOffBack', { c: back })}</button><button class="btn go" type="button" data-act="drive" data-id="${tr.id}">${t('driveIt')}</button></div>`);
+    <div class="row"><button class="btn" type="button" data-act="close">${t('close')}</button><button class="btn" type="button" data-act="sell"${canSell ? '' : ' disabled'}>${free() ? t('takeOff') : t('takeOffBack', { c: back })}</button><button class="btn go" type="button" data-act="drive">${t('driveIt')}</button></div>`, focus);
+}
+const LEAVE = [null, 6, 9, 12, 15, 18, 21];
+function schedCard(tr, focus) {
+  cardTrain = tr;
+  const rows = tr.sched.map((st, n) => `<li class="stop${n === tr.si ? ' next' : ''}"><b>${n + 1}. ${esc(stopName(st))}</b><span class="row start">
+    ${st.shed != null ? `<span class="soft">${t('acts.mend')}</span>` : `<button class="btn small" type="button" data-act="sAct" data-n="${n}">${t('acts.' + st.act)}</button>
+    <button class="btn small" type="button" data-act="sFull" data-n="${n}" aria-pressed="${!!st.full}">${st.full ? t('full') : t('notFull')}</button>`}
+    <button class="btn small" type="button" data-act="sLeave" data-n="${n}">${st.leave == null ? t('leaveAny') : t('leaveAt', { h: t('hour', { h: st.leave }) })}</button>
+    ${n ? `<button class="btn small" type="button" data-act="sUp" data-n="${n}">${t('up1')}</button>` : ''}
+    <button class="btn small" type="button" data-act="sDel" data-n="${n}">${t('remove')}</button></span></li>`).join('');
+  openCard(`<h2 id="cardTitle">${t('scheduleT')} · ${esc(trainName(tr))}</h2><p>${t('schedHelp')}</p>${rows ? `<ol class="stops">${rows}</ol>` : `<p class="soft">${t('schedNone')}</p>`}
+    <div class="row"><button class="btn" type="button" data-act="back">${t('back')}</button>${tr.sched.length ? `<button class="btn" type="button" data-act="sClear">${t('clearSched')}</button>` : ''}<button class="btn go" type="button" data-act="addStop">${t('addStop')}</button></div>`, focus);
+}
+function stopPickCard(tr) {
+  const pl = PLACES.map(p => `<button class="btn choice" type="button" data-act="pickStop" data-p="${p.id}"><img src="${placePic(p)}" alt=""><span>${esc(t('places.' + p.id))}</span></button>`).join('');
+  const sh = G.sheds.map((i, n) => `<button class="btn choice" type="button" data-act="pickStop" data-shed="${i}"><img src="${toolPic('shed')}" alt=""><span>${esc(t('shedName', { n: n + 1 }))}</span></button>`).join('');
+  openCard(`<h2 id="cardTitle">${t('stopPick')}</h2><div class="choices">${pl}${sh}</div><div class="row"><button class="btn" type="button" data-act="sched">${t('back')}</button></div>`, '.choice');
+}
+const placePic = p => pic('p' + p.id, () => { const c = document.createElement('canvas'); c.width = c.height = 32; drawPlace(c.getContext('2d'), p.id, 0, 0); return c; });
+const personLine = c => `${esc(c.name)} · <b>${esc(t('traits.' + c.trait + '.0'))}</b><small>${esc(t('traits.' + c.trait + '.1'))} ${wageOf(c) ? t('wageDay', { c: wageOf(c) }) : t('freeWage')}</small>`;
+function crewCard(focus) {
+  cardTrain = null;
+  const part = job => {
+    const people = G.crew.filter(c => c.job === job).map(c => { const tr = G.trains.find(x => x.id === c.train); return `<li class="rrow"><img src="${pic('w' + job, () => spr('worker', { colors: job === 'fireman' ? { ...C, b: C.r, y: C.D } : job === 'repair' ? { ...C, b: '#d08a20' } : C }))}" alt=""><span>${personLine(c)}<small>${job === 'repair' ? '' : tr ? esc(t('onTrain', { n: tr.num })) : t('idle')}</small></span><button class="btn small" type="button" data-act="letGo" data-id="${c.id}">${t('letGo')}</button></li>`; }).join('');
+    const a = applicant(job);
+    return `<h3>${t('jobs.' + job)}</h3><ul class="roster">${people}</ul><div class="row start"><button class="btn" type="button" data-act="hireJob" data-k="${job}">${esc(t('hire', { n: a.name }))} · ${esc(t('traits.' + a.trait + '.0'))}</button><button class="btn small" type="button" data-act="nextApp" data-k="${job}">${t('someoneElse')}</button></div>`;
+  };
+  openCard(`<h2 id="cardTitle">${t('crewT')}</h2>${part('driver')}${part('fireman')}${part('repair')}<div class="row"><button class="btn go" type="button" data-act="close">${t('close')}</button></div>`, focus);
+}
+function pickPersonCard(tr, job) {
+  const list = freeCrew(job).map(c => `<button class="btn choice" type="button" data-act="takePerson" data-id="${c.id}" data-k="${job}"><span>${personLine(c)}</span></button>`).join('');
+  const a = applicant(job);
+  openCard(`<h2 id="cardTitle">${t('pickPerson', { j: t(job).toLowerCase() })}</h2>${list ? `<div class="choices">${list}</div>` : `<p class="soft">${t('nobodyFree')}</p>`}
+    <div class="choices"><button class="btn choice go" type="button" data-act="hireFor" data-k="${job}"><span>${esc(t('hire', { n: '' }))}${personLine(a)}</span></button></div>
+    <div class="row"><button class="btn" type="button" data-act="back">${t('back')}</button><button class="btn" type="button" data-act="nextAppFor" data-k="${job}">${t('someoneElse')}</button></div>`, '.choice');
+}
+let cardBlock = null;
+function troubleCard(b) {
+  cardBlock = b;
+  const can = idleRepair() > 0, img = pic('tr' + b.kind, () => troubleSprite(b.kind));
+  openCard(`<h2 id="cardTitle">${t('troubleT.' + b.kind)}</h2><img class="bigpic" src="${img}" alt=""><p>${t('troubleNote')}</p>
+    ${b.crew ? `<p>${t('trouble.fixing')}</p>` : ''}
+    <div class="row"><button class="btn" type="button" data-act="close">${t('close')}</button>${b.crew ? '' : can ? `<button class="btn go" type="button" data-act="crewBlock">${free() ? t('sendCrewFree') : t('sendCrew', { c: TUNE.crewCost })}</button>` : `<button class="btn go" type="button" data-act="hireRepair">${t('hireCrew')}</button>`}</div>`);
 }
 function placeCard(p) {
-  const n = G.stock[p.id] || 0, ic = k => `<span><img src="${cargoPic(k)}" alt="">${esc(t('cargoCap.' + k))}</span>`;
-  const img = pic('p' + p.id, () => { const c = document.createElement('canvas'); c.width = c.height = 32; drawPlace(c.getContext('2d'), p.id, 0, 0); return c; });
-  openCard(`<h2 id="cardTitle">${esc(t('places.' + p.id))}</h2><img class="bigpic" src="${img}" alt="">
-    <h3>${t('makes')}</h3><div class="icons">${ic(p.makes)}</div><p class="soft">${t('waiting', { n })}</p>
-    <h3>${t('wants')}</h3><div class="icons">${p.wants.length ? p.wants.map(ic).join('') : `<span>${t('nothing')}</span>`}</div>
+  const ic = k => `<span><img src="${cargoPic(k)}" alt="">${esc(t('cargoCap.' + k))} · ${esc(t('waiting', { n: G.stock[skey(p, k)] || 0 }))}</span>`;
+  const icw = k => `<span><img src="${cargoPic(k)}" alt="">${esc(t('cargoCap.' + k))}</span>`;
+  openCard(`<h2 id="cardTitle">${esc(t('places.' + p.id))}</h2><img class="bigpic" src="${placePic(p)}" alt="">
+    <h3>${t('makes')}</h3><div class="icons">${makesOf(p).map(ic).join('')}</div>
+    <h3>${t('wants')}</h3><div class="icons">${p.wants.length ? p.wants.map(icw).join('') : `<span>${t('nothing')}</span>`}</div>
     ${p.ship ? `<p>${t('portNote')}</p>` : p.makes === 'people' ? `<p>${t('townNote')}</p>` : ''}
     <div class="row"><button class="btn go" type="button" data-act="close">${t('close')}</button></div>`);
 }
+// keep the focus on the same button when a card is drawn again after a tap in it
+const sameBtn = b => { const d = b.dataset; return `[data-act="${d.act}"]${d.n != null ? `[data-n="${d.n}"]` : ''}${d.k ? `[data-k="${d.k}"]` : ''}`; };
 $('#card').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
-  const a = b.dataset.act;
+  const a = b.dataset.act, tr = cardTrain, n = +b.dataset.n;
   if (a === 'close') closeCard();
   else if (a === 'buy') { placing = b.dataset.k; tool = 'place'; closeCard(); renderTools(); say(t('placeTrain', { e: t('engines.' + placing + '.0') }), engPic(placing), 3600); }
-  else if (a === 'car') {
-    const tr = G.trains.find(x => x.id === +b.closest('[data-train]').dataset.train), n = +b.dataset.n, c = tr.cars[n];
-    const was = placeVehicles(tr);
-    c.k = CYCLE[(CYCLE.indexOf(c.k) + 1) % CYCLE.length]; c.load = null;
-    if (vehicles(tr) !== was.length) backfill(tr);
-    save(); trainCard(tr); const f = $(`#card [data-act="car"][data-n="${n}"]`); if (f) f.focus();
+  else if (a === 'roster') rosterCard();
+  else if (a === 'shop') shopCard();
+  else if (a === 'open') trainCard(trainById(b.dataset.id));
+  else if (a === 'find') { const o = trainById(b.dataset.id); closeCard(); const v = placeVehicles(o)[0]; camOn(v.x, v.y); }
+  else if (a === 'car' && tr) {
+    const c = tr.cars[n], cyc = [...DUTY[tr.duty], null], was = vehicles(tr);
+    c.k = cyc[(cyc.indexOf(c.k) + 1) % cyc.length]; c.load = null;
+    if (vehicles(tr) !== was) backfill(tr);
+    save(); trainCard(tr, sameBtn(b));
   }
-  else if (a === 'sell') {
-    const tr = G.trains.find(x => x.id === +b.dataset.id); if (!tr) return;
+  else if (a === 'duty' && tr) { const was = vehicles(tr); tr.duty = b.dataset.k; tr.home = tr.path[tr.path.length - 1][0]; defaultCars(tr); if (vehicles(tr) !== was) backfill(tr); tr.fixing = null; save(); trainCard(tr, sameBtn(b)); }
+  else if (a === 'crewPick' && tr) pickPersonCard(tr, b.dataset.k);
+  else if ((a === 'takePerson' || a === 'hireFor') && tr) {
+    const job = b.dataset.k, old = crewOf(tr, job), p = a === 'hireFor' ? hire(job) : G.crew.find(c => c.id === +b.dataset.id);
+    if (old) old.train = null; p.train = tr.id; save(); trainCard(tr);
+  }
+  else if (a === 'nextAppFor' && tr) { G.apps[b.dataset.k] = null; pickPersonCard(tr, b.dataset.k); }
+  else if (a === 'back' && tr) trainCard(tr);
+  else if (a === 'sell' && tr) {
     if (!free()) G.coins += Math.floor(ENGINES[tr.kind].cost * TUNE.refund);
+    for (const c of G.crew) if (c.train === tr.id) c.train = null;
     G.trains = G.trains.filter(x => x !== tr); SFX.up(); save(); hud(); closeCard();
   }
-  else if (a === 'drive') { const tr = G.trains.find(x => x.id === +b.dataset.id); if (tr) driveTrain(tr); }
+  else if (a === 'drive' && tr) driveTrain(tr);
+  else if (a === 'crewTrain' && tr) { if (sendCrew(tr)) trainCard(tr); }
+  else if (a === 'sched' && tr) schedCard(tr);
+  else if (a === 'addStop' && tr) stopPickCard(tr);
+  else if (a === 'pickStop' && tr) {
+    tr.sched.push(b.dataset.shed != null ? { shed: +b.dataset.shed, act: 'mend', full: false, leave: null } : { p: b.dataset.p, act: 'both', full: false, leave: null });
+    if (tr.sched.length === 1) { tr.si = 0; tr.last = null; headOff(tr); }
+    save(); schedCard(tr, '[data-act="addStop"]');
+  }
+  else if (a === 'sAct' && tr) { const st = tr.sched[n], o = ['both', 'load', 'unload']; st.act = o[(o.indexOf(st.act) + 1) % 3]; save(); schedCard(tr, sameBtn(b)); }
+  else if (a === 'sFull' && tr) { tr.sched[n].full = !tr.sched[n].full; save(); schedCard(tr, sameBtn(b)); }
+  else if (a === 'sLeave' && tr) { const st = tr.sched[n]; st.leave = LEAVE[(LEAVE.indexOf(st.leave) + 1) % LEAVE.length]; save(); schedCard(tr, sameBtn(b)); }
+  else if (a === 'sUp' && tr) { [tr.sched[n - 1], tr.sched[n]] = [tr.sched[n], tr.sched[n - 1]]; tr.si = 0; save(); schedCard(tr); }
+  else if (a === 'sDel' && tr) { tr.sched.splice(n, 1); tr.si = tr.sched.length ? tr.si % tr.sched.length : 0; tr.stop = null; save(); schedCard(tr); }
+  else if (a === 'sClear' && tr) { tr.sched = []; tr.si = 0; tr.stop = null; tr.lost = false; save(); schedCard(tr); }
+  else if (a === 'hireJob') { hire(b.dataset.k); SFX.coin(); save(); crewCard(sameBtn(b)); }
+  else if (a === 'nextApp') { G.apps[b.dataset.k] = null; crewCard(sameBtn(b)); }
+  else if (a === 'letGo') { G.crew = G.crew.filter(c => c.id !== +b.dataset.id); save(); crewCard(); }
+  else if (a === 'crewBlock' && cardBlock) { if (sendCrew(cardBlock)) closeCard(); }
+  else if (a === 'hireRepair' && cardBlock) { hire('repair'); save(); troubleCard(cardBlock); }
   else if (a === 'mode') startLine(b.dataset.k);
   else if (a === 'book') openBook('welcome');
+  else if (a === 'bookNew') openBook('welcome', NEW_PAGE);
   else if (a === 'titleBook') openBook('title');
   else if (a === 'files') pickCard();
 });
@@ -1071,13 +1643,15 @@ function startLine(mode) {
   S.mode = mode;
   if (!S.worlds[mode]) S.worlds[mode] = newWorld(mode);
   G = S.worlds[mode];
-  for (const tr of G.trains) { tr.driven = false; tr.throttle = 0; tr.at = null; tr.wait = 0; }
+  upgrade(G);
+  for (const tr of G.trains) { tr.driven = false; tr.throttle = 0; tr.at = null; tr.wait = 0; tr.stop = null; tr.fixing = null; }
   save();
   screen = 'play'; tool = 'look'; placing = null; driving = null; groundDirty = true;
   L.ship = { state: 'wait', x: W + 3, t: 12, load: 0 }; L.fx = []; L.puffs = []; makeT = {};
   closeCard(); $('#panel').hidden = false; renderTools(); renderDrive(); renderOrders(); hud();
   resize(); camOn(16 * T, 10 * T);
-  if (!S.seenBook) { S.seenBook = true; save(); welcomeCard(); }
+  if (!S.seenBook) { S.seenBook = S.seenNew = true; save(); welcomeCard(); }
+  else if (!S.seenNew) { S.seenNew = true; save(); newsCard(); }
 }
 function toggleHelp(open = $('#help').hidden) {
   $('#help').hidden = !open; $('#helpBtn').setAttribute('aria-expanded', open);
@@ -1131,7 +1705,7 @@ const BOOK = [
     bScene(g, B6, bLine(3, 2, 7)); drawPlace(g, 'farm', 0, 32); drawPlace(g, 'oak', 128, 32);
     const u = (k / 6) * 2, x = pingpong(u, 4.4, 8);
     if (u < 1) bTrain(g, 'tank', x, 3, 1, [{ k: 'grain' }]);
-    else bTrain(g, 'tank', x - trainLen({ cars: [{ k: 'grain' }] }), 3, -1, [{ k: 'grain' }], null, true);
+    else bTrain(g, 'tank', x - trainLen({ kind: 'tank', cars: [{ k: 'grain' }] }), 3, -1, [{ k: 'grain' }], null, true);
   } },
   { title: STR.book.cargo[0], text: STR.book.cargo[1], loop: 6, draw(g, k) {
     bScene(g, B6, bLine(3, 2, 7)); drawPlace(g, 'farm', 0, 32); drawPlace(g, 'oak', 128, 32);
@@ -1168,6 +1742,61 @@ const BOOK = [
     const crates = k >= 3 ? 2 : 0, s = spr('goods'); for (let c = 0; c < crates; c++) g.drawImage(s, 6 * T + 2 + c * 9, T + 4);
     bTrain(g, 'mogul', 3.4 - clamp((k - 4) / 3, 0, 1) * 3, 2, -1, [{ k: 'goods', load: k > 4 ? 1 : null }, { k: 'coal' }]);
   } },
+  { id: 'duty', title: STR.book.duty[0], text: STR.book.duty[1], loop: 7, draw(g, k) {
+    const tr = { ...bLine(1, 0, 9), ...bLine(3, 0, 9), ...bLine(5, 0, 9) };
+    bScene(g, ['..........', '..........', '..........', '..........', '.......ttt', '.......ttt'], tr);
+    const x = -1 + (k % 7) / 7 * 13;
+    bTrain(g, 'american', x, 1, 1, [{ k: 'mail', load: 1 }, { k: 'mail', load: 1 }]);
+    bTrain(g, 'express', x * 1.2 - 1, 3, 1, [{ k: 'people', load: 1 }, { k: 'people', load: 1 }]);
+    // the work train drives up to a fallen tree, works on it, and it's gone
+    const wx = k < 2.5 ? 1 + k * 1.6 : 5;
+    bTrain(g, 'tank', wx, 5, 1, [{ k: 'crane' }]);
+    if (k < 4.5) { const s = spr('tree'); g.drawImage(s, 5 * T + 8 - (s.width >> 1), 5 * T + 8 - (s.height >> 1)); }
+    if (k >= 2.5 && k < 4.5) g.drawImage(spr('crane'), (wx - 1.4) * T, 5 * T - 10 + Math.round(Math.sin(k * 8)));
+  } },
+  { title: STR.book.crew[0], text: STR.book.crew[1], loop: 7, draw(g, k, now) {
+    bScene(g, B6, bLine(3, 0, 9));
+    // the driver and the fireman walk up and climb aboard, then off it goes
+    const go = Math.max(0, k - 3), x = 5 + go * go * .6;
+    bTrain(g, 'ten', x, 3, 1, [{ k: 'coal', load: 1 }]);
+    if (k < 3) {
+      const wx = Math.min(4.1, .5 + k * 1.4), b = Math.round(Math.sin(now / 120));
+      g.drawImage(spr('worker'), Math.round(wx * T), 3 * T - 6 + b);
+      g.drawImage(spr('worker', { colors: { ...C, b: C.r, y: C.D } }), Math.round((wx - .6) * T), 3 * T - 6 - b);
+    }
+    // the clock at midnight: payday
+    g.fillStyle = C.k; g.fillRect(118, 3, 38, 12); g.fillStyle = '#3a3228'; g.fillRect(119, 4, 36, 10);
+    RDG.text(g, k < 5 ? '11:00' : '0:00', 122, 7, C.y);
+    if (k >= 5) { const up = (k - 5) * 6; g.fillStyle = C.k; g.fillRect(124, 20 - up, 22, 7); RDG.text(g, '-5', 129, 21 - up, '#ffb0a0'); }
+  } },
+  { title: STR.book.sched[0], text: STR.book.sched[1], loop: 8, draw(g, k) {
+    bScene(g, B6, bLine(3, 2, 7)); drawPlace(g, 'farm', 0, 32); drawPlace(g, 'oak', 128, 32);
+    // the schedule board: two stops, the next one marked
+    const toTown = k % 8 < 4, x = toTown ? 4.4 + clamp((k % 4) / 3, 0, 1) * 3.6 : 8 - clamp((k % 4) / 3, 0, 1) * 3.6;
+    g.fillStyle = C.k; g.fillRect(52, 2, 56, 22); g.fillStyle = '#3a3228'; g.fillRect(53, 3, 54, 20);
+    RDG.text(g, '1 FARM', 58, 6, toTown ? '#8a8478' : C.y); RDG.text(g, '2 OAKVILLE', 58, 14, toTown ? C.y : '#8a8478');
+    g.fillStyle = C.y; g.fillRect(55, toTown ? 15 : 7, 2, 3);
+    if (toTown) bTrain(g, 'american', x, 3, 1, [{ k: 'grain', load: 1 }]);
+    else bTrain(g, 'american', x - trainLen({ kind: 'american', cars: [{ k: 'grain' }] }), 3, -1, [{ k: 'grain' }], null, true);
+  } },
+  { title: STR.book.trouble[0], text: STR.book.trouble[1], loop: 7, draw(g, k, now) {
+    const rows = ['hhhh......', 'hhhhh.....', 'hhhhh.....', '..........', '..........', '..........'];
+    bScene(g, rows, bLine(3, 0, 9));
+    const rock = k < 4.2, x = k < 1 ? 1 + k * 3 : k < 4.6 ? 4 : 4 + (k - 4.6) * 3;
+    bTrain(g, 'ten', x, 3, 1, [{ k: 'coal', load: 1 }, { k: 'logs', load: 1 }]);
+    if (rock) { const s = spr('rock'); g.drawImage(s, 5 * T + 8 - (s.width >> 1), 3 * T + 8 - (s.height >> 1) - (k < .6 ? Math.round((.6 - k) * 30) : 0)); }
+    if (k > 1.4 && k < 4.4) { const b = Math.round(Math.sin(now / 200)); g.drawImage(spr('worker'), 5 * T - 3, 3 * T + 2 + b); g.drawImage(spr('worker'), 6 * T - 2, 3 * T + 4 - b); }
+  } },
+  { title: STR.book.shed[0], text: STR.book.shed[1], loop: 6, draw(g, k, now) {
+    const tr = bLine(3, 0, 9);
+    bScene(g, B6, tr);
+    const x = -1 + k / 6 * 12, past = x - HALF > 5.5;
+    // the train goes in one end of the shed and comes out mended
+    bTrain(g, 'mogul', x, 3, 1, [{ k: 'goods', load: 1 }], fx => fx >= 5 && fx < 6);
+    drawShed(g, 5 * T, 3 * T, 10);
+    const ex = (x - HALF) * T;
+    if (ex < 5 * T || ex > 6 * T) g.drawImage(spr(past ? 'star' : 'wrench'), Math.round(ex) - 3, 3 * T - 8 + Math.round(Math.sin(now / 250)));
+  } },
   { title: STR.book.drive[0], text: STR.book.drive[1], loop: 6, draw(g, k) {
     bScene(g, B6, bLine(3, 0, 9));
     const x = -1 + (k / 6) ** 2 * 12;
@@ -1178,7 +1807,13 @@ const BOOK = [
 ];
 let bookFrom = 'help';
 const book = RDG.book({ w: BW * T, h: BH * T, pages: BOOK, labels: STR.book.labels, onClose: () => bookFrom === 'title' ? pickCard() : closeCard() });
-function openBook(from) { bookFrom = from; openCard('<div id="book"></div>'); book.show($('#book'), 0); }
+function openBook(from, page = 0) { bookFrom = from; openCard('<div id="book"></div>'); book.show($('#book'), page); }
+// Someone who saw the book before round 2 (12 Dec) gets one card about
+// what's new, which opens the book at the first new page
+const NEW_PAGE = BOOK.findIndex(p => p.id === 'duty');
+function newsCard() {
+  openCard(`<h2 id="cardTitle">${t('book.newT')}</h2><p>${t('book.news')}</p><div class="row"><button class="btn" type="button" data-act="close">${t('book.start')}</button><button class="btn go" type="button" data-act="bookNew">${t('book.open')}</button></div>`);
+}
 function welcomeCard() {
   openCard(`<h2 id="cardTitle">${t('book.welcomeT')}</h2><p>${t('book.welcome', { n: BOOK.length })}</p><div class="row"><button class="btn" type="button" data-act="close">${t('book.start')}</button><button class="btn go" type="button" data-act="book">${t('book.open')}</button></div>`);
 }
@@ -1190,8 +1825,16 @@ function step(dt) {
     if (p.ship) continue;
     makeT[p.id] = (makeT[p.id] || 0) + dt;
     if (makeT[p.id] >= p.every) { makeT[p.id] = 0; G.stock[p.id] = Math.min(TUNE.stockMax, (G.stock[p.id] || 0) + 1); }
+    // the towns' mail comes half as often again as their people
+    if (p.also) { const k = skey(p, p.also); makeT[k] = (makeT[k] || 0) + dt; if (makeT[k] >= p.every * 1.5) { makeT[k] = 0; G.stock[k] = Math.min(TUNE.stockMax, (G.stock[k] || 0) + 1); } }
   }
+  // the clock: a game hour is TUNE.hour seconds; at midnight the crew is paid
+  const was = Math.floor(G.time);
+  G.time += dt / TUNE.hour;
+  if (G.time >= 24) { G.time -= 24; G.day++; payday(); }
+  if (Math.floor(G.time) !== was) clockText();
   for (const tr of G.trains) stepTrain(tr, dt);
+  stepTrouble(dt);
   stepShip(dt);
   const dr = driving && G.trains.find(x => x.id === driving);
   if (dr) {
@@ -1202,6 +1845,12 @@ function step(dt) {
     const m = $('#drive .speed i'); if (m) m.style.width = (dr.v / ENGINES[dr.kind].speed * 100) + '%';
   }
   if ((saveT += dt) > 4) { saveT = 0; save(); }
+}
+function payday() {
+  const c = G.crew.reduce((a, p) => a + wageOf(p), 0);
+  G.coins -= c; hud();
+  say(free() ? t('paydayFree') : t('payday', { c }), pic('wdriver', () => spr('worker')), 3000);
+  SFX.coin(); save();
 }
 function frame(now) {
   requestAnimationFrame(frame);
@@ -1312,7 +1961,7 @@ addEventListener('keydown', e => {
     tapMap(cur.x + .5, cur.y + .5); return;
   }
   if (k === 'Escape') { if (tool !== 'look') setTool('look'); cur.lay = false; return; }
-  if (/^[1-4]$/.test(k)) { setTool(TOOLS[+k - 1]); return; }
+  if (/^[1-6]$/.test(k)) { setTool(TOOLS[+k - 1]); return; }
   if (k === 't' || k === 'T') { const n = (TOOLS.indexOf(tool === 'place' ? 'trains' : tool) + 1) % TOOLS.length; setTool(TOOLS[n]); }
 });
 RDG.noZoom(() => screen === 'play' && !cardOpen(), ['#cv']);

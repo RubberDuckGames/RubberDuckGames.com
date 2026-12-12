@@ -79,11 +79,34 @@ button:focus-visible,a:focus-visible,canvas:focus-visible{outline:3px solid var(
 .icons span{display:flex;align-items:center;gap:.3rem;background:#fff;border:2px solid var(--line);padding:.15rem .5rem .15rem .2rem;font-weight:700;font-size:.9rem}
 .icons img{width:2rem;height:1.7rem;image-rendering:pixelated;object-fit:contain}
 
+/* round 2: the trains list, a train's duty and crew, schedules, wear */
+.btn.small{padding:.4rem .55rem;font-size:.55rem}
+.row.start{justify-content:flex-start;margin:.3rem 0}
+.roster{list-style:none;margin:.4rem 0;padding:0;display:grid;gap:.45rem}
+.rrow{display:flex;align-items:center;gap:.6rem;background:#fff;border:2px solid var(--line);padding:.35rem .5rem}
+.rrow img{width:3.2rem;height:2.2rem;image-rendering:pixelated;object-fit:contain;flex:none}
+.rrow>span{flex:1;font-weight:700}
+.rrow small,.choice span small{display:block;font-weight:400;color:var(--soft);font-size:.85rem}
+.carbtn[aria-pressed="true"]{background:var(--gold);border-color:var(--ink)}
+.crewlist{list-style:none;padding:0;margin:.2rem 0;display:grid;gap:.35rem}
+.crewlist li{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.wearbar{height:1rem;border:2px solid var(--ink);background:#e9dfc4}
+.wearbar i{display:block;height:100%;background:#5aa83a}
+.wearbar i.worn{background:#d08a20}
+.wearbar i.bad{background:var(--accent)}
+.warn{font-weight:800;color:var(--accent)}
+.stops{padding-left:0;list-style:none;display:grid;gap:.5rem}
+.stop{background:#fff;border:2px solid var(--line);padding:.4rem .5rem}
+.stop.next,.stoplist .next{border-color:var(--ink);font-weight:800}
+.stop.next b::after,.stoplist .next::after{content:" · next";color:var(--accent)}
+.stoplist{margin:.2rem 0;padding-left:1.4rem}
+#troubleBtn{width:100%;text-align:center;margin-top:.3rem}
+
 /* a phone held upright: the map on top, the tools in a row under it */
 @media (max-width:44rem),(orientation:portrait) and (max-width:60rem){
   .panel{left:.3rem;right:.3rem;top:auto;bottom:.3rem;width:auto;gap:.35rem;max-height:46vh}
-  .tools{grid-template-columns:repeat(4,1fr);gap:.35rem;padding:.1rem}
-  .tool{font-size:.7rem;padding:.25rem .1rem}
+  .tools{grid-template-columns:repeat(6,1fr);gap:.25rem;padding:.1rem}
+  .tool{font-size:.6rem;padding:.2rem .05rem}
   .tool img{width:2rem;height:1.7rem}
   .box{padding:.4rem .5rem}
   .box h2{display:none}
@@ -96,6 +119,7 @@ button:focus-visible,a:focus-visible,canvas:focus-visible{outline:3px solid var(
   .drive .wide{grid-column:auto}
   .drive .speed{margin:.1rem 0 .4rem}
 }
-@media (max-height:32rem) and (orientation:landscape){.panel{width:13rem;gap:.4rem}.tools{grid-template-columns:repeat(4,1fr)}.tool{font-size:.6rem}.tool img{width:1.6rem;height:1.4rem}.help{right:15rem}.msg{left:calc(50% - 7rem);max-width:calc(100% - 16rem)}}
+@media (max-height:32rem) and (orientation:landscape){.panel{width:13rem;gap:.4rem}.tools{grid-template-columns:repeat(3,1fr)}.tool{font-size:.6rem}.tool img{width:1.6rem;height:1.4rem}.help{right:15rem}.msg{left:calc(50% - 7rem);max-width:calc(100% - 16rem)}}
 @media (max-width:56rem){.bar{gap:.25rem;padding-left:.3rem;padding-right:.3rem}.bar .pill{padding:.3rem .35rem;font-size:.55rem;box-shadow:.15rem .15rem 0 var(--shadow)}}
+@media (max-width:30rem){#clockPill .day{display:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
