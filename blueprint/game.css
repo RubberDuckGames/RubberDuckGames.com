@@ -15,7 +15,13 @@ button:focus-visible,a:focus-visible,canvas:focus-visible{outline:3px solid var(
 
 /* the building: placed and sized by game.js (`fit`) in the space the bar
    and the panel leave */
-#cv{position:fixed;display:block;image-rendering:pixelated;touch-action:none;border:3px solid var(--shadow)}
+/* the stage is the space the bar and the panel leave; zoomed in, it scrolls */
+.stage{position:fixed;overflow:auto;display:flex;touch-action:none;overscroll-behavior:contain}
+#cv{flex:none;margin:auto;display:block;image-rendering:pixelated;touch-action:none;border:3px solid var(--shadow)}
+/* zoom: bottom left on a wide screen, top left under the bar on a phone */
+.zoom{position:fixed;z-index:9;left:.8rem;bottom:.8rem;display:flex;flex-direction:column;gap:.4rem}
+.zoom .pill{min-width:2.75rem;min-height:2.75rem;font-size:1rem;padding:0;justify-content:center}
+.zoom .pill:disabled{opacity:.5;border-style:dashed;cursor:default}
 
 /* the tools: a column on the right */
 .panel{position:fixed;z-index:10;right:.8rem;top:3.6rem;bottom:.8rem;width:16rem;display:flex;flex-direction:column;gap:.6rem;overflow:auto;padding:.2rem .4rem .4rem .2rem}
@@ -94,6 +100,9 @@ button:focus-visible,a:focus-visible,canvas:focus-visible{outline:3px solid var(
 .starlist{list-style:none;padding:0;margin:.4rem 0}
 .starlist li{margin:.2rem 0;font-weight:700}
 .starlist li.no{color:var(--soft);font-weight:400}
+.corgis{display:flex;align-items:center;gap:.5rem;font-weight:700}
+.corgis img,.cfound img{height:1.6rem;image-rendering:pixelated}
+.cfound{display:flex;align-items:center;gap:.3rem}
 
 /* a phone held upright: the building on top, the tools under it */
 @media (max-width:44rem),(orientation:portrait) and (max-width:60rem){
@@ -103,6 +112,7 @@ button:focus-visible,a:focus-visible,canvas:focus-visible{outline:3px solid var(
   .tool img{width:1.8rem;height:1.8rem}
   .help{right:.5rem;top:3.2rem;max-height:calc(100% - 4rem)}
   .msg{left:50%;bottom:auto;top:3.4rem;max-width:calc(100% - 1rem)}
+  .zoom{top:3.4rem;bottom:auto;left:.3rem}
   .acts{margin-top:0;flex-wrap:nowrap;bottom:-.4rem;background:#0e2240}
   .acts .btn{padding:.55rem .6rem;font-size:.6rem}
 }

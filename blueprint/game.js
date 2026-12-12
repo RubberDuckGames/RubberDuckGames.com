@@ -18,6 +18,14 @@
 // shows it: whatever has nothing holding it falls, comes back marked, and
 // stays marked until it's fixed. Nobody loses.
 //
+// Hidden corgis (12 Dec, a kid tester's ask: "it's not a game of mine
+// without them"): three on every lot, never mentioned in the game. One
+// peeks over a bush in the side view, one hides behind a piece of
+// furniture with its tail and ears showing, and one is a chalk doodle on
+// the street of the floor plan. Tap one (or Space with the cursor on it)
+// and it barks and sits out in the open. They're Bread and Crumb from Bread
+// the Corgi, copied as Feed the Fart copied them.
+//
 // Drawn like the other pixel games (RDG.sprite, RDG.tile, smoothing off).
 // The clients are animals. Every number is ours, in TUNE, ITEMS and JOBS.
 // Every string is in STR.
@@ -83,6 +91,9 @@ const STR = {
   others: 'Other clients',
   lot: 'Lot: {w} squares wide',
   budget: 'Budget: ${b}',
+  corgi: ['Woof! A corgi was hiding there!', 'Woof! You found a corgi!', 'Yip! Found one!'],
+  corgisFound: 'Corgis found: {n} of {of}',
+  zoomIn: 'Zoom in', zoomOut: 'Zoom out',
   helpTitle: 'How it works',
   closeHelp: 'Close help',
   who: {
@@ -101,7 +112,8 @@ const STR = {
     '<b>Further back</b> shows the rooms behind the front ones.',
     '<b>Shake test:</b> anything with nothing under it falls. One square can stick out past the square below it.',
     '<b>Show the client</b> when it\'s done. Stars: built it, stood up the first time, on budget.',
-    'Keys: arrows move, Space draws or places, V switches the view, [ and ] change the floor or the row, T is the shake test, H is help.',
+    '<b>+</b> and <b>−</b> zoom in and out. Pinch zooms too, and two fingers move the view.',
+    'Keys: arrows move, Space draws or places, V switches the view, [ and ] change the floor or the row, T is the shake test, + and - zoom, H is help.',
   ],
   book: {
     labels: { title: 'How to play', page: 'Page {n} of {of}', next: 'Next', back: 'Back', done: 'Done', close: 'Close' },
@@ -174,8 +186,8 @@ const jobById = id => id === 'free' ? FREE : JOBS.find(j => j.id === id);
 
 // ---------- The save ----------
 const KEY = 'blueprint';
-const DEF = () => ({ at: 'bunny', builds: {}, stars: {} });
-const DEV = { sound: true, seenHelp: false };
+const DEF = () => ({ at: 'bunny', builds: {}, stars: {}, corgis: {} });
+const DEV = { sound: true, seenHelp: false, zoom: 1 };
 const store = SaveFiles.split(KEY, Object.keys(DEV));
 const S = Object.assign(DEF(), DEV, store.settings());
 let me = null;
@@ -199,6 +211,7 @@ const SFX = {
   fall: () => tone(520, .45, 'square', 0, .04, 90),
   yay: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .12, 'square', i * .11)),
   no: () => tone(220, .2, 'triangle'),
+  bark: () => { tone(620, .06, 'square', 0, .06, 820); tone(700, .08, 'square', .12, .06, 940); },
 };
 
 // ---------- Pixel art ----------
@@ -234,7 +247,18 @@ const ART = {
   giraffe: ['..n.n.......', '..yyy.......', '.yykyy......', 'yyyyyy......', '..yyy.......', '..yny.......', '..yyy.......', '..yny.......', '..yyy.......', '..yyyyyyyy..', '..ynyynyyny.', '..yyyyyyyyyy', '..yyynyyyny.', '..y.y...y.y.', '..y.y...y.y.', '..n.n...n.n.'],
   owl: ['h........h', 'hh......hh', 'hhhhhhhhhh', 'hwwwhhwwwh', 'hwkwhhwkwh', 'hwwwyywwwh', 'hhhhyyhhhh', 'hutututuhh', '.utututuh.', '.hhhhhhhh.', '..y....y..'],
 };
-const spr = (k, colors = C) => RDG.sprite(ART[k], colors);
+// Bread and Crumb, from Bread the Corgi (by way of Feed the Fart's copies,
+// which already carry their own outline), and Bread as a chalk doodle: only
+// her outline, in white
+const CORGI = {
+  bread: { rows: ['.............k....k....', '............kok..kok...', '............kookkook...', '............kopoopok...', '...........koooowoook..', '...........koooowoook..', '.kk........koooowwnook.', 'kwok.kkkkkkkoooowwwwwnk', 'koookoooooooooowwwwwwwk', '.kkoooooooooowwwwwwokk.', '.kooooooooooowwwwkkk...', '.kddooooooooowwwwk.....', '..kdddooowwwwwwwwk.....', '...kdddwwwwwwwwwk......', '...kddkkkkkkkook.......', '...kddk.....kook.......', '...kffk.....kffk.......', '....kk.......kk........'],
+    pal: { k: '#1b1410', o: '#e8913a', d: '#c46a1f', w: '#fff6ea', p: '#f4a6a0', n: '#1d1410', f: '#fff6ea' } },
+  crumb: { rows: ['..........k..k.....', '.........kDkkDk....', '.........kDDkDDk...', '.........kDpDDpDk..', '........kDDDsDDDk..', '.k......kDDDhDsssk.', 'kDk.kkkkkDDDDssssnk', 'kDDkDDDDDDDDDssskk.', '.kDDDDDDDDDDsssk...', '.kDDDDDDDDDDssk....', '..kDDDDDDDDssk.....', '..ksDkkkkkssk......', '..kssk...kssk......', '...kk.....kk.......'],
+    pal: { D: '#2b2b33', p: '#f4a6a0', s: '#b8773a', h: '#ffffff', n: '#1d1410', k: '#0e0e12' } },
+};
+const DOODLE = { k: '#eef4ff' };
+const corgiSpr = (k, doodle) => RDG.sprite(CORGI[k].rows, doodle ? DOODLE : CORGI[k].pal, { outline: false });
+const spr = (k, colors = C) => CORGI[k] ? corgiSpr(k) : RDG.sprite(ART[k], colors);
 const pics = new Map();
 // 'room:k' is a room's picture: a square of its floor with its furniture on
 // it, so a room never looks like the thing that goes in it
@@ -449,8 +473,50 @@ function drawPlan(g, b, o = {}) {
   for (let i = 0; i < row.length; i++) if (row[i] === 's') { const s = spr('stairs'); g.globalAlpha = .7; g.drawImage(s, LX + (i % w) * T + 1, LY + (i / w | 0) * T + 3, 14, 11); g.globalAlpha = 1; }
   // what fell in the last test and still has nothing under it
   for (const p of b.wobbly) if (p.f === f) cross(g, LX + p.x * T, LY + p.d * T);
+  // the chalk doodle corgi on the street
+  if (o.corgis) {
+    const got = o.corgis.found.has('doodle'), dx = LX + (seedOf(o.corgis.id) >> 3) % Math.max(1, w * T - 23), dy = SY + 5 - corgiHop('doodle', o.now);
+    g.drawImage(corgiSpr('bread', !got), dx, dy);
+    corgiHits.push({ key: 'doodle', found: got, x: dx, y: SY + 2, w: 23, h: 20 });
+  }
   if (o.cursor) { g.strokeStyle = '#ffe680'; g.lineWidth = 1; g.strokeRect(LX + o.cursor.x * T + .5, LY + o.cursor.y * T + .5, T - 1, T - 1); }
   return { LX, LY };
+}
+// ---------- Hidden corgis ----------
+// Where a lot's three corgis hide, the same every time for a client: which
+// side the bush is on, how far along the street the doodle is, and which
+// piece of furniture (it moves if the furniture changes, which is fine: it's
+// a corgi). hits: what can be tapped, in scene pixels, filled in as drawn.
+const CORGI_KEYS = ['bush', 'furn', 'doodle'];
+const seedOf = id => [...id].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7) >>> 0;
+let corgiHits = [];
+const foundAt = {};
+function corgiSet(id) { return new Set(S.corgis?.[id] || []); }
+function corgiHop(key, now) { const k = (now - (foundAt[key] || -1e9)) / 600; return k < 1 ? Math.round(Math.abs(Math.sin(k * Math.PI * 2)) * 5) : 0; }
+function furnCorgiItem(b, id) {
+  const tall = b.items.filter(it => !ITEMS[it.k].wall && spr(it.k).height >= 8);
+  return tall.length ? tall[seedOf(id) % tall.length] : null;
+}
+function drawBush(g, X, GY) {
+  g.drawImage(RDG.tile('bush', 22, 14, (set, fill, r) => {
+    for (let y = 0; y < 14; y++) for (let x = 0; x < 22; x++) {
+      const dx = (x - 11) / 11, dy = (y - 13) / 13;
+      if (dx * dx + dy * dy < 1) set(x, y, r() < .25 ? '#2f6b22' : r() < .5 ? '#6cb04a' : '#4e8a36');
+    }
+    for (let i = 0; i < 5; i++) set(3 + r() * 16 | 0, 3 + r() * 8 | 0, '#d0453a');
+  }), X, GY - 14);
+}
+function find(key, now = performance.now()) {
+  const list = S.corgis[job.id] || (S.corgis[job.id] = []);
+  if (list.includes(key)) return false;
+  list.push(key); foundAt[key] = now; save();
+  SFX.bark(); say(t('corgi'), picSrc('bread'), 2600);
+  return true;
+}
+// a tap or Space: true if it found a corgi, so nothing else happens
+function tapCorgi(x, y, w = 1, h = 1) {
+  const hit = corgiHits.find(r => !r.found && x < r.x + r.w && x + w > r.x && y < r.y + r.h && y + h > r.y);
+  return hit ? find(hit.key) : false;
 }
 function cross(g, X, Y) {
   g.fillStyle = '#ff4a3a';
@@ -524,12 +590,29 @@ function drawSide(g, b, o = {}) {
     g.fillStyle = '#e8e0d0'; g.fillRect(X - 1, Y, 2, a.d === c.d ? 14 : FH - 4);
     g.fillStyle = '#b8ae9c'; g.fillRect(X, Y, 1, a.d === c.d ? 14 : FH - 4);
   }
+  // the corgis: one peeking over a bush beside the lot, one behind furniture
+  const cg = o.corgis;
+  let furn = null;
+  if (cg) {
+    const left = seedOf(cg.id) % 2, bx = (left ? LX - 26 : LX + w * T + 4) + sx, bread = corgiSpr('bread');
+    const got = cg.found.has('bush');
+    if (!got) { g.drawImage(bread, bx, GY - 16); corgiHits.push({ key: 'bush', found: false, x: bx - 2, y: GY - 18, w: 26, h: 18 }); }
+    drawBush(g, bx, GY);
+    if (got) g.drawImage(bread, bx, GY - bread.height - corgiHop('bush', cg.now));
+    const it = furnCorgiItem(b, cg.id), v = it && vis[it.f]?.[it.x];
+    if (v && v.d === it.d) {
+      const s = spr(it.k), c = corgiSpr('crumb'), X = LX + it.x * T + sx + ((T - s.width) >> 1), floorY = GY - it.f * FH - 4;
+      furn = { got: cg.found.has('furn'), X: X - 6, Y: floorY - c.height, c, side: X + s.width - 6 };
+      if (!furn.got) { g.drawImage(c, furn.X, furn.Y); corgiHits.push({ key: 'furn', found: false, x: X - 7, y: floorY - c.height - 1, w: s.width + 8, h: c.height + 1 }); }
+    }
+  }
   // things in the rooms
   for (const it of b.items) {
     const v = vis[it.f]?.[it.x]; if (!v || v.d !== it.d) continue;
     const s = spr(it.k), X = LX + it.x * T + sx + ((T - s.width) >> 1), Y = GY - (it.f + 1) * FH;
     g.drawImage(s, X, ITEMS[it.k].wall ? Y + 9 - (s.height >> 1) : Y + FH - 4 - s.height);
   }
+  if (furn?.got) g.drawImage(furn.c, furn.side, furn.Y - corgiHop('furn', cg.now));
   for (const p of b.wobbly) { const v = vis[p.f]?.[p.x]; if (v && v.d === p.d && p.f < nf) cross(g, LX + p.x * T + sx, GY - (p.f + 1) * FH + (FH - T) / 2); }
   // pieces falling in a shake test
   for (const p of o.falls || []) {
@@ -566,7 +649,12 @@ const cur = { x: 0, y: 0, on: false };
 let anim = null;
 let scale = 2, box = { w: 1, h: 1 };
 // The canvas is the scene's own size in pixels, scaled up to fill the space
-// the bar and the panel leave, a whole number of times where there's room.
+// the bar and the panel leave (the stage), a whole number of times where
+// there's room, then times the zoom (12 Dec, Randi's ask). Zoom 1 is the
+// whole building fitting; past that the stage scrolls: the mouse wheel, a
+// trackpad, two fingers, or the keyboard cursor pulling the view along.
+const stage = $('#stage');
+const ZOOM = [1, 1.5, 2, 3, 4];
 function fit() {
   if (!B) return;
   const size = view === 'plan' ? planSize(B) : sideSize(B, sideFloors());
@@ -574,14 +662,82 @@ function fit() {
   const bar = $('.bar').getBoundingClientRect(), pn = $('#panel');
   let L = 8, Tp = bar.bottom + 6, R = innerWidth - 8, Bt = innerHeight - 8;
   if (!pn.hidden) { const r = pn.getBoundingClientRect(); if (r.left > innerWidth / 3) R = r.left - 10; else Bt = r.top - 8; }
+  Object.assign(stage.style, { left: L + 'px', top: Tp + 'px', width: Math.max(50, R - L) + 'px', height: Math.max(50, Bt - Tp) + 'px' });
   const aw = Math.max(50, R - L - 6), ah = Math.max(50, Bt - Tp - 6);
   scale = Math.min(aw / size.w, ah / size.h);
   if (scale >= 2) scale = Math.floor(scale);
+  scale *= clamp(S.zoom || 1, ZOOM[0], ZOOM[ZOOM.length - 1]);
   if (cv.width !== size.w) cv.width = size.w;
   if (cv.height !== size.h) cv.height = size.h;
   cx.imageSmoothingEnabled = false;
-  const cw = size.w * scale, ch = size.h * scale;
-  Object.assign(cv.style, { width: cw + 'px', height: ch + 'px', left: Math.round(L + (R - L - cw) / 2 - 3) + 'px', top: Math.round(Tp + (Bt - Tp - ch) / 2 - 3) + 'px' });
+  Object.assign(cv.style, { width: Math.round(size.w * scale) + 'px', height: Math.round(size.h * scale) + 'px' });
+  $('#zoomIn').disabled = (S.zoom || 1) >= ZOOM[ZOOM.length - 1];
+  $('#zoomOut').disabled = (S.zoom || 1) <= ZOOM[0];
+}
+// zoom keeping the spot of the building under a point on the screen (the
+// middle of the stage if none) where it was
+function zoomTo(z, px, py, keep) {
+  const sr = stage.getBoundingClientRect();
+  if (px == null) { px = sr.left + sr.width / 2; py = sr.top + sr.height / 2; }
+  const p = keep || toScene({ clientX: px, clientY: py });
+  S.zoom = clamp(z, ZOOM[0], ZOOM[ZOOM.length - 1]); fit();
+  const r = cv.getBoundingClientRect(), k = (r.width - 6) / box.w;
+  stage.scrollLeft += r.left + 3 + p.x * k - px;
+  stage.scrollTop += r.top + 3 + p.y * k - py;
+}
+function zoomStep(dir) {
+  const z = S.zoom || 1;
+  zoomTo(dir > 0 ? ZOOM.find(v => v > z + .01) ?? ZOOM[ZOOM.length - 1] : [...ZOOM].reverse().find(v => v < z - .01) ?? ZOOM[0]);
+  save();
+}
+$('#zoomIn').setAttribute('aria-label', t('zoomIn')); $('#zoomOut').setAttribute('aria-label', t('zoomOut'));
+$('#zoomIn').addEventListener('click', () => zoomStep(1));
+$('#zoomOut').addEventListener('click', () => zoomStep(-1));
+stage.addEventListener('wheel', e => {
+  if (!e.ctrlKey || mode !== 'build') return;   // a trackpad pinch arrives as the wheel with Ctrl
+  e.preventDefault(); zoomTo((S.zoom || 1) * Math.exp(-e.deltaY * .01), e.clientX, e.clientY);
+}, { passive: false });
+let zoomSave = 0;
+stage.addEventListener('wheel', () => { clearTimeout(zoomSave); zoomSave = setTimeout(save, 400); }, { passive: true });
+// Two fingers: pinch zooms and moving them moves the view. A first finger
+// may already have started a box on the plan; the second puts it back.
+const fingers = new Map();
+let pinch = null;
+const gap = () => { const [a, b] = [...fingers.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+function pinchDown(e) {
+  if (e.pointerType !== 'touch') return false;
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (fingers.size !== 2) return false;
+  if (drawing) { B.floors[floor] = drawing.keep; B.items = drawing.items; drawing = null; }
+  const m = gap(); pinch = { d0: m.d, z0: S.zoom || 1, p: toScene({ clientX: m.x, clientY: m.y }) };
+  return true;
+}
+function pinchMove(e) {
+  if (!fingers.has(e.pointerId)) return false;
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (!pinch || fingers.size < 2) return false;
+  const m = gap(); zoomTo(pinch.z0 * m.d / pinch.d0, m.x, m.y, pinch.p);
+  return true;
+}
+function pinchUp(e) {
+  fingers.delete(e?.pointerId);
+  if (pinch && fingers.size < 2) { pinch = null; save(); }
+}
+// the keyboard cursor pulls the view along when zoomed in
+function keepInView() {
+  const r = cv.getBoundingClientRect(), sr = stage.getBoundingClientRect(), k = (r.width - 6) / box.w;
+  let X, Y, w = T * k, h;
+  if (view === 'plan') { const LX = (box.w - W() * T) / 2; X = LX + cur.x * T; Y = T + cur.y * T; h = T * k; }
+  else { const LX = (box.w - W() * T) / 2, GY = box.h - 24; X = LX + cur.x * T; Y = GY - (cur.y + 1) * FH; h = FH * k; }
+  X = r.left + 3 + X * k; Y = r.top + 3 + Y * k;
+  if (X < sr.left + 20) stage.scrollLeft -= sr.left + 20 - X; else if (X + w > sr.right - 20) stage.scrollLeft += X + w - sr.right + 20;
+  if (Y < sr.top + 20) stage.scrollTop -= sr.top + 20 - Y; else if (Y + h > sr.bottom - 20) stage.scrollTop += Y + h - sr.bottom + 20;
+}
+// Space on a corgi's square finds it
+function keyCorgi() {
+  if (view === 'plan') { const LX = (box.w - W() * T) / 2; return tapCorgi(LX + cur.x * T, T + cur.y * T, T, T); }
+  const LX = (box.w - W() * T) / 2, GY = box.h - 24;
+  return tapCorgi(LX + cur.x * T, GY - (cur.y + 1) * FH, T, FH);
 }
 // the side view shows every floor built, and at least as many as the client asked for
 const sideFloors = () => Math.max(shownFloors(B), job.floors || 1);
@@ -601,9 +757,10 @@ function frame(now) {
     if (msgUntil && now > msgUntil) { $('#msg').hidden = true; msgUntil = 0; }
     if (!B || mode === 'title') return;
     if (anim) { stepAnim(now); return; }
-    const blink = Math.floor(now / 400) % 2 === 0;
-    if (view === 'plan') drawPlan(cx, B, { f: floor, cursor: cur.on && blink ? cur : null });
-    else drawSide(cx, B, { cut, nf: sideFloors(), cursor: cur.on && blink ? cur : null });
+    const blink = Math.floor(now / 400) % 2 === 0, corgis = { id: job.id, found: corgiSet(job.id), now };
+    corgiHits = [];
+    if (view === 'plan') drawPlan(cx, B, { f: floor, cursor: cur.on && blink ? cur : null, corgis });
+    else drawSide(cx, B, { cut, nf: sideFloors(), cursor: cur.on && blink ? cur : null, corgis });
   } catch (e) { console.error(e); }
 }
 
@@ -723,7 +880,9 @@ function boxTo(c) {
 cv.addEventListener('pointerdown', e => {
   if (mode !== 'build' || anim || cardOpen()) return;
   e.preventDefault(); cur.on = false; cv.focus({ preventScroll: true });
+  if (pinchDown(e)) return;
   const p = toScene(e);
+  if (tapCorgi(p.x - 1, p.y - 1, 2, 2)) return;
   if (view === 'plan') {
     const c = planCell(p);
     if (c.x < 0 || c.x >= W() || c.y < 0 || c.y >= DEPTH) return;
@@ -732,9 +891,10 @@ cv.addEventListener('pointerdown', e => {
     boxTo(c);
   } else { const c = sideCell(p); placeAt(c.x, c.y); }
 });
-cv.addEventListener('pointermove', e => { if (drawing) boxTo(planCell(toScene(e))); });
-const endDraw = () => { if (drawing) { drawing = null; changed(); } };
-['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => cv.addEventListener(ev, endDraw));
+cv.addEventListener('pointermove', e => { if (pinchMove(e)) return; if (drawing) boxTo(planCell(toScene(e))); });
+const endDraw = e => { pinchUp(e); if (drawing) { drawing = null; changed(); } };
+['pointerup', 'pointercancel'].forEach(ev => cv.addEventListener(ev, endDraw));
+cv.addEventListener('lostpointercapture', () => { if (drawing && !pinch) { drawing = null; changed(); } });
 
 // ---------- The shake test ----------
 // The view goes to the side, the ground shakes, and whatever has nothing
@@ -804,9 +964,10 @@ function starsCard() {
   if (next) S.at = next.id;
   save();
   const names = [t('starDone'), t('starStood'), t('starBudget')];
-  openCard(`<h2 id="cardTitle">${t('movedT', { who: t('who.' + job.id + '.name') })}</h2><img class="bigpic" src="${picSrc(job.id)}" alt=""><p class="ask">${t('who.' + job.id + '.thanks')}</p><p class="stars" aria-label="${n} of 3 stars">${'★'.repeat(n)}${'☆'.repeat(3 - n)}</p><ul class="starlist">${names.map((s, j) => `<li class="${got[j] ? '' : 'no'}">${got[j] ? '★' : '☆'} ${s}</li>`).join('')}</ul><div class="row"><button class="btn" type="button" data-act="close">${t('stay')}</button>${next ? `<button class="btn go" type="button" data-act="job" data-job="${next.id}">${t('nextClient')}</button>` : `<button class="btn go" type="button" data-act="board">${t('clients')}</button>`}</div>`);
+  openCard(`<h2 id="cardTitle">${t('movedT', { who: t('who.' + job.id + '.name') })}</h2><img class="bigpic" src="${picSrc(job.id)}" alt=""><p class="ask">${t('who.' + job.id + '.thanks')}</p><p class="stars" aria-label="${n} of 3 stars">${'★'.repeat(n)}${'☆'.repeat(3 - n)}</p><ul class="starlist">${names.map((s, j) => `<li class="${got[j] ? '' : 'no'}">${got[j] ? '★' : '☆'} ${s}</li>`).join('')}</ul>${corgiLine(job.id)}<div class="row"><button class="btn" type="button" data-act="close">${t('stay')}</button>${next ? `<button class="btn go" type="button" data-act="job" data-job="${next.id}">${t('nextClient')}</button>` : `<button class="btn go" type="button" data-act="board">${t('clients')}</button>`}</div>`);
   renderPanel();
 }
+const corgiLine = id => `<p class="corgis"><img src="${picSrc('bread')}" alt="">${t('corgisFound', { n: corgiSet(id).size, of: CORGI_KEYS.length })}</p>`;
 function wantGrid(j) {
   return `<div class="grid">${checks(j, newBuild(j.w)).map(w => `<div class="pick"><img src="${picSrc(w.pic, w.colors)}" alt="">${w.label}<span class="n">${w.k === 'stairs' || w.k === 'roof' ? '' : '×' + w.need}</span></div>`).join('')}</div>`;
 }
@@ -817,7 +978,7 @@ function clientCard(j) {
 function boardCard() {
   const tile = (j, i) => {
     const ok = unlocked(i), s = S.stars[j.id] || 0;
-    return `<button class="btn client" type="button" data-act="job" data-job="${j.id}"${ok ? '' : ' disabled'}><img src="${picSrc(j.id)}" alt="">${t('who.' + j.id + '.name')}<span class="stars" aria-label="${s} of 3 stars">${s ? '★'.repeat(s) + '☆'.repeat(3 - s) : ''}</span>${ok ? (s ? '' : `<small>${t('newClient')}</small>`) : `<small>${t('locked', { who: t('who.' + JOBS[i - 1].id + '.name') })}</small>`}</button>`;
+    return `<button class="btn client" type="button" data-act="job" data-job="${j.id}"${ok ? '' : ' disabled'}><img src="${picSrc(j.id)}" alt="">${t('who.' + j.id + '.name')}<span class="stars" aria-label="${s} of 3 stars">${s ? '★'.repeat(s) + '☆'.repeat(3 - s) : ''}</span>${ok ? (s ? '' : `<small>${t('newClient')}</small>`) : `<small>${t('locked', { who: t('who.' + JOBS[i - 1].id + '.name') })}</small>`}${corgiSet(j.id).size ? `<small class="cfound"><img src="${picSrc('bread')}" alt="">${corgiSet(j.id).size}/${CORGI_KEYS.length}</small>` : ''}</button>`;
   };
   openCard(`<h2 id="cardTitle">${t('clientsT')}</h2><div class="board">${JOBS.map(tile).join('')}<button class="btn client" type="button" data-act="job" data-job="free"><img src="${picSrc('floors')}" alt="">${t('free')}<small>${t('freeLine')}</small></button></div><div class="row"><button class="btn" type="button" data-act="close">${t('keep')}</button></div>`, '.client:not(:disabled)');
 }
@@ -825,7 +986,7 @@ function startJob(id, card = true) {
   job = jobById(id) || JOBS[0];
   if (!job.free) S.at = job.id;
   B = buildFor(job); floor = 0; cut = 0; view = 'plan'; tool = 'l'; cur.on = false; anim = null;
-  mode = 'build'; cv.hidden = false; save(); hud(); renderPanel();
+  mode = 'build'; stage.hidden = false; $('#zoom').hidden = false; save(); hud(); renderPanel();
   if (card) clientCard(job);
 }
 
@@ -865,7 +1026,7 @@ function useFile(n, m) {
 function pickCard() {
   if (anim) return;
   mode = 'title'; B = null; hud(); renderPanel(); toggleHelp(false);
-  cv.hidden = true;
+  stage.hidden = true; $('#zoom').hidden = true;
   openCard(`<h2 id="cardTitle">${t('title')}</h2><img class="bigpic" src="${picSrc('floors')}" alt=""><p>${t('intro')}</p><div class="row"><button class="btn" type="button" data-act="titleBook">${t('book.open')}</button></div><h3>${t('pickFile')}</h3><div id="who"></div>`);
   SaveFiles.mount($('#who'), { game: KEY, summary: fileSum, onPick: (n, m) => {
     useFile(n, m);
@@ -969,15 +1130,20 @@ addEventListener('keydown', e => {
     e.preventDefault();
     const maxY = view === 'plan' ? DEPTH - 1 : sideFloors() - 1;
     // in the side view up is up a floor
-    if (cur.on) { cur.x = clamp(cur.x + d[0], 0, W() - 1); cur.y = clamp(cur.y + (view === 'plan' ? d[1] : -d[1]), 0, maxY); }
-    else { cur.x = W() >> 1; cur.y = view === 'plan' ? DEPTH - 1 : 0; }
-    cur.on = true;
+    // the cursor reaches one square past the lot, where the corgis hide: the
+    // street on the plan, the bushes beside the house in the side view
+    if (cur.on) {
+      if (view === 'plan') { cur.x = clamp(cur.x + d[0], 0, W() - 1); cur.y = clamp(cur.y + d[1], 0, DEPTH); }
+      else { cur.y = clamp(cur.y - d[1], 0, maxY); cur.x = clamp(cur.x + d[0], cur.y ? 0 : -1, cur.y ? W() - 1 : W()); }
+    } else { cur.x = W() >> 1; cur.y = view === 'plan' ? DEPTH - 1 : 0; }
+    cur.on = true; keepInView();
     if (view === 'plan' && e.shiftKey) { if (paintAt(cur.x, cur.y)) changed(); }
     return;
   }
   if ((k === ' ' || k === 'Enter') && onCanvas) {
     e.preventDefault();
     if (!cur.on) { cur.on = true; cur.x = W() >> 1; cur.y = view === 'plan' ? DEPTH - 1 : 0; return; }
+    if (keyCorgi()) return;
     if (view === 'plan') { if (paintAt(cur.x, cur.y)) changed(); } else placeAt(cur.x, cur.y);
     return;
   }
@@ -985,6 +1151,8 @@ addEventListener('keydown', e => {
   if (k === '[' || k === 'PageDown') { step(view === 'plan' ? -1 : -1); return; }
   if (k === ']' || k === 'PageUp') { step(1); return; }
   if (k === 't' || k === 'T') { shakeTest(); return; }
+  if (k === '+' || k === '=') { zoomStep(1); return; }
+  if (k === '-' || k === '_') { zoomStep(-1); return; }
   if (/^[1-9]$/.test(k)) {
     const list = view === 'plan' ? [...ROOM_KEYS, 'erase'] : [...ITEM_KEYS, 'takeOut'];
     const nk = list[+k - 1]; if (nk) { tool = nk; SFX.pick(); renderPanel(); say(view === 'plan' ? (STR.rooms[nk] || t('erase')) : (STR.items[nk] || t('takeOut')), picSrc(view === 'plan' ? (ROOMS[nk] ? 'room:' + nk : 'erase') : nk), 1200); }
