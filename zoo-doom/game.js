@@ -52,6 +52,11 @@ const STR = {
     feed: ['Feeding', 'In the exhibit, tap the food its animals eat. A hungry animal shows its food in a bubble. Food costs $2 a day.'],
     likes: ['Happy animals', 'Every animal likes one thing, like rocks, water or a tree. A happy animal gets a WOW.'],
     money: ['Money', 'Every visitor pays $4 at the gate. Hire someone for a stand, and visitors buy snacks and toys too.'],
+    design: ['Design it', 'Pick an exhibit\'s size, small, medium or big. Then tap Design it and paint water, rocks and plants. They count for what animals like.'],
+    staff: ['Staff', 'Exhibits get messy. Tap the STAFF building to hire a zookeeper, who cleans them, and a janitor for the paths.'],
+    shop: ['Shops', 'Tap a stand to set its prices and order more stock. A fair price sells best.'],
+    loo: ['Restrooms', 'Visitors need restrooms. With none, they go home early.'],
+    land: ['More land', 'Tap a FOR SALE sign to buy more land. Drag the map to look around.'],
     oops: ['Oops', 'Every day something goes wrong. Fix it, or make it part of the fun: a laugh counts twice as much as a wow.'],
   },
   helpBtn: 'How to play', soundBtn: 'Sounds on or off', closeHelp: 'Close help', zoomIn: 'Zoom in', zoomOut: 'Zoom out', map: 'Your zoo. Arrow keys move, Space taps. Drag to look around.',
@@ -1432,6 +1437,55 @@ const BOOK = [
     drawPerson(x, y, PALS[5], x < 4 && k > 3.4 ? -1 : 1);
     if (k > 1.8 && k < 3) bCoin('$4', 4, 4, k - 1.8);
     if (k > 4.6) bCoin('$3', 2, 3, k - 4.6);
+  } },
+  // the pages for what came on 12 Dec: designing, staff, shops, restrooms, land
+  { key: 'design', loop: 6, draw(k, now) {
+    bScene(BPATH);
+    // water squares painted one by one, then the zebra is happy
+    const n = Math.min(4, Math.floor(k / .7)), cells = '.'.repeat(36).split('');
+    [27, 28, 33, 34].slice(0, n).forEach(i => { cells[i] = 'w'; }); if (k > 3.2) cells[5] = 't';
+    const o = { ...bPen({ plants: true }), id: 1, paint: cells.join('') };
+    bPenDraw(o, now, 'zebra', n < 4 ? 'water' : null);
+    if (n < 4) { const i = [27, 28, 33, 34][n], X = o.x * T + (i % 6) * 8, Y = Math.floor(i / 6) * 8; cx.strokeStyle = '#fff'; cx.strokeRect(X + .5, Y + .5, 7, 7); }
+    if (k > 3.6) drawPerson(5, 2, PALS[2], 1, 'WOW', 'wow');
+  } },
+  { key: 'staff', loop: 6.5, draw(k, now) {
+    bScene(BPATH);
+    // a keeper walks up the path and the poop piles go one by one
+    const dirt = k < 2.4 ? 75 : Math.max(0, 75 - (k - 2.4) * 25);
+    bPenDraw({ ...bPen({ plants: true }, { water: true }), id: 3, dirt }, now, 'zebra', dirt >= TUNE.dirty ? 'poop' : null);
+    const y = k < 2.4 ? 4.6 - k / 2.4 * 2.6 : 2;
+    drawPerson(5, y, KEEPER, 1, k > 2.4 && dirt > 0 ? t('crew.say.clean') : null, 'meh');
+  } },
+  { key: 'shop', loop: 6, draw(k, now) {
+    const paths = [[4, 4], [4, 3], [3, 3], [2, 3]];
+    bScene(paths);
+    drawStand({ x: 1, y: 1, kind: 'snack', staff: true }, now);
+    // a box of stock arrives, then a visitor buys popcorn
+    if (k < 2) { const s = spr('crate'); cx.drawImage(s, Math.round((6 - k * 2) * T), 2 * T + 4); }
+    const x = k < 2.5 ? 4 : Math.max(2, 4 - (k - 2.5) / .8 * 2);
+    drawPerson(x, 3, PALS[4], -1);
+    if (k > 3.6) { cx.drawImage(spr('popcorn'), 2 * T + 4, 3 * T - 6); bCoin('$3', 2, 3, k - 3.6); }
+  } },
+  { key: 'loo', loop: 6, draw(k, now) {
+    const paths = [[4, 4], [4, 3], [5, 3], [6, 3], [7, 3]];
+    bScene(paths);
+    drawLoo({ x: 7, y: 1, kind: 'loo', dirt: 0 }, now);
+    // a visitor does the dance, hurries to the restroom, comes out happy
+    let x = 4, y = 3, word = '!!', kind = 'grumble';
+    if (k > 1.2 && k < 3) x = 4 + (k - 1.2) / 1.8 * 3;
+    else if (k >= 3 && k < 4.2) { x = 7; y = 2.6; word = null; }
+    else if (k >= 4.2) { x = 7; y = 3; word = 'AHH'; kind = 'meh'; }
+    if (!(k >= 3 && k < 4.2)) drawPerson(x, y, PALS[6], 1, word, kind);
+  } },
+  { key: 'land', loop: 5.5, draw(k, now) {
+    bScene(BPATH);
+    // land for sale is darker with a sign, and bright once it's bought
+    const bought = k > 3;
+    if (!bought) { cx.fillStyle = 'rgba(20,40,10,.32)'; cx.fillRect(6 * T, 0, 4 * T, BROAD * T); cx.drawImage(spr('tree'), 8 * T, T); }
+    cx.fillStyle = '#2f6b22'; if (!bought) cx.fillRect(6 * T, 0, 2, BROAD * T);
+    if (!bought) { const sx = 7 * T - 4, sy = 2 * T; cx.fillStyle = '#4e2d14'; cx.fillRect(sx + 16, sy + 12, 3, 10); cx.fillStyle = '#1b1410'; cx.fillRect(sx - 1, sy - 1, 38, 15); cx.fillStyle = '#fbf8ef'; cx.fillRect(sx, sy, 36, 13); RDG.text(cx, t('land.sale'), sx + 2, sy + 1, '#d0453a'); RDG.text(cx, '$150', sx + 10, sy + 7, '#1b1410'); }
+    else { const o = { x: 6, y: 0, kind: 'pool', food: {}, extras: {}, id: 5 }; bPenDraw(o, now, 'sealion'); }
   } },
   { key: 'oops', loop: 6, draw(k, now) {
     bScene(BPATH);
