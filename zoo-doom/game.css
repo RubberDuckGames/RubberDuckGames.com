@@ -14,8 +14,8 @@ button:focus-visible,a:focus-visible,canvas:focus-visible{outline:3px solid var(
 /* The canvas is fixed, not the box round it: a fixed box made its own
    stacking layer, so the cards inside it (z 20) drew under the tool panel
    (z 10). */
-canvas{position:fixed;inset:0;display:block;image-rendering:pixelated;background:var(--bg);touch-action:none}
-canvas:focus-visible{outline-offset:-6px}
+#cv{position:fixed;inset:0;display:block;image-rendering:pixelated;background:var(--bg);touch-action:none}
+#cv:focus-visible{outline-offset:-6px}
 
 /* the tools: a column floating on the right, the day's actions at its foot */
 .panel{position:fixed;z-index:10;right:.8rem;top:3.6rem;bottom:.8rem;display:flex;flex-direction:column;gap:.7rem;width:15rem;pointer-events:none}
@@ -43,6 +43,11 @@ canvas:focus-visible{outline-offset:-6px}
 .clock{height:.9rem;border:2px solid var(--ink);background:#e7dfc4}
 .clock i{display:block;height:100%;width:0;background:var(--accent)}
 .tally{margin:.4rem 0 0;font-weight:700}
+/* the exhibit designer */
+.row.start{justify-content:flex-start;margin:.2rem 0 .5rem}
+.paints{display:grid;grid-template-columns:repeat(auto-fill,minmax(5.6rem,1fr));gap:.4rem;margin:.5rem 0}
+.paints .sw{width:2rem;height:2rem;image-rendering:pixelated;border:2px solid var(--line)}
+.designer{display:block;margin:.6rem auto;width:min(100%,22rem);aspect-ratio:1;image-rendering:pixelated;touch-action:none;border:4px solid var(--ink);cursor:crosshair}
 .warn{font-weight:800;color:var(--accent)}
 .task{margin:.4rem 0 0;font-weight:800;color:var(--accent)}
 

@@ -108,7 +108,14 @@ const STR = {
   swapTitle: 'Swap the {a}', swapAsk: 'Who trades places with it?', swapped: 'The {a} and the {b} swapped homes!', back: 'Back', moved: 'The {a} moved in!', noOther: 'Build another exhibit first.',
   onTruck: 'On the truck, coming when the gates open:', cancelOrder: 'Cancel the order',
   order: 'Order an animal', full: 'This one is full.', orderElse: 'They\'d rather live somewhere else',
-  food: 'Food', foodCost: '${c} a day', stuff: 'In the exhibit', stuffCost: '${c}',
+  food: 'Food', foodCost: '${c} a day', stuff: 'In the exhibit', stuffCost: '${c}', painted: 'Painted in',
+  // the exhibit designer (12 Dec, the testers' ask)
+  design: {
+    btn: 'Design it', title: 'Design the {k}', help: 'Pick something, then tap or drag on the exhibit. Each square costs ${c}.',
+    likes: 'Who lives here likes: {l}', nobody: 'Nobody lives here yet.', done: 'Done',
+    paints: { g: 'Grass', s: 'Sand', w: 'Water', r: 'Rocks', t: 'Plants', i: 'Ice', clear: 'Clear' },
+    counts: { w: 'Counts as a water hole', r: 'Counts as rocks', t: 'Counts as a tree', i: 'Keeps them cool', g: 'Just for looks', s: 'Just for looks', clear: 'Free' },
+  },
   takeSign: 'Take the sign down', signSays: 'The sign says: This is {a} now.',
   takeDown: 'Take it down', takeDownAsk: 'Take down the {k}? {who}You get ${c} back.', takeDownWho: 'The animals in it go to another zoo. ',
   moods: { 3: 'Happy', 2: 'Okay', 1: 'Sad', 0: 'Sad' },
@@ -381,6 +388,7 @@ const t = (key, v = {}) => {
 // ---------- Tuning ----------
 const TUNE = {
   start: 300,        // money on day 1
+  paint: 1,          // a square painted in the exhibit designer (ours)
   resell: .5,        // selling an animal pays this much of what it costs to order (ours)
   dayLen: 80,        // seconds a day is open
   spawnUntil: 52,    // visitors stop coming in after this
@@ -722,11 +730,23 @@ const stands = () => S.things.filter(o => KINDS[o.kind].stand);
 // How an animal feels: its home, its food and the thing it likes. On a heat
 // wave an animal with no water or shade feels it, except the reptiles, who
 // like it hot.
-function cool(o) { return o.kind === 'pool' || o.kind === 'arctic' || o.extras.water || o.extras.tree; }
+// The exhibit designer (12 Dec, the testers: "place rocks and land and
+// water and plants"). An exhibit's floor is a grid of half-tile squares
+// (`o.paint`, a string, '.' for the kind's own floor), so a medium one is
+// 6 x 6. Painted water, rocks and plants count as the water hole, rocks
+// and tree an animal likes (`has`), and water, plants and ice keep them
+// cool in a heat wave, so designing is another way to make them happy.
+const PAINTS = ['g', 's', 'w', 'r', 't', 'i', '.'];
+const PAINT_FOR = { water: 'w', rocks: 'r', tree: 't' };
+const cells = o => sizeOf(o) * 2;
+const paintOf = o => (o.paint && o.paint.length === cells(o) ** 2) ? o.paint : '.'.repeat(cells(o) ** 2);
+const painted = (o, ch) => paintOf(o).includes(ch);
+const has = (o, f) => !!o.extras[f] || (PAINT_FOR[f] && painted(o, PAINT_FOR[f]));
+function cool(o) { return o.kind === 'pool' || o.kind === 'arctic' || has(o, 'water') || has(o, 'tree') || painted(o, 'i'); }
 function mood(a) {
   const o = thingById(a.home); if (!o) return 0;
   const A = ANIMALS[a.sp];
-  let m = (o.kind === A.home) + !!o.food[A.food] + !!o.extras[A.likes];
+  let m = (o.kind === A.home) + !!o.food[A.food] + has(o, A.likes);
   if (D && D.heat === 'hot' && !cool(o) && A.home !== 'reptile' && !D.iced) m--;
   if (crowded(o)) m--;
   return clamp(m, 0, 3);
@@ -737,7 +757,7 @@ function wants(a) {
   if (o.kind !== A.home) return 'home:' + A.home;
   if (crowded(o)) return 'crowd';
   if (!o.food[A.food]) return A.food;
-  if (!o.extras[A.likes]) return A.likes;
+  if (!has(o, A.likes)) return A.likes;
   if (D && D.heat === 'hot' && !cool(o)) return 'water';
   return null;
 }
@@ -1042,13 +1062,14 @@ function exhibitCard(o, keep) {
   const shop = SPECIES.filter(sp => ANIMALS[sp].home === o.kind).map(shopBtn).join('');
   const elsewhere = SPECIES.filter(sp => ANIMALS[sp].home !== o.kind).map(shopBtn).join('');
   const food = FOODS.map(f => `<button class="pick" type="button" data-act="food" data-f="${f}" data-id="${o.id}" aria-pressed="${!!o.food[f]}"><img src="${picSrc(f)}" alt="">${t('foods.' + f)}<span class="cost">${t('foodCost', { c: TUNE.food })}</span></button>`).join('');
-  const stuff = EXTRAS.map(f => `<button class="pick" type="button" data-act="extra" data-f="${f}" data-id="${o.id}" aria-pressed="${!!o.extras[f]}"${!o.extras[f] && S.money < TUNE.extra ? ' disabled' : ''}><img src="${picSrc(f)}" alt="">${t('extras.' + f)}<span class="cost">${t('stuffCost', { c: TUNE.extra })}</span></button>`).join('');
+  const byPaint = f => !o.extras[f] && has(o, f);
+  const stuff = EXTRAS.map(f => `<button class="pick" type="button" data-act="extra" data-f="${f}" data-id="${o.id}" aria-pressed="${has(o, f)}"${byPaint(f) || (!o.extras[f] && S.money < TUNE.extra) ? ' disabled' : ''}><img src="${picSrc(f)}" alt="">${t('extras.' + f)}<span class="cost">${byPaint(f) ? t('painted') : t('stuffCost', { c: TUNE.extra })}</span></button>`).join('');
   const sign = o.sign ? `<p>${t('signSays', { a: ANIMALS[o.sign].a })}</p><div class="row"><button class="btn" data-act="unsign" data-id="${o.id}">${t('takeSign')}</button></div>` : '';
   openCard(`<h2 id="cardTitle">${t('kinds.' + o.kind)}</h2>${sign}<h3>${t('inHere')}</h3>${crowded(o) ? `<p class="warn">${t('crowded', { n: animalsIn(o).length, m: capOf(o) })}</p>` : ''}${who}${truck}
     <h3>${t('order')}</h3>${room <= 0 ? `<p class="soft">${t('full')}</p>` : ''}<div class="grid">${shop}</div>
     <details class="else"><summary>${t('orderElse')}</summary><div class="grid">${elsewhere}</div></details>
     <h3>${t('food')}</h3><div class="grid">${food}</div>
-    <h3>${t('stuff')}</h3><div class="grid">${stuff}</div>
+    <h3>${t('stuff')}</h3><div class="row start"><button class="btn" data-act="design" data-id="${o.id}">${t('design.btn')}</button></div><div class="grid">${stuff}</div>
     <div class="row"><button class="btn go" data-act="close">${t('close')}</button></div>`, 'button.pick', keep);
 }
 // Where an animal can go: every other exhibit, its own kind of home first.
@@ -1077,6 +1098,35 @@ function swapCard(a, from, to) {
   openCard(`<h2 id="cardTitle">${t('swapTitle', { a: A.s })}</h2><img class="bigpic" src="${picSrc(a.sp)}" alt=""><p>${t('swapAsk')}</p>
     <div class="grid">${them.map(b => `<button class="pick" type="button" data-act="swapWith" data-aid="${a.id}" data-bid="${b.id}" data-id="${from.id}"><img src="${picSrc(b.sp)}" alt="">${ANIMALS[b.sp].s}${ANIMALS[b.sp].home === from.kind ? `<span class="cost">${t('itsHome')}</span>` : ''}</button>`).join('')}</div>
     <div class="row"><button class="btn go" data-act="pickAnimal" data-aid="${a.id}" data-id="${from.id}">${t('back')}</button></div>`, 'button.pick');
+}
+// The designer: the exhibit drawn big on its own canvas, a row of things to
+// paint, and a tap or a drag paints squares. Each square costs `TUNE.paint`;
+// clearing is free and gives nothing back.
+let brush = 'w';
+function designCard(o) {
+  const n = cells(o), P = sizeOf(o) * T, likes = [...new Set(animalsIn(o).map(a => ANIMALS[a.sp].likes))];
+  openCard(`<h2 id="cardTitle">${t('design.title', { k: t('kinds.' + o.kind) })}</h2>
+    <p>${t('design.help', { c: TUNE.paint })}</p>
+    <p class="soft">${likes.length ? t('design.likes', { l: likes.map(l => t('extras.' + l)).join(', ') }) : t('design.nobody')}</p>
+    <div class="paints" role="group">${PAINTS.map(ch => `<button class="pick" type="button" data-act="brush" data-k="${ch}" data-id="${o.id}" aria-pressed="${brush === ch}"><canvas class="sw" width="8" height="8" data-sw="${ch}"></canvas>${t('design.paints.' + (ch === '.' ? 'clear' : ch))}<span class="cost">${t('design.counts.' + (ch === '.' ? 'clear' : ch))}</span></button>`).join('')}</div>
+    <canvas class="designer" id="designer" width="${P}" height="${P}"></canvas>
+    <div class="row"><button class="btn go" data-act="designDone" data-id="${o.id}">${t('design.done')}</button></div>`, '.btn.go');
+  for (const c of document.querySelectorAll('#card canvas.sw')) { const g = c.getContext('2d'); g.fillStyle = '#d8d0b0'; g.fillRect(0, 0, 8, 8); drawSquare(g, c.dataset.sw, 0, 0, 0); }
+  const dc = $('#designer'), dg = dc.getContext('2d'); dg.imageSmoothingEnabled = false;
+  const redraw = () => { dg.clearRect(0, 0, P, P); drawExhibit(o, performance.now(), dg, 0, 0); for (const a of animalsIn(o).slice(0, 6)) { const r = animalHome(a), s = spr(a.sp); dg.drawImage(s, Math.round(r.px - s.width / 2), Math.round(r.py - s.height)); } };
+  const at = e => { const r = dc.getBoundingClientRect(); return [Math.floor((e.clientX - r.left) / r.width * n), Math.floor((e.clientY - r.top) / r.height * n)]; };
+  const paintAt = e => {
+    const [i, j] = at(e); if (i < 0 || j < 0 || i >= n || j >= n) return;
+    const p = paintOf(o).split(''), k = j * n + i;
+    if (p[k] === brush) return;
+    if (brush !== '.') { if (S.money < TUNE.paint) { say(t('cantAfford')); return; } S.money -= TUNE.paint; }
+    p[k] = brush; o.paint = p.join(''); hud(); redraw();
+  };
+  let down = false;
+  dc.addEventListener('pointerdown', e => { down = true; try { dc.setPointerCapture(e.pointerId); } catch (err) { } paintAt(e); });
+  dc.addEventListener('pointermove', e => { if (down) paintAt(e); });
+  ['pointerup', 'pointercancel'].forEach(ev => dc.addEventListener(ev, () => { if (down) { down = false; save(); } }));
+  redraw();
 }
 function standCard(o) {
   let body;
@@ -1129,6 +1179,9 @@ $('#card').addEventListener('click', e => {
     const an = S.animals.find(x => x.id === +b.dataset.aid), to = S.things.find(x => x.id === +b.dataset.to);
     if (an && to && animalsIn(to).length + ordersFor(to).length < capOf(to)) { an.home = to.id; SFX.place(); save(); exhibitCard(o); say(t('moved', { a: ANIMALS[an.sp].s }), picSrc(an.sp)); }
   }
+  else if (a === 'design' && o) designCard(o);
+  else if (a === 'brush' && o) { brush = b.dataset.k; for (const x of document.querySelectorAll('#card [data-act="brush"]')) x.setAttribute('aria-pressed', x.dataset.k === brush); }
+  else if (a === 'designDone' && o) { save(); exhibitCard(o); }
   else if (a === 'unsign' && o) { o.sign = null; save(); exhibitCard(o, true); }
   else if (a === 'hire' && o) { o.staff = { name: o.applicant.name, q: quirk(o.applicant) }; o.applicant = null; SFX.coin(); save(); standCard(o); }
   else if (a === 'nextApp' && o) { o.applicant = newApplicant(o.applicant); save(); standCard(o); }
@@ -2237,18 +2290,32 @@ const KIND_FLOOR = {
 // pixels stay whole (a stretched drawing came out blurry at 2/3 and 4/3).
 const pen = document.createElement('canvas'); pen.width = pen.height = 48;
 const pg = pen.getContext('2d');
-function laidOut(o, paint) {
-  const n = sizeOf(o), X = o.x * T, Y = o.y * T;
+function laidOut(o, paint, g = cx, X = o.x * T, Y = o.y * T) {
+  const n = sizeOf(o);
   pg.clearRect(0, 0, 48, 48); paint(pg, 0, 0);
-  if (n === 3) return cx.drawImage(pen, X, Y);
+  if (n === 3) return g.drawImage(pen, X, Y);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const si = i === 0 ? 0 : i === n - 1 ? 2 : 1, sj = j === 0 ? 0 : j === n - 1 ? 2 : 1;
-    cx.drawImage(pen, si * T, sj * T, T, T, X + i * T, Y + j * T, T, T);
+    g.drawImage(pen, si * T, sj * T, T, T, X + i * T, Y + j * T, T, T);
   }
 }
-function drawExhibit(o, now) {
-  const X = o.x * T, Y = o.y * T, g = cx, P = sizeOf(o) * T;
-  laidOut(o, (pg, x, y) => KIND_FLOOR[o.kind](pg, x, y, now));
+// one painted square, 8 x 8, in the zoo's 16-bit ground style
+function drawSquare(g, ch, x, y, now) {
+  if (ch === 'g') { g.fillStyle = '#6aa84a'; g.fillRect(x, y, 8, 8); g.fillStyle = '#4e8a36'; g.fillRect(x + 1, y + 2, 1, 2); g.fillRect(x + 5, y + 5, 1, 2); }
+  else if (ch === 's') { g.fillStyle = '#e2cc84'; g.fillRect(x, y, 8, 8); g.fillStyle = '#c4a85e'; g.fillRect(x + 2, y + 1, 1, 1); g.fillRect(x + 6, y + 4, 1, 1); g.fillRect(x + 3, y + 6, 1, 1); }
+  else if (ch === 'w') { g.fillStyle = '#3a8fd0'; g.fillRect(x, y, 8, 8); g.fillStyle = '#8ed8ff'; g.fillRect(x + 1 + Math.floor(now / 500 + x) % 4, y + 3, 3, 1); }
+  else if (ch === 'i') { g.fillStyle = '#e8f4ff'; g.fillRect(x, y, 8, 8); g.fillStyle = '#bfe0f4'; g.fillRect(x + 1, y + 5, 4, 1); g.fillRect(x + 4, y + 2, 3, 1); }
+  else if (ch === 'r') { g.fillStyle = '#8a8f96'; g.fillRect(x + 1, y + 1, 6, 6); g.fillRect(x, y + 2, 8, 4); g.fillStyle = '#62676d'; g.fillRect(x + 1, y + 6, 6, 1); g.fillRect(x + 7, y + 3, 1, 3); g.fillStyle = '#b8bcc2'; g.fillRect(x + 2, y + 2, 2, 1); }
+  else if (ch === 't') { g.fillStyle = '#6b4423'; g.fillRect(x + 3, y + 5, 2, 3); g.fillStyle = '#2f7a2c'; g.fillRect(x + 1, y + 1, 6, 4); g.fillRect(x + 2, y, 4, 6); g.fillStyle = '#5aa83a'; g.fillRect(x + 2, y + 1, 2, 1); }
+}
+function drawPaint(o, g, X, Y, now) {
+  const p = paintOf(o), n = cells(o);
+  for (let i = 0; i < p.length; i++) if (p[i] !== '.') drawSquare(g, p[i], X + (i % n) * 8, Y + Math.floor(i / n) * 8, now);
+}
+function drawExhibit(o, now, g = cx, X = o.x * T, Y = o.y * T) {
+  const P = sizeOf(o) * T;
+  laidOut(o, (pg, x, y) => KIND_FLOOR[o.kind](pg, x, y, now), g, X, Y);
+  drawPaint(o, g, X, Y, now);
   const e = o.extras;
   if (e.water && o.kind !== 'pool') { g.fillStyle = '#3a8fd0'; g.beginPath(); g.ellipse(X + P - 14, Y + P - 12, 9, 5, 0, 0, 7); g.fill(); g.fillStyle = '#8ed8ff'; g.fillRect(X + P - 18, Y + P - 14, 5, 1); }
   if (e.rocks) g.drawImage(spr('rocks'), X + 3, Y + P - 11);
