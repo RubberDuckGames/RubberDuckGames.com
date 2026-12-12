@@ -42,6 +42,11 @@ canvas:focus-visible{outline-offset:-6px}
 .tally{margin:.4rem 0 0;font-weight:700}
 .task{margin:.4rem 0 0;font-weight:800;color:var(--accent)}
 
+/* zoom: bottom left on a wide screen, top left under the bar on a phone */
+.zoom{position:fixed;z-index:9;left:.8rem;bottom:.8rem;display:flex;flex-direction:column;gap:.4rem}
+.zoom[hidden]{display:none}
+.zoom .pill{min-width:2.75rem;min-height:2.75rem;font-size:1rem;padding:0}
+.zoom .pill:disabled{opacity:.5;border-style:dashed}
 /* the ? help */
 .help{position:absolute;left:.5rem;right:17rem;top:3.6rem;z-index:6;background:var(--panel);border:3px solid var(--ink);padding:.6rem .9rem;box-shadow:.3rem .3rem 0 rgba(0,0,0,.3);max-height:calc(100% - 4.4rem);overflow:auto}
 .helpTop{display:flex;gap:.75rem;align-items:flex-start}
@@ -95,7 +100,8 @@ canvas:focus-visible{outline-offset:-6px}
 @media (max-width:44rem),(orientation:portrait) and (max-width:60rem){
   .panel{left:.3rem;right:.3rem;top:auto;bottom:.3rem;width:auto;gap:.4rem;max-height:55vh}
   .help{right:.5rem;top:3.2rem;max-height:calc(100% - 4rem)}
-  .msg{left:50%;bottom:auto;top:3.4rem;max-width:calc(100% - 1rem)}
+  .msg{left:50%;bottom:auto;top:3.4rem;max-width:calc(100% - 8rem)}
+  .zoom{top:3.4rem;bottom:auto;left:.3rem}
   .tools{grid-template-columns:repeat(auto-fill,minmax(4.4rem,1fr));gap:.35rem;padding:.1rem}
   .tool{font-size:.7rem;padding:.25rem .1rem}
   .tool img{width:1.9rem;height:1.9rem}

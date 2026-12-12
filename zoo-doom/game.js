@@ -54,7 +54,7 @@ const STR = {
     money: ['Money', 'Every visitor pays $4 at the gate. Hire someone for a stand, and visitors buy snacks and toys too.'],
     oops: ['Oops', 'Every day something goes wrong. Fix it, or make it part of the fun: a laugh counts twice as much as a wow.'],
   },
-  helpBtn: 'How to play', soundBtn: 'Sounds on or off', closeHelp: 'Close help', map: 'Your zoo. Arrow keys move, Space taps. Drag to look around.',
+  helpBtn: 'How to play', soundBtn: 'Sounds on or off', closeHelp: 'Close help', zoomIn: 'Zoom in', zoomOut: 'Zoom out', map: 'Your zoo. Arrow keys move, Space taps. Drag to look around.',
   // more land (8 Dec, "bigger zoos")
   land: {
     title: 'More land', sale: 'FOR SALE',
@@ -542,7 +542,7 @@ const starterPath = () => { const p = Array(W * H).fill('0'); for (let y = ROAD 
 // orders. Sound and the help having opened once are the device's.
 const KEY = 'zoo-doom';
 const DEF = () => ({ letter: false, metGhost: false, day: 1, money: TUNE.start, rep: 0, best: 0, total: 0, gators: 0, path: starterPath(), things: [], animals: [], orders: [], uid: 1, mishaps: {}, land: ['start'] });
-const DEV = { sound: true, seenHelp: false };
+const DEV = { sound: true, seenHelp: false, zoom: 1 };
 const store = SaveFiles.split(KEY, Object.keys(DEV));
 const S = Object.assign(DEF(), DEV, store.settings());
 let me = null;
@@ -751,16 +751,33 @@ function camKeep(x, y) {
   camClamp();
 }
 // Scale: about 14 tiles across the short side of the window, and never
-// under 2 screen pixels a game pixel (32 px tiles on a phone, for a thumb).
+// under 2 screen pixels a game pixel (32 px tiles on a phone, for a thumb),
+// times the zoom (11 Dec, Randi: "its hard to see some things"): the + and
+// - buttons, the + and - keys, a pinch, or the mouse wheel with Ctrl (a
+// trackpad pinch). It's the device's (`S.zoom`), and never under 1 screen
+// pixel a game pixel. ZOOM's range is ours.
 let SCALE = 2;
+const ZOOM = { min: .5, max: 3, steps: [.5, .75, 1, 1.5, 2, 3] };
 function resize() {
   const w = innerWidth, h = innerHeight;
-  SCALE = Math.max(2, Math.min(w, h) / (14 * T));
+  SCALE = Math.max(1, Math.max(2, Math.min(w, h) / (14 * T)) * (S.zoom || 1));
   cv.width = Math.ceil(w / SCALE); cv.height = Math.ceil(h / SCALE);
   cv.style.width = w + 'px'; cv.style.height = h + 'px';
   VW = cv.width / T; VH = cv.height / T; cx.imageSmoothingEnabled = false;
   insets();
 }
+// zoom about a point on the screen (the middle of it if none), keeping the
+// spot of the map under it in place
+function setZoom(z, sx = innerWidth / 2, sy = innerHeight / 2) {
+  z = clamp(z, ZOOM.min, ZOOM.max);
+  if (Math.abs(z - (S.zoom || 1)) < .001) return;
+  const mx = cam.x + sx / SCALE, my = cam.y + sy / SCALE;
+  S.zoom = z; resize();
+  cam.x = mx - sx / SCALE; cam.y = my - sy / SCALE; camClamp();
+  zoomButtons();
+}
+const zoomButtons = () => { $('#zoomIn').disabled = (S.zoom || 1) >= ZOOM.max; $('#zoomOut').disabled = (S.zoom || 1) <= ZOOM.min; };
+const zoomStep = dir => { const z = S.zoom || 1, st = ZOOM.steps; setZoom(dir > 0 ? st.find(v => v > z + .01) ?? ZOOM.max : [...st].reverse().find(v => v < z - .01) ?? ZOOM.min); save(); };
 function insets() {
   const bar = $('.bar').getBoundingClientRect(), pn = $('#panel');
   IN.t = bar.bottom / SCALE; IN.r = 0; IN.b = 0;
@@ -860,7 +877,7 @@ function hud() {
 }
 const toolCost = k => k === 'path' ? TUNE.path : k === 'doze' || k === 'move' ? 0 : KINDS[k].cost;
 function buildPanel() {
-  $('#panel').hidden = false;
+  $('#panel').hidden = false; $('#zoom').hidden = false; zoomButtons();
   $('#tools').hidden = mode !== 'build'; $('#dayinfo').hidden = mode !== 'day'; if (mode !== 'build') $('#kinds').hidden = true;
   if (mode === 'build') {
     renderTools();
@@ -1115,7 +1132,7 @@ function useFile(n, m) {
 }
 function pickCard() {
   if (mode === 'day') return;   // a day can't be left halfway; Menu can
-  mode = 'title'; hud(); $('#panel').hidden = true; toggleHelp(false);
+  mode = 'title'; hud(); $('#panel').hidden = true; $('#zoom').hidden = true; toggleHelp(false);
   openCard(`<h2 id="cardTitle">${t('title')}</h2><img class="bigpic" src="${picSrc('octopus')}" alt=""><p>${t('intro')}</p><div class="row"><button class="btn" type="button" data-act="titleBook">${t('book.open')}</button></div><h3>${t('pickFile')}</h3><div id="who"></div>`);
   SaveFiles.mount($('#who'), { game: KEY, summary: fileSum, onPick: (n, m) => { useFile(n, m); S.letter || S.day > 1 ? startBuild() : letterCard(); } });
   const f = $('#who button'); if (f) f.focus();
@@ -1130,6 +1147,7 @@ $('#helpBook').textContent = t('book.open');
 $('#helpBook').addEventListener('click', () => { toggleHelp(false); openBook('help'); });
 $('#helpClose').addEventListener('click', () => { toggleHelp(false); cv.focus(); });
 $('#helpClose').setAttribute('aria-label', t('closeHelp'));
+$('#zoomIn').setAttribute('aria-label', t('zoomIn')); $('#zoomOut').setAttribute('aria-label', t('zoomOut'));
 $('#soundBtn').addEventListener('click', () => { S.sound = !S.sound; save(); hud(); });
 
 function letterCard() {
@@ -2362,9 +2380,14 @@ function drawGhost() {
 // finger comes up, except with Path or Take down, where a drag paints as it
 // always did and the view slides along when the finger nears an edge.
 const tileAt = e => { const r = cv.getBoundingClientRect(); return { fx: (e.clientX - r.left - cv.clientLeft) / cv.clientWidth * VW + cam.x / T, fy: (e.clientY - r.top - cv.clientTop) / cv.clientHeight * VH + cam.y / T }; };
-let painting = false, drag = null;
+let painting = false, drag = null, pinch = null, zoomSave = 0;
+// two fingers on the map are a pinch: no tap, no drag, no painting
+const fingers = new Map();
+const spread = () => { const [a, b] = [...fingers.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
 cv.addEventListener('pointerdown', e => {
   if (cardOpen()) return;
+  if (e.pointerType === 'touch') fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (fingers.size >= 2) { drag = null; painting = false; pinch = { d0: spread().d, z0: S.zoom || 1 }; try { cv.setPointerCapture(e.pointerId); } catch (err) { } return; }
   const { fx, fy } = tileAt(e), x = Math.floor(fx), y = Math.floor(fy);
   cur.on = false; cv.focus({ preventScroll: true });
   try { cv.setPointerCapture(e.pointerId); } catch (err) { }
@@ -2378,9 +2401,11 @@ cv.addEventListener('pointerup', e => {
   const { fx, fy } = tileAt(e);
   if (mode === 'build') tapBuild(Math.floor(fx), Math.floor(fy)); else if (mode === 'day') tapDay(fx, fy);
 });
-cv.addEventListener('wheel', e => { if (mode === 'title') return; e.preventDefault(); cam.x += e.deltaX || (e.shiftKey ? e.deltaY : 0); cam.y += e.shiftKey ? 0 : e.deltaY; camClamp(); }, { passive: false });
+cv.addEventListener('wheel', e => { if (mode === 'title') return; e.preventDefault(); if (e.ctrlKey) { setZoom((S.zoom || 1) * Math.exp(-e.deltaY / 100), e.clientX, e.clientY); clearTimeout(zoomSave); zoomSave = setTimeout(save, 400); return; } cam.x += e.deltaX || (e.shiftKey ? e.deltaY : 0); cam.y += e.shiftKey ? 0 : e.deltaY; camClamp(); }, { passive: false });
 cv.addEventListener('pointermove', e => {
   if (cardOpen()) { painting = false; drag = null; return; }
+  if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && fingers.size >= 2) { const p = spread(); setZoom(pinch.z0 * p.d / pinch.d0, p.x, p.y); return; }
   if (drag && drag.id === e.pointerId) {
     const k = cv.width / cv.clientWidth, dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
     if (Math.hypot(dx, dy) > 8) drag.moved = true;
@@ -2401,12 +2426,17 @@ cv.addEventListener('pointermove', e => {
 cv.addEventListener('pointerleave', () => { hover = null; });
 ['pointerup', 'pointercancel'].forEach(ev => cv.addEventListener(ev, () => { painting = false; }));
 cv.addEventListener('pointercancel', () => { drag = null; });
+['pointerup', 'pointercancel'].forEach(ev => cv.addEventListener(ev, e => { fingers.delete(e.pointerId); if (pinch && fingers.size < 2) { pinch = null; drag = null; save(); } }));
+$('#zoomIn').addEventListener('click', () => zoomStep(1));
+$('#zoomOut').addEventListener('click', () => zoomStep(-1));
 addEventListener('keydown', e => {
   if (cardOpen() || e.target.closest?.('input')) return;
   const k = e.key;
   if (k === 'h' || k === 'H') { if (mode !== 'title') toggleHelp(); return; }
   if (!$('#help').hidden && k === 'Escape') { toggleHelp(false); return; }
   if (mode === 'title') return;
+  if (k === '+' || k === '=') { zoomStep(1); return; }
+  if (k === '-' || k === '_') { zoomStep(-1); return; }
   const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
   const onMap = document.activeElement === cv || document.activeElement === document.body;
   if (d && onMap) {
