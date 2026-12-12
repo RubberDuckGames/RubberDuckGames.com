@@ -66,6 +66,7 @@ const STR = {
   help: [
     'Pick something to build, then tap the map. Visitors walk on paths, so every exhibit and stand needs a path next to it.',
     'Your zoo can get bigger: tap land with a FOR SALE sign to buy it. Drag the map to look around.',
+    'Visitors need restrooms (under Stands). With none they go home early. Restrooms get messy too, so hire a janitor.',
     'Exhibits get dirty. Tap the STAFF building to hire zookeepers, who clean them, and janitors, who clean the paths.',
     'Move: tap an exhibit or a stand, then tap where it goes. It\'s free, and its animals, food, things and staff go with it.',
     'Tap an exhibit to order animals, put out food, and add rocks, water, a tree, a heat lamp, climbing ropes or a cave.',
@@ -84,7 +85,7 @@ const STR = {
   ],
   day: 'Day {d}', money: '${m}', moneyNeg: '-${m}',
   open: 'Open the gates', closeEarly: 'Close early', nextMorning: 'Next morning',
-  tools: { path: 'Path', savanna: 'Savanna', pool: 'Pool', aviary: 'Aviary', reptile: 'Reptile house', jungle: 'Jungle', arctic: 'Arctic', snack: 'Snack stand', gift: 'Gift stand', drink: 'Lemonade stand', flowers: 'Flowers', bush: 'Bush', bench: 'Bench', fountain: 'Fountain', statue: 'Uncle Barnaby statue', move: 'Move', doze: 'Take down' },
+  tools: { path: 'Path', savanna: 'Savanna', pool: 'Pool', aviary: 'Aviary', reptile: 'Reptile house', jungle: 'Jungle', arctic: 'Arctic', snack: 'Snack stand', gift: 'Gift stand', drink: 'Lemonade stand', loo: 'Restrooms', flowers: 'Flowers', bush: 'Bush', bench: 'Bench', fountain: 'Fountain', statue: 'Uncle Barnaby statue', move: 'Move', doze: 'Take down' },
   groups: { exhibits: 'Exhibits', stands: 'Stands', decor: 'Decorations' },
   sizes: { 2: 'Small', 3: 'Medium', 4: 'Big' }, sizeHolds: '{n} animals', sizeLabel: 'Exhibit size',
   costEach: '${c}', free: 'Free',
@@ -99,7 +100,7 @@ const STR = {
     spotted: 'Alligators spotted: {n} today, {all} in all',
   },
   // exhibits
-  kinds: { savanna: 'Savanna', pool: 'Pool', aviary: 'Aviary', reptile: 'Reptile house', jungle: 'Jungle', arctic: 'Arctic', snack: 'Snack stand', gift: 'Gift stand', drink: 'Lemonade stand', flowers: 'Flowers', bush: 'Bush', bench: 'Bench', fountain: 'Fountain', statue: 'Uncle Barnaby statue' },
+  kinds: { savanna: 'Savanna', pool: 'Pool', aviary: 'Aviary', reptile: 'Reptile house', jungle: 'Jungle', arctic: 'Arctic', snack: 'Snack stand', gift: 'Gift stand', drink: 'Lemonade stand', loo: 'Restrooms', flowers: 'Flowers', bush: 'Bush', bench: 'Bench', fountain: 'Fountain', statue: 'Uncle Barnaby statue' },
   inHere: 'Who lives here', nobody: 'Nobody yet.', tapToMove: 'Tap an animal to move it or sell it.', crowded: 'Crowded! {n} animals in room for {m}. They won\'t be happy until some move out.',
   // moving an animal (8 Dec, the testers: animals stuck in the wrong exhibit)
   moveTitle: 'Move the {a}', moveAsk: 'Where should it live?', itsHome: 'Its kind of home',
@@ -133,7 +134,7 @@ const STR = {
   crew: {
     title: 'Staff room', none: 'Nobody works here yet.',
     jobs: { keeper: 'Zookeeper', janitor: 'Janitor' },
-    jobWhat: { keeper: 'Cleans the exhibits and catches loose animals.', janitor: 'Cleans up the paths: puddles, poop and litter.' },
+    jobWhat: { keeper: 'Cleans the exhibits and catches loose animals.', janitor: 'Cleans up the paths (puddles, poop and litter) and the restrooms.' },
     hire: 'Hire {n} · ${c} a day', other: 'Someone else', letGo: 'Let go', wants: '{n} wants to be a {j}: "{line}"',
     looks: 'Looks after: {k}', anywhere: 'Every exhibit', change: 'Change', wageLine: '${c} a day',
     say: { clean: 'SCRUB', caught: 'GOTCHA', mop: 'MOP', talk: 'WOW' },
@@ -146,6 +147,7 @@ const STR = {
     },
     woke: '{n} woke up!', escaped: 'Oops! {n} left the gate open.',
   },
+  loo: { clean: 'Restrooms: clean', messy: 'Restrooms: messy! A janitor cleans them, or tap them during the day.' },
   dirty: 'Messy! Poop is piling up. Tap the piles during the day, or tap the STAFF building to hire a zookeeper.',
   clean: 'Clean', staffBtn: 'Staff room',
   quirks: {
@@ -334,6 +336,14 @@ const STR = {
   priceNow: 'Tickets: ${p}',
   // what visitors say
   say: {
+    loo: ['Ahh, much better.', 'Nice clean restrooms!'],
+    looGross: ['Ew, those restrooms!', 'Somebody clean the bathroom!'],
+    noLoo: ['Where is the bathroom?!', 'I have to go home. Right now!'],
+    // these three came with the crew on 12 Dec but the patch that added them
+    // skipped itself, so visitors said "say.dirty" until the restrooms
+    dirty: ['Ew, it smells in there.', 'Somebody needs to clean that.', 'So much poop!'],
+    litter: ['Who dropped that?', 'Litter! Gross.'],
+    keeperTalk: ['A keeper told me a fun fact!', 'I learned something!'],
     best: ['Best zoo ever!', 'This zoo is amazing!', 'Can we live here?', 'Best day ever!'],
     wow: ['Look at the {pl}!', 'The {pl} are so happy!', 'Wow, {a}!'],
     sad: ['That {s} looks sad.', 'Is the {s} okay?'],
@@ -417,6 +427,11 @@ const TUNE = {
   cleanRate: 8,      // dirt a keeper scrubs away a second
   keeperWage: 12, janitorWage: 10,
   litterOdds: .3,    // a visitor who buys something drops litter later
+  // Restrooms (12 Dec, the testers: "we cant forget bathrooms for the guests")
+  needOdds: .6,      // visitors who need to go, some time after paying
+  needAfter: [12, 35], holdIt: 8,   // seconds until then, and how long they look before going home
+  looDirt: 4,        // dirt each visit adds
+  looTime: 2.5,      // seconds inside
   resell: .5,        // selling an animal pays this much of what it costs to order (ours)
   dayLen: 80,        // seconds a day is open
   spawnUntil: 52,    // visitors stop coming in after this
@@ -518,6 +533,7 @@ const KINDS = {
   snack:   { w: 2, h: 2, cost: 35, stand: true },
   gift:    { w: 2, h: 2, cost: 35, stand: true },
   drink:   { w: 2, h: 2, cost: 30, stand: true },
+  loo:     { w: 2, h: 2, cost: 40, loo: true },
   // decorations: one tile, just for looks (and a wow from a visitor who
   // passes three, `TUNE.pretty`)
   flowers: { w: 1, h: 1, cost: 5, decor: true },
@@ -553,7 +569,7 @@ const priceOf = (kind, size) => KINDS[kind].pen ? Math.round(KINDS[kind].cost * 
 const GROUPS = [
   { id: 'path' },
   { id: 'exhibits', kinds: ['savanna', 'pool', 'aviary', 'reptile', 'jungle', 'arctic'] },
-  { id: 'stands', kinds: ['snack', 'gift', 'drink'] },
+  { id: 'stands', kinds: ['snack', 'gift', 'drink', 'loo'] },
   { id: 'decor', kinds: ['flowers', 'bush', 'bench', 'fountain', 'statue'] },
   { id: 'move' }, { id: 'doze' },
 ];
@@ -696,6 +712,7 @@ const ART = {
   bugs: ['k.k..', '.kk..', 'kkkk.', '.kk.k', 'k..k.'],
   ropes: ['nnnnnnn', '.n...n.', '.n...n.', '.nnnnn.', '.n...n.', '.n...n.'],
   cave: ['..GGGG..', '.GggggG.', 'GggkkggG', 'GgkkkkgG', 'GgkkkkgG'],
+  toilet: ['.wwww.', '.wkkw.', '.wwww.', 'wwwwww', 'wkkkkw', '.wwww.', '..ww..', '.wwww.'],
   lemonade: ['...q..', '.wwqw.', '.wYYw.', '.wYYw.', '.wYYw.', '.wwww.'],
   flowers: ['.r.c.Y.', 'rYrcYcY', '.r.c.Y.', '.e.e.e.', 'EeEeEeE'],
   bush: ['..eee..', '.eEeee.', 'eeeEeEe', 'eEeeeee', '.eeEee.'],
@@ -721,7 +738,7 @@ function picSrc(k, colors = C) {
   c.getContext('2d').drawImage(s, Math.floor((n - s.width) / 2), Math.floor((n - s.height) / 2));
   return c.toDataURL();
 }
-const ICON = { path: 'pathIcon', savanna: 'zebra', pool: 'sealion', aviary: 'parrot', reptile: 'snake', jungle: 'monkey', arctic: 'polarbear', snack: 'ice', gift: 'teddy', drink: 'lemonade', flowers: 'flowers', bush: 'bush', bench: 'bench', fountain: 'fountain', statue: 'uncle', move: 'move', doze: 'doze' };
+const ICON = { path: 'pathIcon', savanna: 'zebra', pool: 'sealion', aviary: 'parrot', reptile: 'snake', jungle: 'monkey', arctic: 'polarbear', snack: 'ice', gift: 'teddy', drink: 'lemonade', loo: 'toilet', flowers: 'flowers', bush: 'bush', bench: 'bench', fountain: 'fountain', statue: 'uncle', move: 'move', doze: 'doze' };
 
 // ---------- Map helpers ----------
 const isPath = (x, y) => x >= 0 && y >= 0 && x < W && y < H && (S.path[y * W + x] === '1' || isGate(x, y));
@@ -770,6 +787,7 @@ const animalsIn = o => S.animals.filter(a => a.home === o.id);
 const ordersFor = o => S.orders.filter(r => r.home === o.id);
 const exhibits = () => S.things.filter(o => KINDS[o.kind].pen);
 const stands = () => S.things.filter(o => KINDS[o.kind].stand);
+const loos = () => S.things.filter(o => KINDS[o.kind].loo);
 
 // How an animal feels: its home, its food and the thing it likes. On a heat
 // wave an animal with no water or shade feels it, except the reptiles, who
@@ -1030,6 +1048,7 @@ function place(x, y) {
     const o = { id: newId(), kind, x, y };
     if (KINDS[kind].pen) { o.food = {}; o.extras = {}; o.sign = null; o.size = size; }
     else if (KINDS[kind].stand) { o.staff = null; o.campfire = false; }
+    else if (KINDS[kind].loo) o.dirt = 0;
     S.things.push(o);
     if (!KINDS[kind].decor && !reachable(o)) say(t('needPath'));
   }
@@ -1111,6 +1130,7 @@ function tapBuild(x, y) {
   const o = thingAt(x, y);
   if (o && KINDS[o.kind].pen) exhibitCard(o);
   else if (o && KINDS[o.kind].stand) standCard(o);
+  else if (o && KINDS[o.kind].loo) say(t(dirty(o) ? 'loo.messy' : 'loo.clean'), picSrc('toilet'), 2400);
   else if (o) say(t('tools.' + o.kind), picSrc(ICON[o.kind], o.kind === 'statue' ? STONE : C), 1400);
 }
 
@@ -1450,6 +1470,7 @@ function atGate(v) {
     if (Math.random() < .7) { leave(v); return; }
   } else if (D.price === 0) react(v, 'laugh', 'say.freeTicket', {}, 'FREE');
   else { D.tickets += D.price; S.money += D.price; }
+  if (Math.random() < TUNE.needOdds) v.needAt = D.t + rnd(...TUNE.needAfter);
   const can = S.things.filter(o => (KINDS[o.kind].stand || animalsIn(o).length) && reachable(o));
   v.targets = shuffle(can.map(o => o.id)).slice(0, 6);
   if (!v.targets.length) { react(v, 'meh', 'say.nothing', {}, '?'); v.wait = 1.5; }
@@ -1478,6 +1499,10 @@ function react(v, kind, key, vars = {}, word) {
 }
 function look(v, o) {
   const k = o.kind;
+  if (KINDS[k].loo) {
+    o.dirt = Math.min(100, dirtOf(o) + TUNE.looDirt); v.wait = TUNE.looTime;
+    return dirty(o) ? react(v, 'grumble', 'say.looGross', {}, 'EW') : react(v, 'meh', 'say.loo', {}, 'AHH');
+  }
   if (KINDS[k].stand) {
     if (o.fire > 0) return react(v, 'grumble', 'say.fire', {}, 'HOT');
     if (k === 'gift' && D.pet) { const sp = D.pet.sp; react(v, 'laugh', 'say.pet', { s: ANIMALS[sp].s, pl: ANIMALS[sp].pl }, 'AWW'); D.wows++; v.w++; return; }
@@ -2089,6 +2114,19 @@ function stepDay(dt) {
 }
 function stepVisitor(v, dt) {
   if (v.bubble && D.t > v.bubble.until) v.bubble = null;
+  // Needing the restroom: off to the nearest one that can be reached; with
+  // none, a few seconds of looking (the dance: !!), then home early. Only
+  // between looks, so the thing being looked at isn't skipped.
+  if (v.needAt && D.t >= v.needAt && v.paid && !v.leaving && v.wait <= 0 && !v.lookAt) {
+    v.needAt = 0;
+    const at = [Math.round(v.x), Math.round(v.y)], go = loos().map(o => ({ o, p: route(at, viewTiles(o)) })).filter(x => x.p).sort((a, b) => a.p.length - b.p.length)[0];
+    if (go) { v.targets = v.targets || []; v.targets.unshift(go.o.id); v.going = null; v.path = []; }
+    else v.holding = D.t + TUNE.holdIt;
+  }
+  if (v.holding) {
+    if (D.t < v.holding) { if (!v.bubble) v.bubble = { text: '!!', until: D.t + .6, kind: 'grumble' }; }
+    else { v.holding = 0; react(v, 'grumble', 'say.noLoo', {}, 'GOTTA GO'); return leave(v); }
+  }
   if (v.litter && D.t >= v.litter) { v.litter = 0; const x = Math.round(v.x), y = Math.round(v.y); if (isPath(x, y) && !D.puddles.some(p => p.x === x && p.y === y)) D.puddles.push({ x, y, seed: Math.random(), k: 'litter' }); }
   if (v.wait > 0) { v.wait -= dt; if (v.wait <= 0 && v.lookAt) { const o = thingById(v.lookAt); v.lookAt = null; if (o) look(v, o); v.targets.shift(); } return; }
   if (v.sick) {
@@ -2204,7 +2242,7 @@ function tapDay(fx, fy) {
   if (p >= 0 && mopable(D.puddles[p])) return mopAt(p);
   const o = thingAt(x, y);
   // a pile of poop in an exhibit: tap it away
-  if (o && KINDS[o.kind].pen && dirtOf(o) >= 1 && !napping(o)) { o.dirt = Math.max(0, dirtOf(o) - TUNE.pile); SFX.catch(); burst(fx, fy, '#8a5a2e'); return; }
+  if (o && (KINDS[o.kind].pen || KINDS[o.kind].loo) && dirtOf(o) >= 1 && !napping(o)) { o.dirt = Math.max(0, dirtOf(o) - TUNE.pile); SFX.catch(); burst(fx, fy, '#8a5a2e'); return; }
   if (o && napping(o)) { const n = D.nap[o.id]; n.asleep = false; n.at = D.t + rnd(...QUIRK.napEvery); SFX.catch(); say(t('woke', { n: o.staff.name }), picSrc('person', STAFF)); return; }
   if (o && o.fire > 0 && D.mish.some(m => m.task === 'hose' && m.o === o.id)) { o.fire--; SFX.splash(); burst(x + .5, y + .5, '#8ed8ff'); }
 }
@@ -2238,6 +2276,7 @@ function crewJob(c) {
   } else {
     const ps = D.puddles.filter(mopable).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y));
     for (const q of ps) { const path = route(at, [[q.x, q.y]]); if (path) return { kind: 'mop', q, path }; }
+    for (const o of loos().filter(o => dirtOf(o) >= 8).sort((a, b) => dirtOf(b) - dirtOf(a))) { const path = route(at, viewTiles(o)); if (path) return { kind: 'clean', o, path }; }
   }
   const ps = pathTiles(); if (ps.length) { const path = route(at, [pick(ps)]); if (path) return { kind: 'idle', path }; }
   return null;
@@ -2510,6 +2549,21 @@ function drawThought(x, y, want) {
   else if (want.startsWith('home:')) { const k = want.slice(5); cx.fillStyle = SWATCH[k]; cx.fillRect(x - 4, y - 9, 8, 6); if (k === 'aviary') { cx.fillStyle = '#333'; cx.fillRect(x - 1, y - 9, 1, 6); cx.fillRect(x - 4, y - 7, 8, 1); } if (k === 'pool') { cx.fillStyle = '#8ed8ff'; cx.fillRect(x - 3, y - 7, 4, 1); } }
   else { const s = spr(want); const k = Math.min(10 / s.width, 8 / s.height); cx.drawImage(s, 0, 0, s.width, s.height, x - Math.round(s.width * k / 2), y - 10, Math.round(s.width * k), Math.round(s.height * k)); }
 }
+// the restrooms: a little blue building with two doors and a toilet sign;
+// a messy one has stink lines and a fly
+function drawLoo(o, now) {
+  const X = o.x * T, Y = o.y * T, g = cx;
+  g.fillStyle = '#3a5a7a'; g.fillRect(X + 1, Y + 3, 30, 5);
+  g.fillStyle = '#7aa6c8'; g.fillRect(X + 2, Y + 8, 28, 22); g.fillStyle = '#5a86a8'; g.fillRect(X + 2, Y + 27, 28, 3);
+  g.fillStyle = '#4e2d14'; g.fillRect(X + 5, Y + 17, 8, 13); g.fillRect(X + 19, Y + 17, 8, 13);
+  g.fillStyle = '#fbf8ef'; g.fillRect(X + 12, Y + 9, 8, 7); g.drawImage(spr('toilet'), X + 13, Y + 8);
+  g.fillStyle = '#f2c230'; g.fillRect(X + 11, Y + 23, 1, 1); g.fillRect(X + 25, Y + 23, 1, 1);
+  if (dirty(o)) {
+    g.fillStyle = '#7fb83a';
+    for (let i = 0; i < 3; i++) { const w = Math.sin(now / 250 + i * 2) * 2; g.fillRect(X + 8 + i * 8 + w, Y - 2 - i % 2 * 2, 1, 4); }
+    g.fillStyle = '#1b1410'; g.fillRect(X + 16 + Math.round(Math.sin(now / 160) * 6), Y + 1 + Math.round(Math.cos(now / 210) * 2), 1, 1);
+  }
+}
 function drawStand(o, now) {
   const X = o.x * T, Y = o.y * T, g = cx, stripe = { snack: '#d0453a', gift: '#3a6fd0', drink: '#e3a93c' }[o.kind];
   g.fillStyle = '#8a5a2e'; g.fillRect(X + 2, Y + 12, 28, 18); g.fillStyle = '#c7a26a'; g.fillRect(X + 2, Y + 22, 28, 8);
@@ -2607,6 +2661,7 @@ function draw(now, dt) {
   for (const o of exhibits()) drawAnimals(o, now, dt);
   for (const o of exhibits()) drawExhibitTop(o, now);
   for (const o of stands()) drawStand(o, now);
+  for (const o of loos()) drawLoo(o, now);
   for (const o of decor()) drawDecor(o, now);
   if (D) {
     for (const p of D.puddles) drawPuddle(p);
