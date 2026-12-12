@@ -1,0 +1,1006 @@
+// Blueprint (working title), Trello #66: a kid tester's idea, a game about
+// designing and building buildings. Version 1, built 12 Dec. Randi's answers
+// for the tester the same day: switch between a top-down plan to design and
+// a side view to decorate; clients ask for a building; it has to stand up;
+// rooms inside.
+//
+// How it's its own game next to its cousins (Zoo Doom's builder and exhibit
+// designer, Conquest's map maker, the Free build card #6): the building has
+// floors, and the two views are one building. The floor plan is one floor at
+// a time, seen from above as a blueprint. Decorate is a dollhouse cut open at
+// the front, showing the front room of each column; Further back looks one
+// row deeper. A room is a patch of one kind of floor, so its walls and doors
+// draw themselves.
+//
+// What stands up is real and never said up front: a square needs a square
+// under it, or one beside it that has one (a one-square overhang, like a
+// balcony), and each floor needs stairs from the floor below. The shake test
+// shows it: whatever has nothing holding it falls, comes back marked, and
+// stays marked until it's fixed. Nobody loses.
+//
+// Drawn like the other pixel games (RDG.sprite, RDG.tile, smoothing off).
+// The clients are animals. Every number is ours, in TUNE, ITEMS and JOBS.
+// Every string is in STR.
+
+const $ = s => document.querySelector(s);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+// ---------- Words ----------
+const STR = {
+  title: 'Blueprint',
+  intro: 'Design homes for picky clients. Draw the floor plan, decorate the rooms, and make sure it stands up.',
+  pickFile: 'Pick a file',
+  fileNew: 'Nobody has moved in yet',
+  fileSum: '{n} of {of} clients moved in · {s} ★',
+  canvas: 'The building',
+  views: { plan: 'Floor plan', side: 'Decorate' },
+  floor: 'Floor {n}',
+  up: 'Up a floor', down: 'Down a floor',
+  rowFront: 'Front rooms',
+  rowBack: '{n} rows back',
+  rowBack1: '1 row back',
+  nearer: 'Nearer', further: 'Further back',
+  rooms: { l: 'Living room', k: 'Kitchen', b: 'Bedroom', t: 'Bathroom', s: 'Stairs', p: 'Shop' },
+  erase: 'Erase', takeOut: 'Take out',
+  items: { bed: 'Bed', sofa: 'Sofa', stove: 'Stove', fridge: 'Fridge', table: 'Table', toilet: 'Toilet', tub: 'Bathtub', counter: 'Counter', shelf: 'Bread shelf', plant: 'Plant', lamp: 'Lamp', window: 'Window', picture: 'Picture' },
+  paint: { roof: 'Roof', walls: 'Walls' },
+  colors: { red: 'Red', blue: 'Blue', green: 'Green', brown: 'Brown', grey: 'Grey', white: 'White', yellow: 'Yellow', brick: 'Brick', sky: 'Blue', pink: 'Pink' },
+  costEach: '${c}',
+  test: 'Shake test',
+  show: 'Show the client',
+  spent: 'Spent ${s} of ${b}',
+  spentFree: 'Spent ${s}',
+  wantsT: 'What {who} wants',
+  want: { floors: 'Floors', stairs: 'Stairs up', roof: '{c} roof', room: '{r}', item: '{i}' },
+  needRoom: 'Build a room here first, on the floor plan.',
+  noRoomFloor: 'Draw a room on this floor first.',
+  wrongRoom: 'That counts in a {r}.',
+  fellOne: 'A piece fell down!',
+  fell: '{n} pieces fell down!',
+  fellWhy: 'They had nothing under them.',
+  stands: 'It stands up!',
+  empty: 'Draw some rooms first.',
+  topLot: 'That\'s as high as this lot goes.',
+  almostT: 'Almost!',
+  almost: 'I still need these:',
+  wobblyT: 'It fell down!',
+  wobbly: 'Pieces fell off. The red ones need something under them.',
+  keep: 'Keep building',
+  movedT: '{who} moved in!',
+  starDone: 'Built it',
+  starStood: 'Stood up the first time',
+  starBudget: 'On budget',
+  nextClient: 'Next client',
+  stay: 'Keep decorating',
+  clientsT: 'Clients',
+  clients: 'Clients',
+  free: 'Free build',
+  freeLine: 'Build anything. No client, no budget.',
+  locked: 'After {who}',
+  newClient: 'New',
+  startBuilding: 'Start building',
+  others: 'Other clients',
+  lot: 'Lot: {w} squares wide',
+  budget: 'Budget: ${b}',
+  helpTitle: 'How it works',
+  closeHelp: 'Close help',
+  who: {
+    bunny: { name: 'Bunny', ask: 'I need a little home: a bedroom with a bed, a kitchen with a stove, and a bathroom with a toilet.', thanks: 'It\'s perfect! Hop hop!' },
+    turtle: { name: 'Turtle', ask: 'A house all on one floor, please, with a living room and a bathtub. And a green roof!', thanks: 'Worth the wait.' },
+    bears: { name: 'The Bears', ask: 'Two floors, with two bedrooms and three beds: big, middle and little.', thanks: 'And every bed is just right.' },
+    cat: { name: 'Cat the baker', ask: 'A bakery with a counter and a bread shelf, and my home with it. Two floors!', thanks: 'Fresh bread for everyone!' },
+    giraffe: { name: 'Giraffe', ask: 'My lot is tiny, so build up! Four floors, and lots of windows to look out of.', thanks: 'What a view!' },
+    owl: { name: 'The Owls', ask: 'A tall tower for the whole family: five floors, three bedrooms and a blue roof.', thanks: 'Whoo! It\'s wonderful.' },
+  },
+  help: [
+    '<b>Floor plan:</b> pick a room, then drag a box on the lot to draw it. Squares of one kind that touch are one room, and the walls and doors draw themselves.',
+    '<b>Up a floor</b> and <b>Down a floor</b> change which floor you draw. The floor below shows faintly.',
+    'Every floor needs <b>stairs</b> from the floor below.',
+    '<b>Decorate:</b> look from the side and put things in the rooms. A thing counts in its own room: a bed in a bedroom, a stove in a kitchen.',
+    '<b>Further back</b> shows the rooms behind the front ones.',
+    '<b>Shake test:</b> anything with nothing under it falls. One square can stick out past the square below it.',
+    '<b>Show the client</b> when it\'s done. Stars: built it, stood up the first time, on budget.',
+    'Keys: arrows move, Space draws or places, V switches the view, [ and ] change the floor or the row, T is the shake test, H is help.',
+  ],
+  book: {
+    labels: { title: 'How to play', page: 'Page {n} of {of}', next: 'Next', back: 'Back', done: 'Done', close: 'Close' },
+    open: 'How to play',
+    start: 'Start playing',
+    welcomeT: 'Welcome!',
+    welcome: 'New here? How to play is {n} short pictures.',
+    client: ['A client', 'Someone needs a home. Their bubble shows what they want.'],
+    plan: ['Floor plan', 'Drag a box to draw each room from above.'],
+    decorate: ['Decorate', 'Look from the side and put things in the rooms.'],
+    up: ['Going up', 'Stairs go up from the floor below.'],
+    shake: ['Shake test', 'Anything with nothing under it falls.'],
+    move: ['Move in', 'Show the client. If it\'s all there, they move in!'],
+  },
+};
+const t = (key, v = {}) => {
+  let s = key.split('.').reduce((o, k) => o?.[k], STR);
+  if (Array.isArray(s)) s = pick(s);
+  if (typeof s !== 'string') return key;
+  return s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
+};
+
+// ---------- Tuning ----------
+const TUNE = {
+  room: 5,       // a square of room on the plan
+  stairs: 10,    // a square of stairs
+};
+const T = 16;        // a square on the plan, a column in the side view
+const DEPTH = 6;     // rows from the back of the lot to the front
+const MAXF = 6;      // floors a lot can hold
+const FH = 32;       // a floor's height in the side view
+
+// Room kinds: the plan's floor and the side view's back wall
+const ROOMS = {
+  l: { icon: 'sofa', wall: '#ecd8b0', floor: '#b0864e' },
+  k: { icon: 'stove', wall: '#f4e8a4', floor: '#e2e2d8' },
+  b: { icon: 'bed', wall: '#d2c4ee', floor: '#9c7cc0' },
+  t: { icon: 'tub', wall: '#c4e6f2', floor: '#e2eef2' },
+  p: { icon: 'counter', wall: '#f6cccc', floor: '#c07050' },
+  s: { icon: 'stairs', wall: '#d8d0c2', floor: '#8a7a68' },
+};
+const ROOM_KEYS = ['l', 'k', 'b', 't', 'p', 's'];
+// Things for the rooms. room: the kind it counts in (none: anywhere);
+// wall: hangs on the back wall, so a room has one floor thing and one wall
+// thing in each square.
+const ITEMS = {
+  bed: { room: 'b', cost: 15 }, sofa: { room: 'l', cost: 15 }, lamp: { cost: 5 }, plant: { cost: 5 },
+  stove: { room: 'k', cost: 15 }, fridge: { room: 'k', cost: 10 }, table: { cost: 10 },
+  toilet: { room: 't', cost: 10 }, tub: { room: 't', cost: 15 },
+  counter: { room: 'p', cost: 15 }, shelf: { room: 'p', cost: 10 },
+  window: { wall: true, cost: 10 }, picture: { wall: true, cost: 5 },
+};
+const ITEM_KEYS = Object.keys(ITEMS);
+const ROOF = { red: '#c8402e', blue: '#3a62b8', green: '#3f8a3a', brown: '#7a4a26', grey: '#6b6e74' };
+const WALLS = { white: '#f2eee4', yellow: '#f0d070', brick: '#b85a3a', sky: '#8fb8e0', pink: '#f0a8c0' };
+
+// The clients, in order; each opens once the one before has moved in.
+// w: the lot's width in squares. Budgets are ours, about a tidy build plus a
+// little room.
+const JOBS = [
+  { id: 'bunny', w: 8, floors: 1, budget: 200, rooms: { b: 1, k: 1, t: 1 }, items: { bed: 1, stove: 1, toilet: 1 } },
+  { id: 'turtle', w: 10, floors: 1, budget: 300, rooms: { l: 1, b: 1, k: 1, t: 1 }, items: { sofa: 1, bed: 1, stove: 1, tub: 1 }, roof: 'green' },
+  { id: 'bears', w: 8, floors: 2, budget: 450, rooms: { b: 2, k: 1, l: 1, t: 1 }, items: { bed: 3, stove: 1, sofa: 1, toilet: 1 } },
+  { id: 'cat', w: 6, floors: 2, budget: 400, rooms: { p: 1, k: 1, b: 1, t: 1 }, items: { counter: 1, shelf: 1, stove: 1, bed: 1, toilet: 1 } },
+  { id: 'giraffe', w: 4, floors: 4, budget: 450, rooms: { l: 1, k: 1, b: 1, t: 1 }, items: { window: 4, bed: 1, stove: 1, sofa: 1, tub: 1 } },
+  { id: 'owl', w: 6, floors: 5, budget: 700, rooms: { b: 3, k: 1, l: 1, t: 1 }, items: { bed: 3, window: 5, stove: 1, toilet: 1, sofa: 1 }, roof: 'blue' },
+];
+const FREE = { id: 'free', w: 12, free: true };
+const jobById = id => id === 'free' ? FREE : JOBS.find(j => j.id === id);
+
+// ---------- The save ----------
+const KEY = 'blueprint';
+const DEF = () => ({ at: 'bunny', builds: {}, stars: {} });
+const DEV = { sound: true, seenHelp: false };
+const store = SaveFiles.split(KEY, Object.keys(DEV));
+const S = Object.assign(DEF(), DEV, store.settings());
+let me = null;
+function save() { store.save(me, S); }
+const newBuild = w => ({ w, floors: Array(MAXF).fill('.'.repeat(w * DEPTH)), items: [], roof: 'red', walls: 'white', fell: false, wobbly: [], moved: false });
+const buildFor = job => {
+  let b = S.builds[job.id];
+  if (!b || b.w !== job.w || b.floors?.length !== MAXF) b = S.builds[job.id] = newBuild(job.w);
+  return b;
+};
+const unlocked = i => i === 0 || !!S.stars[JOBS[i - 1].id];
+
+// ---------- Sound ----------
+const tone = RDG.sound({ on: () => S.sound, type: 'square', vol: .045 });
+const SFX = {
+  place: () => tone(660, .05),
+  erase: () => tone(300, .06, 'triangle'),
+  pick: () => tone(880, .04),
+  thud: () => tone(110, .25, 'triangle', 0, .08, 50),
+  rumble: () => { for (let i = 0; i < 8; i++) tone(70 + (i % 2) * 20, .1, 'sawtooth', i * .09, .03); },
+  fall: () => tone(520, .45, 'square', 0, .04, 90),
+  yay: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .12, 'square', i * .11)),
+  no: () => tone(220, .2, 'triangle'),
+};
+
+// ---------- Pixel art ----------
+const C = {
+  k: '#1b1410', w: '#fbf8ef', W: '#cfcac0', g: '#a4a9ae', G: '#62676d', h: '#8a5a2e', H: '#5e3a1a',
+  b: '#4a7fd0', B: '#2f5aa0', r: '#d0453a', R: '#8e2a22', y: '#f2c230', Y: '#c8961a', e: '#5aa83a', E: '#2f6b22',
+  q: '#9be0f0', o: '#f08a24', p: '#f0a0b8', P: '#c06a8a', t: '#f0d8a0', n: '#c8843a', s: '#f0c8a0', u: '#d9b070',
+};
+const ART = {
+  bed: ['hh............', 'hH............', 'hHww..........', 'hHwwbbbbbbbbbb', 'hHbbbbbbbbbbbb', 'hHBBBBBBBBBBBB', 'hhhhhhhhhhhhhh', 'H............H'],
+  sofa: ['..rrrrrrrrrr..', '.rrrrrrrrrrrr.', '.rrrrrrrrrrrr.', 'rrRRRRRRRRRRrr', 'rrrrrrrrrrrrrr', 'RRRRRRRRRRRRRR', 'H............H'],
+  stove: ['GGGGGGGGGGGG', 'GkkGGGGGGkkG', 'GGGGGGGGGGGG', 'gggggggggggg', 'gyyyyyyyyyyg', 'gykkkkkkkkyg', 'gykkooookkyg', 'gykkkkkkkkyg', 'gyyyyyyyyyyg', 'gggggggggggg', 'G..........G'],
+  fridge: ['wwwwwwwww', 'wwwwwwwgw', 'wwwwwwwgw', 'wwwwwwwww', 'WWWWWWWWW', 'wwwwwwwww', 'wwwwwwwgw', 'wwwwwwwgw', 'wwwwwwwgw', 'wwwwwwwww', 'wwwwwwwww', 'wwwwwwwww', 'wwwwwwwww', 'WWWWWWWWW'],
+  toilet: ['wwww.....', 'wwww.....', 'WWWW.....', 'wwww.....', 'wwwwwwwww', 'wWWWWWWWw', '.wwwwwww.', '..wwwww..', '..wwwww..', '..WWWWW..'],
+  tub: ['G.............', 'GG............', '.G............', 'wwwwwwwwwwwwww', 'wqqqqqqqqqqqqw', 'wwwwwwwwwwwwww', 'wwwwwwwwwwwwww', '.WWWWWWWWWWWW.', '.y..........y.'],
+  table: ['hhhhhhhhhhhh', 'HHHHHHHHHHHH', '.h........h.', '.h........h.', '.h........h.', '.h........h.'],
+  plant: ['...e....', '.e.ee.e.', '.eeEee..', 'eeEeeEe.', '.eeEee.e', '..eEe...', '...E....', '.oooooo.', '.oooooo.', '..oooo..', '..oooo..'],
+  lamp: ['..yyy..', '.yyyyy.', 'yyyyyyy', 'YYYYYYY', '...G...', '...G...', '...G...', '...G...', '...G...', '...G...', '...G...', '.GGGGG.'],
+  counter: ['.......GGGG...', '.......GqqG...', '.......GGGG...', '......GGGGGG..', 'hhhhhhhhhhhhhh', 'HHHHHHHHHHHHHH', 'hhhhhhhhhhhhhh', 'hhpphhpphhpphh', 'hhhhhhhhhhhhhh', 'hhhhhhhhhhhhhh', 'HHHHHHHHHHHHHH'],
+  shelf: ['hhhhhhhhhhhh', 'h..........h', 'h.ttn..tnn.h', 'hhhhhhhhhhhh', 'h..........h', 'h.nnt.nntt.h', 'hhhhhhhhhhhh', 'h..........h', 'h.tnn..ntn.h', 'hhhhhhhhhhhh', 'h..........h', 'hhhhhhhhhhhh'],
+  window: ['wwwwwwwwwwww', 'wqqqqqwqqqqw', 'wqwqqqwqqqqw', 'wqqwqqwqqqqw', 'wqqqqqwqqqqw', 'wwwwwwwwwwww', 'wqqqqqwqqqqw', 'wqqqqqwqwqqw', 'wqqqqqwqqwqw', 'wqqqqqwqqqqw', 'wwwwwwwwwwww'],
+  picture: ['yyyyyyyyyy', 'yqqqqqqqqy', 'yqqqqyqqqy', 'yqqqyyyqqy', 'yqeeyyyeey', 'yeeeeeeeey', 'yyyyyyyyyy'],
+  stairs: ['.........hhh', '.........hHh', '......hhhhHh', '......hHHHHh', '...hhhhHHHHh', '...hHHHHHHHh', 'hhhhHHHHHHHh', 'hHHHHHHHHHHh', 'hhhhhhhhhhhh'],
+  erase: ['....wwwwwww', '...wppppppw', '..wppppppwW', '.wppppppwWW', 'wwwwwwwwWW.', 'wWWWWWWWW..'],
+  takeOut: ['.....s.....', '..s.ss.s...', '..ssssss.s.', '..sssssssss', '.sssssssss.', 'sssssssss..', '.ssssssss..', '..ssssss...'],
+  floors: ['.....rr.....', '...rrrrrr...', '.rrrrrrrrrr.', 'rrrrrrrrrrrr', '.wwwwwwwwww.', '.wqqwwwwqqw.', '.wqqwwwwqqw.', '.wwwwwwwwww.', '.WWWWWWWWWW.', '.wqqwwwwqqw.', '.wqqwhhwqqw.', '.wwwwhhwwww.'],
+  roof: ['.....rr.....', '...rrrrrr...', '.rrRRRRRRrr.', 'rrrrrrrrrrrr', 'RRRRRRRRRRRR'],
+  star: ['....y....', '...yyy...', 'yyyyyyyyy', '.yyyyyyy.', '..yyyyy..', '.yyy.yyy.', '.yy...yy.'],
+  bunny: ['.ww.ww..', '.wp.wp..', '.wp.wp..', '.wp.wp..', 'wwwwwww.', 'wkwwwkw.', 'wwwpwww.', '.wwwww..', 'wwwwwwww', 'wwwwwww.', '.wwwww..', '.w...w..'],
+  turtle: ['....hhhh....', '...hHhhHh...', '..hhhHHhhh..', 'eehHhhhhHhh.', 'ekeHhhhhhHh.', 'eeehhhhhhhh.', '..eeeeeeeee.', '..ee....ee..'],
+  bears: ['.hh.....hh.', 'hHhhhhhhhHh', '.hhhhhhhhh.', '.hkhhhhhkh.', '.hhhtttthh.', '..hhtktth..', '...hhhhh...', '.hhhhhhhhh.', 'hhhhttthhhh', 'hhhhttthhhh', '.hhhhhhhhh.', '.hh.....hh.'],
+  cat: ['o......o..', 'oo....oo..', 'oooooooo..', 'okoooook..', 'oooppooo..', '.oooooo...', '..wwww....', '.owwwwo...', 'owwwwwwo..', '.wwwwww..o', '.o....o.oo'],
+  giraffe: ['..n.n.......', '..yyy.......', '.yykyy......', 'yyyyyy......', '..yyy.......', '..yny.......', '..yyy.......', '..yny.......', '..yyy.......', '..yyyyyyyy..', '..ynyynyyny.', '..yyyyyyyyyy', '..yyynyyyny.', '..y.y...y.y.', '..y.y...y.y.', '..n.n...n.n.'],
+  owl: ['h........h', 'hh......hh', 'hhhhhhhhhh', 'hwwwhhwwwh', 'hwkwhhwkwh', 'hwwwyywwwh', 'hhhhyyhhhh', 'hutututuhh', '.utututuh.', '.hhhhhhhh.', '..y....y..'],
+};
+const spr = (k, colors = C) => RDG.sprite(ART[k], colors);
+const pics = new Map();
+// 'room:k' is a room's picture: a square of its floor with its furniture on
+// it, so a room never looks like the thing that goes in it
+function picSrc(k, colors = C) {
+  const key = k + (colors === C ? '' : '|' + (colors.r || ''));
+  if (!pics.has(key)) {
+    let c;
+    if (k.startsWith('room:')) {
+      const ch = k[5], s = spr(ROOMS[ch].icon), z = 20;
+      c = document.createElement('canvas'); c.width = z; c.height = z;
+      const g = c.getContext('2d');
+      g.fillStyle = '#f4f8ff'; g.fillRect(0, 0, z, z);
+      g.drawImage(ROOM_TILE[ch](), 2, 2); g.drawImage(ROOM_TILE[ch](), 2, 4);
+      const kk = Math.min(1, 14 / s.width);
+      g.drawImage(s, (z - s.width * kk) / 2 | 0, (z - s.height * kk) / 2 | 0, s.width * kk | 0, s.height * kk | 0);
+    } else c = spr(k, colors);
+    pics.set(key, c.toDataURL());
+  }
+  return pics.get(key);
+}
+const ROOF_C = Object.fromEntries(Object.entries(ROOF).map(([k, v]) => [k, { ...C, r: v, R: shade(v, -40) }]));
+function shade(hex, n) {
+  const v = parseInt(hex.slice(1), 16), f = x => clamp(x + n, 0, 255);
+  return '#' + [f(v >> 16), f(v >> 8 & 255), f(v & 255)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+
+// Plan tiles: each kind of room's floor, pale, on the blueprint
+const ROOM_TILE = {
+  l: () => RDG.tile('pl', T, T, (set, fill, r) => { fill(0, 0, T, T, '#ecd6a8'); for (let y = 3; y < T; y += 4) fill(0, y, T, 1, '#d6b880'); for (let i = 0; i < 6; i++) set(r() * T | 0, r() * T | 0, '#c8a670'); }),
+  k: () => RDG.tile('pk', T, T, (set, fill) => { fill(0, 0, T, T, '#f6f2e2'); for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) if ((x + y) % 2) fill(x * 4, y * 4, 4, 4, '#c8d8e4'); }),
+  b: () => RDG.tile('pb', T, T, (set, fill, r) => { fill(0, 0, T, T, '#d4c6ee'); for (let i = 0; i < 22; i++) set(r() * T | 0, r() * T | 0, r() < .5 ? '#c2b0e2' : '#e2d8f6'); }),
+  t: () => RDG.tile('pt', T, T, (set, fill) => { fill(0, 0, T, T, '#cdeaf4'); for (let i = 0; i < T; i += 4) { fill(i, 0, 1, T, '#a6d4e4'); fill(0, i, T, 1, '#a6d4e4'); } }),
+  p: () => RDG.tile('pp', T, T, (set, fill) => { fill(0, 0, T, T, '#f8dada'); for (let x = 0; x < T; x += 8) fill(x, 0, 4, T, '#eebcbc'); }),
+  s: () => RDG.tile('ps', T, T, (set, fill) => { fill(0, 0, T, T, '#ddd6c8'); for (let y = 1; y < T; y += 3) fill(0, y, T, 1, '#9a8c78'); }),
+};
+// Side view back walls: the room's wallpaper, one per room and depth
+function wallTile(ch, d) {
+  return RDG.tile('w' + ch + d, T, FH, (set, fill, r) => {
+    const base = shade(ROOMS[ch].wall, -(DEPTH - 1 - d) * 10);
+    fill(0, 0, T, FH, base);
+    const dot = shade(base, -18);
+    if (ch === 'b') for (let y = 2; y < FH; y += 6) for (let x = (y / 6 & 1) * 4; x < T; x += 8) set(x + 2, y, dot);
+    if (ch === 'l') for (let x = 3; x < T; x += 8) fill(x, 0, 1, FH, dot);
+    if (ch === 'k' || ch === 't') for (let y = 14; y < FH - 4; y += 4) for (let x = 0; x < T; x += 4) { fill(x, y, 4, 1, dot); fill(x, y, 1, 4, dot); }
+    if (ch === 'p') for (let x = 0; x < T; x += 8) fill(x, 0, 4, 6, shade(base, -30));
+    fill(0, FH - 6, T, 2, shade(ROOMS[ch].floor, -(DEPTH - 1 - d) * 6));
+  });
+}
+
+// ---------- The building ----------
+// b.floors[f] is a string of w x DEPTH letters, row by row from the back
+// (row 0) to the front (row DEPTH-1, by the street); '.' is empty.
+let job = JOBS[0], B = null;
+const W = () => B.w;
+const cellOf = (b, f, x, d) => (f < 0 || f >= MAXF || x < 0 || x >= b.w || d < 0 || d >= DEPTH) ? '.' : b.floors[f][d * b.w + x];
+function setCell(b, f, x, d, ch) {
+  const i = d * b.w + x, row = b.floors[f];
+  if (row[i] === ch) return false;
+  b.floors[f] = row.slice(0, i) + ch + row.slice(i + 1);
+  if (ch === '.') b.items = b.items.filter(it => !(it.f === f && it.x === x && it.d === d));
+  return true;
+}
+const built = (b, f) => b.floors[f] && /[^.]/.test(b.floors[f]);
+function topFloor(b) { for (let f = MAXF - 1; f >= 0; f--) if (built(b, f)) return f; return -1; }
+const floorsUsed = b => b.floors.filter(r => /[^.]/.test(r)).length;
+
+// rooms: squares of one kind that touch, per floor (kept while the floor's
+// string is the same)
+const regionCache = new Map();
+function regions(b, f) {
+  const row = b.floors[f], key = b.w + '|' + row;
+  if (regionCache.has(key)) return regionCache.get(key);
+  const w = b.w, id = new Array(row.length).fill(-1), list = [];
+  for (let i = 0; i < row.length; i++) {
+    if (row[i] === '.' || id[i] >= 0) continue;
+    const r = { ch: row[i], cells: [] }, n = list.length, todo = [i]; id[i] = n;
+    while (todo.length) {
+      const j = todo.pop(); r.cells.push(j);
+      const x = j % w, d = j / w | 0;
+      for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const X = x + a, D = d + c, k = D * w + X;
+        if (X >= 0 && X < w && D >= 0 && D < DEPTH && id[k] < 0 && row[k] === r.ch) { id[k] = n; todo.push(k); }
+      }
+    }
+    list.push(r);
+  }
+  const out = { id, list };
+  if (regionCache.size > 400) regionCache.clear();
+  regionCache.set(key, out);
+  return out;
+}
+
+// What stands up: a square on the ground does; above it, a square with a
+// square under it that stands, or one beside a square like that (one square
+// can stick out). Everything else falls, and so does what's on top of it.
+function unsupported(b) {
+  const w = b.w, n = w * DEPTH, out = [];
+  let below = null;
+  for (let f = 0; f < MAXF; f++) {
+    const row = b.floors[f], direct = new Set();
+    for (let i = 0; i < n; i++) if (row[i] !== '.' && (f === 0 || below.has(i))) direct.add(i);
+    const ok = new Set(direct);
+    if (f > 0) for (let i = 0; i < n; i++) {
+      if (row[i] === '.' || ok.has(i)) continue;
+      const x = i % w, d = i / w | 0;
+      if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, c]) => { const X = x + a, D = d + c; return X >= 0 && X < w && D >= 0 && D < DEPTH && direct.has(D * w + X); })) ok.add(i);
+    }
+    for (let i = 0; i < n; i++) if (row[i] !== '.' && !ok.has(i)) out.push({ f, x: i % w, d: i / w | 0, ch: row[i] });
+    below = ok;
+  }
+  return out;
+}
+// a floor above the ground needs stairs on the floor below, under one of its squares
+const stairsTo = (b, f) => [...b.floors[f]].some((c, i) => c !== '.' && b.floors[f - 1][i] === 's');
+const stairsOk = b => { for (let f = 1; f < MAXF; f++) if (built(b, f) && !stairsTo(b, f)) return false; return true; };
+
+function cost(b) {
+  let c = 0;
+  for (const row of b.floors) for (const ch of row) if (ch !== '.') c += ch === 's' ? TUNE.stairs : TUNE.room;
+  for (const it of b.items) c += ITEMS[it.k].cost;
+  return c;
+}
+// what counts: a thing only counts in its own kind of room
+const counts = (b, it) => !ITEMS[it.k].room || cellOf(b, it.f, it.x, it.d) === ITEMS[it.k].room;
+function checks(j, b) {
+  if (j.free) return [];
+  const out = [], fu = floorsUsed(b);
+  out.push({ k: 'floors', pic: 'floors', label: t('want.floors'), need: j.floors, have: fu, ok: fu >= j.floors });
+  const rooms = {};
+  for (let f = 0; f < MAXF; f++) for (const r of regions(b, f).list) rooms[r.ch] = (rooms[r.ch] || 0) + 1;
+  for (const [ch, n] of Object.entries(j.rooms)) out.push({ k: 'room', ch, pic: 'room:' + ch, label: STR.rooms[ch], need: n, have: rooms[ch] || 0, ok: (rooms[ch] || 0) >= n });
+  if (j.floors > 1 || fu > 1) { const ok = fu > 1 && stairsOk(b); out.push({ k: 'stairs', pic: 'stairs', label: t('want.stairs'), need: 1, have: ok ? 1 : 0, ok }); }
+  const items = {};
+  for (const it of b.items) if (counts(b, it)) items[it.k] = (items[it.k] || 0) + 1;
+  for (const [k, n] of Object.entries(j.items)) out.push({ k: 'item', it: k, pic: k, label: STR.items[k], need: n, have: items[k] || 0, ok: (items[k] || 0) >= n });
+  if (j.roof) out.push({ k: 'roof', pic: 'roof', colors: ROOF_C[j.roof], label: t('want.roof', { c: STR.colors[j.roof] }), need: 1, have: b.roof === j.roof ? 1 : 0, ok: b.roof === j.roof });
+  return out;
+}
+
+// ---------- Drawing: the floor plan ----------
+// a blueprint: blue paper with a grid, the lot dashed in white, the street
+// along the bottom, the floor below faintly, this floor's rooms in pale
+// colours with white walls, and a doorway between rooms that touch
+const planSize = b => ({ w: (Math.max(b.w, 8) + 2) * T, h: (DEPTH + 3) * T });
+function drawPlan(g, b, o = {}) {
+  const { w: PW, h: PH } = planSize(b), f = o.f || 0, w = b.w;
+  const LX = (PW - w * T) / 2, LY = T;
+  g.fillStyle = '#24548f'; g.fillRect(0, 0, PW, PH);
+  for (let x = 0; x < PW; x += 8) { g.fillStyle = x % 16 ? '#2b5e9c' : '#3468a8'; g.fillRect(x, 0, 1, PH); }
+  for (let y = 0; y < PH; y += 8) { g.fillStyle = y % 16 ? '#2b5e9c' : '#3468a8'; g.fillRect(0, y, PW, 1); }
+  // the street
+  const SY = LY + DEPTH * T + 6;
+  g.fillStyle = '#c9d4e2'; g.fillRect(0, SY, PW, 4);
+  g.fillStyle = '#56606e'; g.fillRect(0, SY + 4, PW, PH - SY - 4);
+  g.fillStyle = '#e8d070'; for (let x = 4; x < PW; x += 16) g.fillRect(x, SY + 14, 8, 2);
+  // the lot
+  g.fillStyle = '#ffffff';
+  for (let x = LX - 2; x < LX + w * T + 2; x += 4) { g.fillRect(x, LY - 2, 2, 1); g.fillRect(x, LY + DEPTH * T + 1, 2, 1); }
+  for (let y = LY - 2; y < LY + DEPTH * T + 2; y += 4) { g.fillRect(LX - 2, y, 1, 2); g.fillRect(LX + w * T + 1, y, 1, 2); }
+  // the floor below, faintly
+  if (f > 0) for (let d = 0; d < DEPTH; d++) for (let x = 0; x < w; x++) {
+    const ch = cellOf(b, f - 1, x, d); if (ch === '.') continue;
+    g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(LX + x * T, LY + d * T, T, T);
+    if (ch === 's') { g.fillStyle = 'rgba(255,255,255,.35)'; for (let y = 2; y < T; y += 4) g.fillRect(LX + x * T + 2, LY + d * T + y, T - 4, 1); }
+  }
+  const row = b.floors[f], { id, list } = regions(b, f);
+  for (let d = 0; d < DEPTH; d++) for (let x = 0; x < w; x++) {
+    const ch = row[d * w + x]; if (ch !== '.') g.drawImage(ROOM_TILE[ch](), LX + x * T, LY + d * T);
+  }
+  // walls: thick outside, thin between rooms, with one doorway per pair of rooms that touch
+  const doors = new Set(), pair = new Set();
+  for (let i = 0; i < row.length; i++) {
+    if (row[i] === '.') continue;
+    const x = i % w, d = i / w | 0;
+    for (const [a, c, side] of [[1, 0, 'r'], [0, 1, 'b']]) {
+      const X = x + a, D = d + c; if (X >= w || D >= DEPTH) continue;
+      const j = D * w + X; if (row[j] === '.' || id[j] === id[i]) continue;
+      const k = Math.min(id[i], id[j]) + ':' + Math.max(id[i], id[j]);
+      if (!pair.has(k)) { pair.add(k); doors.add(i + side); }
+    }
+  }
+  g.fillStyle = '#f4f8ff';
+  for (let i = 0; i < row.length; i++) {
+    if (row[i] === '.') continue;
+    const x = i % w, d = i / w | 0, X = LX + x * T, Y = LY + d * T;
+    const out = (a, c) => cellOf(b, f, x + a, d + c) === '.';
+    const other = (a, c) => !out(a, c) && id[(d + c) * w + x + a] !== id[i];
+    if (out(-1, 0)) g.fillRect(X - 1, Y - 1, 3, T + 2);
+    if (out(1, 0)) g.fillRect(X + T - 2, Y - 1, 3, T + 2);
+    if (out(0, -1)) g.fillRect(X - 1, Y - 1, T + 2, 3);
+    if (out(0, 1)) g.fillRect(X - 1, Y + T - 2, T + 2, 3);
+    if (other(1, 0)) { if (doors.has(i + 'r')) { g.fillRect(X + T - 1, Y, 2, 3); g.fillRect(X + T - 1, Y + T - 3, 2, 3); } else g.fillRect(X + T - 1, Y, 2, T); }
+    if (other(0, 1)) { if (doors.has(i + 'b')) { g.fillRect(X, Y + T - 1, 3, 2); g.fillRect(X + T - 3, Y + T - 1, 3, 2); } else g.fillRect(X, Y + T - 1, T, 2); }
+  }
+  // a front door on the ground floor: the middle of the front wall
+  if (f === 0) {
+    const front = [...Array(w).keys()].filter(x => row[(DEPTH - 1) * w + x] !== '.');
+    const fx = front[front.length >> 1];
+    if (fx != null) { g.fillStyle = '#8a5a2e'; g.fillRect(LX + fx * T + 4, LY + DEPTH * T - 2, 8, 3); }
+  }
+  // each room's picture in its middle square
+  for (const r of list) {
+    if (r.ch === 's') continue;
+    let sx = 0, sy = 0; for (const j of r.cells) { sx += j % w; sy += j / w | 0; }
+    sx /= r.cells.length; sy /= r.cells.length;
+    const c = r.cells.reduce((a, j) => Math.hypot(j % w - sx, (j / w | 0) - sy) < Math.hypot(a % w - sx, (a / w | 0) - sy) ? j : a);
+    const s = spr(ROOMS[r.ch].icon), k = Math.min(1, 14 / s.width);
+    g.globalAlpha = .85;
+    g.drawImage(s, LX + (c % w) * T + (T - s.width * k) / 2 | 0, LY + (c / w | 0) * T + (T - s.height * k) / 2 | 0, s.width * k | 0, s.height * k | 0);
+    g.globalAlpha = 1;
+  }
+  for (let i = 0; i < row.length; i++) if (row[i] === 's') { const s = spr('stairs'); g.globalAlpha = .7; g.drawImage(s, LX + (i % w) * T + 1, LY + (i / w | 0) * T + 3, 14, 11); g.globalAlpha = 1; }
+  // what fell in the last test and still has nothing under it
+  for (const p of b.wobbly) if (p.f === f) cross(g, LX + p.x * T, LY + p.d * T);
+  if (o.cursor) { g.strokeStyle = '#ffe680'; g.lineWidth = 1; g.strokeRect(LX + o.cursor.x * T + .5, LY + o.cursor.y * T + .5, T - 1, T - 1); }
+  return { LX, LY };
+}
+function cross(g, X, Y) {
+  g.fillStyle = '#ff4a3a';
+  for (let i = 2; i < T - 2; i++) { g.fillRect(X + i, Y + i, 2, 1); g.fillRect(X + T - 1 - i, Y + i, 2, 1); }
+}
+
+// ---------- Drawing: the side view ----------
+// a dollhouse with its front open: for each column and floor, the room
+// nearest the front from the row picked (`cut`), deeper rooms a shade
+// darker; the outside walls and floor edges in the building's colour; the
+// roof over the top of each column; furniture standing in the rooms.
+const shownFloors = b => Math.max(1, topFloor(b) + 1);
+const sideSize = (b, nf = shownFloors(b)) => ({ w: (Math.max(b.w, 8) + 4) * T, h: 44 + nf * FH + 24 });
+function visible(b, f, x, cut) {
+  for (let d = DEPTH - 1 - cut; d >= 0; d--) { const ch = cellOf(b, f, x, d); if (ch !== '.') return { d, ch }; }
+  return null;
+}
+function drawSide(g, b, o = {}) {
+  const nf = o.nf || shownFloors(b), { w: SW, h: SH } = sideSize(b, nf), w = b.w, cut = o.cut || 0;
+  const LX = (SW - w * T) / 2, GY = SH - 24, sx = o.shake ? Math.round(o.shake) : 0, hide = o.hide || new Set();
+  // sky, sun and ground
+  for (let y = 0; y < GY; y += 4) { g.fillStyle = y < GY * .5 ? '#9fd2f2' : y < GY * .8 ? '#b6dcf6' : '#cde8fa'; g.fillRect(0, y, SW, 4); }
+  g.fillStyle = '#fff3b0'; g.fillRect(SW - 30, 8, 12, 12); g.fillRect(SW - 32, 10, 16, 8); g.fillRect(SW - 28, 6, 8, 16);
+  g.fillStyle = '#6cb04a'; g.fillRect(0, GY, SW, 4);
+  g.fillStyle = '#4e8a36'; for (let x = 1; x < SW; x += 5) g.fillRect(x, GY, 1, 2);
+  g.fillStyle = '#9a6a3a'; g.fillRect(0, GY + 4, SW, SH - GY - 4);
+  g.fillStyle = '#c4c8cc'; g.fillRect(0, GY + 4, SW, 4);
+  g.fillStyle = '#7a5030'; for (let x = 3; x < SW; x += 11) g.fillRect(x, GY + 12 + (x % 3) * 2, 2, 1);
+  // the lot's corners
+  g.fillStyle = '#fbf8ef'; g.fillRect(LX - 3, GY - 6, 2, 6); g.fillRect(LX + w * T + 1, GY - 6, 2, 6);
+  const ext = WALLS[b.walls] || WALLS.white, extD = shade(ext, -50);
+  const vis = [];
+  for (let f = 0; f < nf; f++) { vis[f] = []; for (let x = 0; x < w; x++) { const v = visible(b, f, x, cut); vis[f][x] = v && !hide.has(f + ',' + x + ',' + v.d) ? v : null; } }
+  // the roof over each run of columns that end on the same floor
+  const tops = [...Array(w).keys()].map(x => { for (let f = nf - 1; f >= 0; f--) for (let d = 0; d < DEPTH; d++) if (cellOf(b, f, x, d) !== '.' && !hide.has(f + ',' + x + ',' + d)) return f; return -1; });
+  const rc = ROOF[b.roof] || ROOF.red, rcD = shade(rc, -40);
+  for (let x = 0; x < w;) {
+    const top = tops[x]; let e = x; while (e + 1 < w && tops[e + 1] === top) e++;
+    if (top >= 0) {
+      const X0 = LX + x * T - 3 + sx, X1 = LX + (e + 1) * T + 3 + sx, Y = GY - (top + 1) * FH, span = X1 - X0;
+      const h = Math.max(6, Math.min(20, Math.round(span / 3)));
+      for (let r = 0; r < h; r++) {
+        const inset = Math.round((h - r) * (span / 2 - 2) / h);
+        g.fillStyle = r % 4 === 3 ? rcD : rc; g.fillRect(X0 + inset, Y - h + r, span - inset * 2, 1);
+      }
+      g.fillStyle = rcD; g.fillRect(X0, Y - 1, span, 2);
+    }
+    x = e + 1;
+  }
+  for (let f = 0; f < nf; f++) for (let x = 0; x < w; x++) {
+    const v = vis[f][x]; if (!v) continue;
+    const X = LX + x * T + sx, Y = GY - (f + 1) * FH;
+    g.drawImage(wallTile(v.ch, v.d), X, Y);
+    if (v.ch === 's') { g.fillStyle = '#8a7a68'; for (let s = 0; s < 7; s++) g.fillRect(X + s * 2, Y + FH - 6 - (s + 1) * 4, T - s * 2, 4); g.fillStyle = '#6a5a48'; for (let s = 0; s < 7; s++) g.fillRect(X + s * 2, Y + FH - 6 - (s + 1) * 4, T - s * 2, 1); }
+    // the floor's edge, in the outside colour
+    g.fillStyle = ext; g.fillRect(X, Y + FH - 4, T, 4); g.fillStyle = extD; g.fillRect(X, Y + FH - 1, T, 1);
+  }
+  // walls: the outside at each end, and between columns showing different rooms
+  for (let f = 0; f < nf; f++) for (let x = 0; x <= w; x++) {
+    const a = x > 0 ? vis[f][x - 1] : null, c = x < w ? vis[f][x] : null;
+    if (!a && !c) continue;
+    const X = LX + x * T + sx, Y = GY - (f + 1) * FH;
+    if (!a || !c) {
+      g.fillStyle = ext; g.fillRect(X - 2, Y, 4, FH); g.fillStyle = extD; g.fillRect(a ? X + 1 : X - 2, Y, 1, FH);
+      // the front door: into the ground floor from the left
+      if (f === 0 && !a && x === firstCol(vis[0])) { g.fillStyle = '#8a5a2e'; g.fillRect(X - 2, Y + 8, 4, FH - 12); g.fillStyle = '#f2c230'; g.fillRect(X + 1, Y + 18, 1, 2); }
+      continue;
+    }
+    const same = a.ch === c.ch && a.d === c.d && regions(b, f).id[a.d * w + x - 1] === regions(b, f).id[c.d * w + x];
+    if (same) continue;
+    g.fillStyle = '#e8e0d0'; g.fillRect(X - 1, Y, 2, a.d === c.d ? 14 : FH - 4);
+    g.fillStyle = '#b8ae9c'; g.fillRect(X, Y, 1, a.d === c.d ? 14 : FH - 4);
+  }
+  // things in the rooms
+  for (const it of b.items) {
+    const v = vis[it.f]?.[it.x]; if (!v || v.d !== it.d) continue;
+    const s = spr(it.k), X = LX + it.x * T + sx + ((T - s.width) >> 1), Y = GY - (it.f + 1) * FH;
+    g.drawImage(s, X, ITEMS[it.k].wall ? Y + 9 - (s.height >> 1) : Y + FH - 4 - s.height);
+  }
+  for (const p of b.wobbly) { const v = vis[p.f]?.[p.x]; if (v && v.d === p.d && p.f < nf) cross(g, LX + p.x * T + sx, GY - (p.f + 1) * FH + (FH - T) / 2); }
+  // pieces falling in a shake test
+  for (const p of o.falls || []) {
+    const X = LX + p.x * T + sx, Y = Math.min(GY - FH + 4, GY - (p.f + 1) * FH + p.y);
+    g.globalAlpha = p.a ?? 1;
+    g.drawImage(wallTile(p.ch, DEPTH - 1), X, Y);
+    g.fillStyle = ext; g.fillRect(X, Y + FH - 4, T, 4);
+    g.globalAlpha = 1;
+  }
+  if (o.walker) { const s = spr(o.walker.who); g.globalAlpha = o.walker.a ?? 1; g.drawImage(s, Math.round(o.walker.x - s.width / 2), Math.round(GY - s.height - (o.walker.hop || 0))); g.globalAlpha = 1; }
+  if (o.cursor) { g.strokeStyle = '#ff3a8a'; g.lineWidth = 1; g.strokeRect(LX + o.cursor.x * T + .5, GY - (o.cursor.y + 1) * FH + .5, T - 1, FH - 1); }
+  return { LX, GY };
+}
+const firstCol = row => row.findIndex(Boolean);
+
+// a thought bubble with pictures, for the picture book
+function bubble(g, x, y, keys) {
+  const wdt = keys.length * 16 + 6;
+  g.fillStyle = '#1b1410'; g.fillRect(x - 1, y - 1, wdt + 2, 20);
+  g.fillStyle = '#fbf8ef'; g.fillRect(x, y, wdt, 18);
+  g.fillRect(x + 6, y + 19, 4, 3); g.fillRect(x + 3, y + 23, 2, 2);
+  keys.forEach((k, i) => { const s = spr(k); const kk = Math.min(1, 14 / Math.max(s.width, s.height)); g.drawImage(s, x + 4 + i * 16, y + 2, s.width * kk | 0, s.height * kk | 0); });
+}
+
+// ---------- The screen ----------
+const cv = $('#cv');
+const cx = cv.getContext('2d');
+cv.setAttribute('aria-label', t('canvas'));
+let mode = 'title';      // title, build, anim
+let view = 'plan';       // plan or side
+let floor = 0, cut = 0;  // the floor on the plan, the row in the side view
+let tool = 'l';
+const cur = { x: 0, y: 0, on: false };
+let anim = null;
+let scale = 2, box = { w: 1, h: 1 };
+// The canvas is the scene's own size in pixels, scaled up to fill the space
+// the bar and the panel leave, a whole number of times where there's room.
+function fit() {
+  if (!B) return;
+  const size = view === 'plan' ? planSize(B) : sideSize(B, sideFloors());
+  box = size;
+  const bar = $('.bar').getBoundingClientRect(), pn = $('#panel');
+  let L = 8, Tp = bar.bottom + 6, R = innerWidth - 8, Bt = innerHeight - 8;
+  if (!pn.hidden) { const r = pn.getBoundingClientRect(); if (r.left > innerWidth / 3) R = r.left - 10; else Bt = r.top - 8; }
+  const aw = Math.max(50, R - L - 6), ah = Math.max(50, Bt - Tp - 6);
+  scale = Math.min(aw / size.w, ah / size.h);
+  if (scale >= 2) scale = Math.floor(scale);
+  if (cv.width !== size.w) cv.width = size.w;
+  if (cv.height !== size.h) cv.height = size.h;
+  cx.imageSmoothingEnabled = false;
+  const cw = size.w * scale, ch = size.h * scale;
+  Object.assign(cv.style, { width: cw + 'px', height: ch + 'px', left: Math.round(L + (R - L - cw) / 2 - 3) + 'px', top: Math.round(Tp + (Bt - Tp - ch) / 2 - 3) + 'px' });
+}
+// the side view shows every floor built, and at least as many as the client asked for
+const sideFloors = () => Math.max(shownFloors(B), job.floors || 1);
+addEventListener('resize', fit);
+new ResizeObserver(fit).observe($('#panel'));
+
+let msgUntil = 0;
+function say(text, face, ms = 2600) {
+  $('#msgText').textContent = text;
+  const im = $('#msgFace'); if (face) { im.src = face; im.hidden = false; } else im.hidden = true;
+  $('#msg').hidden = false; msgUntil = performance.now() + ms;
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  try {
+    if (msgUntil && now > msgUntil) { $('#msg').hidden = true; msgUntil = 0; }
+    if (!B || mode === 'title') return;
+    if (anim) { stepAnim(now); return; }
+    const blink = Math.floor(now / 400) % 2 === 0;
+    if (view === 'plan') drawPlan(cx, B, { f: floor, cursor: cur.on && blink ? cur : null });
+    else drawSide(cx, B, { cut, nf: sideFloors(), cursor: cur.on && blink ? cur : null });
+  } catch (e) { console.error(e); }
+}
+
+// ---------- The panel ----------
+function hud() {
+  $('#soundBtn').textContent = S.sound ? '🔔' : '🔕';
+  $('#soundBtn').setAttribute('aria-label', S.sound ? 'Sound on' : 'Sound off');
+  const on = mode !== 'title';
+  $('#jobBtn').hidden = !on; $('#helpBtn').hidden = !on;
+  if (on) {
+    $('#jobFace').src = job.free ? picSrc('floors') : picSrc(job.id);
+    $('#jobName').textContent = job.free ? t('free') : t('who.' + job.id + '.name');
+    $('#jobBtn').setAttribute('aria-label', (job.free ? t('free') : t('who.' + job.id + '.name')) + '. ' + t('clients'));
+  }
+}
+const toolBtn = (k, pic, label, c, colors) => `<button class="tool" type="button" data-tool="${k}" aria-pressed="${tool === k}"><img src="${picSrc(pic, colors)}" alt="">${label}<span class="cost">${c ? t('costEach', { c }) : ''}</span></button>`;
+function renderPanel() {
+  if (mode === 'title') { $('#panel').hidden = true; return; }
+  $('#panel').hidden = false;
+  $('#views').innerHTML = ['plan', 'side'].map(v => `<button class="view" type="button" data-view="${v}" aria-pressed="${view === v}">${t('views.' + v)}</button>`).join('');
+  if (view === 'plan') {
+    $('#stepper').innerHTML = `<button class="pill" type="button" data-step="-1" aria-label="${t('down')}"${floor ? '' : ' disabled'}>▼</button><b>${t('floor', { n: floor + 1 })}</b><button class="pill" type="button" data-step="1" aria-label="${t('up')}"${floor < MAXF - 1 ? '' : ' disabled'}>▲</button>`;
+    $('#tools').innerHTML = ROOM_KEYS.map(k => toolBtn(k, 'room:' + k, STR.rooms[k], k === 's' ? TUNE.stairs : TUNE.room)).join('') + toolBtn('erase', 'erase', t('erase'));
+    $('#paints').innerHTML = '';
+  } else {
+    $('#stepper').innerHTML = `<button class="pill" type="button" data-step="-1" aria-label="${t('nearer')}"${cut ? '' : ' disabled'}>◀</button><b>${cut > 1 ? t('rowBack', { n: cut }) : cut ? t('rowBack1') : t('rowFront')}</b><button class="pill" type="button" data-step="1" aria-label="${t('further')}"${cut < DEPTH - 1 ? '' : ' disabled'}>▶</button>`;
+    $('#tools').innerHTML = ITEM_KEYS.map(k => toolBtn(k, k, STR.items[k], ITEMS[k].cost)).join('') + toolBtn('takeOut', 'takeOut', t('takeOut'));
+    const sw = (kind, set, k) => `<button class="sw sw-${k}" type="button" data-${kind}="${k}" aria-pressed="${set === k}" aria-label="${t('paint.' + kind)}: ${STR.colors[k]}"></button>`;
+    $('#paints').innerHTML = `<div class="prow"><b>${t('paint.roof')}</b>${Object.keys(ROOF).map(k => sw('roof', B.roof, k)).join('')}</div><div class="prow"><b>${t('paint.walls')}</b>${Object.keys(WALLS).map(k => sw('walls', B.walls, k)).join('')}</div>`;
+  }
+  renderWants();
+  $('#acts').innerHTML = `<button class="btn" type="button" data-act="test">${t('test')}</button>` + (job.free ? '' : `<button class="btn go" type="button" data-act="show">${t('show')}</button>`);
+  fit();
+}
+function renderWants() {
+  const list = checks(job, B), c = cost(B);
+  const li = w => `<li class="${w.ok ? 'ok' : ''}"><img src="${picSrc(w.pic, w.colors)}" alt="">${w.label}<span class="n">${w.ok ? '✓ ' : ''}${w.k === 'stairs' || w.k === 'roof' ? (w.ok ? '' : '–') : `${Math.min(w.have, w.need)}/${w.need}`}</span></li>`;
+  $('#wants').innerHTML = (list.length ? `<ul aria-label="${t('wantsT', { who: t('who.' + job.id + '.name') })}">${list.map(li).join('')}</ul>` : '') +
+    `<p class="spent${!job.free && c > job.budget ? ' over' : ''}">${job.free ? t('spentFree', { s: c }) : t('spent', { s: c, b: job.budget })}</p>`;
+}
+$('#panel').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled || anim) return;
+  if (b.dataset.view) setView(b.dataset.view);
+  else if (b.dataset.step) step(+b.dataset.step);
+  else if (b.dataset.tool) { tool = b.dataset.tool; SFX.pick(); for (const x of $('#tools').children) x.setAttribute('aria-pressed', x.dataset.tool === tool); }
+  else if (b.dataset.roof) { B.roof = b.dataset.roof; SFX.place(); changed(); }
+  else if (b.dataset.walls) { B.walls = b.dataset.walls; SFX.place(); changed(); }
+  else if (b.dataset.act === 'test') shakeTest();
+  else if (b.dataset.act === 'show') showClient();
+});
+function setView(v) {
+  if (view === v) return;
+  view = v; tool = v === 'plan' ? 'l' : 'bed'; cur.on = false;
+  // the side view starts on the floor the plan was on
+  renderPanel();
+}
+function step(n) {
+  if (view === 'plan') floor = clamp(floor + n, 0, MAXF - 1);
+  else cut = clamp(cut + n, 0, DEPTH - 1);
+  SFX.pick(); renderPanel();
+}
+// after any change: save, the checklist, and what's still wobbly
+function changed() {
+  if (B.wobbly.length) { const u = unsupported(B); B.wobbly = B.wobbly.filter(p => u.some(q => q.f === p.f && q.x === p.x && q.d === p.d)); }
+  save(); renderPanel();
+}
+
+// ---------- Building ----------
+function paintAt(x, d) {
+  if (x < 0 || x >= W() || d < 0 || d >= DEPTH) return false;
+  const ch = tool === 'erase' ? '.' : tool;
+  if (!setCell(B, floor, x, d, ch)) return false;
+  ch === '.' ? SFX.erase() : SFX.place();
+  return true;
+}
+function placeAt(x, f) {
+  if (x < 0 || x >= W() || f < 0 || f >= sideFloors()) return;
+  const v = visible(B, f, x, cut);
+  if (!v) { say(built(B, f) || f === 0 ? t('needRoom') : t('noRoomFloor'), picSrc('erase')); SFX.no(); return; }
+  const at = it => it.f === f && it.x === x && it.d === v.d;
+  if (tool === 'takeOut') {
+    const here = B.items.filter(at); if (!here.length) return;
+    const gone = here.find(it => !ITEMS[it.k].wall) || here[0];
+    B.items = B.items.filter(it => it !== gone); SFX.erase(); changed(); return;
+  }
+  if (!ITEMS[tool]) return;
+  const wall = !!ITEMS[tool].wall, same = B.items.find(it => at(it) && !!ITEMS[it.k].wall === wall);
+  if (same) B.items = B.items.filter(it => it !== same);
+  if (!same || same.k !== tool) {
+    B.items.push({ k: tool, f, x, d: v.d }); SFX.place();
+    const want = ITEMS[tool].room;
+    if (want && v.ch !== want) say(t('wrongRoom', { r: STR.rooms[want].toLowerCase() }), picSrc('room:' + want));
+  } else SFX.erase();
+  changed();
+}
+// pointer: drawing on the plan follows the finger; the side view places on a tap
+function toScene(e) {
+  const r = cv.getBoundingClientRect();
+  return { x: (e.clientX - r.left - 3) / (r.width - 6) * box.w, y: (e.clientY - r.top - 3) / (r.height - 6) * box.h };
+}
+function planCell(p) { const { w } = planSize(B), LX = (w - W() * T) / 2; return { x: Math.floor((p.x - LX) / T), y: Math.floor((p.y - T) / T) }; }
+function sideCell(p) { const { w, h } = sideSize(B, sideFloors()), LX = (w - W() * T) / 2, GY = h - 24; return { x: Math.floor((p.x - LX) / T), y: Math.floor((GY - p.y) / FH) }; }
+// Drawing on the plan is a box: press on one corner and let go on the
+// other, and every square in between is that room (or erased). A tap is one
+// square. The first draft drew a line under the finger, which left gaps on a
+// fast drag and made a room a long scribble.
+let drawing = null;
+function boxTo(c) {
+  const d = drawing;
+  B.floors[floor] = d.keep; B.items = d.items.slice();
+  const x0 = clamp(Math.min(d.from.x, c.x), 0, W() - 1), x1 = clamp(Math.max(d.from.x, c.x), 0, W() - 1);
+  const y0 = clamp(Math.min(d.from.y, c.y), 0, DEPTH - 1), y1 = clamp(Math.max(d.from.y, c.y), 0, DEPTH - 1);
+  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) setCell(B, floor, x, y, tool === 'erase' ? '.' : tool);
+  const n = (x1 - x0 + 1) * (y1 - y0 + 1);
+  if (n !== d.n) { d.n = n; tool === 'erase' ? SFX.erase() : SFX.place(); }
+}
+cv.addEventListener('pointerdown', e => {
+  if (mode !== 'build' || anim || cardOpen()) return;
+  e.preventDefault(); cur.on = false; cv.focus({ preventScroll: true });
+  const p = toScene(e);
+  if (view === 'plan') {
+    const c = planCell(p);
+    if (c.x < 0 || c.x >= W() || c.y < 0 || c.y >= DEPTH) return;
+    drawing = { from: c, keep: B.floors[floor], items: B.items.slice(), n: 0 };
+    try { cv.setPointerCapture(e.pointerId); } catch (err) { }
+    boxTo(c);
+  } else { const c = sideCell(p); placeAt(c.x, c.y); }
+});
+cv.addEventListener('pointermove', e => { if (drawing) boxTo(planCell(toScene(e))); });
+const endDraw = () => { if (drawing) { drawing = null; changed(); } };
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => cv.addEventListener(ev, endDraw));
+
+// ---------- The shake test ----------
+// The view goes to the side, the ground shakes, and whatever has nothing
+// under it falls. Then it's put back, marked with a red cross, until it's
+// fixed. then(fell) runs after.
+function shakeTest(then) {
+  if (anim) return;
+  if (floorsUsed(B) === 0) { say(t('empty')); SFX.no(); return; }
+  if (view !== 'side') { view = 'side'; tool = 'bed'; cut = 0; renderPanel(); }
+  const u = unsupported(B);
+  const hide = new Set(u.map(p => p.f + ',' + p.x + ',' + p.d));
+  anim = { kind: 'shake', t0: performance.now(), u, hide, then, rumbled: false };
+  SFX.rumble();
+}
+function shakeDone(a) {
+  anim = null;
+  const n = a.u.length;
+  if (n) {
+    B.fell = true; B.wobbly = a.u.map(({ f, x, d }) => ({ f, x, d }));
+    say(n === 1 ? t('fellOne') : t('fell', { n }), picSrc('erase'), 3200);
+  } else { B.wobbly = []; say(t('stands'), picSrc('star')); }
+  save(); renderPanel();
+  if (a.then) a.then(!n);
+}
+function stepAnim(now) {
+  const a = anim, k = (now - a.t0) / 1000;
+  if (a.kind === 'shake') {
+    const shaking = k < 1.6, amp = shaking ? 2 * Math.sin(k * 40) * (1 - k / 1.8) : 0;
+    const drop = Math.max(0, k - .6);
+    // each falling square drops by its own column, as if it slid off
+    const falls = k > .6 ? a.u.map(p => ({ ...p, y: 300 * drop * drop, a: k > 2 ? Math.max(0, 1 - (k - 2) * 2) : 1 })) : [];
+    if (k > .6 && !a.thud && a.u.length) { a.thud = true; SFX.fall(); }
+    drawSide(cx, B, { cut, nf: sideFloors(), shake: amp, hide: k > .6 ? a.hide : null, falls });
+    if (k > (a.u.length ? 2.6 : 1.8)) shakeDone(a);
+  } else if (a.kind === 'move') {
+    const { w } = sideSize(B, sideFloors()), LX = (w - W() * T) / 2;
+    const door = LX + firstColAll() * T - 2, x = Math.min(door, -10 + k * 60);
+    const hop = x >= door ? 0 : Math.abs(Math.sin(k * 8)) * 3;
+    drawSide(cx, B, { cut, nf: sideFloors(), walker: { who: job.id, x, hop, a: x >= door ? Math.max(0, 1 - (k - (door + 10) / 60) * 2) : 1 } });
+    if (!a.yay && x >= door) { a.yay = true; SFX.yay(); }
+    if (k > (door + 10) / 60 + .8) { anim = null; starsCard(); }
+  }
+}
+const firstColAll = () => { for (let x = 0; x < W(); x++) if (visible(B, 0, x, 0)) return x; return 0; };
+
+// ---------- The client ----------
+function showClient() {
+  if (anim) return;
+  if (floorsUsed(B) === 0) { say(t('empty')); SFX.no(); return; }
+  shakeTest(ok => {
+    if (!ok) { openCard(`<h2 id="cardTitle">${t('wobblyT')}</h2><img class="bigpic" src="${picSrc(job.id)}" alt=""><p>${t('wobbly')}</p><div class="row"><button class="btn go" type="button" data-act="close">${t('keep')}</button></div>`); return; }
+    const miss = checks(job, B).filter(w => !w.ok);
+    if (miss.length) {
+      SFX.no();
+      openCard(`<h2 id="cardTitle">${t('almostT')}</h2><img class="bigpic" src="${picSrc(job.id)}" alt=""><p class="ask">${t('almost')}</p><div class="grid">${miss.map(w => `<div class="pick miss"><img src="${picSrc(w.pic, w.colors)}" alt="">${w.label}<span class="n">${w.k === 'stairs' || w.k === 'roof' ? '' : `${w.have}/${w.need}`}</span></div>`).join('')}</div><div class="row"><button class="btn go" type="button" data-act="close">${t('keep')}</button></div>`);
+      return;
+    }
+    cut = 0; mode = 'anim';
+    anim = { kind: 'move', t0: performance.now() };
+  });
+}
+function starsCard() {
+  mode = 'build';
+  const got = [true, !B.fell, cost(B) <= job.budget], n = got.filter(Boolean).length;
+  S.stars[job.id] = Math.max(S.stars[job.id] || 0, n); B.moved = true;
+  const i = JOBS.indexOf(job), next = JOBS.slice(i + 1).find(j => !S.stars[j.id]) || JOBS.find(j => !S.stars[j.id]);
+  if (next) S.at = next.id;
+  save();
+  const names = [t('starDone'), t('starStood'), t('starBudget')];
+  openCard(`<h2 id="cardTitle">${t('movedT', { who: t('who.' + job.id + '.name') })}</h2><img class="bigpic" src="${picSrc(job.id)}" alt=""><p class="ask">${t('who.' + job.id + '.thanks')}</p><p class="stars" aria-label="${n} of 3 stars">${'★'.repeat(n)}${'☆'.repeat(3 - n)}</p><ul class="starlist">${names.map((s, j) => `<li class="${got[j] ? '' : 'no'}">${got[j] ? '★' : '☆'} ${s}</li>`).join('')}</ul><div class="row"><button class="btn" type="button" data-act="close">${t('stay')}</button>${next ? `<button class="btn go" type="button" data-act="job" data-job="${next.id}">${t('nextClient')}</button>` : `<button class="btn go" type="button" data-act="board">${t('clients')}</button>`}</div>`);
+  renderPanel();
+}
+function wantGrid(j) {
+  return `<div class="grid">${checks(j, newBuild(j.w)).map(w => `<div class="pick"><img src="${picSrc(w.pic, w.colors)}" alt="">${w.label}<span class="n">${w.k === 'stairs' || w.k === 'roof' ? '' : '×' + w.need}</span></div>`).join('')}</div>`;
+}
+function clientCard(j) {
+  if (j.free) { openCard(`<h2 id="cardTitle">${t('free')}</h2><img class="bigpic" src="${picSrc('floors')}" alt=""><p>${t('freeLine')}</p><p class="soft">${t('lot', { w: j.w })}</p><div class="row"><button class="btn" type="button" data-act="board">${t('others')}</button><button class="btn go" type="button" data-act="close">${t('startBuilding')}</button></div>`); return; }
+  openCard(`<h2 id="cardTitle">${t('who.' + j.id + '.name')}</h2><img class="bigpic" src="${picSrc(j.id)}" alt=""><p class="ask">${t('who.' + j.id + '.ask')}</p>${wantGrid(j)}<p class="soft">${t('lot', { w: j.w })} · ${t('budget', { b: j.budget })}</p><div class="row"><button class="btn" type="button" data-act="board">${t('others')}</button><button class="btn go" type="button" data-act="close">${t('startBuilding')}</button></div>`);
+}
+function boardCard() {
+  const tile = (j, i) => {
+    const ok = unlocked(i), s = S.stars[j.id] || 0;
+    return `<button class="btn client" type="button" data-act="job" data-job="${j.id}"${ok ? '' : ' disabled'}><img src="${picSrc(j.id)}" alt="">${t('who.' + j.id + '.name')}<span class="stars" aria-label="${s} of 3 stars">${s ? '★'.repeat(s) + '☆'.repeat(3 - s) : ''}</span>${ok ? (s ? '' : `<small>${t('newClient')}</small>`) : `<small>${t('locked', { who: t('who.' + JOBS[i - 1].id + '.name') })}</small>`}</button>`;
+  };
+  openCard(`<h2 id="cardTitle">${t('clientsT')}</h2><div class="board">${JOBS.map(tile).join('')}<button class="btn client" type="button" data-act="job" data-job="free"><img src="${picSrc('floors')}" alt="">${t('free')}<small>${t('freeLine')}</small></button></div><div class="row"><button class="btn" type="button" data-act="close">${t('keep')}</button></div>`, '.client:not(:disabled)');
+}
+function startJob(id, card = true) {
+  job = jobById(id) || JOBS[0];
+  if (!job.free) S.at = job.id;
+  B = buildFor(job); floor = 0; cut = 0; view = 'plan'; tool = 'l'; cur.on = false; anim = null;
+  mode = 'build'; cv.hidden = false; save(); hud(); renderPanel();
+  if (card) clientCard(job);
+}
+
+// ---------- Cards ----------
+let cardBack = null;
+function openCard(html, focusSel) {
+  const card = $('#card');
+  card.innerHTML = html; $('#cover').hidden = false; card.scrollTop = 0;
+  const f = card.querySelector(focusSel || '.btn.go') || card.querySelector('button'); if (f) f.focus();
+}
+function closeCard() { $('#cover').hidden = true; cv.focus({ preventScroll: true }); if (cardBack) { const f = cardBack; cardBack = null; f(); } }
+const cardOpen = () => !$('#cover').hidden;
+$('#card').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  const a = b.dataset.act;
+  if (a === 'close') closeCard();
+  else if (a === 'board') boardCard();
+  else if (a === 'job') startJob(b.dataset.job);
+  else if (a === 'book') openBook('welcome');
+  else if (a === 'titleBook') openBook('title');
+});
+// Escape closes a card while building (the picture book closes itself, and says so with preventDefault)
+addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented && cardOpen() && mode === 'build' && !$('#card .book')) { e.preventDefault(); closeCard(); } });
+
+// ---------- Pick a file, title, help ----------
+function fileSum(d) {
+  const n = d.stars ? Object.keys(d.stars).length : 0;
+  return n ? t('fileSum', { n, of: JOBS.length, s: Object.values(d.stars).reduce((a, b) => a + b, 0) }) : t('fileNew');
+}
+function useFile(n, m) {
+  me = n;
+  for (const k in S) delete S[k];
+  Object.assign(S, DEF(), DEV, store.load(n));
+  SaveFiles.badge($('#whoBtn'), n, m);
+  save();
+}
+function pickCard() {
+  if (anim) return;
+  mode = 'title'; B = null; hud(); renderPanel(); toggleHelp(false);
+  cv.hidden = true;
+  openCard(`<h2 id="cardTitle">${t('title')}</h2><img class="bigpic" src="${picSrc('floors')}" alt=""><p>${t('intro')}</p><div class="row"><button class="btn" type="button" data-act="titleBook">${t('book.open')}</button></div><h3>${t('pickFile')}</h3><div id="who"></div>`);
+  SaveFiles.mount($('#who'), { game: KEY, summary: fileSum, onPick: (n, m) => {
+    useFile(n, m);
+    startJob(S.at, false);
+    if (!S.seenHelp) { S.seenHelp = true; save(); cardBack = () => clientCard(job); welcomeCard(); }
+    else clientCard(job);
+  } });
+  const f = $('#who button'); if (f) f.focus();
+}
+$('#whoBtn').addEventListener('click', pickCard);
+$('#jobBtn').addEventListener('click', () => { if (!anim) boardCard(); });
+function toggleHelp(open = $('#help').hidden) {
+  $('#help').hidden = !open; $('#helpBtn').setAttribute('aria-expanded', open);
+  if (open) { $('#helpTitle').textContent = t('helpTitle'); $('#helpList').innerHTML = STR.help.map(l => `<li>${l}</li>`).join(''); $('#helpClose').focus(); }
+}
+$('#helpBtn').addEventListener('click', () => toggleHelp());
+$('#helpBook').textContent = t('book.open');
+$('#helpBook').addEventListener('click', () => { toggleHelp(false); openBook('help'); });
+$('#helpClose').addEventListener('click', () => { toggleHelp(false); cv.focus(); });
+$('#helpClose').setAttribute('aria-label', t('closeHelp'));
+$('#soundBtn').addEventListener('click', () => { S.sound = !S.sound; save(); hud(); });
+
+// ---------- How to play: the picture book ----------
+// The 6 Dec standard (RDG.book). Each page is a little scene drawn with the
+// game's own drawPlan and drawSide on a small made-up building.
+const BKW = 192, BKH = 144;
+const demo = (rows, w = 6) => { const b = newBuild(w); rows.forEach((r, f) => { b.floors[f] = r; }); return b; };
+// the ground floor of the demo house, row by row from the back: bedroom and bathroom, then the kitchen at the front
+const G0 = '......' + '......' + 'bbbttt' + 'bbbttt' + 'kkkkks' + 'kkkkks';
+const G1 = '......' + '......' + '......' + '......' + 'bbbbbb' + 'bbbbbb';
+function inSide(g, b, o, now) {
+  const s = sideSize(b, o.nf || shownFloors(b));
+  g.fillStyle = '#9fd2f2'; g.fillRect(0, 0, BKW, BKH);
+  g.save(); g.translate((BKW - s.w) / 2 | 0, BKH - s.h); drawSide(g, b, o); g.restore();
+}
+const BOOK = [
+  { key: 'client', loop: 4, draw(g, k) {
+    const b = demo([]);
+    const x = 96 + Math.round(Math.sin(k * 1.6) * 10);
+    inSide(g, b, { walker: { who: 'bunny', x: x - 0, hop: Math.abs(Math.sin(k * 6)) * 2 } });
+    const icons = ['bed', 'stove', 'toilet'].slice(0, Math.min(3, Math.floor(k / .6)));
+    if (icons.length) bubble(g, x + 4, BKH - 62, icons);
+  } },
+  { key: 'plan', loop: 5, draw(g, k) {
+    const cells = [...G0].map((c, i) => [c, i]).filter(([c]) => c !== '.');
+    const n = Math.min(cells.length, Math.floor(k / 3.6 * cells.length));
+    const row = Array(36).fill('.'); cells.slice(0, n).forEach(([c, i]) => { row[i] = c; });
+    const b = demo([row.join('')]);
+    g.fillStyle = '#24548f'; g.fillRect(0, 0, BKW, BKH);
+    g.save(); g.translate(16, 0); drawPlan(g, b, { f: 0, cursor: n < cells.length ? { x: cells[n][1] % 6, y: cells[n][1] / 6 | 0 } : null }); g.restore();
+  } },
+  { key: 'decorate', loop: 5, draw(g, k) {
+    const b = demo([G0]);
+    const put = [{ k: 'stove', f: 0, x: 1, d: 5 }, { k: 'fridge', f: 0, x: 3, d: 5 }, { k: 'window', f: 0, x: 2, d: 5 }, { k: 'plant', f: 0, x: 4, d: 5 }];
+    b.items = put.slice(0, Math.floor(k / 1));
+    inSide(g, b, { nf: 2 });
+  } },
+  { key: 'up', loop: 5, draw(g, k) {
+    const row = [...G1], n = Math.min(12, Math.floor(k / 3 * 12)), up = Array(36).fill('.');
+    for (let i = 0; i < n; i++) up[24 + (i % 2 ? 6 : 0) + (i >> 1)] = row[24];
+    const b = demo([G0, up.join('')]);
+    b.items = [{ k: 'stove', f: 0, x: 1, d: 5 }, { k: 'bed', f: 1, x: 2, d: 5 }].filter(it => it.f === 0 || n >= 12);
+    inSide(g, b, { nf: 2 });
+  } },
+  { key: 'shake', loop: 4.5, draw(g, k) {
+    // the upstairs sticks out two squares past the downstairs: the far one falls
+    const b = demo([], 8);
+    b.floors[0] = '........' + '........' + 'bbbttt..' + 'bbbttt..' + 'kkkkks..' + 'kkkkks..';
+    b.floors[1] = '........' + '........' + '........' + '........' + '..bbbbbb' + '..bbbbbb';
+    const u = unsupported(b), hide = new Set(u.map(p => p.f + ',' + p.x + ',' + p.d));
+    const amp = k < 1.6 ? 2 * Math.sin(k * 40) : 0, drop = Math.max(0, k - .6);
+    if (k < .6) inSide(g, b, { nf: 2, shake: amp });
+    else if (k < 3) inSide(g, b, { nf: 2, shake: amp, hide, falls: u.map(p => ({ ...p, y: 300 * drop * drop, a: k > 2 ? Math.max(0, 1 - (k - 2) * 2) : 1 })) });
+    else { b.wobbly = u; inSide(g, b, { nf: 2 }); }
+  } },
+  { key: 'move', loop: 5, draw(g, k) {
+    const b = demo([G0]);
+    b.items = [{ k: 'stove', f: 0, x: 1, d: 5 }, { k: 'window', f: 0, x: 3, d: 5 }];
+    const s = sideSize(b, 1), door = (s.w - 6 * T) / 2 - 2, x = Math.min(door, -10 + k * 60);
+    inSide(g, b, { nf: 1, walker: { who: 'bunny', x, hop: x >= door ? 0 : Math.abs(Math.sin(k * 8)) * 3, a: x >= door ? Math.max(0, 1 - (k - 2.2) * 2) : 1 } });
+    if (k > 2.8) { const st = spr('star'); for (let i = 0; i < 3; i++) if (k > 2.8 + i * .4) g.drawImage(st, 70 + i * 18, 20); }
+  } },
+].map(p => ({ title: STR.book[p.key][0], text: STR.book[p.key][1], loop: p.loop, draw: (g, k) => p.draw(g, k) }));
+let bookFrom = null;
+const book = RDG.book({ w: BKW, h: BKH, pages: BOOK, labels: STR.book.labels, onClose: () => bookFrom === 'title' ? pickCard() : closeCard() });
+function openBook(from) { bookFrom = from; openCard('<div id="book"></div>'); book.show($('#book'), 0); }
+function welcomeCard() {
+  openCard(`<h2 id="cardTitle">${t('book.welcomeT')}</h2><p>${t('book.welcome', { n: BOOK.length })}</p><div class="row"><button class="btn" type="button" data-act="close">${t('book.start')}</button><button class="btn go" type="button" data-act="book">${t('book.open')}</button></div>`);
+}
+
+// ---------- Keys and controller ----------
+addEventListener('keydown', e => {
+  if (cardOpen() || e.target.closest?.('input')) return;
+  const k = e.key;
+  if (k === 'h' || k === 'H') { if (mode !== 'title') toggleHelp(); return; }
+  if (!$('#help').hidden && k === 'Escape') { toggleHelp(false); return; }
+  if (mode !== 'build' || anim) return;
+  const onCanvas = document.activeElement === cv || document.activeElement === document.body;
+  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
+  if (d && onCanvas) {
+    e.preventDefault();
+    const maxY = view === 'plan' ? DEPTH - 1 : sideFloors() - 1;
+    // in the side view up is up a floor
+    if (cur.on) { cur.x = clamp(cur.x + d[0], 0, W() - 1); cur.y = clamp(cur.y + (view === 'plan' ? d[1] : -d[1]), 0, maxY); }
+    else { cur.x = W() >> 1; cur.y = view === 'plan' ? DEPTH - 1 : 0; }
+    cur.on = true;
+    if (view === 'plan' && e.shiftKey) { if (paintAt(cur.x, cur.y)) changed(); }
+    return;
+  }
+  if ((k === ' ' || k === 'Enter') && onCanvas) {
+    e.preventDefault();
+    if (!cur.on) { cur.on = true; cur.x = W() >> 1; cur.y = view === 'plan' ? DEPTH - 1 : 0; return; }
+    if (view === 'plan') { if (paintAt(cur.x, cur.y)) changed(); } else placeAt(cur.x, cur.y);
+    return;
+  }
+  if (k === 'v' || k === 'V') { setView(view === 'plan' ? 'side' : 'plan'); return; }
+  if (k === '[' || k === 'PageDown') { step(view === 'plan' ? -1 : -1); return; }
+  if (k === ']' || k === 'PageUp') { step(1); return; }
+  if (k === 't' || k === 'T') { shakeTest(); return; }
+  if (/^[1-9]$/.test(k)) {
+    const list = view === 'plan' ? [...ROOM_KEYS, 'erase'] : [...ITEM_KEYS, 'takeOut'];
+    const nk = list[+k - 1]; if (nk) { tool = nk; SFX.pick(); renderPanel(); say(view === 'plan' ? (STR.rooms[nk] || t('erase')) : (STR.items[nk] || t('takeOut')), picSrc(view === 'plan' ? (ROOMS[nk] ? 'room:' + nk : 'erase') : nk), 1200); }
+    return;
+  }
+  // a controller has no number keys: the shoulder buttons step through the tools
+  const stepT = { q: -1, e: 1 }[k.toLowerCase()];
+  if (stepT) {
+    const list = view === 'plan' ? [...ROOM_KEYS, 'erase'] : [...ITEM_KEYS, 'takeOut'];
+    tool = list[(list.indexOf(tool) + stepT + list.length) % list.length]; SFX.pick(); renderPanel();
+    say(view === 'plan' ? (STR.rooms[tool] || t('erase')) : (STR.items[tool] || t('takeOut')), null, 1000);
+  }
+});
+RDG.noZoom(() => mode === 'build' && !cardOpen(), ['#cv']);
+RDG.pad({ a: ' ', b: 'Escape', x: 'v', y: 'h', select: 'h', l: '[', r: ']', zl: 'q', zr: 'e', start: 't' });
+
+// ---------- Start ----------
+hud(); pickCard();
+requestAnimationFrame(frame);
