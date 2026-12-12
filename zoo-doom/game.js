@@ -158,7 +158,7 @@ const STR = {
     },
     woke: '{n} woke up!', escaped: 'Oops! {n} left the gate open.',
   },
-  loo: { clean: 'Restrooms: clean', messy: 'Restrooms: messy! A janitor cleans them, or tap them during the day.' },
+  loo: { codeBrown: 'Attention, zoo staff: we have a CODE BROWN on the paths!', accidents: 'Accidents on the paths: {n}. Build restrooms!', wentHome: '{n} visitors went home early. There was no bathroom!', oneHome: '1 visitor went home early. There was no bathroom!', clean: 'Restrooms: clean', messy: 'Restrooms: messy! A janitor cleans them, or tap them during the day.' },
   dirty: 'Messy! Poop is piling up. Tap the piles during the day, or tap the STAFF building to hire a zookeeper.',
   clean: 'Clean', staffBtn: 'Staff room',
   quirks: {
@@ -350,6 +350,10 @@ const STR = {
     loo: ['Ahh, much better.', 'Nice clean restrooms!'],
     looGross: ['Ew, those restrooms!', 'Somebody clean the bathroom!'],
     noLoo: ['Where is the bathroom?!', 'I have to go home. Right now!'],
+    accident: ['Oops...', 'Uh oh. Too late.'],
+    stepBrown: ['Is that... poop?!', 'Code brown! Code brown!'],
+    stepOops: ['Ew, what is that?!', 'Who made that puddle?!'],
+    noLooGate: ['No bathrooms? Really?', 'Wait, where are the restrooms?', 'I hope I don\'t have to go...'],
     // these three came with the crew on 12 Dec but the patch that added them
     // skipped itself, so visitors said "say.dirty" until the restrooms
     dirty: ['Ew, it smells in there.', 'Somebody needs to clean that.', 'So much poop!'],
@@ -445,6 +449,9 @@ const TUNE = {
   needAfter: [12, 35], holdIt: 8,   // seconds until then, and how long they look before going home
   looDirt: 4,        // dirt each visit adds
   looTime: 2.5,      // seconds inside
+  noLooGate: .3,     // with no restrooms, visitors who grumble about it at the gate
+  accident: .3,      // of those who go home for want of one, the share who don't make it
+  brown: .3,         // of the accidents, the share that's a code brown (Randi: "we have a code brown")
   resell: .5,        // selling an animal pays this much of what it costs to order (ours)
   dayLen: 80,        // seconds a day is open
   spawnUntil: 52,    // visitors stop coming in after this
@@ -1566,6 +1573,9 @@ function atGate(v) {
   } else if (D.price === 0) react(v, 'laugh', 'say.freeTicket', {}, 'FREE');
   else { D.tickets += D.price; S.money += D.price; }
   if (Math.random() < TUNE.needOdds) v.needAt = D.t + rnd(...TUNE.needAfter);
+  // no restrooms at all: some say so on the way in (12 Dec, Randi: "guests
+  // should complain about no bathrooms"; going home early was easy to miss)
+  if (!loos().length && Math.random() < TUNE.noLooGate) react(v, 'grumble', 'say.noLooGate', {}, 'WC?');
   const can = S.things.filter(o => (KINDS[o.kind].stand || animalsIn(o).length) && reachable(o));
   v.targets = shuffle(can.map(o => o.id)).slice(0, 6);
   if (!v.targets.length) { react(v, 'meh', 'say.nothing', {}, '?'); v.wait = 1.5; }
@@ -2227,7 +2237,20 @@ function stepVisitor(v, dt) {
   }
   if (v.holding) {
     if (D.t < v.holding) { if (!v.bubble) v.bubble = { text: '!!', until: D.t + .6, kind: 'grumble' }; }
-    else { v.holding = 0; react(v, 'grumble', 'say.noLoo', {}, 'GOTTA GO'); return leave(v); }
+    else {
+      v.holding = 0; if (!D.noLoo) D.nextSay = 0; D.noLoo = (D.noLoo || 0) + 1;
+      // accidents happen (Randi, 12 Dec): a little yellow puddle on the path,
+      // a grumble from anyone who walks into it, mopped like litter
+      const x = Math.round(v.x), y = Math.round(v.y);
+      if (Math.random() < TUNE.accident && isPath(x, y) && !D.puddles.some(p => p.x === x && p.y === y)) {
+        const brown = Math.random() < TUNE.brown;
+        D.puddles.push({ x, y, seed: Math.random(), k: brown ? 'brown' : 'oops' }); D.oops = (D.oops || 0) + 1;
+        if (brown) { D.nextSay = D.t + 4.5; say(t('loo.codeBrown'), picSrc('person', JANITOR), 3200); v.bubble = { text: 'CODE BROWN', until: D.t + 2, kind: 'grumble' }; }
+        else react(v, 'grumble', 'say.accident', {}, 'OOPS');
+      }
+      else react(v, 'grumble', 'say.noLoo', {}, 'GOTTA GO');
+      return leave(v);
+    }
   }
   if (v.litter && D.t >= v.litter) { v.litter = 0; const x = Math.round(v.x), y = Math.round(v.y); if (isPath(x, y) && !D.puddles.some(p => p.x === x && p.y === y)) D.puddles.push({ x, y, seed: Math.random(), k: 'litter' }); }
   if (v.wait > 0) { v.wait -= dt; if (v.wait <= 0 && v.lookAt) { const o = thingById(v.lookAt); v.lookAt = null; if (o) look(v, o); v.targets.shift(); } return; }
@@ -2262,6 +2285,8 @@ function onTile(v) {
     else if (p.k === 'snow') D.snow === 'fight' ? react(v, 'laugh', 'say.snowball', {}, 'POOF') : D.snow === 'men' ? react(v, 'laugh', 'say.snowman', {}, 'HA') : react(v, 'grumble', 'say.brr', {}, 'BRR');
     else if (p.k === 'cushion') { SFX.pfft(); D.whoopee ? react(v, 'laugh', 'say.pfft', {}, 'PFFT') : react(v, 'grumble', 'say.notMe', {}, 'PFFT'); }
     else if (p.k === 'litter') react(v, 'grumble', 'say.litter', {}, 'EW');
+    else if (p.k === 'oops') react(v, 'grumble', 'say.stepOops', {}, 'EW');
+    else if (p.k === 'brown') react(v, 'grumble', 'say.stepBrown', {}, 'EW');
     else if (p.k === 'poop') D.doo ? react(v, 'laugh', 'say.doo', {}, 'HA') : react(v, 'grumble', 'say.ew', {}, 'EW');
     else D.slide ? react(v, 'laugh', 'say.whee', {}, 'WHEE') : react(v, 'grumble', 'say.ew', {}, 'EW');
   }
@@ -2353,7 +2378,7 @@ function catchLoose(l) {
   l.mode = 'home'; SFX.catch(); burst(l.x, l.y, '#fff');
 }
 // what a mop (or a tap) can clear: what a mishap's tidy fix asked for, and litter
-const mopable = q => q.k === 'litter' || D.mish.some(m => m.task === 'mop' && pk(m) === pk(q));
+const mopable = q => q.k === 'litter' || q.k === 'oops' || q.k === 'brown' || D.mish.some(m => m.task === 'mop' && pk(m) === pk(q));
 function mopAt(i) {
   const q = D.puddles.splice(i, 1)[0];
   q.k === 'cushion' ? SFX.pfft() : SFX.splash(); burst(q.x + .5, q.y + .5, q.k === 'cushion' ? '#e86a8a' : '#8ed8ff');
@@ -2544,7 +2569,7 @@ function endDay() {
     <p class="score">${t('laughsWows', { l: D.laughs, w: D.wows, g: D.grumbles })}</p>
     ${bonusLine ? `<p><b>${bonusLine}</b></p>` : ''}
     ${D.gatorTaps ? `<p>${t('gator.spotted', { n: D.gatorTaps, all: S.gators })}</p>` : ''}
-    <p>${t('made', { t: D.tickets, s: D.snacks, g: D.gifts })}</p>${D.soldOut?.size ? `<p class="warn">${t('shelf.soldOut', { l: [...D.soldOut].map(i => t('shelf.items.' + i)).join(', ') })}</p>` : ''}<p>${t('spent', { w: wages, f: food })}</p>
+    <p>${t('made', { t: D.tickets, s: D.snacks, g: D.gifts })}</p>${D.noLoo ? `<p class="warn">${D.noLoo === 1 ? t('loo.oneHome') : t('loo.wentHome', { n: D.noLoo })}</p>` : ''}${D.oops ? `<p class="warn">${t('loo.accidents', { n: D.oops })}</p>` : ''}${D.soldOut?.size ? `<p class="warn">${t('shelf.soldOut', { l: [...D.soldOut].map(i => t('shelf.items.' + i)).join(', ') })}</p>` : ''}<p>${t('spent', { w: wages, f: food })}</p>
     <p class="score">${t('dayScore', { n: score })}${newBest ? ' · ' + t('newBest') : ' · ' + t('bestScore', { n: S.best })}</p>
     <div class="row"><button class="btn go" data-act="next">${t('nextMorning')}</button></div>`);
 }
@@ -2733,6 +2758,8 @@ function drawTruck() {
 }
 function drawPuddle(p) {
   const X = p.x * T, Y = p.y * T;
+  if (p.k === 'brown') { const s = spr('poop'); cx.drawImage(s, X + 8 - (s.width >> 1), Y + 13 - s.height); return; }
+  if (p.k === 'oops') { cx.fillStyle = '#e8d24a'; cx.beginPath(); cx.ellipse(X + 8, Y + 10, 5, 2.5, p.seed, 0, 7); cx.fill(); cx.fillStyle = '#fff6a8'; cx.fillRect(X + 6, Y + 9, 2, 1); return; }
   if (p.k) { const s = spr(p.k === 'poop' && D.doo ? 'doo' : p.k === 'snow' && D.snow === 'men' ? 'snowman' : p.k); cx.drawImage(s, X + 8 - (s.width >> 1), Y + 13 - s.height); return; }
   cx.fillStyle = '#7fb83a'; cx.beginPath(); cx.ellipse(X + 8, Y + 9, 6, 3.5, p.seed, 0, 7); cx.fill();
   cx.fillStyle = '#b8e070'; cx.fillRect(X + 5, Y + 7, 3, 1); cx.fillStyle = '#d0453a'; cx.fillRect(X + 10, Y + 9, 1, 1);
