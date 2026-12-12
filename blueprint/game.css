@@ -16,8 +16,13 @@ button:focus-visible,a:focus-visible,canvas:focus-visible{outline:3px solid var(
 /* the building: placed and sized by game.js (`fit`) in the space the bar
    and the panel leave */
 /* the stage is the space the bar and the panel leave; zoomed in, it scrolls */
-.stage{position:fixed;overflow:auto;display:flex;touch-action:none;overscroll-behavior:contain}
-#cv{flex:none;margin:auto;display:block;image-rendering:pixelated;touch-action:none;border:3px solid var(--shadow)}
+/* full screen (12 Dec): the stage is the whole window; the scene covers it
+   and the bar and the panel float on top. Zoomed in, it scrolls. */
+.stage{position:fixed;inset:0;overflow:auto;touch-action:none;overscroll-behavior:contain}
+#cv{display:block;image-rendering:pixelated;touch-action:none}
+/* Walk through's round stick: bottom left, above the panel on a phone */
+.pad{position:fixed;z-index:9;left:1rem;bottom:1rem;width:7.5rem;height:7.5rem;border-radius:50%;background:rgba(247,243,230,.35);border:3px solid var(--panel);touch-action:none}
+.knob{position:absolute;left:50%;top:50%;width:3.2rem;height:3.2rem;margin:-1.6rem 0 0 -1.6rem;border-radius:50%;background:var(--panel);border:3px solid var(--ink);pointer-events:none}
 /* zoom: bottom left on a wide screen, top left under the bar on a phone */
 .zoom{position:fixed;z-index:9;left:.8rem;bottom:.8rem;display:flex;flex-direction:column;gap:.4rem}
 .zoom .pill{min-width:2.75rem;min-height:2.75rem;font-size:1rem;padding:0;justify-content:center}
@@ -25,17 +30,21 @@ button:focus-visible,a:focus-visible,canvas:focus-visible{outline:3px solid var(
 
 /* the tools: a column on the right */
 .panel{position:fixed;z-index:10;right:.8rem;top:3.6rem;bottom:.8rem;width:16rem;display:flex;flex-direction:column;gap:.6rem;overflow:auto;padding:.2rem .4rem .4rem .2rem}
-.views{display:grid;grid-template-columns:1fr 1fr;gap:.4rem}
-.view{background:var(--panel);border:3px solid var(--line);padding:.45rem .3rem;font-weight:800;font-size:.95rem;box-shadow:.2rem .2rem 0 var(--shadow)}
+.views{display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem}
+.view{background:var(--panel);border:3px solid var(--line);padding:.45rem .2rem;font-weight:800;font-size:.85rem;line-height:1.2;box-shadow:.2rem .2rem 0 var(--shadow)}
 .view[aria-pressed="true"]{background:var(--gold);border-color:var(--ink)}
 .stepper{display:grid;grid-template-columns:auto 1fr auto;gap:.4rem;align-items:center;background:var(--panel);border:3px solid var(--line);padding:.3rem;box-shadow:.2rem .2rem 0 var(--shadow)}
 .stepper b{text-align:center;font-size:.95rem}
 .stepper .pill{box-shadow:none;min-width:2.75rem;min-height:2.75rem;justify-content:center;font-size:.8rem}
+.stepper.walk{grid-template-columns:1fr 1fr}
+.stepper.walk .wide{grid-column:1/-1}
+.stepper.walk .pill{font-size:.55rem;white-space:normal}
 .stepper .pill:disabled{opacity:.45;border-style:dashed;cursor:default}
 .tools{display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem}
 .tool{display:flex;flex-direction:column;align-items:center;gap:.15rem;background:var(--panel);border:3px solid var(--line);padding:.3rem .15rem;font-size:.75rem;font-weight:700;line-height:1.2;box-shadow:.2rem .2rem 0 var(--shadow);text-align:center;min-height:2.75rem}
 .tool img{width:2.2rem;height:2.2rem;image-rendering:pixelated;object-fit:contain}
 .tool .cost{font-family:"Press Start 2P",monospace;font-size:.5rem;color:var(--soft)}
+.toolhead{grid-column:1/-1;font-size:.85rem;margin:.2rem 0 -.1rem;color:var(--panel)}
 .tool[aria-pressed="true"]{background:var(--gold);border-color:var(--ink)}
 .paints{display:grid;gap:.3rem;background:var(--panel);border:3px solid var(--line);padding:.4rem .5rem;box-shadow:.2rem .2rem 0 var(--shadow)}
 .paints:empty{display:none}
@@ -113,6 +122,7 @@ button:focus-visible,a:focus-visible,canvas:focus-visible{outline:3px solid var(
   .help{right:.5rem;top:3.2rem;max-height:calc(100% - 4rem)}
   .msg{left:50%;bottom:auto;top:3.4rem;max-width:calc(100% - 1rem)}
   .zoom{top:3.4rem;bottom:auto;left:.3rem}
+  .pad{bottom:calc(46vh + 1rem)}
   .acts{margin-top:0;flex-wrap:nowrap;bottom:-.4rem;background:#0e2240}
   .acts .btn{padding:.55rem .6rem;font-size:.6rem}
 }

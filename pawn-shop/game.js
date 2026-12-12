@@ -25,7 +25,7 @@ const STR = {
   title: 'The Flip Shop',
   intro: 'Buy old finds at yard sales, work out what they\'re really worth, and sell them in your own little shop. Make the rent.',
   pickFile: 'Pick a file', fileSum: 'Day {day} · ${pocket}', cancel: 'Cancel', close: 'Close', done: 'Done', back: 'Back', keepPlaying: 'Keep playing',
-  shop: 'The shop', stick: 'Walking stick', helpBtn: 'Help', closeHelp: 'Close help', soundBtn: 'Sounds on or off',
+  shop: 'The shop', stick: 'Walking stick', helpBtn: 'Help', closeHelp: 'Close help', soundBtn: 'Sounds on or off', zoomIn: 'Zoom in', zoomOut: 'Zoom out',
   // How to play, the picture book
   howBtn: 'How to play', gPage: 'Page {n} of {of}', gNext: 'Next', startNow: 'Start playing',
   lookTitle: 'Your shopkeeper', lookText: 'Pick how you look. You can change it any time in the ? help.', lookBtn: 'Your look',
@@ -756,7 +756,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 // computer's. Start over went with it: Erase in Pick a file does that now.
 const KEY = 'pawn-shop';
 const fresh = () => ({ day: 1, ride: 'foot', phase: 'morning', clock: 0, pocket: TUNE.start, pool: 0, rent: TUNE.rent, rentDay: TUNE.rentEvery, rentN: 0, owed: 0, paidRents: 0, guide: false, fleet: [], corner: { pc: null, carts: [] }, won: false, yardDone: false, stock: [], spots: [null, null, null, null, null], uid: 1 });
-const store = SaveFiles.split(KEY, ['sound', 'seenHelp']);
+const store = SaveFiles.split(KEY, ['sound', 'seenHelp', 'zoom']);
 const S = Object.assign(fresh(), { sound: true, seenHelp: false }, store.settings());
 let me = null;   // the open file's number; nothing is saved to a file before one is picked
 // two of the yard sales each morning, never the same two in a row if it can help it
@@ -781,7 +781,7 @@ function save() { store.save(me, S); }
 // under it (26 Nov, at 375 x 812), so there the view is 12 tiles across and
 // follows the shopkeeper, as in The Mighty Pepper.
 const T = 16, H = 12;
-let W = 20, VW = W, camX = 0;   // W: the place's width in tiles (the swap meet is wider)
+let W = 20, VW = W, VH = H, camX = 0;   // W: the place's width in tiles (the swap meet is wider); VW x VH: the view
 // LH: its height. Only the town is taller than the screen (5 Dec, the grid),
 // so only there does the view scroll up and down too (`camY`).
 let LH = H, camY = 0;
@@ -789,20 +789,28 @@ const lo = document.createElement('canvas'); lo.width = W * T; lo.height = H * T
 // a `let` so How to play can draw its pictures with the same helpers (`guideDraw`)
 let cx = lo.getContext('2d'); cx.imageSmoothingEnabled = false;
 const cv = $('#cv'), out = cv.getContext('2d');
+// Full screen with zoom (12 Dec, Randi: games are full screen, with zoom).
+// The place fills the window and the bar and the touch controls float over
+// it. `scale` is screen pixels to a game pixel: about 20 tiles across a wide
+// screen and never under 2, times the zoom, the device's (`S.zoom`). The view
+// is VW x VH tiles; a place smaller than the view sits in the middle of it.
+// Before this the view was 20 x 12 tiles (12 across upright) letterboxed.
+let scale = 2;
 function resize() {
-  const coarse = matchMedia('(pointer:coarse)').matches, upright = innerHeight > innerWidth;
-  const roomH = innerHeight - (coarse ? (upright ? 11 * 16 : 0) : 0) - (innerWidth <= 480 ? 5.2 : 3.4) * 16;
-  VW = Math.min(W, upright && innerWidth < 600 ? 12 : 20);
-  // sideways on a phone the controls sit at the corners, over the dark edges
-  let w = innerWidth - (coarse && !upright ? 2 * 9.5 * 16 : 0), h = w * H / VW;
-  if (h > roomH) { h = Math.max(150, roomH); w = h * VW / H; }
-  $('#box').style.width = w + 'px';
-  cv.style.height = h + 'px';
-  const k = Math.max(1, Math.ceil(w * Math.min(2, devicePixelRatio || 1) / (VW * T)));
-  cv.width = VW * T * k; cv.height = H * T * k;
+  const base = Math.max(2, Math.min(innerWidth, innerHeight * 20 / 12) / (20 * T));
+  scale = Math.max(1, base * (S.zoom || 1));
+  VW = innerWidth / scale / T; VH = innerHeight / scale / T;
+  const w = Math.ceil(VW * T), h = Math.ceil(VH * T);
+  cv.style.width = w * scale + 'px'; cv.style.height = h * scale + 'px';
+  const k = Math.max(1, Math.ceil(scale * Math.min(2, devicePixelRatio || 1)));
+  cv.width = w * k; cv.height = h * k;
 }
+// the camera on one axis, in tiles: follow, but centre the place when the view is wider than it
+const camAxis = (want, view, size) => view >= size ? (size - view) / 2 : clamp(want, 0, size - view);
 addEventListener('resize', resize);
-function setWidth(w, h = H) { W = w; LH = h; lo.width = W * T; lo.height = LH * T; cx.imageSmoothingEnabled = false; resize(); camX = clamp(P.x - VW / 2, 0, W - VW); camY = clamp(P.y - H / 2, 0, LH - H); }
+// canvas pixels to a game pixel
+const scaleK = () => Math.max(1, Math.ceil(scale * Math.min(2, devicePixelRatio || 1)));
+function setWidth(w, h = H) { W = w; LH = h; lo.width = W * T; lo.height = LH * T; cx.imageSmoothingEnabled = false; resize(); camX = camAxis(P.x - VW / 2, VW, W); camY = camAxis(P.y - VH / 2, VH, LH); }
 
 // ---------- Colours and sprites ----------
 const LINE = '#1a120c';
@@ -1444,7 +1452,7 @@ $('#actBtn').addEventListener('pointerdown', e => { e.preventDefault(); if (play
 // a tap on a thing walks there and uses it; a tap on the floor walks there
 function tileAt(e) {
   const r = cv.getBoundingClientRect();
-  return { x: camX + (e.clientX - r.left) / r.width * VW, y: camY + (e.clientY - r.top) / r.height * H };
+  return { x: camX + (e.clientX - r.left) / r.width * (cv.width / scaleK()) / T, y: camY + (e.clientY - r.top) / r.height * (cv.height / scaleK()) / T };
 }
 cv.addEventListener('pointerdown', e => {
   if (!playing()) return;
@@ -1460,6 +1468,9 @@ function walkTo(to, goal) {
 }
 RDG.noZoom(playing, ['#pad', '#actBtn', '#cv']);
 RDG.pad({ a: ' ', b: 'Escape', select: 'h', start: 'Enter', stick });
+// zoom: the + and − buttons, the keys, a pinch, Ctrl and the wheel (RDG.zoom).
+// The view follows the shopkeeper, so zoom goes about them.
+const zoomer = RDG.zoom({ get: () => S.zoom || 1, set: z => { S.zoom = z; resize(); save(); }, buttons: ['#zoomIn', '#zoomOut'], on: '#cv', active: playing });
 function inputDir() {
   let x = 0, y = 0;
   for (const k in DIRK) if (keys[k]) { x += DIRK[k][0]; y += DIRK[k][1]; }
@@ -1637,7 +1648,7 @@ function setTag(f, n) { f.tag = clamp(Math.round(n), spotOf(f) >= 0 ? 1 : 0, 999
 function titleCard() {
   if (mode === 'play') { for (const c of custs) putBack(c); save(); }
   mode = 'title'; regCust = null; hg = null; mice = []; enterShop(); P.x = 10; P.y = 9.5;
-  toggleHelp(false); $('#ctrl').hidden = true; showBar();
+  toggleHelp(false); $('#ctrl').hidden = true; $('#zoom').hidden = true; showBar();
   openCard(`${h2(t('title'))}<p>${t('intro')}</p><div class="row start">${btn('titleHow', t('howBtn'))}</div><h3>${t('pickFile')}</h3><div id="who"></div>`, null, 'none');
   SaveFiles.mount($('#who'), { game: KEY, summary: d => t('fileSum', { day: d.day || 1, pocket: d.pocket ?? TUNE.start }), onPick: (n, m) => { useFile(n, m); startPlay(); } });
   $('#who').querySelector('button').focus();
@@ -2343,14 +2354,16 @@ function drawMini(now) {
       else px(x, y, w, h, c);
     }
     // what's on screen, and you
-    const v = 'rgba(255,255,255,.7)', x0 = X(camX), y0 = Y(camY), x1 = X(camX + VW) - 1, y1 = Y(camY + H) - 1;
+    const v = 'rgba(255,255,255,.7)', x0 = X(camX), y0 = Y(camY), x1 = X(camX + VW) - 1, y1 = Y(camY + VH) - 1;
     px(x0, y0, x1 - x0 + 1, 1, v); px(x0, y1, x1 - x0 + 1, 1, v); px(x0, y0, 1, y1 - y0 + 1, v); px(x1, y0, 1, y1 - y0 + 1, v);
     const mx = X(P.x), my = Y(P.y - .3), d = s + 1;
     px(mx - d - 1, my - d - 1, 2 * d + 3, 2 * d + 3, '#ffffff'); px(mx - d, my - d, 2 * d + 1, 2 * d + 1, '#1a1a1a'); px(mx - d + 1, my - d + 1, 2 * d - 1, 2 * d - 1, meCol().W);
   } finally { cx = keep; }
-  const k = cv.width / (VW * T);
+  const k = scaleK();
   out.imageSmoothingEnabled = false;
-  out.drawImage(mini, 0, 0, mw, mh, cv.width - Math.round((mw + 2) * k), Math.round(2 * k), Math.round(mw * k), Math.round(mh * k));
+  // full screen, the bar floats over the top of the view, so the map sits under it
+  const top = Math.round(($('.bar').getBoundingClientRect().bottom + 4) / scale * k);
+  out.drawImage(mini, 0, 0, mw, mh, cv.width - Math.round((mw + 2) * k), top, Math.round(mw * k), Math.round(mh * k));
 }
 // ----- winning the scout car (Randi, 28 Nov: "let him win the armored car") -----
 // Its owner sits in a lawn chair by it. He drove it in the Guard and won't
@@ -3784,12 +3797,16 @@ function draw(now) {
   if (mode === 'play' && (!$('#help').hidden || now < hintUntil)) { const o = nextThing(); if (o) corners(o, now); }
   for (const f of floats) { cx.globalAlpha = clamp(f.t, 0, 1); textC(f.text, f.x * T, (f.y - (1.6 - f.t) * .8) * T, f.color, 1); cx.globalAlpha = 1; }
   // the view follows the shopkeeper when it's narrower than the room
-  const want = clamp(P.x - VW / 2, 0, W - VW);
+  const want = camAxis(P.x - VW / 2, VW, W);
   camX = Math.abs(want - camX) > 4 ? want : camX + (want - camX) * .15;
-  const wantY = clamp(P.y - H / 2, 0, LH - H);
+  const wantY = camAxis(P.y - VH / 2, VH, LH);
   camY = Math.abs(wantY - camY) > 4 ? wantY : camY + (wantY - camY) * .15;
+  // onto the screen: the part of the place in view, and dark round a place smaller than the window
+  const k = scaleK(), sx = Math.round(camX * T), sy = Math.round(camY * T), vw = cv.width / k, vh = cv.height / k;
+  const x0 = Math.max(0, sx), y0 = Math.max(0, sy), x1 = Math.min(lo.width, sx + vw), y1 = Math.min(lo.height, sy + vh);
   out.imageSmoothingEnabled = false;
-  out.drawImage(lo, Math.round(camX * T), Math.round(camY * T), VW * T, H * T, 0, 0, cv.width, cv.height);
+  if (x0 > sx || y0 > sy || x1 < sx + vw || y1 < sy + vh) { out.fillStyle = '#2a1a10'; out.fillRect(0, 0, cv.width, cv.height); }
+  if (x1 > x0 && y1 > y0) out.drawImage(lo, x0, y0, x1 - x0, y1 - y0, (x0 - sx) * k, (y0 - sy) * k, (x1 - x0) * k, (y1 - y0) * k);
   if (inTown()) drawMini(now);
 }
 
@@ -3799,7 +3816,7 @@ function startPlay() {
   // a reload in the middle of an open day picks the day back up
   if (S.phase === 'closed') S.phase = 'open';
   save();
-  $('#ctrl').hidden = false; showBar(); resize();
+  $('#ctrl').hidden = false; $('#zoom').hidden = false; zoomer.update(); showBar(); resize();
   // the first time on this device it offers How to play, and doesn't make you read anything
   const go = () => { if (!S.seenHelp) { S.seenHelp = true; save(); welcomeCard(); } else say(S.phase === 'open' ? t('openMsg') : t('morning', { n: S.day })); };
   // a file picks its look the first time it plays

@@ -27,7 +27,7 @@ const STR = {
   play: 'Play', startOver: 'Start over', pickFile: 'Pick a file',
   fileSum: 'Respect {r} · Jobs {j}', fileStar: '{sum} · ⭐', cancel: 'Cancel', close: 'Close', keepPlaying: 'Keep playing',
   startOverAsk: 'Start over? Respect, the jobs and the sneak go back to the start. Pepper keeps her stash and Izzy\'s stories.',
-  respect: 'Respect', ranch: 'The ranch', stick: 'Walking stick', helpBtn: 'How to play', closeHelp: 'Close help', soundBtn: 'Sounds on or off',
+  respect: 'Respect', ranch: 'The ranch', stick: 'Walking stick', helpBtn: 'How to play', closeHelp: 'Close help', soundBtn: 'Sounds on or off', zoomIn: 'Zoom in', zoomOut: 'Zoom out',
   stay: 'Stay', bark: 'Bark',
   actPounce: 'Pounce', actRead: 'Read', actFill: 'Fill', actMmf: 'Mmf', actSleep: 'Sleep',
   stash: 'Pepper\'s stash under the porch', notYet: 'Not found yet',
@@ -174,7 +174,7 @@ const TUNE = {
 // are the file's. The day still isn't saved.
 const KEY = 'mighty-pepper';
 const DEF = { respect: TUNE.respect.start, star: false, sneak: false, job: null, done: {}, stash: {}, stories: 0, blinks: 0, started: false };
-const DEV = { sound: true, seenHelp: false };
+const DEV = { sound: true, seenHelp: false, zoom: 1 };
 const store = SaveFiles.split(KEY, Object.keys(DEV));
 const S = Object.assign(structuredClone(DEF), DEV, store.settings());
 let me = null;                                  // the open file's number; none yet writes only the device's settings
@@ -189,21 +189,26 @@ let VW = 20, VH = 12;                           // the view in tiles; taller on 
 const lo = document.createElement('canvas'); lo.width = VW * T; lo.height = VH * T;
 const cx = lo.getContext('2d'); cx.imageSmoothingEnabled = false;
 const cv = $('#cv'), out = cv.getContext('2d');
+// Full screen with zoom (12 Dec, Randi: games are full screen, with zoom).
+// The ranch fills the window and the bar and the touch controls float over
+// it. `scale` is screen pixels to a game pixel: about 20 tiles across a wide
+// screen and never under 2 (a phone upright shows about 12 across and most
+// of the ranch down), times the zoom, which is the device's (`S.zoom`).
+// Before this the view was a fixed 20 x 12 (12 across upright) letterboxed
+// in the window. Zoomed out past the ranch's edge, the view centres on it.
+let scale = 2;
 function resize() {
-  const coarse = matchMedia('(pointer:coarse)').matches, upright = innerHeight > innerWidth;
-  const roomH = innerHeight - (coarse && upright ? 13.5 * 16 : 0) - (upright ? 3.4 * 16 : 0);
-  // upright, a 20 x 12 view was a thin strip with empty screen under it (22
-  // Nov, at 375 x 812), so it shows fewer tiles across and more down instead
-  VW = upright ? 12 : 20;
-  VH = upright ? clamp(Math.floor(roomH * VW / innerWidth), 10, 18) : 12;
-  if (lo.width !== VW * T || lo.height !== VH * T) { lo.width = VW * T; lo.height = VH * T; cx.imageSmoothingEnabled = false; }
-  let w = innerWidth, h = w * VH / VW;
-  if (h > roomH) { h = Math.max(160, roomH); w = h * VW / VH; }
-  $('#box').style.width = w + 'px';
-  cv.style.height = h + 'px';
-  const k = Math.max(1, Math.ceil(w * Math.min(2, devicePixelRatio || 1) / lo.width));
-  cv.width = lo.width * k; cv.height = lo.height * k;
+  const base = Math.max(2, Math.min(innerWidth, innerHeight * 20 / 12) / (20 * T));
+  scale = Math.max(1, base * (S.zoom || 1));
+  VW = innerWidth / scale / T; VH = innerHeight / scale / T;
+  const w = Math.ceil(VW * T), h = Math.ceil(VH * T);
+  if (lo.width !== w || lo.height !== h) { lo.width = w; lo.height = h; cx.imageSmoothingEnabled = false; }
+  cv.style.width = w * scale + 'px'; cv.style.height = h * scale + 'px';
+  const k = Math.max(1, Math.ceil(scale * Math.min(2, devicePixelRatio || 1)));
+  cv.width = w * k; cv.height = h * k;
 }
+// the camera on one axis: follow, but centre on the ranch when the view is wider than it
+const camAxis = (want, view, size) => view >= size ? Math.round((size - view) / 2) : Math.round(clamp(want, 0, size - view));
 addEventListener('resize', resize);
 
 // ---------- Colours and sprites ----------
@@ -716,6 +721,12 @@ cv.addEventListener('pointermove', e => { if (hold && hold.id === e.pointerId) {
 RDG.noZoom(() => mode === 'play' && $('#cover').hidden, ['#pad', '#actBtn', '#barkBtn', '#stayBtn', '#cv']);
 // a controller: A is the action, B barks, X or any shoulder button is Stay
 RDG.pad({ a: ' ', b: 'x', x: 'z', l: 'z', r: 'z', zl: 'z', zr: 'z', select: 'h', start: 'Enter', stick });
+// zoom: the + and − buttons, the keys, a pinch, Ctrl and the wheel (RDG.zoom).
+// The camera follows Pepper, so zoom goes about her, not the fingers.
+const zoomer = RDG.zoom({
+  get: () => S.zoom || 1, set: z => { S.zoom = z; resize(); save(); },
+  buttons: ['#zoomIn', '#zoomOut'], on: '#cv', active: () => mode === 'play', onPinch: () => { hold = null; },
+});
 function inputDir() {
   let x = 0, y = 0;
   for (const k in DIRK) if (keys[k]) { x += DIRK[k][0]; y += DIRK[k][1]; }
@@ -1587,9 +1598,10 @@ function drawNight(now) {
 function draw(now) {
   if (scene === 'night') { drawNight(now); out.imageSmoothingEnabled = false; out.drawImage(lo, 0, 0, cv.width, cv.height); return; }
   const focus = mode === 'play' ? P : { x: 22, y: 9 };
-  cam.x = Math.round(clamp(focus.x * T - lo.width / 2, 0, MW * T - lo.width));
-  cam.y = Math.round(clamp((focus.y - .5) * T - lo.height / 2, 0, MH * T - lo.height));
-  const x0 = Math.floor(cam.x / T), y0 = Math.floor(cam.y / T);
+  cam.x = camAxis(focus.x * T - lo.width / 2, lo.width, MW * T);
+  cam.y = camAxis((focus.y - .5) * T - lo.height / 2, lo.height, MH * T);
+  const x0 = Math.max(0, Math.floor(cam.x / T)), y0 = Math.max(0, Math.floor(cam.y / T));
+  if (cam.x < 0 || cam.y < 0 || cam.x + lo.width > MW * T || cam.y + lo.height > MH * T) px(0, 0, lo.width, lo.height, '#4e6a26');   // past the ranch's fence
   for (let y = y0; y <= y0 + VH + 1 && y < MH; y++) for (let x = x0; x <= x0 + VW + 1 && x < MW; x++) cx.drawImage(groundTile(MAP[y][x], x, y), x * T - cam.x, y * T - cam.y);
   // the woodpecker's holes in the barn wall
   if (!S.done.woodpecker && wood) PERCHES.forEach((x, i) => { for (let k = 0; k < wood.marks[i]; k++) px(x * T - cam.x - 4 + (k % 3) * 3, 6 * T - cam.y + 4 + Math.floor(k / 3) * 4, 2, 2, '#3a120c'); });
@@ -1653,7 +1665,7 @@ $('#card').addEventListener('click', e => {
 // day starts over, since the day was never saved.
 function pickCard() {
   mode = 'title'; if (!$('#help').hidden) toggleHelp(false);
-  $('#helpBtn').hidden = true; $('#ctrl').hidden = true; showRespect(); showJob();
+  $('#helpBtn').hidden = true; $('#ctrl').hidden = true; $('#zoom').hidden = true; showRespect(); showJob();
   openCard(`<h2 id="cardTitle">${t('title')}</h2><img class="bigpic" src="${picSrc(PEPPER.a)}" alt=""><h3>${t('pickFile')}</h3><div id="who"></div>`);
   SaveFiles.mount($('#who'), { game: KEY, summary: fileSum, onPick: (n, m) => { useFile(n, m); titleCard(); } });
   const f = $('#who button'); if (f) f.focus();
@@ -1731,7 +1743,7 @@ $('#soundBtn').addEventListener('click', () => { S.sound = !S.sound; save(); $('
 // ---------- Start ----------
 function startPlay() {
   closeCard(); mode = 'play'; S.started = true; save();
-  $('#helpBtn').hidden = false; $('#ctrl').hidden = false;
+  $('#helpBtn').hidden = false; $('#ctrl').hidden = false; $('#zoom').hidden = false; zoomer.update();
   tumbles = []; tumbleT = 6;
   showRespect(); showJob(); resize();
   if (!S.seenHelp) { S.seenHelp = true; save(); toggleHelp(true); }

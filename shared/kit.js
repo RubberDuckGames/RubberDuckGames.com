@@ -9,6 +9,7 @@
 //   const img = RDG.sprite(ROWS, COLORS, { flip: true }); // pixel art from rows of letters
 //   RDG.text(ctx, '$250', x, y, '#fff');                // the 3 x 5 pixel font
 //   RDG.book({ pages }).show(el, 0);                     // How to play, a picture book
+//   RDG.zoom({ get, set, buttons: ['#zoomIn', '#zoomOut'], on: '#cv' }); // zoom in and out
 const RDG = (() => {
   const el = q => typeof q === 'string' ? document.querySelector(q) : q;
 
@@ -348,5 +349,63 @@ const RDG = (() => {
     return { show, get page() { return at; }, get count() { return o.pages.length; } };
   }
 
-  return { sound, stick, noZoom, pad, sprite, tile, text, textWidth, rpc, played, book };
+  // ---------- Zoom ----------
+  // Decided 12 Dec (Randi): games are full screen, with zoom. Zoo Doom and
+  // Blueprint each wrote their own; this is the same controls made once, for
+  // the tile-world games that came next. The game keeps its own zoom number
+  // and what it means (more tiles on screen, a bigger picture); the kit only
+  // wires the ways in: the + and − buttons, the + and - keys, a two-finger
+  // pinch on `on`, and the mouse wheel with Ctrl (how a trackpad pinch
+  // arrives). Zooming never happens while a card is up.
+  //   get(), set(z, x, y): the game's zoom, and setting it (x, y: the point
+  //                        on the screen to keep still, if the game can)
+  //   steps:   the stops the buttons and keys go to
+  //   active(): asked first; false on a title card, say
+  //   buttons: [in, out], disabled at the ends
+  //   onPinch(): a second finger came down, so the game drops what the
+  //              first finger was doing (walking toward it, drawing)
+  // Returns { step(dir), update() }; update() after the game changes zoom itself.
+  function zoom(opt = {}) {
+    const o = { steps: [.5, .75, 1, 1.5, 2, 3], active: () => true, onPinch: () => {}, buttons: [], on: null,
+      card: () => [...document.querySelectorAll('.cover, .card')].some(e => e.offsetParent !== null && !e.hidden), ...opt };
+    const min = o.steps[0], max = o.steps[o.steps.length - 1];
+    const ok = () => o.active() && !o.card();
+    const [bin, bout] = o.buttons.map(el);
+    const update = () => { const z = o.get(); if (bin) bin.disabled = z >= max - .001; if (bout) bout.disabled = z <= min + .001; };
+    const to = (z, x, y) => { z = Math.max(min, Math.min(max, z)); if (Math.abs(z - o.get()) < .001) return; o.set(z, x, y); update(); };
+    function step(dir) {
+      if (!ok()) return;
+      const z = o.get();
+      to(dir > 0 ? (o.steps.find(v => v > z + .01) ?? max) : ([...o.steps].reverse().find(v => v < z - .01) ?? min));
+    }
+    if (bin) bin.addEventListener('click', () => step(1));
+    if (bout) bout.addEventListener('click', () => step(-1));
+    addEventListener('keydown', e => {
+      if (e.target.closest?.('input, textarea')) return;
+      if (e.key === '+' || e.key === '=') { step(1); e.preventDefault(); }
+      else if (e.key === '-' || e.key === '_') { step(-1); e.preventDefault(); }
+    });
+    const on = el(o.on);
+    if (on) {
+      on.addEventListener('wheel', e => { if (!e.ctrlKey || !ok()) return; e.preventDefault(); to(o.get() * Math.exp(-e.deltaY * .01), e.clientX, e.clientY); }, { passive: false });
+      const fingers = new Map(); let p = null;
+      const gap = () => { const [a, b] = [...fingers.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+      on.addEventListener('pointerdown', e => {
+        if (e.pointerType !== 'touch') return;
+        fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (fingers.size === 2 && ok()) { o.onPinch(); const g = gap(); p = { d0: g.d, z0: o.get() }; }
+      });
+      on.addEventListener('pointermove', e => {
+        if (!fingers.has(e.pointerId)) return;
+        fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (p && fingers.size >= 2) { const g = gap(); to(p.z0 * g.d / p.d0, g.x, g.y); }
+      });
+      const up = e => { fingers.delete(e.pointerId); if (fingers.size < 2) p = null; };
+      ['pointerup', 'pointercancel'].forEach(ev => on.addEventListener(ev, up));
+    }
+    update();
+    return { step, update, pinching: () => !!p };
+  }
+
+  return { sound, stick, noZoom, pad, sprite, tile, text, textWidth, rpc, played, book, zoom };
 })();

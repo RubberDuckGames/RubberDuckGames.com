@@ -15,14 +15,21 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offse
 .meter .track{display:inline-block;width:5rem;height:.7rem;border:2px solid var(--ink);background:#e9d6b4}
 .meter .track i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
 .meter.star .track i{background:var(--gold)}
-.wrap{min-height:100vh;display:flex;align-items:center;justify-content:center}
-.stagebox{position:relative}
-canvas{display:block;width:100%;image-rendering:pixelated;background:#b5cc6a;touch-action:none}
+.wrap{position:fixed;inset:0;overflow:hidden}
+/* full screen (12 Dec): the ranch is the whole window; the help, the line
+   and the cards sit inside it, clear of the bar */
+.stagebox{position:absolute;inset:0}
+canvas{display:block;image-rendering:pixelated;background:#b5cc6a;touch-action:none}
+/* zoom: top left under the bar */
+.zoom{position:fixed;z-index:7;left:.6rem;top:3.6rem;display:flex;flex-direction:column;gap:.4rem}
+.zoom[hidden]{display:none}
+.zoom .pill{min-width:2.75rem;min-height:2.75rem;font-size:1rem;padding:0}
+.zoom .pill:disabled{opacity:.5;border-style:dashed}
 #jobPill .short{display:none}
 
 /* the ? help: what to do next, the controls and the stash. Nothing else is
    left up on the ranch; it opens by itself only the first time on a device */
-.help{position:absolute;left:.5rem;right:.5rem;top:.5rem;z-index:6;background:var(--panel);border:3px solid var(--ink);padding:.6rem .9rem;box-shadow:.3rem .3rem 0 rgba(0,0,0,.3);max-height:calc(100% - 1rem);overflow:auto}
+.help{position:absolute;left:.5rem;right:.5rem;top:3.6rem;z-index:6;background:var(--panel);border:3px solid var(--ink);padding:.6rem .9rem;box-shadow:.3rem .3rem 0 rgba(0,0,0,.3);max-height:calc(100% - 4.4rem);overflow:auto}
 .helpTop{display:flex;gap:.75rem;align-items:flex-start}
 .help .goal{margin:0 0 .4rem;font-weight:800;flex:1}
 .help ul{margin:.2rem 0;padding-left:1.1rem}
@@ -81,7 +88,8 @@ canvas{display:block;width:100%;image-rendering:pixelated;background:#b5cc6a;tou
 .rnd.bark{right:5.4rem;top:3.2rem;width:4.4rem;height:4.4rem;background:#8a5a30;box-shadow:0 .3rem 0 #4e2f1a}
 .rnd.stay{right:1rem;bottom:0;width:4.4rem;height:4.4rem;background:#3b5b8a;box-shadow:0 .3rem 0 #23385a}
 .rnd.held,.rnd:active{transform:translateY(.25rem);box-shadow:none}
-@media (pointer:coarse) and (orientation:portrait){.wrap{align-items:flex-start;padding-top:3.4rem}}
+/* on a touch screen the line sits above the stick and buttons */
+@media (pointer:coarse){.msg{bottom:11.5rem}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 /* a phone: shorter labels in the bar, and cards over the whole screen, since
    the ranch is small there */

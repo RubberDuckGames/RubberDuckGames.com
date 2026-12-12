@@ -19,11 +19,19 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
    a second row over the back wall (at 375 px the sound button went off the edge) */
 @media (max-width:30rem){.bar{flex-wrap:wrap;row-gap:.35rem}.stats{order:9;flex-basis:100%;flex-wrap:wrap;justify-content:flex-end;gap:.25rem}}
 .card h3{margin:.8rem 0 0;font-size:1rem}
-.wrap{min-height:100vh;display:flex;align-items:center;justify-content:center}
-.stagebox{position:relative}
-canvas{display:block;width:100%;image-rendering:pixelated;background:#b07a48;touch-action:none}
+.wrap{position:fixed;inset:0;overflow:hidden}
+/* full screen (12 Dec): the place is the whole window; the help, the line
+   and the cards sit inside it, clear of the bar */
+.stagebox{position:absolute;inset:0}
+canvas{display:block;image-rendering:pixelated;background:#2a1a10;touch-action:none}
+/* zoom: top left under the bar */
+.zoom{position:fixed;z-index:7;left:.6rem;top:3.6rem;display:flex;flex-direction:column;gap:.4rem}
+.zoom[hidden]{display:none}
+.zoom .pill{min-width:2.75rem;min-height:2.75rem;font-size:1rem;padding:0}
+.zoom .pill:disabled{opacity:.5;border-style:dashed}
+@media (max-width:30rem){.zoom{top:5.4rem}}
 
-.help{position:absolute;left:.5rem;right:.5rem;top:.5rem;z-index:6;background:var(--panel);border:3px solid var(--ink);padding:.6rem .9rem;box-shadow:.3rem .3rem 0 rgba(0,0,0,.3);max-height:calc(100% - 1rem);overflow:auto}
+.help{position:absolute;left:.5rem;right:.5rem;top:3.6rem;z-index:6;background:var(--panel);border:3px solid var(--ink);padding:.6rem .9rem;box-shadow:.3rem .3rem 0 rgba(0,0,0,.3);max-height:calc(100% - 4.4rem);overflow:auto}
 .helpTop{display:flex;gap:.75rem;align-items:flex-start}
 .help .goal{margin:0 0 .4rem;font-weight:800;flex:1}
 .help ul{margin:.2rem 0;padding-left:1.1rem}
@@ -106,7 +114,8 @@ canvas{display:block;width:100%;image-rendering:pixelated;background:#b07a48;tou
 .stick i{position:absolute;left:50%;top:50%;width:3.6rem;height:3.6rem;margin:-1.8rem;border-radius:50%;background:#f3e2bc;box-shadow:0 .25rem 0 #a8743c;pointer-events:none}
 .rnd{border-radius:50%;color:#fff;font-family:"Press Start 2P",monospace;font-size:.55rem;line-height:1.4;padding:.3rem;touch-action:none;width:6rem;height:6rem;background:var(--accent);box-shadow:0 .35rem 0 #1b4a2c;margin-bottom:1rem}
 .rnd:active{transform:translateY(.25rem);box-shadow:none}
-@media (pointer:coarse) and (orientation:portrait){.wrap{align-items:flex-start;padding-top:5.2rem}}
+/* on a touch screen the line sits above the stick and button */
+@media (pointer:coarse){.msg{bottom:10rem}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media (max-width:56rem){.bar{gap:.25rem;padding-left:.3rem;padding-right:.3rem}.bar .pill{padding:.3rem .35rem;font-size:.55rem;box-shadow:.15rem .15rem 0 var(--shadow)}.pill .long{display:none}.pill .short{display:inline}}
 @media (max-width:40rem){.cover{position:fixed;z-index:20;align-items:flex-start;overflow:auto}.card{max-height:none}}
