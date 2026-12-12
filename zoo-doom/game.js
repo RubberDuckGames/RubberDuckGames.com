@@ -66,6 +66,7 @@ const STR = {
   help: [
     'Pick something to build, then tap the map. Visitors walk on paths, so every exhibit and stand needs a path next to it.',
     'Your zoo can get bigger: tap land with a FOR SALE sign to buy it. Drag the map to look around.',
+    'Exhibits get dirty. Tap the STAFF building to hire zookeepers, who clean them, and janitors, who clean the paths.',
     'Move: tap an exhibit or a stand, then tap where it goes. It\'s free, and its animals, food, things and staff go with it.',
     'Tap an exhibit to order animals, put out food, and add rocks, water, a tree, a heat lamp, climbing ropes or a cave.',
     'Each kind of exhibit has its own animals at the top of its list. The others would rather live somewhere else.',
@@ -128,6 +129,25 @@ const STR = {
   someoneElse: 'Someone else', woke: '{n} wakes up with a snort.',
   // Staff quirks (8 Dec, the testers' ask): everyone who wants a job has
   // one, said in their own words, and the stand card says what it does.
+  // the staff room: zookeepers and janitors (12 Dec, the testers' asks)
+  crew: {
+    title: 'Staff room', none: 'Nobody works here yet.',
+    jobs: { keeper: 'Zookeeper', janitor: 'Janitor' },
+    jobWhat: { keeper: 'Cleans the exhibits and catches loose animals.', janitor: 'Cleans up the paths: puddles, poop and litter.' },
+    hire: 'Hire {n} · ${c} a day', other: 'Someone else', letGo: 'Let go', wants: '{n} wants to be a {j}: "{line}"',
+    looks: 'Looks after: {k}', anywhere: 'Every exhibit', change: 'Change', wageLine: '${c} a day',
+    say: { clean: 'SCRUB', caught: 'GOTCHA', mop: 'MOP', talk: 'WOW' },
+    quirks: {
+      speedy: { line: 'I run everywhere. Even to the bathroom.', what: 'Walks twice as fast.' },
+      sleepy: { line: 'I can sleep standing up.', what: 'Naps now and then. Tap them to wake them up.' },
+      talker: { line: 'Did you know a giraffe\'s tongue is purple?', what: 'Tells visitors animal facts while cleaning. Visitors nearby say wow.' },
+      clumsy: { line: 'I only lost the keys twice this week.', what: 'Leaves a gate open now and then, and an animal gets out.' },
+      tidy: { line: 'I like things very, very clean.', what: 'Cleans twice as fast.' },
+    },
+    woke: '{n} woke up!', escaped: 'Oops! {n} left the gate open.',
+  },
+  dirty: 'Messy! Poop is piling up. Tap the piles during the day, or tap the STAFF building to hire a zookeeper.',
+  clean: 'Clean', staffBtn: 'Staff room',
   quirks: {
     sleepy: { line: 'I never sleep. Well, hardly ever.', what: 'Naps on the job. Visitors laugh at the snoring, but nothing sells. Tap the stand to wake them.' },
     singer: { line: 'I know every song about penguins.', what: 'Sings all day. Every visitor laughs.' },
@@ -389,6 +409,14 @@ const t = (key, v = {}) => {
 const TUNE = {
   start: 300,        // money on day 1
   paint: 1,          // a square painted in the exhibit designer (ours)
+  // Dirt and the crew (12 Dec): an exhibit gets dirtier with every animal in
+  // it, so a full medium one is about half way to messy after a day.
+  dirtPer: .07,      // dirt a second per animal (100 is filthy)
+  dirty: 45,         // from here an exhibit is Messy
+  pile: 15,          // dirt in one poop pile; tapping one takes it away
+  cleanRate: 8,      // dirt a keeper scrubs away a second
+  keeperWage: 12, janitorWage: 10,
+  litterOdds: .3,    // a visitor who buys something drops litter later
   resell: .5,        // selling an animal pays this much of what it costs to order (ours)
   dayLen: 80,        // seconds a day is open
   spawnUntil: 52,    // visitors stop coming in after this
@@ -427,6 +455,18 @@ function newApplicant(prev) {
   return { name: pick(STR.names.filter(n => n !== prev?.name)), q: pick(QUIRK.keys.filter(q => q !== prev?.q)) };
 }
 const napping = o => D?.nap?.[o.id]?.asleep;
+// The crew (12 Dec, the testers: "hire zoo keepers", "and a part janitor
+// too"). Hired in the staff room (tap the STAFF building), kept in
+// `S.crew`: { id, name, job, q, at } where `at` is the exhibit a keeper
+// looks after (null, every exhibit). During a day each one walks the paths
+// (`D.crew`, `stepCrew`): keepers catch loose animals and scrub dirty
+// exhibits, janitors mop up what a mop could clear and pick up litter.
+// Without them it's tapping: piles in exhibits and litter on the paths.
+const CREW_QUIRKS = ['speedy', 'sleepy', 'talker', 'clumsy', 'tidy'];
+const crewWage = c => c.job === 'keeper' ? TUNE.keeperWage : TUNE.janitorWage;
+const crewApplicant = (job, prev) => ({ name: pick(STR.names.filter(n => n !== prev?.name && !S.crew.some(c => c.name === n))), job, q: pick(CREW_QUIRKS.filter(q => q !== prev?.q && (job === 'keeper' || q !== 'clumsy'))) });
+const dirtOf = o => o.dirt || 0;
+const dirty = o => dirtOf(o) >= TUNE.dirty;
 
 // ---------- Animals ----------
 // home, food and likes are real: lions nap on warm rocks, zebras need a water
@@ -567,7 +607,7 @@ const starterPath = () => { const p = Array(W * H).fill('0'); for (let y = ROAD 
 // the zoo: money, the day, the paths, everything built, the animals and any
 // orders. Sound and the help having opened once are the device's.
 const KEY = 'zoo-doom';
-const DEF = () => ({ letter: false, metGhost: false, day: 1, money: TUNE.start, rep: 0, best: 0, total: 0, gators: 0, path: starterPath(), things: [], animals: [], orders: [], uid: 1, mishaps: {}, land: ['start'] });
+const DEF = () => ({ crew: [], letter: false, metGhost: false, day: 1, money: TUNE.start, rep: 0, best: 0, total: 0, gators: 0, path: starterPath(), things: [], animals: [], orders: [], uid: 1, mishaps: {}, land: ['start'] });
 const DEV = { sound: true, seenHelp: false, zoom: 1 };
 const store = SaveFiles.split(KEY, Object.keys(DEV));
 const S = Object.assign(DEF(), DEV, store.settings());
@@ -626,6 +666,7 @@ const ART = {
   gator: ['........kk..', 'E.E.E.Eeeeee', 'eeeeeeeeeeee', '.eeeeeeewwww', '..eeeeeeeee.', '..E.E..E.E..'],
   egg: ['.ww.', 'wwtw', 'wwww', '.tw.'],
   eggCrack: ['.wk.', 'wkkw', 'wwtw', '.tw.'],
+  litter: ['......', '.rwr..', 'rwwwr.', '.rww..', '......'],
   poop: ['...N....', '..NnN...', '.NnnnN..', '.NnmnN..', 'NnnnnnN.', 'NnmnnnnN', '.NNNNNN.'],
   doo: ['..kk..', '.tuut.', 'tuuuut', 'tueeut', 'tuuuut', '.tttt.'],
   cushion: ['..cccc...', '.cccccc..', 'ccwcccccc', 'cccccccRR', '.cccccc..', '..cccc...'],
@@ -669,6 +710,9 @@ const PALS = Array.from({ length: 12 }, (_, i) => ({ ...C, s: SKIN[i % 4], h: HA
 const SICK = { ...C, s: '#9ccf5a', h: '#4a3020', c: '#e8e0d0' };
 const UNCLE = { ...C, h: '#e8e0d0', c: '#c7a26a', d: '#6b4a2a' };
 const STAFF = { ...C, c: '#2f8a4a', h: '#f2c230', s: '#e8b890' };
+// the crew's uniforms: khaki keepers, blue janitors
+const KEEPER = { ...C, c: '#b89a48', h: '#3d6a2c', d: '#6a5a3a' };
+const JANITOR = { ...C, c: '#4a6ab0', h: '#5a4038', d: '#2c3e6e' };
 const STONE = { ...C, u: '#8a8680', w: '#b8b4ac', k: '#4a4a4a', g: '#6e6a64' };
 const spr = (k, o = {}) => RDG.sprite(ART[k], o.colors || C, { flip: !!o.flip });
 function picSrc(k, colors = C) {
@@ -749,6 +793,7 @@ function mood(a) {
   let m = (o.kind === A.home) + !!o.food[A.food] + has(o, A.likes);
   if (D && D.heat === 'hot' && !cool(o) && A.home !== 'reptile' && !D.iced) m--;
   if (crowded(o)) m--;
+  if (dirty(o)) m--;
   return clamp(m, 0, 3);
 }
 // what a sad animal is thinking about: the first thing it's missing
@@ -756,6 +801,7 @@ function wants(a) {
   const o = thingById(a.home), A = ANIMALS[a.sp];
   if (o.kind !== A.home) return 'home:' + A.home;
   if (crowded(o)) return 'crowd';
+  if (dirty(o)) return 'poop';
   if (!o.food[A.food]) return A.food;
   if (!has(o, A.likes)) return A.likes;
   if (D && D.heat === 'hot' && !cool(o)) return 'water';
@@ -1042,8 +1088,24 @@ function buyLand(k) {
   S.money -= c; S.land.push(k); groundDirty = true;
   SFX.coin(); save(); hud(); closeCard(); say(t('land.sold'));
 }
+// The staff room: who works here, and someone who'd like each job.
+function crewCard(keep) {
+  S.apps = S.apps || {};
+  for (const job of ['keeper', 'janitor']) if (!S.apps[job]) S.apps[job] = crewApplicant(job);
+  const pal = c => c.job === 'keeper' ? KEEPER : JANITOR;
+  const row = c => {
+    const home = c.at != null && thingById(c.at);
+    return `<div class="crewRow"><img src="${picSrc('person', pal(c))}" alt=""><div><b>${c.name}</b>, ${t('crew.jobs.' + c.job)} · ${t('crew.wageLine', { c: crewWage(c) })}<br><span class="soft">${t('crew.quirks.' + c.q + '.what')}</span>${c.job === 'keeper' ? `<br>${t('crew.looks', { k: home ? t('kinds.' + home.kind) : t('crew.anywhere') })} <button class="btn small" data-act="crewAt" data-cid="${c.id}">${t('crew.change')}</button>` : ''}</div><button class="btn small" data-act="crewFire" data-cid="${c.id}">${t('crew.letGo')}</button></div>`;
+  };
+  const app = job => { const a = S.apps[job]; return `<div class="crewRow"><img src="${picSrc('person', job === 'keeper' ? KEEPER : JANITOR)}" alt=""><div><b>${t('crew.jobs.' + job)}</b>: ${t('crew.jobWhat.' + job)}<br>${t('crew.wants', { n: a.name, j: t('crew.jobs.' + job).toLowerCase(), line: t('crew.quirks.' + a.q + '.line') })}<br><span class="soft">${t('crew.quirks.' + a.q + '.what')}</span></div></div>
+    <div class="row"><button class="btn" data-act="crewNext" data-job="${job}">${t('crew.other')}</button><button class="btn go" data-act="crewHire" data-job="${job}">${t('crew.hire', { n: a.name, c: job === 'keeper' ? TUNE.keeperWage : TUNE.janitorWage })}</button></div>`; };
+  openCard(`<h2 id="cardTitle">${t('crew.title')}</h2>${S.crew.length ? S.crew.map(row).join('') : `<p class="soft">${t('crew.none')}</p>`}
+    <h3>${t('crew.jobs.keeper')}</h3>${app('keeper')}<h3>${t('crew.jobs.janitor')}</h3>${app('janitor')}
+    <div class="row"><button class="btn go" data-act="close">${t('close')}</button></div>`, '.btn.go', keep);
+}
 // Tapping something with no tool picked opens its card; land for sale offers itself.
 function tapBuild(x, y) {
+  if (!tool && inBack(x, y)) return crewCard();
   if (y < ROAD && !owned(x, y) && landAt(x, y)) return landCard(landAt(x, y));
   if (tool) return place(x, y);
   const o = thingAt(x, y);
@@ -1065,7 +1127,7 @@ function exhibitCard(o, keep) {
   const byPaint = f => !o.extras[f] && has(o, f);
   const stuff = EXTRAS.map(f => `<button class="pick" type="button" data-act="extra" data-f="${f}" data-id="${o.id}" aria-pressed="${has(o, f)}"${byPaint(f) || (!o.extras[f] && S.money < TUNE.extra) ? ' disabled' : ''}><img src="${picSrc(f)}" alt="">${t('extras.' + f)}<span class="cost">${byPaint(f) ? t('painted') : t('stuffCost', { c: TUNE.extra })}</span></button>`).join('');
   const sign = o.sign ? `<p>${t('signSays', { a: ANIMALS[o.sign].a })}</p><div class="row"><button class="btn" data-act="unsign" data-id="${o.id}">${t('takeSign')}</button></div>` : '';
-  openCard(`<h2 id="cardTitle">${t('kinds.' + o.kind)}</h2>${sign}<h3>${t('inHere')}</h3>${crowded(o) ? `<p class="warn">${t('crowded', { n: animalsIn(o).length, m: capOf(o) })}</p>` : ''}${who}${truck}
+  openCard(`<h2 id="cardTitle">${t('kinds.' + o.kind)}</h2>${sign}<h3>${t('inHere')}</h3>${crowded(o) ? `<p class="warn">${t('crowded', { n: animalsIn(o).length, m: capOf(o) })}</p>` : ''}${dirty(o) ? `<p class="warn">${t('dirty')}</p>` : ''}${who}${truck}
     <h3>${t('order')}</h3>${room <= 0 ? `<p class="soft">${t('full')}</p>` : ''}<div class="grid">${shop}</div>
     <details class="else"><summary>${t('orderElse')}</summary><div class="grid">${elsewhere}</div></details>
     <h3>${t('food')}</h3><div class="grid">${food}</div>
@@ -1180,6 +1242,10 @@ $('#card').addEventListener('click', e => {
     if (an && to && animalsIn(to).length + ordersFor(to).length < capOf(to)) { an.home = to.id; SFX.place(); save(); exhibitCard(o); say(t('moved', { a: ANIMALS[an.sp].s }), picSrc(an.sp)); }
   }
   else if (a === 'design' && o) designCard(o);
+  else if (a === 'crewHire') { const job = b.dataset.job, ap = S.apps[job]; S.crew.push({ id: newId(), name: ap.name, job, q: ap.q, at: null }); S.apps[job] = crewApplicant(job, ap); SFX.coin(); save(); crewCard(true); }
+  else if (a === 'crewNext') { const job = b.dataset.job; S.apps[job] = crewApplicant(job, S.apps[job]); save(); crewCard(true); }
+  else if (a === 'crewFire') { S.crew = S.crew.filter(c => c.id !== +b.dataset.cid); save(); crewCard(true); }
+  else if (a === 'crewAt') { const c = S.crew.find(c => c.id === +b.dataset.cid), ex = exhibits(), i = ex.findIndex(o => o.id === c.at); c.at = i + 1 < ex.length ? ex[i + 1].id : null; save(); crewCard(true); }
   else if (a === 'brush' && o) { brush = b.dataset.k; for (const x of document.querySelectorAll('#card [data-act="brush"]')) x.setAttribute('aria-pressed', x.dataset.k === brush); }
   else if (a === 'designDone' && o) { save(); exhibitCard(o); }
   else if (a === 'unsign' && o) { o.sign = null; save(); exhibitCard(o, true); }
@@ -1337,6 +1403,8 @@ function openGates() {
     price: TUNE.ticket, music: null, heat: null, iced: false, slide: false, pet: null, cream: false, nextSay: 4,
     truck: S.orders.length ? { x: -2, arrived: false } : null,
     spawnAt: [], lastMishap: null,
+    // the crew start on the road by the staff room
+    crew: S.crew.map(s => ({ s, x: BACK.x, y: ROAD, path: [], job: null, asleep: false, wake: s.q === 'sleepy' ? rnd(...QUIRK.napEvery) : 0, slip: s.q === 'clumsy' ? rnd(20, 60) : 0, think: 0 })),
   };
   const n = Math.min(30 + 5 * (S.land.length - 1), 5 + 3 * exhibits().filter(o => animalsIn(o).length || ordersFor(o).length).length + 2 * Math.round(S.rep) + Math.min(5, S.day));
   for (let i = 0; i < n; i++) D.spawnAt.push(1 + (TUNE.spawnUntil - 1) * i / n + rnd(0, 1.5));
@@ -1428,11 +1496,13 @@ function look(v, o) {
       const price = k === 'snack' ? (D.cream ? TUNE.iceCream : TUNE.snack) : k === 'drink' ? TUNE.drink : D.realToy ? TUNE.realToy : TUNE.gift;
       S.money += price; D[k === 'gift' ? 'gifts' : 'snacks'] += price; SFX.coin();
       if ((k === 'snack' && D.cream) || k === 'drink') v.cooled = true;
+      if (k !== 'gift' && Math.random() < TUNE.litterOdds) v.litter = D.t + rnd(4, 12);
       v.bubble = { text: '$', until: D.t + 1.2 };
     }
     return;
   }
   const here = animalsIn(o).filter(a => !RT.get(a.id)?.out);
+  if (dirty(o)) react(v, 'grumble', 'say.dirty', {}, 'EW');
   if (!here.length) return react(v, 'meh', 'say.nothing', {}, '?');
   const best = here.reduce((m, a) => Math.max(m, mood(a)), 0), a = here[0], A = ANIMALS[a.sp];
   const odd = o.sign && here.some(x => x.sp !== o.sign || ANIMALS[x.sp].home !== o.kind);
@@ -1999,6 +2069,9 @@ function stepDay(dt) {
   // what goes wrong
   for (const q of D.queue) if (!q.done && D.t >= q.at && (!D.truck || D.truck.arrived)) { q.done = true; if (MISHAPS[q.id].ok()) { startMishap(q.id); return; } }
   for (const m of D.mish) { MISHAPS[m.id].tick?.(m); if (m.auto && D.t >= m.auto) autoFinish(m); }
+  // the exhibits get dirtier with every animal in them
+  for (const o of exhibits()) { const n = animalsIn(o).length; if (n) o.dirt = Math.min(100, dirtOf(o) + n * TUNE.dirtPer * dt); }
+  for (const c of D.crew) stepCrew(c, dt);
   // visitors
   while (D.spawnAt.length && D.t >= D.spawnAt[0]) { D.spawnAt.shift(); spawnVisitor(); }
   for (const v of D.visitors) if (!v.out) stepVisitor(v, dt);
@@ -2016,6 +2089,7 @@ function stepDay(dt) {
 }
 function stepVisitor(v, dt) {
   if (v.bubble && D.t > v.bubble.until) v.bubble = null;
+  if (v.litter && D.t >= v.litter) { v.litter = 0; const x = Math.round(v.x), y = Math.round(v.y); if (isPath(x, y) && !D.puddles.some(p => p.x === x && p.y === y)) D.puddles.push({ x, y, seed: Math.random(), k: 'litter' }); }
   if (v.wait > 0) { v.wait -= dt; if (v.wait <= 0 && v.lookAt) { const o = thingById(v.lookAt); v.lookAt = null; if (o) look(v, o); v.targets.shift(); } return; }
   if (v.sick) {
     v.puke -= dt;
@@ -2047,6 +2121,7 @@ function onTile(v) {
     else if (p.k === 'splat') D.pudding ? react(v, 'laugh', 'say.pudding', {}, 'SPLAT') : react(v, 'grumble', 'say.ew', {}, 'EW');
     else if (p.k === 'snow') D.snow === 'fight' ? react(v, 'laugh', 'say.snowball', {}, 'POOF') : D.snow === 'men' ? react(v, 'laugh', 'say.snowman', {}, 'HA') : react(v, 'grumble', 'say.brr', {}, 'BRR');
     else if (p.k === 'cushion') { SFX.pfft(); D.whoopee ? react(v, 'laugh', 'say.pfft', {}, 'PFFT') : react(v, 'grumble', 'say.notMe', {}, 'PFFT'); }
+    else if (p.k === 'litter') react(v, 'grumble', 'say.litter', {}, 'EW');
     else if (p.k === 'poop') D.doo ? react(v, 'laugh', 'say.doo', {}, 'HA') : react(v, 'grumble', 'say.ew', {}, 'EW');
     else D.slide ? react(v, 'laugh', 'say.whee', {}, 'WHEE') : react(v, 'grumble', 'say.ew', {}, 'EW');
   }
@@ -2120,18 +2195,83 @@ function tapDay(fx, fy) {
   // a loose animal: home it goes (a gift stand critter, to an exhibit that suits it)
   let best = null, bd = 1.1;
   for (const l of D.loose) { if (l.mode !== 'catch' && l.mode !== 'wander') continue; const d = Math.hypot(l.x + .1 - fx, l.y - fy); if (d < bd) { bd = d; best = l; } }
-  if (best) {
-    if (best.why === 'plush') { const h = plushHome(best.sp); best.home = h ? h.id : null; D.plushFrom = D.mish.find(m => m.id === 'plush')?.o; }
-    best.mode = 'home'; SFX.catch(); burst(best.x, best.y, '#fff'); return;
-  }
+  if (best) return catchLoose(best);
+  // a sleepy crew member: wake them
+  const nap = (D.crew || []).find(c => c.asleep && Math.hypot(c.x + .5 - fx, c.y + .5 - fy) < 1);
+  if (nap) { nap.asleep = false; nap.wake = D.t + rnd(...QUIRK.napEvery); SFX.catch(); return say(t('crew.woke', { n: nap.s.name }), picSrc('person', nap.s.job === 'keeper' ? KEEPER : JANITOR)); }
   const x = Math.floor(fx), y = Math.floor(fy);
   const p = D.puddles.findIndex(q => q.x === x && q.y === y);
-  if (p >= 0 && D.mish.some(m => m.task === 'mop' && pk(m) === pk(D.puddles[p]))) { const q = D.puddles.splice(p, 1)[0]; q.k === 'cushion' ? SFX.pfft() : SFX.splash(); burst(x + .5, y + .5, q.k === 'cushion' ? '#e86a8a' : '#8ed8ff'); return; }
+  if (p >= 0 && mopable(D.puddles[p])) return mopAt(p);
   const o = thingAt(x, y);
+  // a pile of poop in an exhibit: tap it away
+  if (o && KINDS[o.kind].pen && dirtOf(o) >= 1 && !napping(o)) { o.dirt = Math.max(0, dirtOf(o) - TUNE.pile); SFX.catch(); burst(fx, fy, '#8a5a2e'); return; }
   if (o && napping(o)) { const n = D.nap[o.id]; n.asleep = false; n.at = D.t + rnd(...QUIRK.napEvery); SFX.catch(); say(t('woke', { n: o.staff.name }), picSrc('person', STAFF)); return; }
   if (o && o.fire > 0 && D.mish.some(m => m.task === 'hose' && m.o === o.id)) { o.fire--; SFX.splash(); burst(x + .5, y + .5, '#8ed8ff'); }
 }
+function catchLoose(l) {
+  if (l.why === 'plush') { const h = plushHome(l.sp); l.home = h ? h.id : null; D.plushFrom = D.mish.find(m => m.id === 'plush')?.o; }
+  l.mode = 'home'; SFX.catch(); burst(l.x, l.y, '#fff');
+}
+// what a mop (or a tap) can clear: what a mishap's tidy fix asked for, and litter
+const mopable = q => q.k === 'litter' || D.mish.some(m => m.task === 'mop' && pk(m) === pk(q));
+function mopAt(i) {
+  const q = D.puddles.splice(i, 1)[0];
+  q.k === 'cushion' ? SFX.pfft() : SFX.splash(); burst(q.x + .5, q.y + .5, q.k === 'cushion' ? '#e86a8a' : '#8ed8ff');
+}
 function burst(x, y, col) { for (let i = 0; i < 6; i++) D.fx.push({ x, y, vx: rnd(-2, 2), vy: rnd(-2.5, -.5), t: .5, col }); }
+
+// ---------- The crew ----------
+// Every so often a crew member picks a job (`crewJob`) and walks the paths
+// to it; standing there, they do it. A keeper: a loose animal within 10
+// tiles, else the dirtiest exhibit they look after with some dirt in it. A
+// janitor: the nearest thing on the paths a mop could clear.
+function pathsNear(x, y, r) { const out = []; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (isPath(Math.round(x) + i, Math.round(y) + j)) out.push([Math.round(x) + i, Math.round(y) + j]); return out; }
+function crewJob(c) {
+  const at = [Math.round(c.x), Math.round(c.y)];
+  if (c.s.job === 'keeper') {
+    const l = D.loose.filter(l => (l.mode === 'wander' || l.mode === 'catch') && Math.hypot(l.x - c.x, l.y - c.y) < 10).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0];
+    if (l) { const goals = pathsNear(l.x, l.y, 2); const path = goals.length && route(at, goals); if (path) return { kind: 'catch', l, path }; }
+    const mine = exhibits().filter(o => (c.s.at == null || o.id === c.s.at) && dirtOf(o) >= 8).sort((a, b) => dirtOf(b) - dirtOf(a));
+    for (const o of mine) { const path = route(at, viewTiles(o)); if (path) return { kind: 'clean', o, path }; }
+    const home = c.s.at != null && thingById(c.s.at);
+    if (home) { const v = viewTiles(home); if (v.length) { const path = route(at, [pick(v)]); if (path) return { kind: 'idle', path }; } }
+  } else {
+    const ps = D.puddles.filter(mopable).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y));
+    for (const q of ps) { const path = route(at, [[q.x, q.y]]); if (path) return { kind: 'mop', q, path }; }
+  }
+  const ps = pathTiles(); if (ps.length) { const path = route(at, [pick(ps)]); if (path) return { kind: 'idle', path }; }
+  return null;
+}
+function stepCrew(c, dt) {
+  if (c.bubble && D.t > c.bubble.until) c.bubble = null;
+  // the sleepy one naps; the clumsy keeper leaves a gate open now and then
+  if (c.s.q === 'sleepy' && D.t >= c.wake) { c.asleep = !c.asleep; c.wake = D.t + (c.asleep ? QUIRK.napFor : rnd(...QUIRK.napEvery)); }
+  if (c.asleep) return;
+  if (c.s.q === 'clumsy' && c.slip && D.t >= c.slip) {
+    c.slip = D.t + rnd(30, 70);
+    const ex = exhibits().filter(o => (c.s.at == null || o.id === c.s.at) && animalsIn(o).some(a => !RT.get(a.id)?.out));
+    const o = pick(ex), a = o && pick(animalsIn(o).filter(a => !RT.get(a.id)?.out));
+    if (a) { letOut(a, 'keeper', 40); say(t('crew.escaped', { n: c.s.name }), picSrc('person', KEEPER)); }
+  }
+  // pick a job now and then, or when the last one is done
+  if ((c.think -= dt) <= 0 || !c.job) { c.think = 1.5; if (!c.job || c.job.kind === 'idle') c.job = crewJob(c); else if (c.job.kind === 'catch' && c.job.l.mode === 'wander') { const n = crewJob(c); if (n && n.kind === 'catch') c.job = n; } }
+  const j = c.job; if (!j) return;
+  if (j.path.length) {
+    const [tx, ty] = j.path[0], dx = tx - c.x, dy = ty - c.y, d = Math.hypot(dx, dy), sp = TUNE.walk * 1.2 * (c.s.q === 'speedy' ? 2 : 1) * dt;
+    if (dx) c.face = dx > 0 ? 1 : -1;
+    if (d <= sp) { c.x = tx; c.y = ty; j.path.shift(); } else { c.x += dx / d * sp; c.y += dy / d * sp; }
+    return;
+  }
+  if (j.kind === 'catch') { if ((j.l.mode === 'wander' || j.l.mode === 'catch') && Math.hypot(j.l.x - c.x, j.l.y - c.y) < 2.6) { catchLoose(j.l); c.bubble = { text: t('crew.say.caught'), until: D.t + 1.2, kind: 'wow' }; } c.job = null; }
+  else if (j.kind === 'mop') { const i = D.puddles.indexOf(j.q); if (i >= 0) { mopAt(i); c.bubble = { text: t('crew.say.mop'), until: D.t + 1.2, kind: 'meh' }; } c.job = null; }
+  else if (j.kind === 'clean') {
+    j.o.dirt = Math.max(0, dirtOf(j.o) - TUNE.cleanRate * (c.s.q === 'tidy' ? 2 : 1) * dt);
+    if (!c.bubble && Math.random() < dt) c.bubble = { text: t('crew.say.clean'), until: D.t + 1, kind: 'meh' };
+    // the talker tells visitors walking by a fun fact
+    if (c.s.q === 'talker') for (const v of D.visitors) if (!v.out && v.paid && !v.seen.has('talk') && Math.hypot(v.x - c.x, v.y - c.y) < 2) { v.seen.add('talk'); react(v, 'wow', 'say.keeperTalk', {}, t('crew.say.talk')); }
+    if (dirtOf(j.o) <= 0) c.job = null;
+  } else c.job = null;
+}
 
 // ---------- Alligators ----------
 // The oldest kid tester's running gag: alligators nobody ordered keep turning
@@ -2240,7 +2380,7 @@ function endDay() {
   }
   const score = Math.max(0, D.laughs * 20 + D.wows * 10 - D.grumbles * 5 + bonus);
   // wages and food come out at closing
-  const wages = stands().reduce((n, o) => n + wage(o), 0);
+  const wages = stands().reduce((n, o) => n + wage(o), 0) + S.crew.reduce((n, c) => n + crewWage(c), 0);
   const food = exhibits().reduce((n, o) => n + (animalsIn(o).length ? FOODS.filter(f => o.food[f]).length * TUNE.food : 0), 0);
   S.money -= wages + food;
   const newBest = score > S.best;
@@ -2316,6 +2456,9 @@ function drawExhibit(o, now, g = cx, X = o.x * T, Y = o.y * T) {
   const P = sizeOf(o) * T;
   laidOut(o, (pg, x, y) => KIND_FLOOR[o.kind](pg, x, y, now), g, X, Y);
   drawPaint(o, g, X, Y, now);
+  // poop piles, one per `TUNE.pile` of dirt, in spots that stay put
+  const piles = Math.min(8, Math.floor(dirtOf(o) / TUNE.pile)), pp = spr('poop');
+  for (let i = 0; i < piles; i++) g.drawImage(pp, X + 4 + ((o.id * 37 + i * 53) % (P - 16)), Y + 8 + ((o.id * 23 + i * 31) % (P - 18)));
   const e = o.extras;
   if (e.water && o.kind !== 'pool') { g.fillStyle = '#3a8fd0'; g.beginPath(); g.ellipse(X + P - 14, Y + P - 12, 9, 5, 0, 0, 7); g.fill(); g.fillStyle = '#8ed8ff'; g.fillRect(X + P - 18, Y + P - 14, 5, 1); }
   if (e.rocks) g.drawImage(spr('rocks'), X + 3, Y + P - 11);
@@ -2468,6 +2611,7 @@ function draw(now, dt) {
   if (D) {
     for (const p of D.puddles) drawPuddle(p);
     const people = D.visitors.filter(v => !v.out).map(v => ({ y: v.y, f: () => { drawPerson(v.x, v.y, v.sick ? SICK : v.pal, v.face, v.bubble?.text, v.bubble?.kind); if (D.rain === 'brella' && v.paid) drawBrella(v); } }));
+    for (const c of D.crew) people.push({ y: c.y, f: () => { drawPerson(c.x, c.y, c.s.job === 'keeper' ? KEEPER : JANITOR, c.face, c.asleep ? 'ZZZ' : c.bubble?.text, c.bubble?.kind || 'meh'); } });
     const loose = D.loose.map(l => ({ y: l.y, f: () => { const s = spr(l.sp, { flip: l.face < 0 }); cx.drawImage(s, Math.round(l.x * T + 8 - s.width / 2), Math.round(l.y * T + 13 - s.height)); if (l.mode === 'parade') { cx.fillStyle = '#f2c230'; cx.fillRect(Math.round(l.x * T + 6), Math.round(l.y * T + 13 - s.height - 3), 4, 2); } } }));
     [...people, ...loose].sort((a, b) => a.y - b.y).forEach(o => o.f());
     if (D.truck && D.truck.x < W + 2) drawTruck();
