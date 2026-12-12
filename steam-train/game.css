@@ -1,0 +1,101 @@
+/* Steam Line. Starts from shared/base.css; this adds the railway's look. The
+   map is the whole window, the bar floats on top, and the tools sit on the
+   right on a wide screen and along the bottom on a phone held upright, the
+   way Zoo Doom does it. */
+:root{--ink:#1d1a16;--soft:#55503f;--bg:#5d7f3a;--panel:#fbf4e2;--line:#8a5a2e;--accent:#b8302f;--gold:#f2c230;--shadow:#2e2416}
+html,body{margin:0;background:var(--bg);color:var(--ink);min-height:100%}
+body{font-size:1.125rem;line-height:1.45;overflow:hidden}
+html{touch-action:manipulation}
+button:focus-visible,a:focus-visible,canvas:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.bar{position:fixed;top:0;left:0;right:0;z-index:30;display:flex;align-items:center;gap:.6rem;padding:.6rem .9rem;pointer-events:none}
+.bar>*{pointer-events:auto}
+.bar .grow{flex:1}
+.pill{background:var(--panel);border:2px solid var(--line);padding:.375rem .875rem;font-weight:700;white-space:nowrap;text-decoration:none;color:inherit;font-family:"Press Start 2P",monospace;font-size:.7rem;line-height:1.6;box-shadow:.25rem .25rem 0 var(--shadow)}
+#cv{position:fixed;inset:0;display:block;image-rendering:pixelated;background:var(--bg);touch-action:none}
+#cv:focus-visible{outline-offset:-6px}
+
+/* the tools: a column on the right, what's going on under them */
+.panel{position:fixed;z-index:10;right:.8rem;top:3.6rem;bottom:.8rem;display:flex;flex-direction:column;gap:.7rem;width:15rem;pointer-events:none}
+.panel>*{pointer-events:auto}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:.45rem;padding:.2rem .3rem .4rem .2rem}
+.tool{display:flex;flex-direction:column;align-items:center;gap:.15rem;background:var(--panel);border:3px solid var(--line);padding:.35rem .2rem;font-size:.85rem;font-weight:700;line-height:1.2;box-shadow:.2rem .2rem 0 var(--shadow);text-align:center}
+.tool img{width:2.6rem;height:2.2rem;image-rendering:pixelated;object-fit:contain}
+.tool[aria-pressed="true"]{background:var(--gold);border-color:var(--ink)}
+.box{background:var(--panel);border:3px solid var(--line);padding:.6rem;box-shadow:.2rem .2rem 0 var(--shadow);overflow:auto}
+.box h2{margin:0 0 .4rem;font-size:.95rem}
+.box ul{list-style:none;margin:0;padding:0;display:grid;gap:.45rem}
+.order{display:grid;grid-template-columns:auto 1fr auto;gap:.15rem .5rem;align-items:center;font-weight:700;font-size:.9rem}
+.order img{width:2rem;height:1.8rem;image-rendering:pixelated;object-fit:contain;grid-row:span 2}
+.order .bar2{grid-column:2/4;height:.6rem;border:2px solid var(--ink);background:#e9dfc4}
+.order .bar2 i{display:block;height:100%;background:var(--accent)}
+.order .n{font-family:"Press Start 2P",monospace;font-size:.6rem}
+/* driving: the speed, then big buttons */
+.drive .speed{height:1rem;border:2px solid var(--ink);background:#e9dfc4;margin:.2rem 0 .6rem}
+.drive .speed i{display:block;height:100%;width:0;background:var(--accent)}
+.drive .grid2{display:grid;grid-template-columns:1fr 1fr;gap:.45rem}
+.drive .btn{text-align:center;padding:.6rem .3rem}
+.drive .wide{grid-column:1/-1}
+
+.zoom{position:fixed;z-index:9;left:.8rem;bottom:.8rem;display:flex;flex-direction:column;gap:.4rem}
+.zoom .pill{min-width:2.75rem;min-height:2.75rem;font-size:1rem;padding:0}
+.zoom .pill:disabled{opacity:.5;border-style:dashed}
+.help{position:fixed;left:.5rem;right:17rem;top:3.6rem;z-index:12;background:var(--panel);border:3px solid var(--ink);padding:.6rem .9rem;box-shadow:.3rem .3rem 0 rgba(0,0,0,.3);max-height:calc(100% - 4.4rem);overflow:auto}
+.helpTop{display:flex;gap:.75rem;align-items:flex-start}
+.help h2{margin:0 0 .4rem;font-size:1rem;flex:1}
+.help ul{margin:.6rem 0 .2rem;padding-left:1.1rem}
+.help li{margin:.25rem 0}
+
+/* one short line at a time */
+.msg{position:fixed;left:calc(50% - 8rem);bottom:.8rem;transform:translateX(-50%);z-index:11;margin:0;max-width:calc(100% - 18rem);display:flex;align-items:center;gap:.6rem;background:var(--panel);border:3px solid var(--ink);padding:.35rem .8rem .35rem .4rem;font-weight:700;box-shadow:.25rem .25rem 0 rgba(0,0,0,.3);pointer-events:none}
+.msg img{width:2.4rem;height:2.1rem;image-rendering:pixelated;background:#efe6cc;border:2px solid var(--line);flex:none;object-fit:contain}
+
+.cover{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(20,22,10,.6);z-index:20;padding:3.6rem 1rem 1rem;overflow:auto}
+.card{background:var(--panel);border:4px solid var(--ink);padding:1.25rem;max-width:38rem;width:100%;max-height:100%;overflow:auto;box-shadow:.4rem .4rem 0 rgba(0,0,0,.3)}
+.card h2{margin:0 0 .6rem;font-family:"Press Start 2P",monospace;font-size:1rem;line-height:1.6}
+.card h3{margin:.8rem 0 .3rem;font-size:1rem}
+.card p{margin:.4rem 0}
+.card .bigpic{display:block;margin:.4rem auto;width:9rem;height:5rem;image-rendering:pixelated;object-fit:contain}
+.row{display:flex;gap:.6rem;justify-content:flex-end;flex-wrap:wrap;margin-top:.9rem}
+.btn{background:var(--panel);border:4px solid var(--line);padding:.7rem 1rem;font-family:"Press Start 2P",monospace;font-size:.7rem;line-height:1.6;box-shadow:.25rem .25rem 0 var(--shadow);text-align:left}
+.btn.go{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn:disabled{color:var(--soft);border-style:dashed;cursor:default;box-shadow:none}
+.btn:focus-visible{outline:4px solid var(--ink);outline-offset:3px}
+.btn:not(:disabled):active{transform:translate(.15rem,.15rem);box-shadow:.1rem .1rem 0 var(--shadow)}
+/* big picture buttons: the two ways to play, the engines in the shop */
+.choices{display:grid;gap:.6rem;margin-top:.8rem}
+.choice{display:flex;align-items:center;gap:.8rem;text-align:left;font-family:Lexend,Verdana,sans-serif;font-size:1rem;font-weight:700}
+.choice img{width:4.4rem;height:2.6rem;image-rendering:pixelated;object-fit:contain;flex:none}
+.choice small{display:block;font-weight:400;color:var(--soft);font-size:.85rem}
+.choice.go small{color:#fff}
+.stats{display:grid;grid-template-columns:auto 1fr;gap:.1rem .5rem;font-size:.85rem;font-weight:400;margin-top:.2rem}
+.meter{display:inline-block;height:.55rem;background:currentColor;vertical-align:middle}
+/* a train's cars: one picture button each, a tap changes what it carries */
+.cars{display:grid;grid-template-columns:repeat(auto-fill,minmax(5.4rem,1fr));gap:.5rem;margin:.4rem 0}
+.carbtn{display:flex;flex-direction:column;align-items:center;gap:.1rem;background:#fff;border:3px solid var(--line);padding:.4rem .2rem;font-size:.85rem;font-weight:700;line-height:1.2;text-align:center}
+.carbtn img{width:2.6rem;height:2.2rem;image-rendering:pixelated;object-fit:contain}
+.carbtn .none{display:block;width:2.6rem;height:2.2rem;border:2px dashed var(--line)}
+.carbtn small{font-weight:400;color:var(--soft)}
+.icons{display:flex;flex-wrap:wrap;gap:.4rem;margin:.2rem 0}
+.icons span{display:flex;align-items:center;gap:.3rem;background:#fff;border:2px solid var(--line);padding:.15rem .5rem .15rem .2rem;font-weight:700;font-size:.9rem}
+.icons img{width:2rem;height:1.7rem;image-rendering:pixelated;object-fit:contain}
+
+/* a phone held upright: the map on top, the tools in a row under it */
+@media (max-width:44rem),(orientation:portrait) and (max-width:60rem){
+  .panel{left:.3rem;right:.3rem;top:auto;bottom:.3rem;width:auto;gap:.35rem;max-height:46vh}
+  .tools{grid-template-columns:repeat(4,1fr);gap:.35rem;padding:.1rem}
+  .tool{font-size:.7rem;padding:.25rem .1rem}
+  .tool img{width:2rem;height:1.7rem}
+  .box{padding:.4rem .5rem}
+  .box h2{display:none}
+  .box ul{grid-template-columns:repeat(auto-fill,minmax(9rem,1fr));gap:.3rem}
+  .order{font-size:.75rem}
+  .help{right:.5rem;top:3.2rem;max-height:calc(100% - 4rem)}
+  .msg{left:50%;bottom:auto;top:3.4rem;max-width:calc(100% - 7rem)}
+  .zoom{top:3.4rem;bottom:auto;left:.3rem}
+  .drive .grid2{grid-template-columns:repeat(3,1fr)}
+  .drive .wide{grid-column:auto}
+  .drive .speed{margin:.1rem 0 .4rem}
+}
+@media (max-height:32rem) and (orientation:landscape){.panel{width:13rem;gap:.4rem}.tools{grid-template-columns:repeat(4,1fr)}.tool{font-size:.6rem}.tool img{width:1.6rem;height:1.4rem}.help{right:15rem}.msg{left:calc(50% - 7rem);max-width:calc(100% - 16rem)}}
+@media (max-width:56rem){.bar{gap:.25rem;padding-left:.3rem;padding-right:.3rem}.bar .pill{padding:.3rem .35rem;font-size:.55rem;box-shadow:.15rem .15rem 0 var(--shadow)}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
