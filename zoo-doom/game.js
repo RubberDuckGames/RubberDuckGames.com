@@ -56,6 +56,7 @@ const STR = {
     staff: ['Staff', 'Exhibits get messy. Tap the STAFF building to hire a zookeeper, who cleans them, and a janitor for the paths.'],
     shop: ['Shops', 'Tap a stand to set its prices and order more stock. A fair price sells best.'],
     loo: ['Restrooms', 'Visitors need restrooms. With none, they go home early.'],
+    brown: ['Code brown', 'With no restrooms, accidents happen. CODE BROWN! A janitor cleans it up.'],
     land: ['More land', 'Tap a FOR SALE sign to buy more land. Drag the map to look around.'],
     oops: ['Oops', 'Every day something goes wrong. Fix it, or make it part of the fun: a laugh counts twice as much as a wow.'],
   },
@@ -1484,6 +1485,14 @@ const BOOK = [
     else if (k >= 3 && k < 4.2) { x = 7; y = 2.6; word = null; }
     else if (k >= 4.2) { x = 7; y = 3; word = 'AHH'; kind = 'meh'; }
     if (!(k >= 3 && k < 4.2)) drawPerson(x, y, PALS[6], 1, word, kind);
+  } },
+  { key: 'brown', loop: 6.5, draw(k, now) {
+    const paths = [[4, 4], [4, 3], [5, 3], [6, 3], [7, 3]];
+    bScene(paths);
+    // no restroom: a visitor dances, too late, a code brown, then the janitor
+    if (k < 2.6) drawPerson(6, 3, PALS[3], Math.sin(now / 120) > 0 ? 1 : -1, '!!', 'grumble');
+    else if (k < 4) { const s = spr('poop'); cx.drawImage(s, 6 * T + 4, 3 * T + 5); drawPerson(6 + (k - 2.6) * 2, 3, PALS[3], 1, 'CODE BROWN', 'grumble'); }
+    else { const jx = Math.min(6, 4 + (k - 4) * 2.5); if (k < 5.2) { const s = spr('poop'); cx.drawImage(s, 6 * T + 4, 3 * T + 5); } drawPerson(jx, 3, JANITOR, 1, k > 4.8 ? t('crew.say.mop') : null, 'meh'); }
   } },
   { key: 'land', loop: 5.5, draw(k, now) {
     bScene(BPATH);
