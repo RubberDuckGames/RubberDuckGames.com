@@ -169,8 +169,8 @@ const STR = {
   wrong: {
     title: 'The wrong delivery',
     show: 'Put on a {pl} show', showWhy: 'They do tricks. Badly.',
-    text: 'You ordered {a}. Here are 5 {pl}.',
-    surprise: 'You didn\'t order anything. Here are 5 {pl} anyway.',
+    text: 'You ordered {a}. Here are {n} {pl}.', textOne: 'You ordered {a}. Here\'s {b}.',
+    surprise: 'You didn\'t order anything. Here are {n} {pl} anyway.', surpriseOne: 'You didn\'t order anything. Here\'s {b} anyway.',
     change: 'Turn the {k} into a {h}', changeWhy: { pool: 'Flood it with water.', savanna: 'Drain it and plant grass.', aviary: 'Put a big net over it.', reptile: 'Build warm glass walls round it.', jungle: 'Plant a jungle in it.', arctic: 'Fill it with ice.' },
     sign: 'Put up a sign: This is {a} now', signWhy: 'Nobody will notice.',
     back: 'Send them back', backWhy: 'The truck takes them away, and your money comes back.',
@@ -391,7 +391,7 @@ const TUNE = {
   walk: 2.2,         // visitors, tiles a second
   look: 1.4,         // seconds a visitor stops at each thing
   loose: 1.3,        // loose animals, tiles a second
-  room: 6,           // animals an exhibit holds when you order (a mishap can put more in)
+  room: 6,           // animals an exhibit holds; since 12 Dec mishaps keep to it too
   secondFrom: 3,     // from this day on, two things go wrong in a day
   bonus: 25,         // each mishap animal happy in its new home at closing
   doo: 3,            // a bag of Zoo Doo
@@ -1377,13 +1377,19 @@ function scatter(k, n) {
   for (const i of tiles) D.puddles.push({ x: i % W, y: Math.floor(i / W), seed: Math.random(), k });
 }
 const gullsOut = () => D.loose.some(l => l.why === 'gull' && (l.mode === 'wander' || l.mode === 'catch'));
+// Room left in an exhibit, counting animals still on the truck. Mishaps
+// used to add animals with no limit (12 Dec, the testers: a pool of 40
+// after a few wrong deliveries), so the wrong delivery brings only what
+// fits and the gift stand critters move in only where there's room.
+const roomIn = o => TUNE.room - animalsIn(o).length - ordersFor(o).length;
 const MISHAPS = {
   wrong: {
-    ok: () => exhibits().length > 0,
+    // an order always has room, since the animal it replaces goes away
+    ok: () => (D.arrived || []).length > 0 || exhibits().some(o => roomIn(o) > 0),
     start(m) {
       // the order that went wrong (the dearest), or a surprise for any exhibit
       const r = [...(D.arrived || [])].sort((a, b) => ANIMALS[b.sp].cost - ANIMALS[a.sp].cost)[0];
-      const o = r ? thingById(r.home) : pick(exhibits());
+      const o = r ? thingById(r.home) : pick(exhibits().filter(o => roomIn(o) > 0));
       const was = r ? r.sp : null;
       // baby alligators a third of the time (the testers' running gag), else
       // often octopuses (the card's own example)
@@ -1391,7 +1397,8 @@ const MISHAPS = {
       let sp = roll < .33 && was !== 'gator' ? 'gator' : roll < .63 && was !== 'octopus' ? 'octopus' : pick(SPECIES.filter(s => s !== was));
       if (r) { const gone = S.animals.find(a => a.id === r.aid); if (gone) S.animals = S.animals.filter(a => a !== gone); }
       m.added = [];
-      for (let i = 0; i < 5; i++) { const a = { id: newId(), sp, home: o.id, oops: true }; S.animals.push(a); m.added.push(a.id); }
+      const n = clamp(roomIn(o), 1, 5); m.n = n;
+      for (let i = 0; i < n; i++) { const a = { id: newId(), sp, home: o.id, oops: true }; S.animals.push(a); m.added.push(a.id); }
       Object.assign(m, { o: o.id, sp, was, cost: r ? ANIMALS[r.sp].cost : 0 });
       const A = ANIMALS[sp], fixes = [];
       if (o.kind !== A.home) fixes.push({ id: 'change', label: t('wrong.change', { k: t('kinds.' + o.kind), h: t('kinds.' + A.home) }), why: t('wrong.changeWhy.' + A.home), cost: 30 });
@@ -1400,7 +1407,7 @@ const MISHAPS = {
       fixes.push({ id: 'sign', label: t('wrong.sign', { a: ANIMALS[signSp].a }), why: t('wrong.signWhy'), cost: 5, lean: true });
       fixes.push({ id: 'back', label: t('wrong.back'), why: t('wrong.backWhy'), cost: 0 });
       fixes.push({ id: 'show', label: t('wrong.show', { pl: A.pl }), why: t('wrong.showWhy'), cost: 10, lean: true });
-      return { title: t('wrong.title'), text: was ? t('wrong.text', { a: ANIMALS[was].a, pl: A.pl }) + ' ' + t('uncle.slip', { pl: A.pl }) : t('wrong.surprise', { pl: A.pl }), pic: sp, fixes };
+      return { title: t('wrong.title'), text: (was ? t(n > 1 ? 'wrong.text' : 'wrong.textOne', { a: ANIMALS[was].a, pl: A.pl, n, b: A.a }) + ' ' + t('uncle.slip', { pl: A.pl }) : t(n > 1 ? 'wrong.surprise' : 'wrong.surpriseOne', { pl: A.pl, n, b: A.a })), pic: sp, fixes };
     },
     fix(m, f) {
       const o = thingById(m.o);
@@ -2009,7 +2016,8 @@ function stepLoose(l, dt) {
     if (moveTo(l, o.x + 1, o.y + 1, 3 * dt)) {
       l.gone = true;
       if (l.aid) { const r = RT.get(l.aid); if (r) r.out = false; }
-      else if (l.why === 'plush') { S.animals.push({ id: newId(), sp: l.sp, home: o.id, oops: true }); }
+      // another critter may have taken the last spot on the way: back to the shelf
+      else if (l.why === 'plush') { if (roomIn(o) > 0) S.animals.push({ id: newId(), sp: l.sp, home: o.id, oops: true }); else { l.home = null; l.gone = false; } }
     }
   }
 }
@@ -2020,7 +2028,7 @@ function moveTo(l, x, y, s) {
   l.x += dx / d * s; l.y += dy / d * s; return false;
 }
 // a gift stand critter's new home: an exhibit it suits with room, else none
-function plushHome(sp) { return exhibits().find(o => o.kind === ANIMALS[sp].home && animalsIn(o).length < 8); }
+function plushHome(sp) { return exhibits().find(o => o.kind === ANIMALS[sp].home && roomIn(o) > 0); }
 
 // ---------- Tapping during the day ----------
 function tapDay(fx, fy) {
