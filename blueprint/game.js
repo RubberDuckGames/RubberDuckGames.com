@@ -108,7 +108,11 @@ const STR = {
   newClient: 'New',
   startBuilding: 'Start building',
   others: 'Other clients',
-  lot: 'Lot: {w} squares wide',
+  lot: 'Lot: {w} × {d} squares',
+  plotT: 'Pick a lot',
+  plots: { small: 'Small', medium: 'Medium', big: 'Big', ranch: 'Ranch' },
+  plotNow: 'This one',
+  plotTooSmall: 'Too small for what\'s built',
   budget: 'Budget: ${b}',
   corgi: ['Woof! A corgi was hiding there!', 'Woof! You found a corgi!', 'Yip! Found one!'],
   corgisFound: 'Corgis found: {n} of {of}',
@@ -165,7 +169,9 @@ const TUNE = {
   stairs: 10,    // a square of stairs
 };
 const T = 16;        // a square on the plan, a column in the side view
-const DEPTH = 6;     // rows from the back of the lot to the front
+// rows from the back of a lot to the front, for builds from before lots had
+// their own depth (`b.dp`, 12 Dec) and the picture book's little house
+const DEPTH = 6;
 const MAXF = 6;      // floors a lot can hold
 const FH = 32;       // a floor's height in the side view
 
@@ -203,14 +209,18 @@ const WALLS = { white: '#f2eee4', yellow: '#f0d070', brick: '#b85a3a', sky: '#8f
 // w: the lot's width in squares. Budgets are ours, about a tidy build plus a
 // little room.
 const JOBS = [
-  { id: 'bunny', w: 8, floors: 1, budget: 200, rooms: { b: 1, k: 1, t: 1 }, items: { bed: 1, stove: 1, toilet: 1 } },
-  { id: 'turtle', w: 10, floors: 1, budget: 320, rooms: { l: 1, b: 1, k: 1, t: 1 }, items: { sofa: 1, bed: 1, stove: 1, tub: 1 }, roof: 'green', yard: { w: 1 } },
-  { id: 'bears', w: 8, floors: 2, budget: 450, rooms: { b: 2, k: 1, l: 1, t: 1 }, items: { bed: 3, stove: 1, sofa: 1, toilet: 1 } },
-  { id: 'cat', w: 6, floors: 2, budget: 400, rooms: { p: 1, k: 1, b: 1, t: 1 }, items: { counter: 1, shelf: 1, stove: 1, bed: 1, toilet: 1 } },
-  { id: 'giraffe', w: 4, floors: 4, budget: 450, rooms: { l: 1, k: 1, b: 1, t: 1 }, items: { window: 4, bed: 1, stove: 1, sofa: 1, tub: 1 } },
-  { id: 'owl', w: 6, floors: 5, budget: 700, rooms: { b: 3, k: 1, l: 1, t: 1 }, items: { bed: 3, window: 5, stove: 1, toilet: 1, sofa: 1 }, roof: 'blue' },
+  { id: 'bunny', dp: 12, w: 8, floors: 1, budget: 200, rooms: { b: 1, k: 1, t: 1 }, items: { bed: 1, stove: 1, toilet: 1 } },
+  { id: 'turtle', dp: 12, w: 10, floors: 1, budget: 320, rooms: { l: 1, b: 1, k: 1, t: 1 }, items: { sofa: 1, bed: 1, stove: 1, tub: 1 }, roof: 'green', yard: { w: 1 } },
+  { id: 'bears', dp: 12, w: 8, floors: 2, budget: 450, rooms: { b: 2, k: 1, l: 1, t: 1 }, items: { bed: 3, stove: 1, sofa: 1, toilet: 1 } },
+  { id: 'cat', dp: 12, w: 6, floors: 2, budget: 400, rooms: { p: 1, k: 1, b: 1, t: 1 }, items: { counter: 1, shelf: 1, stove: 1, bed: 1, toilet: 1 } },
+  { id: 'giraffe', dp: 6, w: 4, floors: 4, budget: 450, rooms: { l: 1, k: 1, b: 1, t: 1 }, items: { window: 4, bed: 1, stove: 1, sofa: 1, tub: 1 } },
+  { id: 'owl', dp: 12, w: 6, floors: 5, budget: 700, rooms: { b: 3, k: 1, l: 1, t: 1 }, items: { bed: 3, window: 5, stove: 1, toilet: 1, sofa: 1 }, roof: 'blue' },
 ];
-const FREE = { id: 'free', w: 12, free: true };
+// Free build's lot is picked (12 Dec, a kid tester: the lots were small
+// next to the land he lives on). The ranch is 48 x 32 squares; zoom and
+// scrolling get round it.
+const PLOTS = { small: { w: 12, dp: 8 }, medium: { w: 20, dp: 14 }, big: { w: 32, dp: 20 }, ranch: { w: 48, dp: 32 } };
+const FREE = { id: 'free', w: 12, dp: 8, free: true };
 const jobById = id => id === 'free' ? FREE : JOBS.find(j => j.id === id);
 
 // ---------- The save ----------
@@ -221,13 +231,34 @@ const store = SaveFiles.split(KEY, Object.keys(DEV));
 const S = Object.assign(DEF(), DEV, store.settings());
 let me = null;
 function save() { store.save(me, S); }
-const newBuild = w => ({ w, floors: Array(MAXF).fill('.'.repeat(w * DEPTH)), yard: '.'.repeat(w * DEPTH), items: [], roof: 'red', walls: 'white', fell: false, wobbly: [], moved: false });
+const newBuild = (w, dp = DEPTH) => ({ w, dp, floors: Array(MAXF).fill('.'.repeat(w * dp)), yard: '.'.repeat(w * dp), items: [], roof: 'red', walls: 'white', fell: false, wobbly: [], moved: false });
+// A lot keeps its own size once it's started (Free build's is picked). A
+// client's lot from before lots got roomier (12 Dec) grows at the back, so
+// what was built stays the same distance from the street.
 const buildFor = job => {
   let b = S.builds[job.id];
-  if (!b || b.w !== job.w || b.floors?.length !== MAXF) b = S.builds[job.id] = newBuild(job.w);
-  if (b.yard?.length !== b.w * DEPTH) b.yard = '.'.repeat(b.w * DEPTH);   // a build from before the yard
+  if (!b || !b.w || b.floors?.length !== MAXF) b = S.builds[job.id] = newBuild(job.w, job.dp);
+  if (!b.dp) b.dp = DEPTH;
+  if (b.yard?.length !== b.w * b.dp) b.yard = '.'.repeat(b.w * b.dp);   // a build from before the yard
+  if (!job.free && (b.dp < job.dp || b.w < job.w)) resizeBuild(b, Math.max(b.w, job.w), Math.max(b.dp, job.dp));
   return b;
 };
+// Make a lot w x dp: squares keep their place across, and their distance
+// from the street. False (and nothing changes) if anything built would end
+// up outside it.
+const canResize = (b, w, dp) => { const c = structuredClone(b); return resizeBuild(c, w, dp); };
+function resizeBuild(b, w, dp) {
+  const shift = dp - b.dp, moved = (x, d) => ({ x, d: d + shift });
+  const fits = (x, d) => { const m = moved(x, d); return m.x < w && m.d >= 0 && m.d < dp; };
+  for (let f = 0; f < MAXF; f++) for (let i = 0; i < b.floors[f].length; i++) if (b.floors[f][i] !== '.' && !fits(i % b.w, i / b.w | 0)) return false;
+  for (let i = 0; i < b.yard.length; i++) if (b.yard[i] !== '.' && !fits(i % b.w, i / b.w | 0)) return false;
+  const remap = str => { const out = Array(w * dp).fill('.'); for (let i = 0; i < str.length; i++) if (str[i] !== '.') { const m = moved(i % b.w, i / b.w | 0); out[m.d * w + m.x] = str[i]; } return out.join(''); };
+  b.floors = b.floors.map(remap); b.yard = remap(b.yard);
+  for (const it of b.items) it.d += shift;
+  b.wobbly = (b.wobbly || []).map(p => ({ ...p, d: p.d + shift }));
+  b.w = w; b.dp = dp;
+  return true;
+}
 const unlocked = i => i === 0 || !!S.stars[JOBS[i - 1].id];
 
 // ---------- Sound ----------
@@ -349,27 +380,29 @@ const YARD_SIDE = {
 };
 const YARD_C = { ...C, e: '#4e9a3a', E: '#2f6b22', r: '#e8455a', p: '#f0a0c8', w: '#fbf8ef' };
 // Side view back walls: the room's wallpaper, one per room and depth
-function wallTile(ch, d) {
-  return RDG.tile('w' + ch + d, T, FH, (set, fill, r) => {
-    const base = shade(ROOMS[ch].wall, -(DEPTH - 1 - d) * 10);
+// back: how many rows behind the front the room is (the shade stops at 5)
+function wallTile(ch, back) {
+  const k = Math.min(5, back);
+  return RDG.tile('w' + ch + k, T, FH, (set, fill, r) => {
+    const base = shade(ROOMS[ch].wall, -k * 10);
     fill(0, 0, T, FH, base);
     const dot = shade(base, -18);
     if (ch === 'b') for (let y = 2; y < FH; y += 6) for (let x = (y / 6 & 1) * 4; x < T; x += 8) set(x + 2, y, dot);
     if (ch === 'l') for (let x = 3; x < T; x += 8) fill(x, 0, 1, FH, dot);
     if (ch === 'k' || ch === 't') for (let y = 14; y < FH - 4; y += 4) for (let x = 0; x < T; x += 4) { fill(x, y, 4, 1, dot); fill(x, y, 1, 4, dot); }
     if (ch === 'p') for (let x = 0; x < T; x += 8) fill(x, 0, 4, 6, shade(base, -30));
-    fill(0, FH - 6, T, 2, shade(ROOMS[ch].floor, -(DEPTH - 1 - d) * 6));
+    fill(0, FH - 6, T, 2, shade(ROOMS[ch].floor, -k * 6));
   });
 }
 
 // ---------- The building ----------
-// b.floors[f] is a string of w x DEPTH letters, row by row from the back
-// (row 0) to the front (row DEPTH-1, by the street); '.' is empty.
+// b.floors[f] is a string of w x dp letters, row by row from the back
+// (row 0) to the front (row dp-1, by the street); '.' is empty.
 let job = JOBS[0], B = null;
 const W = () => B.w;
-const cellOf = (b, f, x, d) => (f < 0 || f >= MAXF || x < 0 || x >= b.w || d < 0 || d >= DEPTH) ? '.' : b.floors[f][d * b.w + x];
+const cellOf = (b, f, x, d) => (f < 0 || f >= MAXF || x < 0 || x >= b.w || d < 0 || d >= b.dp) ? '.' : b.floors[f][d * b.w + x];
 // what's growing on a square of the lot ('.' grass)
-const yardAt = (b, x, d) => (x < 0 || x >= b.w || d < 0 || d >= DEPTH || !b.yard) ? '.' : b.yard[d * b.w + x];
+const yardAt = (b, x, d) => (x < 0 || x >= b.w || d < 0 || d >= b.dp || !b.yard) ? '.' : b.yard[d * b.w + x];
 function setYard(b, x, d, ch) {
   const i = d * b.w + x;
   if (b.yard[i] === ch || (ch !== '.' && b.floors[0][i] !== '.')) return false;
@@ -403,7 +436,7 @@ function regions(b, f) {
       const x = j % w, d = j / w | 0;
       for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const X = x + a, D = d + c, k = D * w + X;
-        if (X >= 0 && X < w && D >= 0 && D < DEPTH && id[k] < 0 && row[k] === r.ch) { id[k] = n; todo.push(k); }
+        if (X >= 0 && X < w && D >= 0 && D < b.dp && id[k] < 0 && row[k] === r.ch) { id[k] = n; todo.push(k); }
       }
     }
     list.push(r);
@@ -418,7 +451,7 @@ function regions(b, f) {
 // square under it that stands, or one beside a square like that (one square
 // can stick out). Everything else falls, and so does what's on top of it.
 function unsupported(b) {
-  const w = b.w, n = w * DEPTH, out = [];
+  const w = b.w, n = w * b.dp, out = [];
   let below = null;
   for (let f = 0; f < MAXF; f++) {
     const row = b.floors[f], direct = new Set();
@@ -427,7 +460,7 @@ function unsupported(b) {
     if (f > 0) for (let i = 0; i < n; i++) {
       if (row[i] === '.' || ok.has(i)) continue;
       const x = i % w, d = i / w | 0;
-      if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, c]) => { const X = x + a, D = d + c; return X >= 0 && X < w && D >= 0 && D < DEPTH && direct.has(D * w + X); })) ok.add(i);
+      if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, c]) => { const X = x + a, D = d + c; return X >= 0 && X < w && D >= 0 && D < b.dp && direct.has(D * w + X); })) ok.add(i);
     }
     for (let i = 0; i < n; i++) if (row[i] !== '.' && !ok.has(i)) out.push({ f, x: i % w, d: i / w | 0, ch: row[i] });
     below = ok;
@@ -467,7 +500,7 @@ function checks(j, b) {
 // a blueprint: blue paper with a grid, the lot dashed in white, the street
 // along the bottom, the floor below faintly, this floor's rooms in pale
 // colours with white walls, and a doorway between rooms that touch
-const planSize = b => ({ w: (Math.max(b.w, 8) + 2) * T, h: (DEPTH + 3) * T });
+const planSize = b => ({ w: (Math.max(b.w, 8) + 2) * T, h: (b.dp + 3) * T });
 // Where the lot sits in a scene of o.size (full screen: bigger than the
 // lot needs), centred in the part o.inset leaves (what the bar and the
 // panel cover), in scene pixels
@@ -483,26 +516,31 @@ function drawPlan(g, b, o = {}) {
   for (let x = 0; x < PW; x += 8) { g.fillStyle = x % 16 ? '#2b5e9c' : '#3468a8'; g.fillRect(x, 0, 1, PH); }
   for (let y = 0; y < PH; y += 8) { g.fillStyle = y % 16 ? '#2b5e9c' : '#3468a8'; g.fillRect(0, y, PW, 1); }
   // the street
-  const SY = LY + DEPTH * T + 6;
+  const SY = LY + b.dp * T + 6;
   g.fillStyle = '#c9d4e2'; g.fillRect(0, SY, PW, 4);
   g.fillStyle = '#56606e'; g.fillRect(0, SY + 4, PW, 24);
   g.fillStyle = '#e8d070'; for (let x = 4; x < PW; x += 16) g.fillRect(x, SY + 14, 8, 2);
   // the lot
   g.fillStyle = '#ffffff';
-  for (let x = LX - 2; x < LX + w * T + 2; x += 4) { g.fillRect(x, LY - 2, 2, 1); g.fillRect(x, LY + DEPTH * T + 1, 2, 1); }
-  for (let y = LY - 2; y < LY + DEPTH * T + 2; y += 4) { g.fillRect(LX - 2, y, 1, 2); g.fillRect(LX + w * T + 1, y, 1, 2); }
-  // the yard, on the ground floor
-  if (f === 0) for (let d = 0; d < DEPTH; d++) for (let x = 0; x < w; x++) {
-    const y = yardAt(b, x, d); if (y !== '.' && b.floors[0][d * w + x] === '.') g.drawImage(YARD_TILE[y](), LX + x * T, LY + d * T);
+  for (let x = LX - 2; x < LX + w * T + 2; x += 4) { g.fillRect(x, LY - 2, 2, 1); g.fillRect(x, LY + b.dp * T + 1, 2, 1); }
+  for (let y = LY - 2; y < LY + b.dp * T + 2; y += 4) { g.fillRect(LX - 2, y, 1, 2); g.fillRect(LX + w * T + 1, y, 1, 2); }
+  // the yard, on the ground floor: the lot's empty squares are grass, so
+  // it reads as land you can use (12 Dec: a kid tester didn't know the lot
+  // round the house was yard), with what's been planted on top
+  if (f === 0) for (let d = 0; d < b.dp; d++) for (let x = 0; x < w; x++) {
+    if (b.floors[0][d * w + x] !== '.') continue;
+    const y = yardAt(b, x, d);
+    if (y !== '.') g.drawImage(YARD_TILE[y](), LX + x * T, LY + d * T);
+    else { g.fillStyle = (x + d) % 2 ? 'rgba(140,210,120,.22)' : 'rgba(140,210,120,.17)'; g.fillRect(LX + x * T, LY + d * T, T, T); }
   }
   // the floor below, faintly
-  if (f > 0) for (let d = 0; d < DEPTH; d++) for (let x = 0; x < w; x++) {
+  if (f > 0) for (let d = 0; d < b.dp; d++) for (let x = 0; x < w; x++) {
     const ch = cellOf(b, f - 1, x, d); if (ch === '.') continue;
     g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(LX + x * T, LY + d * T, T, T);
     if (ch === 's') { g.fillStyle = 'rgba(255,255,255,.35)'; for (let y = 2; y < T; y += 4) g.fillRect(LX + x * T + 2, LY + d * T + y, T - 4, 1); }
   }
   const row = b.floors[f], { id, list } = regions(b, f);
-  for (let d = 0; d < DEPTH; d++) for (let x = 0; x < w; x++) {
+  for (let d = 0; d < b.dp; d++) for (let x = 0; x < w; x++) {
     const ch = row[d * w + x]; if (ch === '.') continue;
     const across = ch === 'h' && hallAcross(b, f, x, d);
     g.drawImage(ROOM_TILE[across ? 'hh' : ch](), LX + x * T, LY + d * T);
@@ -513,7 +551,7 @@ function drawPlan(g, b, o = {}) {
     if (row[i] === '.') continue;
     const x = i % w, d = i / w | 0;
     for (const [a, c, side] of [[1, 0, 'r'], [0, 1, 'b']]) {
-      const X = x + a, D = d + c; if (X >= w || D >= DEPTH) continue;
+      const X = x + a, D = d + c; if (X >= w || D >= b.dp) continue;
       const j = D * w + X; if (row[j] === '.' || id[j] === id[i]) continue;
       const k = Math.min(id[i], id[j]) + ':' + Math.max(id[i], id[j]);
       if (!pair.has(k)) { pair.add(k); doors.add(i + side); }
@@ -534,9 +572,9 @@ function drawPlan(g, b, o = {}) {
   }
   // a front door on the ground floor: the middle of the front wall
   if (f === 0) {
-    const front = [...Array(w).keys()].filter(x => row[(DEPTH - 1) * w + x] !== '.');
+    const front = [...Array(w).keys()].filter(x => row[(b.dp - 1) * w + x] !== '.');
     const fx = front[front.length >> 1];
-    if (fx != null) { g.fillStyle = '#8a5a2e'; g.fillRect(LX + fx * T + 4, LY + DEPTH * T - 2, 8, 3); }
+    if (fx != null) { g.fillStyle = '#8a5a2e'; g.fillRect(LX + fx * T + 4, LY + b.dp * T - 2, 8, 3); }
   }
   // each room's picture in its middle square
   for (const r of list) {
@@ -610,7 +648,7 @@ function cross(g, X, Y) {
 const shownFloors = b => Math.max(1, topFloor(b) + 1);
 const sideSize = (b, nf = shownFloors(b)) => ({ w: (Math.max(b.w, 8) + 4) * T, h: 44 + nf * FH + 24 });
 function visible(b, f, x, cut) {
-  for (let d = DEPTH - 1 - cut; d >= 0; d--) { const ch = cellOf(b, f, x, d); if (ch !== '.') return { d, ch }; }
+  for (let d = b.dp - 1 - cut; d >= 0; d--) { const ch = cellOf(b, f, x, d); if (ch !== '.') return { d, ch }; }
   return null;
 }
 // the ground runs along the bottom of the free part, under the panel too
@@ -635,7 +673,7 @@ function drawSide(g, b, o = {}) {
   const vis = [];
   for (let f = 0; f < nf; f++) { vis[f] = []; for (let x = 0; x < w; x++) { const v = visible(b, f, x, cut); vis[f][x] = v && !hide.has(f + ',' + x + ',' + v.d) ? v : null; } }
   // the roof over each run of columns that end on the same floor
-  const tops = [...Array(w).keys()].map(x => { for (let f = nf - 1; f >= 0; f--) for (let d = 0; d < DEPTH; d++) if (cellOf(b, f, x, d) !== '.' && !hide.has(f + ',' + x + ',' + d)) return f; return -1; });
+  const tops = [...Array(w).keys()].map(x => { for (let f = nf - 1; f >= 0; f--) for (let d = 0; d < b.dp; d++) if (cellOf(b, f, x, d) !== '.' && !hide.has(f + ',' + x + ',' + d)) return f; return -1; });
   const rc = ROOF[b.roof] || ROOF.red, rcD = shade(rc, -40);
   for (let x = 0; x < w;) {
     const top = tops[x]; let e = x; while (e + 1 < w && tops[e + 1] === top) e++;
@@ -653,7 +691,7 @@ function drawSide(g, b, o = {}) {
   for (let f = 0; f < nf; f++) for (let x = 0; x < w; x++) {
     const v = vis[f][x]; if (!v) continue;
     const X = LX + x * T + sx, Y = GY - (f + 1) * FH;
-    g.drawImage(wallTile(v.ch, v.d), X, Y);
+    g.drawImage(wallTile(v.ch, b.dp - 1 - cut - v.d), X, Y);
     if (v.ch === 's') { g.fillStyle = '#8a7a68'; for (let s = 0; s < 7; s++) g.fillRect(X + s * 2, Y + FH - 6 - (s + 1) * 4, T - s * 2, 4); g.fillStyle = '#6a5a48'; for (let s = 0; s < 7; s++) g.fillRect(X + s * 2, Y + FH - 6 - (s + 1) * 4, T - s * 2, 1); }
     // the floor's edge, in the outside colour
     g.fillStyle = ext; g.fillRect(X, Y + FH - 4, T, 4); g.fillStyle = extD; g.fillRect(X, Y + FH - 1, T, 1);
@@ -699,7 +737,7 @@ function drawSide(g, b, o = {}) {
   if (furn?.got) g.drawImage(furn.c, furn.side, furn.Y - corgiHop('furn', cg.now));
   // the yard: in front of the house, or where there's no house behind it,
   // from the back row to the front
-  if (b.yard) for (let d = 0; d <= DEPTH - 1 - cut; d++) for (let x = 0; x < w; x++) {
+  if (b.yard) for (let d = 0; d <= b.dp - 1 - cut; d++) for (let x = 0; x < w; x++) {
     const y = yardAt(b, x, d); if (y === '.' || b.floors[0][d * w + x] !== '.') continue;
     const house = vis[0]?.[x]; if (house && house.d > d) continue;
     const X = LX + x * T + sx;
@@ -712,7 +750,7 @@ function drawSide(g, b, o = {}) {
   for (const p of o.falls || []) {
     const X = LX + p.x * T + sx, Y = Math.min(GY - FH + 4, GY - (p.f + 1) * FH + p.y);
     g.globalAlpha = p.a ?? 1;
-    g.drawImage(wallTile(p.ch, DEPTH - 1), X, Y);
+    g.drawImage(wallTile(p.ch, 0), X, Y);
     g.fillStyle = ext; g.fillRect(X, Y + FH - 4, T, 4);
     g.globalAlpha = 1;
   }
@@ -910,7 +948,7 @@ function renderPanel() {
     $('#paints').innerHTML = '';
   } else {
     $('#stepper').className = 'stepper';
-    $('#stepper').innerHTML = `<button class="pill" type="button" data-step="-1" aria-label="${t('nearer')}"${cut ? '' : ' disabled'}>◀</button><b>${cut > 1 ? t('rowBack', { n: cut }) : cut ? t('rowBack1') : t('rowFront')}</b><button class="pill" type="button" data-step="1" aria-label="${t('further')}"${cut < DEPTH - 1 ? '' : ' disabled'}>▶</button>`;
+    $('#stepper').innerHTML = `<button class="pill" type="button" data-step="-1" aria-label="${t('nearer')}"${cut ? '' : ' disabled'}>◀</button><b>${cut > 1 ? t('rowBack', { n: cut }) : cut ? t('rowBack1') : t('rowFront')}</b><button class="pill" type="button" data-step="1" aria-label="${t('further')}"${cut < B.dp - 1 ? '' : ' disabled'}>▶</button>`;
     $('#tools').innerHTML = ITEM_KEYS.map(k => toolBtn(k, k, STR.items[k], ITEMS[k].cost)).join('') + toolBtn('takeOut', 'takeOut', t('takeOut'));
     const sw = (kind, set, k) => `<button class="sw sw-${k}" type="button" data-${kind}="${k}" aria-pressed="${set === k}" aria-label="${t('paint.' + kind)}: ${STR.colors[k]}"></button>`;
     $('#paints').innerHTML = `<div class="prow"><b>${t('paint.roof')}</b>${Object.keys(ROOF).map(k => sw('roof', B.roof, k)).join('')}</div><div class="prow"><b>${t('paint.walls')}</b>${Object.keys(WALLS).map(k => sw('walls', B.walls, k)).join('')}</div>`;
@@ -948,7 +986,7 @@ function setView(v) {
 function step(n) {
   if (view === 'walk') return useStairs(n);
   if (view === 'plan') floor = clamp(floor + n, 0, MAXF - 1);
-  else cut = clamp(cut + n, 0, DEPTH - 1);
+  else cut = clamp(cut + n, 0, B.dp - 1);
   SFX.pick(); renderPanel();
 }
 // after any change: save, the checklist, and what's still wobbly
@@ -966,7 +1004,7 @@ function paintCell(x, d) {
   return setCell(B, floor, x, d, tool);
 }
 function paintAt(x, d) {
-  if (x < 0 || x >= W() || d < 0 || d >= DEPTH) return false;
+  if (x < 0 || x >= W() || d < 0 || d >= B.dp) return false;
   if (!paintCell(x, d)) return false;
   tool === 'erase' ? SFX.erase() : SFX.place();
   return true;
@@ -1007,7 +1045,7 @@ function boxTo(c) {
   const d = drawing;
   B.floors[floor] = d.keep; B.items = d.items.slice(); B.yard = d.yard;
   const x0 = clamp(Math.min(d.from.x, c.x), 0, W() - 1), x1 = clamp(Math.max(d.from.x, c.x), 0, W() - 1);
-  const y0 = clamp(Math.min(d.from.y, c.y), 0, DEPTH - 1), y1 = clamp(Math.max(d.from.y, c.y), 0, DEPTH - 1);
+  const y0 = clamp(Math.min(d.from.y, c.y), 0, B.dp - 1), y1 = clamp(Math.max(d.from.y, c.y), 0, B.dp - 1);
   for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) paintCell(x, y);
   const n = (x1 - x0 + 1) * (y1 - y0 + 1);
   if (n !== d.n) { d.n = n; tool === 'erase' ? SFX.erase() : SFX.place(); }
@@ -1021,7 +1059,7 @@ cv.addEventListener('pointerdown', e => {
   if (tapCorgi(p.x - 1, p.y - 1, 2, 2)) return;
   if (view === 'plan') {
     const c = planCell(p);
-    if (c.x < 0 || c.x >= W() || c.y < 0 || c.y >= DEPTH) return;
+    if (c.x < 0 || c.x >= W() || c.y < 0 || c.y >= B.dp) return;
     drawing = { from: c, keep: B.floors[floor], items: B.items.slice(), yard: B.yard, n: 0 };
     try { cv.setPointerCapture(e.pointerId); } catch (err) { }
     boxTo(c);
@@ -1101,7 +1139,7 @@ function doorsOf(b, f) {
     if (row[i] === '.') continue;
     const x = i % w, d = i / w | 0;
     for (const [a, c, side] of [[1, 0, 'r'], [0, 1, 'b']]) {
-      const X = x + a, D = d + c; if (X >= w || D >= DEPTH) continue;
+      const X = x + a, D = d + c; if (X >= w || D >= b.dp) continue;
       const j = D * w + X; if (row[j] === '.' || id[j] === id[i]) continue;
       const k = Math.min(id[i], id[j]) + ':' + Math.max(id[i], id[j]);
       if (!pair.has(k)) { pair.add(k); doors.add(i + side); }
@@ -1111,7 +1149,7 @@ function doorsOf(b, f) {
   doorCache.set(key, doors);
   return doors;
 }
-const frontDoorX = b => { const w = b.w, row = b.floors[0], front = [...Array(w).keys()].filter(x => row[(DEPTH - 1) * w + x] !== '.'); return front[front.length >> 1]; };
+const frontDoorX = b => { const w = b.w, row = b.floors[0], front = [...Array(w).keys()].filter(x => row[(b.dp - 1) * w + x] !== '.'); return front[front.length >> 1]; };
 // what's on the edge from square (x, z) to the next square (nx, nz): open, door or wall
 function edge(b, f, x, z, nx, nz) {
   const a = cellOf(b, f, x, z), c = cellOf(b, f, nx, nz);
@@ -1124,7 +1162,7 @@ function edge(b, f, x, z, nx, nz) {
 function walkStart() {
   if (!built(B, 0)) return false;
   const fx = frontDoorX(B), w = B.w;
-  let x = fx, z = DEPTH - 1;
+  let x = fx, z = B.dp - 1;
   if (fx == null) { const i = B.floors[0].search(/[^.]/); x = i % w; z = i / w | 0; }
   Object.assign(walk, { f: 0, x: x + .5, z: z + .5, a: -Math.PI / 2 });
   return true;
@@ -1226,7 +1264,7 @@ function renderWalk(g, X0, Y0, VW, VH, b, st) {
     g.fillStyle = col(base); g.fillRect(X0 + x, Y0 + top, 1, lh);
     g.fillStyle = col(shade(ROOMS[ch].floor, -30)); g.fillRect(X0 + x, Y0 + top + lh * .92, 1, lh * .08);
     const has = k => b.items.some(it => it.k === k && it.f === f && it.x === hit.mx && it.d === hit.mz);
-    const front = f === 0 && hit.out && hit.mz === DEPTH - 1 && hit.nz === DEPTH && hit.mx === fdx;
+    const front = f === 0 && hit.out && hit.mz === b.dp - 1 && hit.nz === b.dp && hit.mx === fdx;
     if (front && hit.u > .2 && hit.u < .8) { g.fillStyle = col('#8a5a2e'); g.fillRect(X0 + x, Y0 + top + lh * .12, 1, lh * .8); if (hit.u > .66 && hit.u < .72) { g.fillStyle = col('#f2c230'); g.fillRect(X0 + x, Y0 + top + lh * .5, 1, Math.max(1, lh * .05)); } }
     else if (hit.out && has('window') && hit.u > .2 && hit.u < .8) {
       const edgeU = hit.u < .25 || hit.u > .75 || Math.abs(hit.u - .5) < .03;
@@ -1287,11 +1325,18 @@ function starsCard() {
 }
 const corgiLine = id => `<p class="corgis"><img src="${picSrc('bread')}" alt="">${t('corgisFound', { n: corgiSet(id).size, of: CORGI_KEYS.length })}</p>`;
 function wantGrid(j) {
-  return `<div class="grid">${checks(j, newBuild(j.w)).map(w => `<div class="pick"><img src="${picSrc(w.pic, w.colors)}" alt="">${w.label}<span class="n">${w.k === 'stairs' || w.k === 'roof' ? '' : '×' + w.need}</span></div>`).join('')}</div>`;
+  return `<div class="grid">${checks(j, newBuild(j.w, j.dp)).map(w => `<div class="pick"><img src="${picSrc(w.pic, w.colors)}" alt="">${w.label}<span class="n">${w.k === 'stairs' || w.k === 'roof' ? '' : '×' + w.need}</span></div>`).join('')}</div>`;
 }
 function clientCard(j) {
-  if (j.free) { openCard(`<h2 id="cardTitle">${t('free')}</h2><img class="bigpic" src="${picSrc('floors')}" alt=""><p>${t('freeLine')}</p><p class="soft">${t('lot', { w: j.w })}</p><div class="row"><button class="btn" type="button" data-act="board">${t('others')}</button><button class="btn go" type="button" data-act="close">${t('startBuilding')}</button></div>`); return; }
-  openCard(`<h2 id="cardTitle">${t('who.' + j.id + '.name')}</h2><img class="bigpic" src="${picSrc(j.id)}" alt=""><p class="ask">${t('who.' + j.id + '.ask')}</p>${wantGrid(j)}<p class="soft">${t('lot', { w: j.w })} · ${t('budget', { b: j.budget })}</p><div class="row"><button class="btn" type="button" data-act="board">${t('others')}</button><button class="btn go" type="button" data-act="close">${t('startBuilding')}</button></div>`);
+  if (j.free) {
+    const b = buildFor(j), plot = k => {
+      const P = PLOTS[k], now = P.w === b.w && P.dp === b.dp, fits = now || canResize(b, P.w, P.dp);
+      return `<button class="btn plot" type="button" data-act="plot" data-k="${k}"${fits && !now ? '' : ' disabled'} aria-pressed="${now}">${t('plots.' + k)}<small>${t('lot', { w: P.w, d: P.dp })}</small>${now ? `<small>${t('plotNow')}</small>` : fits ? '' : `<small>${t('plotTooSmall')}</small>`}</button>`;
+    };
+    openCard(`<h2 id="cardTitle">${t('free')}</h2><img class="bigpic" src="${picSrc('floors')}" alt=""><p>${t('freeLine')}</p><h3>${t('plotT')}</h3><div class="plots">${Object.keys(PLOTS).map(plot).join('')}</div><div class="row"><button class="btn" type="button" data-act="board">${t('others')}</button><button class="btn go" type="button" data-act="close">${t('startBuilding')}</button></div>`);
+    return;
+  }
+  openCard(`<h2 id="cardTitle">${t('who.' + j.id + '.name')}</h2><img class="bigpic" src="${picSrc(j.id)}" alt=""><p class="ask">${t('who.' + j.id + '.ask')}</p>${wantGrid(j)}<p class="soft">${t('lot', { w: buildFor(j).w, d: buildFor(j).dp })} · ${t('budget', { b: j.budget })}</p><div class="row"><button class="btn" type="button" data-act="board">${t('others')}</button><button class="btn go" type="button" data-act="close">${t('startBuilding')}</button></div>`);
 }
 function boardCard() {
   const tile = (j, i) => {
@@ -1325,6 +1370,7 @@ $('#card').addEventListener('click', e => {
   else if (a === 'job') startJob(b.dataset.job);
   else if (a === 'book') openBook('welcome');
   else if (a === 'titleBook') openBook('title');
+  else if (a === 'plot') { const P = PLOTS[b.dataset.k]; if (P && resizeBuild(B, P.w, P.dp)) { SFX.place(); floor = 0; cut = 0; save(); renderPanel(); clientCard(job); } }
 });
 // Escape closes a card while building (the picture book closes itself, and says so with preventDefault)
 addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented && cardOpen() && mode === 'build' && !$('#card .book')) { e.preventDefault(); closeCard(); } });
@@ -1462,21 +1508,21 @@ addEventListener('keydown', e => {
   const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
   if (d && onCanvas) {
     e.preventDefault();
-    const maxY = view === 'plan' ? DEPTH - 1 : sideFloors() - 1;
+    const maxY = view === 'plan' ? B.dp - 1 : sideFloors() - 1;
     // in the side view up is up a floor
     // the cursor reaches one square past the lot, where the corgis hide: the
     // street on the plan, the bushes beside the house in the side view
     if (cur.on) {
-      if (view === 'plan') { cur.x = clamp(cur.x + d[0], 0, W() - 1); cur.y = clamp(cur.y + d[1], 0, DEPTH); }
+      if (view === 'plan') { cur.x = clamp(cur.x + d[0], 0, W() - 1); cur.y = clamp(cur.y + d[1], 0, B.dp); }
       else { cur.y = clamp(cur.y - d[1], 0, maxY); cur.x = clamp(cur.x + d[0], cur.y ? 0 : -1, cur.y ? W() - 1 : W()); }
-    } else { cur.x = W() >> 1; cur.y = view === 'plan' ? DEPTH - 1 : 0; }
+    } else { cur.x = W() >> 1; cur.y = view === 'plan' ? B.dp - 1 : 0; }
     cur.on = true; keepInView();
     if (view === 'plan' && e.shiftKey) { if (paintAt(cur.x, cur.y)) changed(); }
     return;
   }
   if ((k === ' ' || k === 'Enter') && onCanvas) {
     e.preventDefault();
-    if (!cur.on) { cur.on = true; cur.x = W() >> 1; cur.y = view === 'plan' ? DEPTH - 1 : 0; return; }
+    if (!cur.on) { cur.on = true; cur.x = W() >> 1; cur.y = view === 'plan' ? B.dp - 1 : 0; return; }
     if (keyCorgi()) return;
     if (view === 'plan') { if (paintAt(cur.x, cur.y)) changed(); } else placeAt(cur.x, cur.y);
     return;
