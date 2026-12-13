@@ -18,6 +18,7 @@ Object.assign(STR, {
   rivalRoad: 'The Red Road Company finished a road from {a} to {b}.',
   wrecked: 'The Deconstruction train tore up the road!',
   mended: 'The Red Road Company mended its road.',
+  knocked: 'The tank gunners knocked out a Red Road truck!',
   raceT: 'The race', raceLine: 'Yours: {me} · {rival}: {them}', raceNone: 'The Red Road Company hasn\'t started yet.',
   raceGone: 'You won the race! The Red Road Company gave up.',
   rivalWins: 'The Red Road Company gave up! Every town is yours. +{c} coins and a star.', rivalWinsFree: 'The Red Road Company gave up! Every town is yours.',
@@ -31,6 +32,11 @@ const RIVAL = {
   mend: 15,           // seconds before it mends a torn-up road
   fade: .996,         // a second: how fast the race forgets old deliveries
   quitAfter: 10,      // deliveries it has to have made before it can give up
+  // round 7 (13 Dec), Randi: the Deconstruction train's tank gunners fire
+  // at the rival's trucks
+  gunReach: 3.5,      // tiles from any part of the train
+  gunEvery: 1.5,      // seconds between shots
+  knockOut: 10,       // seconds a truck stays knocked out
 };
 const R = () => G.rival;
 const isRoad = i => !!R().roads[i];
@@ -114,6 +120,7 @@ function rivalStep(dt) {
     r.next = r.plan ? RIVAL.every : RIVAL.pause;
   }
   for (const tk of r.trucks) stepTruck(tk, dt);
+  rivalGuns(dt);
   // the race line under the orders, drawn again now and then
   if ((r.redraw = (r.redraw || 0) - dt) <= 0) { r.redraw = 2; renderOrders(); }
   // the race forgets old deliveries slowly; leading every place it serves
@@ -127,6 +134,7 @@ function rivalStep(dt) {
 }
 function stepTruck(tk, dt) {
   const r = R(), route = r.routes[tk.route]; if (!route) return;
+  if (tk.out > 0) { tk.out -= dt; return; }   // knocked out by the tank gunners
   const path = route.path;
   if (tk.wait > 0) { tk.wait -= dt; return; }
   const next = tk.pos + tk.dir * RIVAL.truck * dt;
@@ -151,6 +159,38 @@ function rivalGivesUp() {
   if (!free()) { G.coins += 150; G.stars++; hud(); say(t('rivalWins', { c: 150 }), truckPic(), 5000); }
   else say(t('rivalWinsFree'), truckPic(), 5000);
   SFX.star(); renderOrders(); save();
+}
+// where a truck is on the map, in pixels, and which way it faces
+function truckAt(tk) {
+  const route = R().routes[tk.route]; if (!route) return null;
+  const p = route.path, a = Math.floor(tk.pos), b = Math.min(p.length - 1, a + 1), f = tk.pos - a;
+  const dx = (tx(p[b]) - tx(p[a])) * tk.dir, dy = (ty(p[b]) - ty(p[a])) * tk.dir;
+  return { x: (tx(p[a]) + (tx(p[b]) - tx(p[a])) * f) * T + 8, y: (ty(p[a]) + (ty(p[b]) - ty(p[a])) * f) * T + 8, ang: Math.atan2(dy || 0, dx || 1) };
+}
+// The Deconstruction train's tank gunners: every RIVAL.gunEvery seconds, a
+// shot at the nearest Red Road truck in reach of any part of the train,
+// which knocks it out for RIVAL.knockOut seconds
+const SHOTS = [];
+function rivalGuns(dt) {
+  const r = R();
+  for (const tr of G.trains) {
+    if (!ENGINES[tr.kind].guns || tr.broken) continue;
+    if ((tr.gunT = (tr.gunT || 0) - dt) > 0) continue;
+    const vs = placeVehicles(tr).filter(v => !tunnel(TER[v.tile]));
+    let best = null, bd = RIVAL.gunReach * T;
+    for (const tk of r.trucks) {
+      if (tk.out > 0) continue;
+      const at = truckAt(tk); if (!at) continue;
+      for (const v of vs) { const d = Math.hypot(v.x - at.x, v.y - at.y); if (d < bd) { bd = d; best = { tk, at, v }; } }
+    }
+    if (!best) continue;
+    tr.gunT = RIVAL.gunEvery;
+    best.tk.out = RIVAL.knockOut;
+    SHOTS.push({ x1: best.v.x, y1: best.v.y, x2: best.at.x, y2: best.at.y, at: performance.now() });
+    if (onScreen(best.at.x, best.at.y)) { tone(180, .12, 'sawtooth', 0, .05, 60); floater(best.at.x, best.at.y - 8, 'BANG', '#ffb0a0'); }
+    const now = performance.now();
+    if (now - (r.saidKnock || 0) > 8000) { r.saidKnock = now; say(t('knocked'), engPic('deco')); }
+  }
 }
 // a delivery to a place, by you ('me') or the rival, counts in the race
 function rivalServed(id, who) {
@@ -217,11 +257,18 @@ const truckPic = () => pic('truck', truckSprite);
 function rivalDraw(now) {
   const r = G && G.rival; if (!r || r.gone) return;
   for (const tk of r.trucks) {
-    const route = r.routes[tk.route]; if (!route) continue;
-    const p = route.path, a = Math.floor(tk.pos), b = Math.min(p.length - 1, a + 1), f = tk.pos - a;
-    const x = (tx(p[a]) + (tx(p[b]) - tx(p[a])) * f) * T + 8, y = (ty(p[a]) + (ty(p[b]) - ty(p[a])) * f) * T + 8;
-    const dx = (tx(p[b]) - tx(p[a])) * tk.dir, dy = (ty(p[b]) - ty(p[a])) * tk.dir;
-    drawTruck(cx, x, y, Math.atan2(dy || 0, dx || 1), tk.load);
+    const at = truckAt(tk); if (!at) continue;
+    drawTruck(cx, at.x, at.y, at.ang, tk.load);
+    if (tk.out > 0) {   // knocked out: dark smoke and a black cross
+      if (Math.random() < .15) L.puffs.push({ x: at.x, y: at.y, t: 0, dark: true });
+      cx.fillStyle = C.k; cx.fillRect(Math.round(at.x) - 3, Math.round(at.y) - 1, 7, 2); cx.fillRect(Math.round(at.x) - 1, Math.round(at.y) - 3, 2, 7);
+    }
+  }
+  // the gunners' shots, a yellow streak for a quarter of a second
+  for (let n = SHOTS.length - 1; n >= 0; n--) {
+    const s = SHOTS[n], age = now - s.at;
+    if (age > 250) { SHOTS.splice(n, 1); continue; }
+    cx.strokeStyle = C.y; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(s.x1, s.y1); cx.lineTo(s.x2, s.y2); cx.stroke();
   }
   // the road being built: a cone at its end
   if (r.plan && r.plan.at > 0) { const i = r.plan.path[r.plan.at - 1]; cx.fillStyle = C.k; cx.fillRect(tx(i) * T + 6, ty(i) * T + 4, 5, 7); cx.fillStyle = '#f08a24'; cx.fillRect(tx(i) * T + 7, ty(i) * T + 5, 3, 5); cx.fillStyle = '#fff'; cx.fillRect(tx(i) * T + 7, ty(i) * T + 7, 3, 1); }

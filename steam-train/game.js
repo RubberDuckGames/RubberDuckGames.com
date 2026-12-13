@@ -112,7 +112,7 @@ const STR = {
     ad9all: ['AD 9 all purpose train', 'Carries anything. 6 wagons.', ''],
     ad9express: ['AD 9 express', 'Very fast. 5 wagons.', ''],
     bigboy: ['BIG BOY', 'The biggest of all: 10 wagons. Fast when empty, slow when full.', ''],
-    deco: ['Deconstruction train', 'No wagons. It tears up the rival\'s roads next to the track it runs on.', ''],
+    deco: ['Deconstruction train', 'No wagons. Its tank gunners knock out the Red Road trucks near the track, and it tears up their roads.', ''],
     horse: ['Horse treadmill engine', 'Two horses walk on a moving belt that turns the wheels. Never breaks down. Real ones raced steam engines in 1829 and 1830.', ''],
   },
   hisT: 'Drawn by our oldest kid tester', horsePower: 'Two horse power', oursT: 'Old steam engines',
@@ -256,13 +256,42 @@ const ENGINES = {
   ad9all: { cost: 170, speed: 5 * .55, pull: 6, wear: .35, len: 17, his: { body: '#1d1a16', trim: '#8a8680', nose: '#c8c4bc', dots: ['rg', 'rg', 'ry', 'g'], rear: '#c8c4bc', stripes: true, rearLen: 5 } },
   ad9express: { cost: 190, speed: 6.5 * .55, pull: 5, wear: .45, len: 17, his: { body: '#1d1a16', trim: '#3a6fd0', nose: '#c8c4bc', dots: ['rb', 'rb', 'g', 'g'], rear: '#3a6fd0', stripes: true, rearLen: 5 } },
   bigboy: { cost: 280, speed: 5 * .55, speedFull: 3 * .55, pull: 10, wear: .4, len: 26, his: { body: '#1d1a16', trim: '#8a8680', nose: '#c8c4bc', dots: ['Rg', 'y', 'y', 'y', 'ry'], rear: '#c8c4bc', stripes: true, rearLen: 9 } },
-  deco: { cost: 120, speed: 3 * .55, pull: 0, wear: .4, len: 22, wrecks: true, his: { deco: true } },
+  deco: { cost: 120, speed: 3 * .55, pull: 0, wear: .4, len: 22, wrecks: true, guns: true, his: { deco: true } },
   // Round 6 (12 Dec), for giggles: the horse treadmill engine. Two horses
   // walk on a moving belt that turns the wheels, as real ones did in the
   // 1829 and 1830 contests (see trials.js). Horses don't wear out like a
   // boiler, so it never breaks down, and it makes no smoke. Numbers ours.
   horse: { cost: 50, speed: 1.9, pull: 2, wear: 0, len: 16, art: 'horse', horse: true, boiler: '#8a5a2e', cab: '#8a5a2e' },
 };
+// Round 7 (13 Dec): his own drawings. The redrawn ones squashed his engines
+// into one tile, smeared his lamps, lost his noses, drew his tenders as
+// coal cars and his tank gunners as sticks, and he was hurt by it. Each of
+// his trains is now cut from his sheet (his/*.png, cut in the browser: the
+// paper made see-through, turned to face along the track, shrunk to .14 of
+// his drawing; his cars to .12, since next to his engines they made trains
+// very long). Each part is [file, length, width]: the engine, then its
+// tender (his black box under each engine is the tender, Randi, 13 Dec),
+// and the Deconstruction train's three parts. His three cars carry any
+// cargo (Randi: "to be used for cargo wherever needed").
+const PARTS = {
+  farmer: [['farmer-0', 30, 11], ['farmer-1', 20, 11]],
+  p680: [['p680-0', 42, 10], ['p680-1', 20, 10]],
+  ad9lumber: [['ad9lumber-0', 47, 11], ['ad9lumber-1', 25, 11]],
+  ad9all: [['ad9all-0', 50, 11], ['ad9all-1', 25, 11]],
+  ad9express: [['ad9express-0', 53, 12], ['ad9express-1', 25, 12]],
+  bigboy: [['bigboy-0', 85, 14], ['bigboy-1', 27, 14]],
+  deco: [['deco-0', 51, 17], ['deco-1', 34, 17], ['deco-2', 43, 17]],
+};
+const HIS_CARS = [['car-brown', 29, 10], ['car-red', 29, 10], ['car-blue', 24, 10]];
+const HIS_IMG = {};
+for (const k in PARTS) { ENGINES[k].parts = PARTS[k]; ENGINES[k].len = PARTS[k][0][1]; }
+for (const [n] of [...Object.values(PARTS).flat(), ...HIS_CARS]) {
+  const im = new Image(); im.src = 'his/' + n + '.png';
+  // once loaded, the shop's pictures are made again from his drawings
+  im.onload = () => { for (const k in PARTS) delete PIC['e' + k]; };
+  HIS_IMG[n] = im;
+}
+const hisImg = part => { const im = part && HIS_IMG[part[0]]; return im && im.complete && im.naturalWidth ? im : null; };
 const HIS = ['farmer', 'p680', 'ad9lumber', 'ad9all', 'ad9express', 'bigboy', 'deco'];
 const ENGINE_KEYS = Object.keys(ENGINES);
 const CARGO = ['coal', 'logs', 'grain', 'goods', 'stone', 'fish', 'people', 'mail'];
@@ -685,19 +714,31 @@ const spr = (k, o = {}) => RDG.sprite(ART[k], o.colors || C, { flip: !!o.flip })
 // lying sideways, twice the size
 function engSpr(k, flip) {
   if (!ENGINES[k].his) return RDG.sprite(ART[ENGINES[k].art], engColors[k], { flip });
+  const P = ENGINES[k].parts;
+  if (P && P.every(hisImg)) {
+    // his engine and its tender side by side, nose to the right
+    const w = P.reduce((a, p) => a + p[1] + 1, 0), h = Math.max(...P.map(p => p[2])), c = document.createElement('canvas');
+    c.width = w; c.height = h; const g = c.getContext('2d');
+    let x = w; for (const p of P) { x -= p[1]; g.drawImage(hisImg(p), x, (h - p[2]) / 2); x -= 1; }
+    // (the old sprites face left and are flipped to face right; his face right already)
+    if (!flip) { const d = document.createElement('canvas'); d.width = w; d.height = h; const gd = d.getContext('2d'); gd.translate(w, 0); gd.scale(-1, 1); gd.drawImage(c, 0, 0); return d; }
+    return c;
+  }
   const L = ENGINES[k].len, c = document.createElement('canvas'); c.width = (L + 4) * 2; c.height = 28;
   const g = c.getContext('2d'); g.scale(2, 2); drawVehicle(g, { eng: true, x: L / 2 + 2, y: 7, ang: flip ? Math.PI : 0 }, k); return c;
 }
-function picSrc(img) {
+function picSrc(img, aspect) {
   const c = document.createElement('canvas'), n = Math.max(img.width, img.height) + 2;
-  c.width = n; c.height = Math.round(n * .8); c.getContext('2d').drawImage(img, (n - img.width) >> 1, (c.height - img.height) >> 1);
+  c.width = n; c.height = aspect ? Math.max(img.height + 2, Math.round(n / aspect)) : Math.round(n * .8); c.getContext('2d').drawImage(img, (n - img.width) >> 1, (c.height - img.height) >> 1);
   return c.toDataURL();
 }
 const PIC = {};
-const pic = (k, maker) => PIC[k] || (PIC[k] = picSrc(maker()));
+const pic = (k, maker, aspect) => PIC[k] || (PIC[k] = picSrc(maker(), aspect));
 const cargoPic = k => pic('c' + k, () => spr(k));
 const troubleSprite = k => spr(k === 'tree' ? 'tree' : 'rock');
-const engPic = k => pic('e' + k, () => engSpr(k));
+// his engines are long and thin, so their picture is cut to the shape of
+// the picture boxes instead of a square, or they came out tiny
+const engPic = k => ENGINES[k].parts ? pic('e' + k, () => engSpr(k), 1.7) : pic('e' + k, () => engSpr(k));
 // the tool icons, drawn small
 function toolPic(k) {
   return pic('t' + k, () => {
@@ -929,9 +970,15 @@ function paintGround() {
 const SP = .95, HALF = .45;   // the book's trains: tiles between vehicles, and from the front to the first one's middle
 const CAR = 13, GAP = 1.5;    // a car's length from above, and the gap between vehicles, in pixels
 const realCars = tr => tr.cars.filter(c => c.k);
-const vehicles = tr => 1 + realCars(tr).length;
-// each vehicle's length, front first (the Mallet is long, round 2)
-function lens(tr) { const l = [ENGINES[tr.kind].len, ...realCars(tr).map(() => CAR)]; return tr.rev ? l.reverse() : l; }
+const tenders = tr => (ENGINES[tr.kind].parts || []).slice(1);
+const vehicles = tr => 1 + tenders(tr).length + realCars(tr).length;
+// each vehicle's length, front first (the Mallet is long, round 2; his
+// engines have their tenders and his own cars, round 7)
+function lens(tr) {
+  const E = ENGINES[tr.kind];
+  const l = [E.len, ...tenders(tr).map(p => p[1]), ...realCars(tr).map((c, n) => E.parts ? HIS_CARS[n % 3][1] : CAR)];
+  return tr.rev ? l.reverse() : l;
+}
 const trainLen = tr => (lens(tr).reduce((a, b) => a + b, 0) + GAP * (vehicles(tr) - 1)) / T;
 function newTrain(kind, i) {
   const cs = conns(maskAt(i)), b = cs[0];
@@ -1055,7 +1102,8 @@ function pointAt(tr, d) {
 }
 // every vehicle's place, front first: { x, y, ang, tile, len, eng (the engine), car }
 function placeVehicles(tr) {
-  const list = [{ eng: true }, ...realCars(tr).map(c => ({ car: c }))];
+  const E = ENGINES[tr.kind];
+  const list = [{ eng: true, part: E.parts && E.parts[0] }, ...tenders(tr).map(p => ({ tender: true, part: p })), ...realCars(tr).map((c, n) => ({ car: c, part: E.parts && HIS_CARS[n % 3] }))];
   if (tr.rev) list.reverse();
   const hd = headDist(tr), ls = lens(tr);
   let off = 0;
@@ -1440,6 +1488,16 @@ new ResizeObserver(insets).observe($('#panel'));
 // rectangles turned on the small canvas, so the edges stay pixel-chunky once
 // the whole picture is scaled up.
 function drawVehicle(g, v, kind, now) {
+  const part = v.part || (v.eng && ENGINES[kind].parts && ENGINES[kind].parts[0]), im = hisImg(part);
+  if (im) {
+    // one of his drawings; on a straight line it sits on whole pixels so it stays sharp
+    const straight = Math.abs(Math.sin(v.ang * 2)) < .01;
+    g.save(); g.translate(straight ? Math.round(v.x) : v.x, straight ? Math.round(v.y) : v.y); g.rotate(v.ang + ((v.eng || v.tender) && v.back ? Math.PI : 0));
+    g.drawImage(im, -part[1] / 2, -part[2] / 2, part[1], part[2]);
+    if (v.car && v.car.load) { const s = spr(v.car.load.k); g.rotate(-(v.ang)); g.drawImage(s, -Math.min(s.width, 9) / 2, -Math.min(s.height, 7) / 2, Math.min(s.width, 9), Math.min(s.height, 7)); }
+    if (v.broken) { g.fillStyle = 'rgba(40,30,30,.45)'; g.fillRect(-part[1] / 2, -part[2] / 2, part[1], part[2]); }
+    g.restore(); return;
+  }
   g.save(); g.translate(v.x, v.y); g.rotate(v.ang + (v.eng && v.back ? Math.PI : 0));
   const f = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
   if (v.eng && ENGINES[kind].his) { drawHis(g, kind, f, v); g.restore(); return; }
@@ -1516,13 +1574,13 @@ function drawTrain(tr, now) {
   const vs = placeVehicles(tr);
   for (const v of vs) {
     if (tunnel(TER[v.tile]) || G.sheds.includes(v.tile)) continue;   // in a tunnel or a shed
-    if (v.eng) { v.back = tr.rev; v.broken = tr.broken; }
+    if (v.eng || v.tender) { v.back = tr.rev; v.broken = tr.broken; }
     drawVehicle(cx, v, tr.kind, now);
   }
   const e = vs.find(v => v.eng);
   if (e && !ENGINES[tr.kind].horse && !tunnel(TER[e.tile]) && tr.v > .1 && now - (tr.puff || 0) > 220 / Math.max(.6, tr.v)) {
-    tr.puff = now; const a = e.ang + (tr.rev ? Math.PI : 0);
-    L.puffs.push({ x: e.x + Math.cos(a) * 4.5, y: e.y + Math.sin(a) * 4.5, t: 0 });
+    tr.puff = now; const a = e.ang + (tr.rev ? Math.PI : 0), fwd = Math.max(4.5, ENGINES[tr.kind].len / 2 - 6);
+    L.puffs.push({ x: e.x + Math.cos(a) * fwd, y: e.y + Math.sin(a) * fwd, t: 0 });
   }
   if (tr.driven && e) { cx.strokeStyle = C.y; cx.lineWidth = 1; cx.strokeRect(Math.round(e.x) - 9.5, Math.round(e.y) - 9.5, 19, 19); }
   // broken: dark smoke and a red mark; worn: a spanner; no crew: a "?"
