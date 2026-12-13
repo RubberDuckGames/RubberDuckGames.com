@@ -57,9 +57,10 @@ const STR = {
     port: ['The port', 'Ships bring crates to the port and take coal and logs away.'],
     drive: ['Drive', 'Tap a train, then Drive it. Go faster or slower, and pick the way at switches.'],
     newland: ['New land', 'Tap a FOR SALE sign to buy more land: mountains, a city that grows, and the coast.'],
+    maker: ['Make a map', 'In the Map maker, paint the land and put down towns, farms and mines. Then play it, or share a link.'],
     duty: ['Duties', 'Each train has a job: freight, passengers, mail, or a work train that clears the line.'],
     crew: ['The crew', 'Every train needs a driver and a fireman. They get paid at midnight.'],
-    newT: 'New on the line', news: 'There\'s new land to buy, and trains now have duties, crews and schedules. Want to see how it all works?',
+    newT: 'New on the line', news: 'There\'s something new on the line. Want to see how it works?',
     sched: ['Schedules', 'Give a train a schedule: a list of stops. It goes to each one in order and finds its own way.'],
     trouble: ['Trouble on the line', 'Rock slides and fallen trees block the line. A work train or a repair crew clears them.'],
     shed: ['Engine sheds', 'Engines wear out and can break down. Run them through an engine shed to mend them.'],
@@ -74,7 +75,7 @@ const STR = {
   coins: '{c} coins', stars: '★ {s}',
   ordersT: 'Orders', order: '{p}: {k}', orderLine: '{p} wants {n} {k}',
   orderDone: '{p} got all its {k}! +{b} coins and a star.',
-  places: { mine: 'Mine', lumber: 'Lumber camp', farm: 'Farm', oak: 'Oakville', bay: 'Bayside', port: 'Port', quarry: 'Quarry', fish: 'Fishing village', city: 'Fairview City' },
+  places: { town: 'Town', mine: 'Mine', lumber: 'Lumber camp', farm: 'Farm', oak: 'Oakville', bay: 'Bayside', port: 'Port', quarry: 'Quarry', fish: 'Fishing village', city: 'Fairview City' },
   signs: { mine: 'MINE', lumber: 'LUMBER CAMP', farm: 'FARM', oak: 'OAKVILLE', bay: 'BAYSIDE', port: 'PORT', quarry: 'QUARRY', fish: 'FISHING VILLAGE', city: 'FAIRVIEW CITY' },
   cargo: { coal: 'coal', logs: 'logs', grain: 'grain', goods: 'crates', people: 'people', mail: 'mail', stone: 'stone', fish: 'fish' },
   cargoCap: { coal: 'Coal', logs: 'Logs', grain: 'Grain', goods: 'Crates', people: 'People', mail: 'Mail', stone: 'Stone', fish: 'Fish', crane: 'Crane car' },
@@ -162,6 +163,7 @@ const STR = {
   troubleBox: 'Rock slides, fallen trees and engines breaking down.',
   rosterT: 'Your trains', buyEngine: 'Buy an engine', find: 'Find', open: 'Open',
   status: { run: 'Running', stop: 'Stopped at {p}', broken: 'Broken down!', crew: 'Needs a crew', lost: 'Lost', idle: 'Waiting for work', fixing: 'Clearing the line', blocked: 'Blocked' },
+  mapT: 'Map', mapMain: 'The main map', makerBtn: 'Map maker',
   helpTitle: 'How to play',
   help: [
     'Trains: buy engines and see all your trains. Tap a train to pick its duty, its cars, its crew and its schedule.',
@@ -170,6 +172,7 @@ const STR = {
     'Engines wear out as they run. A worn-out engine can break down. Run it through an engine shed to mend it.',
     'Rock slides and fallen trees block the line. A work train clears them by itself, or tap one to send a repair crew.',
     'Tap a FOR SALE sign to buy the land around your map: the mountains (a quarry, but only a long tunnel gets through), the west (Fairview City, which grows as you bring it things) and the coast (a fishing village). Cliffs can\'t be crossed at all.',
+    'Map maker (on the first card): make your own map. Paint the land, put down places, then play it in Orders or Free build, or share a link so friends can play it.',
     'Pick Track and drag across the land to lay it. Track through a hill is a tunnel and over the river is a bridge. They cost more.',
     'Where three tracks meet there is a switch. Tap it to change the way trains go. The yellow mark shows the way.',
     'Pick Trains to buy an engine, then tap a track to put it on. It runs by itself and turns back at the end of the line.',
@@ -211,6 +214,7 @@ const TUNE = {
   wornAt: 70, breakAt: 100,      // wear: "getting worn", and when it can break down
   breakRate: .04,                // the chance a second of breaking down once worn out
   shedCost: 80, shedStop: 3, mendPer: 4,   // a shed; seconds to mend; 1 coin a mend for every 4 wear
+  madeStart: 250,                // extra coins on a made map, which has no first line (round 4)
   troubleEvery: [55, 95],        // seconds between rock slides and fallen trees
   workFix: 4, crewFix: 14, crewCost: 20,   // seconds a work train and a repair crew take, and the crew's call-out
   waitFullMax: 60,               // the longest a train waits to fill up
@@ -249,8 +253,12 @@ const NAMES = ['Mabel', 'Otis', 'Hazel', 'Walt', 'Edna', 'Gus', 'Ruth', 'Clyde',
 // cliffs, and the coast in the south with sea cliffs, beaches and a fishing
 // village. In Orders the new land is bought a plot at a time (Randi: buy it
 // with coins, like Zoo Doom); in Free build it's all open.
-const T = 16, W = 64, H = 42, LW = W * T, LH = H * T;
-const OX = 24, OY = 10, OW = 40, OH = 24;   // where the first map sits, and its size
+const T = 16;
+// Round 4 (12 Dec), the map maker: the map is no longer fixed. W, H, the
+// land and the places are set by useMap, from the built-in map (def null)
+// or a made one. Everything below reads them when it runs.
+let W = 64, H = 42, LW = W * T, LH = H * T;
+const OX = 24, OY = 10, OW = 40, OH = 24;   // the built-in map: where the first map sits in it, and its size
 const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];   // N E S W
 const opp = d => (d + 2) % 4;
 const idx = (x, y) => y * W + x, tx = i => i % W, ty = i => Math.floor(i / W);
@@ -258,45 +266,62 @@ const inMap = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
 function nb(i, d) { const x = tx(i) + DX[d], y = ty(i) + DY[d]; return inMap(x, y) ? idx(x, y) : -1; }
 const conns = m => [0, 1, 2, 3].filter(d => m & (1 << d));
 
-// The places, 2 x 2 tiles unless they say (the city is 3 x 3). They make one
-// kind of cargo (every `every` seconds, piling up to TUNE.stockMax) and want
-// others. The first map's places are written in its own coordinates.
-const FIRST = [
-  { id: 'mine', x: 4, y: 3, makes: 'coal', every: 6, wants: [] },
-  { id: 'lumber', x: 5, y: 17, makes: 'logs', every: 7, wants: [] },
-  { id: 'farm', x: 17, y: 14, makes: 'grain', every: 6, wants: [] },
-  { id: 'oak', x: 14, y: 5, makes: 'people', also: 'mail', every: 9, wants: ['grain', 'goods', 'coal', 'fish', 'people', 'mail'] },
-  { id: 'bay', x: 27, y: 16, makes: 'people', also: 'mail', every: 9, wants: ['grain', 'goods', 'coal', 'fish', 'people', 'mail'] },
-  { id: 'port', x: 32, y: 7, makes: 'goods', ship: true, wants: ['coal', 'logs', 'stone', 'mail'] },
+// The kinds of place (round 4: the map maker puts them anywhere). Each is
+// 2 x 2 tiles unless it says (the city is 3 x 3), makes one kind of cargo
+// (every `every` seconds, piling up to TUNE.stockMax; towns make mail as
+// well) and wants others. `art` is its drawing.
+const KINDS = {
+  mine: { makes: 'coal', every: 6, wants: [], art: 'mine' },
+  lumber: { makes: 'logs', every: 7, wants: [], art: 'lumber' },
+  farm: { makes: 'grain', every: 6, wants: [], art: 'farm' },
+  quarry: { makes: 'stone', every: 7, wants: [], art: 'quarry' },
+  fish: { makes: 'fish', every: 7, wants: ['coal', 'goods'], art: 'fish' },
+  town: { makes: 'people', also: 'mail', every: 9, wants: ['grain', 'goods', 'coal', 'fish', 'people', 'mail'], art: 'oak' },
+  port: { makes: 'goods', ship: true, wants: ['coal', 'logs', 'stone', 'mail'], art: 'port', one: true },
+  city: { makes: 'people', also: 'mail', every: 6, city: true, w: 3, h: 3, wants: ['grain', 'goods', 'coal', 'logs', 'stone', 'fish', 'people', 'mail'], art: 'city', one: true },
+};
+const KIND_KEYS = Object.keys(KINDS);
+const makePlace = (id, kind, x, y, extra = {}) => ({ id, kind, x, y, w: KINDS[kind].w || 2, h: KINDS[kind].h || 2, ...KINDS[kind], ...extra });
+// The built-in map's places; the first map's ones are written in its own
+// coordinates (round 3 put it in the middle of a bigger map).
+const BUILTIN = () => [
+  makePlace('mine', 'mine', 4 + OX, 3 + OY),
+  makePlace('lumber', 'lumber', 5 + OX, 17 + OY),
+  makePlace('farm', 'farm', 17 + OX, 14 + OY),
+  makePlace('oak', 'town', 14 + OX, 5 + OY),
+  makePlace('bay', 'town', 27 + OX, 16 + OY, { art: 'bay' }),
+  makePlace('port', 'port', 32 + OX, 7 + OY),
+  makePlace('quarry', 'quarry', 33, 1),
+  makePlace('fish', 'fish', 46, 34),
+  makePlace('city', 'city', 6, 19),
 ];
-const PLACES = [
-  ...FIRST.map(p => ({ ...p, x: p.x + OX, y: p.y + OY })),
-  { id: 'quarry', x: 33, y: 1, makes: 'stone', every: 7, wants: [] },
-  { id: 'fish', x: 46, y: 34, makes: 'fish', every: 7, wants: ['coal', 'goods'] },
-  { id: 'city', x: 6, y: 19, w: 3, h: 3, makes: 'people', also: 'mail', every: 6, city: true, wants: ['grain', 'goods', 'coal', 'logs', 'stone', 'fish', 'people', 'mail'] },
-];
-for (const p of PLACES) { p.w = p.w || 2; p.h = p.h || 2; }
-const PLACE = Object.fromEntries(PLACES.map(p => [p.id, p]));
+// a made map's towns and city are named from two word lists (stored as two
+// numbers, Conquest's way, so nobody's typing shows on another device)
+const NAME_A = ['Pine', 'Maple', 'Willow', 'Cedar', 'Elm', 'Birch', 'Fox', 'Bear', 'Eagle', 'Otter', 'Silver', 'Copper', 'Sunny', 'Misty', 'Red', 'Blue'];
+const NAME_B = ['Hollow', 'Creek', 'Falls', 'Ridge', 'Junction', 'Crossing', 'Springs', 'Valley', 'Flats', 'Bend', 'Hill', 'Harbor', 'Grove', 'Meadow', 'Rock', 'Glen'];
+const placeName = p => !p ? '' : p.name ? `${NAME_A[p.name[0]]} ${NAME_B[p.name[1]]}${p.city ? ' City' : ''}` : t('places.' + (STR.places[p.id] ? p.id : p.kind));
+const signOf = p => placeName(p).toUpperCase();
+let PLACES = [], PLACE = {};
 // a place makes one kind of cargo, and the towns make mail as well (round 2)
 const makesOf = p => p.also ? [p.makes, p.also] : [p.makes];
 // how much of a kind a place has waiting: G.stock[id] for what it makes,
 // G.stock[id + ':' + kind] for the mail
 const skey = (p, k) => k === p.makes ? p.id : p.id + ':' + k;
-const DOCK = [[34 + OX, 8 + OY], [35 + OX, 8 + OY], [36 + OX, 8 + OY]];   // the pier out from the port
-const SHIP_AT = 35.3 + OX, SHIP_Y = 9 + OY;                             // where a ship ties up, in tiles
+let DOCK = [], SHIP_AT = 0, SHIP_Y = 0, SHIP_SAILS = true;   // the pier, where a ship ties up, and whether it sails in from the edge
 
-// The land for sale (round 3): the first map is yours, the rest comes in
-// plots. A corner plot needs one of the plots next to it first.
-const LAND = {
+// The land for sale (round 3): on the built-in map the first map is yours
+// and the rest comes in plots, a corner needing a plot next to it first. A
+// made map is all one piece, all yours (Randi, round 4).
+const BUILTIN_LAND = {
   home: { x: OX, y: OY, w: OW, h: OH, cost: 0 },
   north: { x: OX, y: 0, w: OW, h: OY, cost: 250, next: ['home'] },
   west: { x: 0, y: OY, w: OX, h: OH, cost: 300, next: ['home'] },
-  south: { x: OX, y: OY + OH, w: OW, h: H - OY - OH, cost: 200, next: ['home'] },
+  south: { x: OX, y: OY + OH, w: OW, h: 42 - OY - OH, cost: 200, next: ['home'] },
   nw: { x: 0, y: 0, w: OX, h: OY, cost: 120, next: ['north', 'west'] },
-  sw: { x: 0, y: OY + OH, w: OX, h: H - OY - OH, cost: 120, next: ['west', 'south'] },
+  sw: { x: 0, y: OY + OH, w: OX, h: 42 - OY - OH, cost: 120, next: ['west', 'south'] },
 };
+let LAND = BUILTIN_LAND, LANDOF = [], MAP = null;   // MAP: the made map in use, or null for the built-in one
 const landAt = (x, y) => Object.keys(LAND).find(k => { const l = LAND[k]; return x >= l.x && x < l.x + l.w && y >= l.y && y < l.y + l.h; });
-const LANDOF = Array.from({ length: W * H }, (_, i) => landAt(tx(i), ty(i)));
 const owned = i => !G || free() || (G.land || ['home']).includes(LANDOF[i]);
 const canBuyLand = k => LAND[k].next && LAND[k].next.some(n => (G.land || []).includes(n));
 
@@ -304,14 +329,14 @@ const canBuyLand = k => LAND[k].next && LAND[k].next.some(n => (G.land || []).in
 function hash(x, y) { let n = (x * 374761393 + y * 668265263) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; }
 // The land, one letter a tile: '.' grass, 't' trees, 'h' hill, 'm' mountain
 // (round 3: only a long tunnel gets through), 'c' cliff (nothing does), 'w'
-// river or lake, 's' sea, 'b' beach. Drawn from shapes rather than typed out,
-// so the coast and the hills stay round when a number changes.
-const TER = Array(W * H).fill('.');
-const OCC = Array(W * H).fill(null);   // a place's id, or 'dock'
-const ADJ = Array(W * H).fill(null);   // the place a track tile is a station for
-const STARTER = [];                    // the first line, Oakville to the farm
+// river or lake, 's' sea, 'b' beach. The built-in map is drawn from shapes
+// rather than typed out, so the coast and the hills stay round when a
+// number changes.
+const GROUND = '.thmcwsb';
+let TER = [], OCC = [], ADJ = [], STARTER = [];   // the land; a place's id or 'dock'; the place a track tile is a station for; the first line
 const tunnel = c => c === 'h' || c === 'm';
-(function buildMap() {
+function builtinGround() {
+  const ter = Array(W * H).fill('.');
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     let c = '.';
     const lx = x - OX, ly = y - OY;
@@ -350,23 +375,50 @@ const tunnel = c => c === 'h' || c === 'm';
         if (x < OX && y === beach - 1 && x % 5 < 3) c = 'c';
       }
     }
-    TER[idx(x, y)] = c;
+    ter[idx(x, y)] = c;
   }
-  for (let y = 5; y <= 15; y++) STARTER.push(idx(16 + OX, y + OY));
+  return ter;
+}
+// Puts a map in place: the built-in one (def null) or a made one, already
+// checked by cleanMap. Sets the size, the land, the places, the stations,
+// the pier and where ships tie up.
+function useMap(def) {
+  MAP = def || null;
+  if (!def) { W = 64; H = 42; } else { W = def.w; H = def.h; }
+  LW = W * T; LH = H * T;
+  TER = def ? [...def.rows] : builtinGround();
+  OCC = Array(W * H).fill(null); ADJ = Array(W * H).fill(null); STARTER = [];
+  PLACES = def ? def.places.map(([kind, x, y, a, b], n) => makePlace(KINDS[kind].one ? kind : kind + n, kind, x, y, kind === 'town' || kind === 'city' ? { name: [a, b], art: kind === 'town' && n % 2 ? 'bay' : KINDS[kind].art } : {})) : BUILTIN();
+  PLACE = Object.fromEntries(PLACES.map(p => [p.id, p]));
+  LAND = def ? { home: { x: 0, y: 0, w: W, h: H, cost: 0 } } : BUILTIN_LAND;
+  LANDOF = Array.from({ length: W * H }, (_, i) => landAt(tx(i), ty(i)));
+  if (!def) {
+    for (let y = 5; y <= 15; y++) STARTER.push(idx(16 + OX, y + OY));
+    DOCK = [[34 + OX, 8 + OY], [35 + OX, 8 + OY], [36 + OX, 8 + OY]]; SHIP_AT = 35.3 + OX; SHIP_Y = 9 + OY; SHIP_SAILS = true;
+  }
   for (const p of PLACES) for (let y = p.y - 1; y <= p.y + p.h; y++) for (let x = p.x - 1; x <= p.x + p.w; x++) {
     if (!inMap(x, y)) continue;
     const i = idx(x, y);
-    if (TER[i] === 't' || TER[i] === 'm' || TER[i] === 'c') TER[i] = '.';
+    if (!def && (TER[i] === 't' || TER[i] === 'm' || TER[i] === 'c')) TER[i] = '.';
     if (x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h) { OCC[i] = p.id; TER[i] = '.'; }
   }
   for (const i of STARTER) if (TER[i] === 't') TER[i] = '.';
+  // a made map's port: a one-tile pier out to the first sea beside it, and
+  // the ship comes and goes there (it doesn't sail in from the map's edge)
+  if (def) {
+    DOCK = []; SHIP_SAILS = false;
+    const port = PLACES.find(p => p.ship);
+    if (port) for (let y = port.y - 1; y <= port.y + port.h && !DOCK.length; y++) for (let x = port.x - 1; x <= port.x + port.w && !DOCK.length; x++) if (inMap(x, y) && TER[idx(x, y)] === 's') DOCK = [[x, y]];
+    if (DOCK.length) { SHIP_AT = DOCK[0][0] + .3; SHIP_Y = DOCK[0][1] + 1; }
+  }
   for (const [x, y] of DOCK) OCC[idx(x, y)] = 'dock';
   for (const p of PLACES) for (let y = p.y - 1; y <= p.y + p.h; y++) for (let x = p.x - 1; x <= p.x + p.w; x++) {
     if (!inMap(x, y)) continue;
     const i = idx(x, y), edge = (x === p.x - 1 || x === p.x + p.w) !== (y === p.y - 1 || y === p.y + p.h);
     if (edge && !OCC[i] && TER[i] !== 's') ADJ[i] = p;
   }
-})();
+  groundDirty = true;
+}
 const buildable = i => i >= 0 && !OCC[i] && TER[i] !== 's' && TER[i] !== 'c' && owned(i);
 const dist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
@@ -387,13 +439,16 @@ function newWorld(mode) {
   const w = { mode, mapV: 2, coins: TUNE.start, stars: 0, track: {}, sw: {}, trains: [], stock: {}, pile: 0, orders: [], uid: 1, delivered: 0 };
   upgrade(w);
   for (const p of PLACES) w.stock[p.id] = p.ship ? 4 : 2;
-  // the first line: a tank engine already running grain from the farm to Oakville
-  STARTER.forEach((i, n) => { w.track[i] = (n ? 1 : 0) | (n < STARTER.length - 1 ? 4 : 0); });
   const keep = G; G = w;
-  const tr = newTrain('tank', STARTER[6]);
-  tr.cars = [{ k: 'grain', load: null }, { k: 'grain', load: null }];
-  backfill(tr); load(tr, PLACE.farm); w.trains.push(tr); staff(tr);
-  if (mode === 'orders') { w.orders.push({ p: 'oak', k: 'grain', n: 4, got: 0 }); while (w.orders.length < TUNE.orders) w.orders.push(newOrder(w)); }
+  if (STARTER.length) {
+    // the first line: a tank engine already running grain from the farm to Oakville
+    STARTER.forEach((i, n) => { w.track[i] = (n ? 1 : 0) | (n < STARTER.length - 1 ? 4 : 0); });
+    const tr = newTrain('tank', STARTER[6]);
+    tr.cars = [{ k: 'grain', load: null }, { k: 'grain', load: null }];
+    backfill(tr); load(tr, PLACE.farm); w.trains.push(tr); staff(tr);
+    if (mode === 'orders') w.orders.push({ p: 'oak', k: 'grain', n: 4, got: 0 });
+  } else w.coins += TUNE.madeStart;   // a made map has no first line, so more coins to build one
+  if (mode === 'orders') for (let n = w.orders.length; n < TUNE.orders; n++) { const o = newOrder(w); if (o) w.orders.push(o); }
   G = keep;
   return w;
 }
@@ -401,14 +456,20 @@ function newWorld(mode) {
 // (round 3); the city's are bigger the more it has grown
 function newOrder(w = G) {
   const have = p => (w.land || ['home']).includes(LANDOF[idx(p.x, p.y)]);
-  const made = new Set(PLACES.filter(have).flatMap(makesOf));
+  // (made somewhere else: one town alone can't send its own people to itself)
+  const madeBy = k => PLACES.filter(q => have(q) && makesOf(q).includes(k));
   for (let tries = 0; tries < 60; tries++) {
-    const p = pick(PLACES.filter(q => q.wants.length && have(q))), k = pick(p.wants);
-    if (!made.has(k) || w.orders.some(o => o.p === p.id && o.k === k)) continue;
+    const cand = PLACES.filter(q => q.wants.length && have(q));
+    if (!cand.length) break;
+    const p = pick(cand), k = pick(p.wants);
+    if (!madeBy(k).some(q => q !== p) || w.orders.some(o => o.p === p.id && o.k === k)) continue;
     const n = TUNE.orderN[0] + Math.floor(Math.random() * (TUNE.orderN[1] - TUNE.orderN[0] + 1)) + (p.city ? (w.city?.level || 1) : 0);
     return { p: p.id, k, n, got: 0 };
   }
-  return { p: 'bay', k: 'goods', n: 3, got: 0 };
+  // nothing fits (a made map with little on it): an order that any place
+  // with wants can take, or none
+  const any = PLACES.find(q => q.wants.length && q.wants.some(k => PLACES.some(r => r !== q && makesOf(r).includes(k))));
+  return any ? { p: any.id, k: any.wants.find(k => PLACES.some(r => r !== any && makesOf(r).includes(k))), n: 3, got: 0 } : null;
 }
 // Round 2 (12 Dec) added the clock, crew, sheds, trouble, duties and
 // schedules. A line saved before then gets them here, with a crew for each
@@ -416,7 +477,7 @@ function newOrder(w = G) {
 function upgrade(w) {
   if (!w.mapV) bigMap(w);
   w.land ??= ['home']; w.city ??= { level: 1, got: 0 };
-  if (w.mode === 'orders' && w.trains.length) while (w.orders.length < TUNE.orders) w.orders.push(newOrder(w));
+  if (w.mode === 'orders' && w.trains.length) for (let n = w.orders.length; n < TUNE.orders; n++) { const o = newOrder(w); if (o) w.orders.push(o); }
   for (const p of PLACES) w.stock[p.id] ??= 2;
   w.time ??= 6; w.day ??= 1; w.crew ??= []; w.apps ??= {}; w.sheds ??= []; w.blocks ??= [];
   w.troubleOn ??= w.mode === 'orders'; w.nextTrouble ??= TUNE.troubleEvery[1]; w.trainNo ??= 1;
@@ -785,9 +846,9 @@ function paintGround() {
   }
   // the pier, Tugboat's planks
   for (const [x, y] of DOCK) { const X = x * T, Y = y * T; g.fillStyle = '#b07a46'; g.fillRect(X, Y + 3, T, 10); g.fillStyle = '#8d5c30'; for (let i = 1; i < T; i += 4) g.fillRect(X + i, Y + 3, 1, 10); g.fillStyle = C.k; g.fillRect(X, Y + 3, T, 1); g.fillRect(X, Y + 12, T, 1); g.fillRect(X + 3, Y + 13, 2, 3); g.fillRect(X + 11, Y + 13, 2, 3); }
-  for (const p of PLACES) drawPlace(g, p.id, p.x * T, p.y * T, G?.city?.level || 1);
+  for (const p of PLACES) drawPlace(g, p.art, p.x * T, p.y * T, G?.city?.level || 1);
   for (const p of PLACES) {   // the signs
-    const s = t('signs.' + p.id), w = RDG.textWidth(s), X = Math.round(p.x * T + p.w * 8 - w / 2);
+    const s = signOf(p), w = RDG.textWidth(s), X = Math.round(p.x * T + p.w * 8 - w / 2);
     g.fillStyle = C.k; g.fillRect(X - 2, p.y * T - 8, w + 4, 8); RDG.text(g, s, X, p.y * T - 6, '#f6dfa6');
   }
   // land not bought yet is shaded, with a FOR SALE sign in the middle
@@ -1062,9 +1123,9 @@ function countOrder(p, k) {
   if (o.got >= o.n) {
     const bonus = o.n * TUNE.orderBonus;
     G.coins += bonus; G.stars++;
-    say(t('orderDone', { p: t('places.' + p), k: t('cargo.' + k), b: bonus }), cargoPic(k), 3600);
+    say(t('orderDone', { p: placeName(PLACE[p]), k: t('cargo.' + k), b: bonus }), cargoPic(k), 3600);
     SFX.star();
-    G.orders.splice(G.orders.indexOf(o), 1, newOrder());
+    const next = newOrder(); G.orders.splice(G.orders.indexOf(o), 1, ...(next ? [next] : []));
   }
   renderOrders(); hud();
 }
@@ -1248,10 +1309,16 @@ function stepTrouble(dt) {
 const L = { ship: { state: 'wait', x: W + 3, t: 12, load: 0 }, fx: [], puffs: [] };
 function stepShip(dt) {
   const s = L.ship;
+  if (!SHIP_SAILS) {   // a made map: the ship turns up at the pier and goes again (round 4)
+    if (!DOCK.length) return;
+    if (s.state === 'wait') { s.t -= dt; if (s.t <= 0) { s.state = 'dock'; s.x = SHIP_AT; s.t = TUNE.shipStay; if (PLACE.port) G.stock.port = Math.min(TUNE.goodsMax, (G.stock.port || 0) + TUNE.shipGoods); s.load = G.pile; G.pile = 0; if (onScreen(s.x * T, SHIP_Y * T)) SFX.horn(); } }
+    else if ((s.t -= dt) <= 0) { s.state = 'wait'; s.t = TUNE.shipEvery; s.load = 0; }
+    return;
+  }
   if (s.state === 'wait') { s.t -= dt; if (s.t <= 0) { s.state = 'in'; s.x = W + 2; if (onScreen(SHIP_AT * T, SHIP_Y * T)) say(t('ship'), pic('ship', () => spr('ship'))); } }
   else if (s.state === 'in') {
     s.x -= 1.6 * dt;
-    if (s.x <= SHIP_AT) { s.x = SHIP_AT; s.state = 'dock'; s.t = TUNE.shipStay; G.stock.port = Math.min(TUNE.goodsMax, (G.stock.port || 0) + TUNE.shipGoods); s.load = G.pile; G.pile = 0; if (onScreen(s.x * T, SHIP_Y * T)) SFX.horn(); }
+    if (s.x <= SHIP_AT) { s.x = SHIP_AT; s.state = 'dock'; s.t = TUNE.shipStay; if (PLACE.port) G.stock.port = Math.min(TUNE.goodsMax, (G.stock.port || 0) + TUNE.shipGoods); s.load = G.pile; G.pile = 0; if (onScreen(s.x * T, SHIP_Y * T)) SFX.horn(); }
   } else if (s.state === 'dock') { s.t -= dt; if (s.t <= 0) s.state = 'out'; }
   else { s.x += 1.6 * dt; if (s.x > W + 3) { s.state = 'wait'; s.t = TUNE.shipEvery; s.load = 0; } }
 }
@@ -1421,7 +1488,7 @@ function draw(now, dt) {
     const bob = Math.round(Math.sin(now / 400)), X = Math.round(s.x * T), Y = SHIP_Y * T - 4 + bob;
     cx.drawImage(img, X, Y);
     if (s.state === 'dock' && s.load) RDG.text(cx, '+' + s.load, X + 4, Y - 7, '#fff');
-    cx.drawImage(tug, s.state === 'out' ? X - tug.width - 2 : X + img.width + 1, Y + 2);
+    if (SHIP_SAILS) cx.drawImage(tug, s.state === 'out' ? X - tug.width - 2 : X + img.width + 1, Y + 2);
   }
   // steam, and coins floating up
   for (const p of L.puffs) { const r = 1.5 + p.t * 3; cx.fillStyle = p.dark ? `rgba(50,44,40,${Math.max(0, .8 - p.t)})` : `rgba(240,240,236,${Math.max(0, .85 - p.t)})`; cx.fillRect(Math.round(p.x - r + p.t * 3), Math.round(p.y - r - p.t * 4), Math.round(r * 2), Math.round(r * 2)); }
@@ -1430,6 +1497,7 @@ function draw(now, dt) {
   cx.setTransform(1, 0, 0, 1, 0, 0);
 }
 function drawCursor() {
+  if (screen === 'maker' && typeof makerCursor === 'function') { makerCursor(); return; }
   const at = cur.on ? cur : hover; if (!at || screen !== 'play' || driving) return;
   const ok = tool === 'track' ? buildable(idx(at.x, at.y)) : tool === 'up' ? !!maskAt(idx(at.x, at.y)) : true;
   cx.strokeStyle = cur.lay ? C.r : ok ? C.y : '#8a8478'; cx.lineWidth = cur.on ? 2 : 1;
@@ -1442,7 +1510,7 @@ const cur = { x: 16, y: 10, on: false, lay: false };
 let hover = null;
 function hud() {
   const play = screen === 'play';
-  $('#helpBtn').hidden = !play; $('#zoom').hidden = !play;
+  $('#helpBtn').hidden = !play; $('#zoom').hidden = !play && screen !== 'maker';
   $('#coinPill').hidden = !play || free(); $('#starPill').hidden = !play || free(); $('#clockPill').hidden = !play;
   if (G) { $('#coinPill').textContent = t('coins', { c: G.coins }); $('#starPill').textContent = t('stars', { s: G.stars }); clockText(); }
   $('#soundBtn').textContent = S.sound ? '🔔' : '🔕';
@@ -1471,7 +1539,7 @@ function renderOrders() {
   if (box.hidden || !G) return;
   // Free build has no orders: the box holds the switch for trouble instead
   if (free()) { box.innerHTML = `<p class="soft">${t('troubleBox')}</p><button class="btn" type="button" id="troubleBtn" aria-pressed="${!!G.troubleOn}">${t(G.troubleOn ? 'troubleOn' : 'troubleOff')}</button>`; return; }
-  box.innerHTML = `<h2>${t('ordersT')}</h2><ul>${G.orders.map(o => `<li class="order" aria-label="${esc(t('orderLine', { p: t('places.' + o.p), n: o.n, k: t('cargo.' + o.k) }))}"><img src="${cargoPic(o.k)}" alt=""><span>${esc(t('places.' + o.p))}</span><span class="n">${o.got}/${o.n}</span><span class="bar2"><i style="width:${Math.round(o.got / o.n * 100)}%"></i></span></li>`).join('')}</ul>`;
+  box.innerHTML = `<h2>${t('ordersT')}</h2><ul>${G.orders.map(o => `<li class="order" aria-label="${esc(t('orderLine', { p: placeName(PLACE[o.p]), n: o.n, k: t('cargo.' + o.k) }))}"><img src="${cargoPic(o.k)}" alt=""><span>${esc(placeName(PLACE[o.p]))}</span><span class="n">${o.got}/${o.n}</span><span class="bar2"><i style="width:${Math.round(o.got / o.n * 100)}%"></i></span></li>`).join('')}</ul>`;
 }
 function renderDrive() {
   const box = $('#drive'), tr = driving && G.trains.find(x => x.id === driving);
@@ -1646,11 +1714,11 @@ function statusOf(tr) {
   if (tr.fixing) return t('status.fixing');
   if (tr.lost) return t('status.lost');
   if (tr.stuck != null) return t('status.blocked');
-  if (tr.at) return t('status.stop', { p: t('places.' + tr.at) });
+  if (tr.at) return t('status.stop', { p: placeName(PLACE[tr.at]) });
   if (tr.duty === 'work' && !goalOf(tr)) return t('status.idle');
   return t('status.run');
 }
-const stopName = st => st.shed != null ? t('shedName', { n: G.sheds.indexOf(st.shed) + 1 }) : t('places.' + st.p);
+const stopName = st => st.shed != null ? t('shedName', { n: G.sheds.indexOf(st.shed) + 1 }) : placeName(PLACE[st.p]);
 const trainById = id => G.trains.find(x => x.id === +id);
 let cardTrain = null;   // the train the open card is about
 function rosterCard() {
@@ -1692,12 +1760,12 @@ function schedCard(tr, focus) {
     <div class="row"><button class="btn" type="button" data-act="back">${t('back')}</button>${tr.sched.length ? `<button class="btn" type="button" data-act="sClear">${t('clearSched')}</button>` : ''}<button class="btn go" type="button" data-act="addStop">${t('addStop')}</button></div>`, focus);
 }
 function stopPickCard(tr) {
-  const pl = PLACES.map(p => `<button class="btn choice" type="button" data-act="pickStop" data-p="${p.id}"><img src="${placePic(p)}" alt=""><span>${esc(t('places.' + p.id))}</span></button>`).join('');
+  const pl = PLACES.map(p => `<button class="btn choice" type="button" data-act="pickStop" data-p="${p.id}"><img src="${placePic(p)}" alt=""><span>${esc(placeName(p))}</span></button>`).join('');
   const sh = G.sheds.map((i, n) => `<button class="btn choice" type="button" data-act="pickStop" data-shed="${i}"><img src="${toolPic('shed')}" alt=""><span>${esc(t('shedName', { n: n + 1 }))}</span></button>`).join('');
   openCard(`<h2 id="cardTitle">${t('stopPick')}</h2><div class="choices">${pl}${sh}</div><div class="row"><button class="btn" type="button" data-act="sched">${t('back')}</button></div>`, '.choice');
 }
 const placePic = p => p.city ? pic('pcity' + G.city.level, () => { const c = document.createElement('canvas'); c.width = c.height = 48; drawPlace(c.getContext('2d'), 'city', 0, 0, G.city.level); return c; })
-  : pic('p' + p.id, () => { const c = document.createElement('canvas'); c.width = c.height = 32; drawPlace(c.getContext('2d'), p.id, 0, 0); return c; });
+  : pic('p' + p.art, () => { const c = document.createElement('canvas'); c.width = c.height = 32; drawPlace(c.getContext('2d'), p.art, 0, 0); return c; });
 const personLine = c => `${esc(c.name)} · <b>${esc(t('traits.' + c.trait + '.0'))}</b><small>${esc(t('traits.' + c.trait + '.1'))} ${wageOf(c) ? t('wageDay', { c: wageOf(c) }) : t('freeWage')}</small>`;
 function crewCard(focus) {
   cardTrain = null;
@@ -1742,7 +1810,7 @@ function troubleCard(b) {
 function placeCard(p) {
   const ic = k => `<span><img src="${cargoPic(k)}" alt="">${esc(t('cargoCap.' + k))} · ${esc(t('waiting', { n: G.stock[skey(p, k)] || 0 }))}</span>`;
   const icw = k => `<span><img src="${cargoPic(k)}" alt="">${esc(t('cargoCap.' + k))}</span>`;
-  openCard(`<h2 id="cardTitle">${esc(t('places.' + p.id))}</h2><img class="bigpic" src="${placePic(p)}" alt="">
+  openCard(`<h2 id="cardTitle">${esc(placeName(p))}</h2><img class="bigpic" src="${placePic(p)}" alt="">
     <h3>${t('makes')}</h3><div class="icons">${makesOf(p).map(ic).join('')}</div>
     <h3>${t('wants')}</h3><div class="icons">${p.wants.length ? p.wants.map(icw).join('') : `<span>${t('nothing')}</span>`}</div>
     ${p.ship ? `<p>${t('portNote')}</p>` : p.makes === 'people' ? `<p>${t('townNote')}</p>` : ''}
@@ -1801,6 +1869,8 @@ $('#card').addEventListener('click', e => {
   else if (a === 'buyLand' && cardLand) { buyLand(cardLand); closeCard(); }
   else if (a === 'hireRepair' && cardBlock) { hire('repair'); save(); troubleCard(cardBlock); }
   else if (a === 'mode') startLine(b.dataset.k);
+  else if (a === 'pickMap') { chosenMap = MAPS().find(m => m.key === b.dataset.k) || null; modeCard(); const f = $(`#card [data-act="pickMap"][data-k="${b.dataset.k}"]`); if (f) f.focus(); }
+  else if (a === 'maker') makerList();
   else if (a === 'book') openBook('welcome');
   else if (a === 'bookNew') openBook('welcome', NEW_PAGE);
   else if (a === 'titleBook') openBook('title');
@@ -1816,36 +1886,52 @@ function useFile(n, m) {
   me = n;
   for (const k in S) delete S[k];
   Object.assign(S, { worlds: {}, mode: null }, DEV, store.load(n));
+  if (!chosenMap) chosenMap = MAPS().find(m => m.key === S.mapKey) || null;
   SaveFiles.badge($('#whoBtn'), n, m);
   save();
 }
 function pickCard() {
   if (driving) hopOut();
   save();
-  screen = 'title'; G = null; groundDirty = true; $('#panel').hidden = true; toggleHelp(false); hud();
-  openCard(`<h2 id="cardTitle">${t('title')}</h2><img class="bigpic" src="${engPic('express')}" alt=""><p>${t('intro')}</p><div class="row"><button class="btn" type="button" data-act="titleBook">${t('book.open')}</button></div><h3>${t('pickFile')}</h3><div id="who"></div>`);
+  screen = 'title'; G = null; groundDirty = true; $('#panel').hidden = true; $('#panel').classList.remove('mk'); toggleHelp(false); hud();
+  openCard(`<h2 id="cardTitle">${t('title')}</h2><img class="bigpic" src="${engPic('express')}" alt=""><p>${t('intro')}</p><div class="row"><button class="btn" type="button" data-act="maker">${t('makerBtn')}</button><button class="btn" type="button" data-act="titleBook">${t('book.open')}</button></div><h3>${t('pickFile')}</h3><div id="who"></div>`);
   SaveFiles.mount($('#who'), { game: KEY, summary: fileSum, onPick: (n, m) => { useFile(n, m); modeCard(); } });
   const f = $('#who button'); if (f) f.focus();
 }
 $('#whoBtn').addEventListener('click', pickCard);
+// which map the next line is played on: null for the built-in one, or a
+// made map (the map maker, maker.js, keeps the list and can pick one)
+let chosenMap = null;
+const MAPS = () => typeof makerMaps === 'function' ? makerMaps() : [];
 function modeCard() {
   const row = k => `<button class="btn choice${k === (S.mode || 'orders') ? ' go' : ''}" type="button" data-act="mode" data-k="${k}"><img src="${k === 'orders' ? cargoPic('goods') : engPic('tank')}" alt=""><span>${t('modes.' + k + '.0')}<small>${t('modes.' + k + '.1')}</small></span></button>`;
-  openCard(`<h2 id="cardTitle">${t('modeT')}</h2><div class="choices">${row('orders')}${row('free')}</div><div class="row"><button class="btn" type="button" data-act="files">${t('pickFile')}</button></div>`);
+  const maps = MAPS();
+  const pickMap = maps.length ? `<h3>${t('mapT')}</h3><div class="cars">${[null, ...maps].map(m => `<button class="carbtn" type="button" data-act="pickMap" data-k="${m ? m.key : ''}" aria-pressed="${(chosenMap ? chosenMap.key : '') === (m ? m.key : '')}">${esc(m ? mapName(m) : t('mapMain'))}<small>${m ? `${m.w} × ${m.h}` : '64 × 42'}</small></button>`).join('')}</div>` : '';
+  openCard(`<h2 id="cardTitle">${t('modeT')}</h2>${pickMap}<div class="choices">${row('orders')}${row('free')}</div><div class="row"><button class="btn" type="button" data-act="files">${t('pickFile')}</button>${typeof makerList === 'function' ? `<button class="btn" type="button" data-act="maker">${t('makerBtn')}</button>` : ''}</div>`);
 }
-function startLine(mode) {
-  S.mode = mode;
-  if (!S.worlds[mode]) S.worlds[mode] = newWorld(mode);
-  G = S.worlds[mode];
+// A file keeps a line for each way to play on each map: 'orders' and
+// 'free' on the built-in map, 'orders@<map>' on a made one. A made map's
+// line keeps its own copy of the map (w.map), so it plays the same even if
+// the map is changed or taken off this device (round 4).
+const worldKey = (mode, def) => def ? mode + '@' + def.key : mode;
+function startLine(mode, def = chosenMap) {
+  S.mode = mode; S.mapKey = def ? def.key : null;
+  const key = worldKey(mode, def);
+  if (!S.worlds[key]) { useMap(def); S.worlds[key] = newWorld(mode); if (def) S.worlds[key].map = def; }
+  G = S.worlds[key];
+  useMap(G.map || null);
   upgrade(G);
   for (const tr of G.trains) { tr.driven = false; tr.throttle = 0; tr.at = null; tr.wait = 0; tr.stop = null; tr.fixing = null; }
   save();
   screen = 'play'; tool = 'look'; placing = null; driving = null; groundDirty = true;
   L.ship = { state: 'wait', x: W + 3, t: 12, load: 0 }; L.fx = []; L.puffs = []; makeT = {};
-  closeCard(); $('#panel').hidden = false; renderTools(); renderDrive(); renderOrders(); hud();
-  resize(); camOn((16 + OX) * T, (10 + OY) * T);
+  closeCard(); $('#panel').hidden = false; $('#panel').classList.remove('mk'); renderTools(); renderDrive(); renderOrders(); hud();
+  resize();
+  if (!MAP) camOn((16 + OX) * T, (10 + OY) * T);
+  else { const p = PLACES.find(q => q.kind === 'town') || PLACES[0]; p ? camOn((p.x + 1) * T, (p.y + 1) * T) : camOn(LW / 2, LH / 2); }
   const ver = S.seenVer || (S.seenNew ? 2 : 1);
   if (!S.seenBook) { S.seenBook = true; S.seenVer = BOOK_VER; save(); welcomeCard(); }
-  else if (ver < BOOK_VER) { S.seenVer = BOOK_VER; save(); newsCard(); }
+  else if (ver < BOOK_VER) { NEW_PAGE = BOOK.findIndex(p => p.id === (NEW_FROM[ver] || 'land')); S.seenVer = BOOK_VER; save(); newsCard(); }
 }
 function toggleHelp(open = $('#help').hidden) {
   $('#help').hidden = !open; $('#helpBtn').setAttribute('aria-expanded', open);
@@ -1948,6 +2034,19 @@ const BOOK = [
       if (k > 2.6) { g.strokeStyle = C.y; g.lineWidth = 1; g.strokeRect(X - 3.5, 40.5, w + 7, 12); }
     } else { const n = Math.min(4, Math.floor((k - 3.5) * 4)), tr = bLine(3, 5 - n, 9); bScene(g, rows, tr); drawPlace(g, 'quarry', 0, 2 * T); }
   } },
+  { id: 'maker', title: STR.book.maker[0], text: STR.book.maker[1], loop: 7, draw(g, k) {
+    // the land gets painted a square at a time, then a town and a farm go down
+    const rows = B6.map(r => r.split(''));
+    const n = Math.min(10, Math.floor(k * 4));
+    for (let i = 0; i < n; i++) rows[i < 5 ? 0 : 1][i < 5 ? i + 5 : i] = 'm';
+    const w = Math.min(4, Math.max(0, Math.floor((k - 2.5) * 4)));
+    for (let i = 0; i < w; i++) rows[5][i] = 's';
+    bScene(g, rows.map(r => r.join('')));
+    if (k > 4) drawPlace(g, 'oak', 6 * T, 2 * T);
+    if (k > 5) drawPlace(g, 'farm', 1 * T, 2 * T);
+    const bx = k < 2.5 ? (n < 5 ? n + 5 : n - 1) : k < 4 ? w : k < 5 ? 6 : 1, by = k < 2.5 ? (n < 5 ? 0 : 1) : k < 4 ? 5 : 2;
+    g.strokeStyle = C.y; g.lineWidth = 1; g.strokeRect(bx * T + .5, by * T + .5, (k >= 4 ? 2 : 1) * T - 1, (k >= 4 ? 2 : 1) * T - 1);
+  } },
   { id: 'duty', title: STR.book.duty[0], text: STR.book.duty[1], loop: 7, draw(g, k) {
     const tr = { ...bLine(1, 0, 9), ...bLine(3, 0, 9), ...bLine(5, 0, 9) };
     bScene(g, ['..........', '..........', '..........', '..........', '.......ttt', '.......ttt'], tr);
@@ -2018,7 +2117,10 @@ function openBook(from, page = 0) { bookFrom = from; openCard('<div id="book"></
 // what's new, which opens the book at the first new page: the land, then
 // round 2's duties, crew, schedules, trouble and sheds after it. `seenVer`
 // is the round of the book a device has been shown (round 2 kept `seenNew`).
-const NEW_PAGE = BOOK.findIndex(p => p.id === 'land'), BOOK_VER = 3;
+// Round 4 added the Make a map page: a device shown round 3's book starts
+// the news there instead.
+const BOOK_VER = 4, NEW_FROM = { 3: 'maker' };
+let NEW_PAGE = BOOK.findIndex(p => p.id === 'land');
 function newsCard() {
   openCard(`<h2 id="cardTitle">${t('book.newT')}</h2><p>${t('book.news')}</p><div class="row"><button class="btn" type="button" data-act="close">${t('book.start')}</button><button class="btn go" type="button" data-act="bookNew">${t('book.open')}</button></div>`);
 }
@@ -2133,7 +2235,7 @@ cv.addEventListener('pointerup', e => {
 });
 cv.addEventListener('pointercancel', e => { fingers.delete(e.pointerId); drag = null; painting = null; pinch = null; });
 cv.addEventListener('pointerleave', () => { hover = null; });
-cv.addEventListener('wheel', e => { if (screen !== 'play') return; e.preventDefault(); if (e.ctrlKey) { setZoom((S.zoom || 1) * Math.exp(-e.deltaY / 100), e.clientX, e.clientY); return; } if (driving) return; cam.x += e.deltaX || (e.shiftKey ? e.deltaY : 0); cam.y += e.shiftKey ? 0 : e.deltaY; camClamp(); }, { passive: false });
+cv.addEventListener('wheel', e => { if (screen !== 'play' && screen !== 'maker') return; e.preventDefault(); if (e.ctrlKey) { setZoom((S.zoom || 1) * Math.exp(-e.deltaY / 100), e.clientX, e.clientY); return; } if (driving) return; cam.x += e.deltaX || (e.shiftKey ? e.deltaY : 0); cam.y += e.shiftKey ? 0 : e.deltaY; camClamp(); }, { passive: false });
 $('#zoomIn').addEventListener('click', () => zoomStep(1));
 $('#zoomOut').addEventListener('click', () => zoomStep(-1));
 addEventListener('keydown', e => {
@@ -2182,5 +2284,5 @@ addEventListener('pagehide', save);
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
 // ---------- Start ----------
-hud(); resize(); pickCard();
+useMap(null); hud(); resize(); pickCard();
 requestAnimationFrame(frame);

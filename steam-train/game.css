@@ -102,6 +102,14 @@ button:focus-visible,a:focus-visible,canvas:focus-visible{outline:3px solid var(
 .stoplist{margin:.2rem 0;padding-left:1.4rem}
 #troubleBtn{width:100%;text-align:center;margin-top:.3rem}
 
+/* round 4, the map maker: more tools, so three across and they scroll */
+.panel.mk .tools{grid-template-columns:repeat(3,1fr);overflow:auto;flex:0 1 auto;min-height:6rem;max-height:55vh}
+.panel.mk .box p{margin:.2rem 0}
+.panel.mk .box .row{margin:.2rem 0;gap:.35rem}
+.panel.mk .tool{font-size:.65rem}
+.panel.mk .tool img{width:1.8rem;height:1.6rem}
+.link code{word-break:break-all;font-size:.85rem}
+
 /* a phone held upright: the map on top, the tools in a row under it */
 @media (max-width:44rem),(orientation:portrait) and (max-width:60rem){
   .panel{left:.3rem;right:.3rem;top:auto;bottom:.3rem;width:auto;gap:.35rem;max-height:46vh}
@@ -122,4 +130,5 @@ button:focus-visible,a:focus-visible,canvas:focus-visible{outline:3px solid var(
 @media (max-height:32rem) and (orientation:landscape){.panel{width:13rem;gap:.4rem}.tools{grid-template-columns:repeat(3,1fr)}.tool{font-size:.6rem}.tool img{width:1.6rem;height:1.4rem}.help{right:15rem}.msg{left:calc(50% - 7rem);max-width:calc(100% - 16rem)}}
 @media (max-width:56rem){.bar{gap:.25rem;padding-left:.3rem;padding-right:.3rem}.bar .pill{padding:.3rem .35rem;font-size:.55rem;box-shadow:.15rem .15rem 0 var(--shadow)}}
 @media (max-width:30rem){#clockPill .day{display:none}}
+@media (max-width:44rem),(orientation:portrait) and (max-width:60rem){.panel.mk .tools{grid-template-columns:repeat(6,1fr);max-height:9rem}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
