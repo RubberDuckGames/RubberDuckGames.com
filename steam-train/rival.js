@@ -72,6 +72,7 @@ function planRoad() {
   for (const a of PLACES) for (const k of makesOf(a)) for (const b of PLACES) {
     if (a === b || !b.wants.includes(k) || !have(a) || !have(b)) continue;
     if (r.routes.some(x => x.a === a.id && x.b === b.id && x.k === k)) continue;
+    if ((r.accounts || {})[a.id] || (r.accounts || {})[b.id]) continue;   // won from it in the speed trials (trials.js)
     pairs.push({ a, b, k, d: dist(a, b) });
   }
   pairs.sort((x, y) => x.d - y.d);

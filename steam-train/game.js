@@ -58,6 +58,7 @@ const STR = {
     drive: ['Drive', 'Tap a train, then Drive it. Go faster or slower, and pick the way at switches.'],
     newland: ['New land', 'Tap a FOR SALE sign to buy more land: mountains, a city that grows, and the coast.'],
     maker: ['Make a map', 'In the Map maker, paint the land and put down towns, farms and mines. Then play it, or share a link.'],
+    trials: ['Speed trials', 'Race your engine in the speed trials: tap to keep the pressure in the green. A horse engine always races too.'],
     rival: ['The rival', 'The Red Road Company builds roads, and its trucks take your cargo. The Deconstruction train tears their roads up.'],
     duty: ['Duties', 'Each train has a job: freight, passengers, mail, or a work train that clears the line.'],
     crew: ['The crew', 'Every train needs a driver and a fireman. They get paid at midnight.'],
@@ -112,8 +113,9 @@ const STR = {
     ad9express: ['AD 9 express', 'Very fast. 5 wagons.', ''],
     bigboy: ['BIG BOY', 'The biggest of all: 10 wagons. Fast when empty, slow when full.', ''],
     deco: ['Deconstruction train', 'No wagons. It tears up the rival\'s roads next to the track it runs on.', ''],
+    horse: ['Horse treadmill engine', 'Two horses walk on a moving belt that turns the wheels. Never breaks down. Real ones raced steam engines in 1829 and 1830.', ''],
   },
-  hisT: 'Drawn by our oldest kid tester', oursT: 'Old steam engines',
+  hisT: 'Drawn by our oldest kid tester', horsePower: 'Two horse power', oursT: 'Old steam engines',
   wheels: 'Wheels {w}', trainName: 'No. {n} {e}',
   speed: 'Speed', pulls: 'Pulls', sturdy: 'Sturdy', pullsN: '{n} cars', cost: '{c} coins', free: 'Free',
   shopT: 'Pick an engine', shopNote: 'Then tap a track to put it on.',
@@ -182,6 +184,7 @@ const STR = {
     'Engines wear out as they run. A worn-out engine can break down. Run it through an engine shed to mend it.',
     'Rock slides and fallen trees block the line. A work train clears them by itself, or tap one to send a repair crew.',
     'Tap a FOR SALE sign to buy the land around your map: the mountains (a quarry, but only a long tunnel gets through), the west (Fairview City, which grows as you bring it things) and the coast (a fishing village). Cliffs can\'t be crossed at all.',
+    'Speed trials (in Trains): race one of your engines down a test track. Tap Shovel coal (or Space) to keep the pressure in the green; too much and the safety valve pops. Win the open trials for a trophy, or race the Red Road Company for a place: win, and their trucks stop going there.',
     'The Red Road Company builds roads to your places, and its trucks take the cargo waiting there. A flag shows who leads each place; one you lead pays more. The Deconstruction train tears up their roads next to its track. Lead every place they serve for a whole day and they give up.',
     'Map maker (on the first card): make your own map. Paint the land, put down places, then play it in Orders or Free build, or share a link so friends can play it.',
     'Pick Track and drag across the land to lay it. Track through a hill is a tunnel and over the river is a bridge. They cost more.',
@@ -254,6 +257,11 @@ const ENGINES = {
   ad9express: { cost: 190, speed: 6.5 * .55, pull: 5, wear: .45, len: 17, his: { body: '#1d1a16', trim: '#3a6fd0', nose: '#c8c4bc', dots: ['rb', 'rb', 'g', 'g'], rear: '#3a6fd0', stripes: true, rearLen: 5 } },
   bigboy: { cost: 280, speed: 5 * .55, speedFull: 3 * .55, pull: 10, wear: .4, len: 26, his: { body: '#1d1a16', trim: '#8a8680', nose: '#c8c4bc', dots: ['Rg', 'y', 'y', 'y', 'ry'], rear: '#c8c4bc', stripes: true, rearLen: 9 } },
   deco: { cost: 120, speed: 3 * .55, pull: 0, wear: .4, len: 22, wrecks: true, his: { deco: true } },
+  // Round 6 (12 Dec), for giggles: the horse treadmill engine. Two horses
+  // walk on a moving belt that turns the wheels, as real ones did in the
+  // 1829 and 1830 contests (see trials.js). Horses don't wear out like a
+  // boiler, so it never breaks down, and it makes no smoke. Numbers ours.
+  horse: { cost: 50, speed: 1.9, pull: 2, wear: 0, len: 16, art: 'horse', horse: true, boiler: '#8a5a2e', cab: '#8a5a2e' },
 };
 const HIS = ['farmer', 'p680', 'ad9lumber', 'ad9all', 'ad9express', 'bigboy', 'deco'];
 const ENGINE_KEYS = Object.keys(ENGINES);
@@ -601,6 +609,20 @@ const ART = {
   worker: ['.yyy.', 'ysssy', '.sss.', 'bbbbb', 'sbbbs', '.b.b.', '.N.N.'],
   wrench: ['..g.g', '..ggg', '.ggg.', 'ggg..', 'gg...'],
   bang: ['rr', 'rr', 'rr', '..', 'rr'],
+  // the horse treadmill engine from the side: two horses on a belt on a
+  // flat car, big wheels (from an 1850 picture Randi sent)
+  horse: [
+    '...........nn..nn.....',
+    '..nnn.....nnnnnnn.....',
+    '.nnnnnnnnnnnnnnnnN....',
+    'nn.nnnnnnnnnnnnnn.....',
+    '...n.n.....n..n.n.....',
+    'wDwDwDwDwDwDwDwDwDwDw.',
+    'GGGGGGGGGGGGGGGGGGGGG.',
+    'NNNNNNNNNNNNNNNNNNNNNN',
+    '.DgD.DgD......DgD.DgD.',
+    '..D...D........D...D..',
+  ],
   american: [
     '.DDDD.................',
     '..DD....y...cccccc....',
@@ -1421,6 +1443,14 @@ function drawVehicle(g, v, kind, now) {
   g.save(); g.translate(v.x, v.y); g.rotate(v.ang + (v.eng && v.back ? Math.PI : 0));
   const f = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
   if (v.eng && ENGINES[kind].his) { drawHis(g, kind, f, v); g.restore(); return; }
+  if (v.eng && ENGINES[kind].horse) {
+    // from above: a wooden flat car, the moving belt down the middle, and two
+    // horses walking on it side by side, heads to the front
+    f(-8.5, -5, 17, 10, C.k); f(-8, -4.5, 16, 9, C.n); f(-8, -4.5, 16, 1, '#a8703a');
+    for (let x = -7; x < 7; x += 2) f(x, -3, 1, 6, C.N);
+    for (const y of [-2.5, .5]) { f(-5, y, 8, 2, '#a86a3a'); f(3, y + .25, 3, 1.5, '#8a5a2e'); f(5.5, y + .5, 1, 1, C.k); f(-6, y + .5, 1, 1, '#5a3818'); }
+    g.restore(); return;
+  }
   if (v.eng) {
     // the same shape stretched to the engine's length: cab at the back,
     // boiler, a brass band, the smokestack near the front
@@ -1490,7 +1520,7 @@ function drawTrain(tr, now) {
     drawVehicle(cx, v, tr.kind, now);
   }
   const e = vs.find(v => v.eng);
-  if (e && !tunnel(TER[e.tile]) && tr.v > .1 && now - (tr.puff || 0) > 220 / Math.max(.6, tr.v)) {
+  if (e && !ENGINES[tr.kind].horse && !tunnel(TER[e.tile]) && tr.v > .1 && now - (tr.puff || 0) > 220 / Math.max(.6, tr.v)) {
     tr.puff = now; const a = e.ang + (tr.rev ? Math.PI : 0);
     L.puffs.push({ x: e.x + Math.cos(a) * 4.5, y: e.y + Math.sin(a) * 4.5, t: 0 });
   }
@@ -1777,13 +1807,13 @@ function openCard(html, focusSel) {
 function closeCard() { $('#cover').hidden = true; cv.focus({ preventScroll: true }); if (cardBack) { const f = cardBack; cardBack = null; f(); } }
 const cardOpen = () => !$('#cover').hidden;
 const meter = (v, max) => `<span class="meter" style="width:${Math.round(v / max * 6)}rem" aria-hidden="true"></span>`;
-const wheelsOf = k => t('engines.' + k + '.2') ? t('wheels', { w: t('engines.' + k + '.2') }) : t('hisT');
+const wheelsOf = k => ENGINES[k].horse ? t('horsePower') : t('engines.' + k + '.2') ? t('wheels', { w: t('engines.' + k + '.2') }) : t('hisT');
 function shopCard() {
   const btn = k => {
     const E = ENGINES[k], can = free() || G.coins >= E.cost;
     return `<button class="btn choice${k === 'tank' ? ' go' : ''}" type="button" data-act="buy" data-k="${k}"${can ? '' : ' disabled'}><img src="${engPic(k)}" alt=""><span>${esc(t('engines.' + k + '.0'))} · ${free() ? t('free') : t('cost', { c: E.cost })}<small>${esc(t('engines.' + k + '.1'))} ${esc(wheelsOf(k))}</small><span class="stats"><span>${t('speed')}</span><span>${meter(E.speed, 3.6)}</span><span>${t('pulls')}</span><span>${t('pullsN', { n: E.pull })}</span><span>${t('sturdy')}</span><span>${meter(.3 / E.wear, 1)}</span></span></span></button>`;
   };
-  const ours = ENGINE_KEYS.filter(k => !ENGINES[k].his).map(btn).join(''), his = HIS.map(btn).join('');
+  const ours = ENGINE_KEYS.filter(k => !ENGINES[k].his).map(btn).join(''), his = HIS.map(btn).join('');   // (the horse engine is with ours)
   openCard(`<h2 id="cardTitle">${t('shopT')}</h2><p>${t('shopNote')}</p><h3>${t('hisT')}</h3><div class="choices">${his}</div><h3>${t('oursT')}</h3><div class="choices">${ours}</div><div class="row"><button class="btn" type="button" data-act="roster">${t('back')}</button></div>`, '.choice:not(:disabled)');
 }
 // what a train is doing, in a few words
@@ -1803,7 +1833,7 @@ let cardTrain = null;   // the train the open card is about
 function rosterCard() {
   cardTrain = null;
   const rows = G.trains.map(tr => `<li class="rrow"><img src="${engPic(tr.kind)}" alt=""><span><b>${esc(trainName(tr))}</b><small>${esc(t('duties.' + tr.duty))} · ${esc(statusOf(tr))}${tr.sched.length ? ' · ' + esc(t('nextStop', { s: stopName(tr.sched[tr.si] || tr.sched[0]) })) : ''}</small></span><button class="btn" type="button" data-act="find" data-id="${tr.id}">${t('find')}</button><button class="btn go" type="button" data-act="open" data-id="${tr.id}">${t('open')}</button></li>`).join('');
-  openCard(`<h2 id="cardTitle">${t('rosterT')}</h2><div class="row start"><button class="btn go" type="button" data-act="shop">${t('buyEngine')}</button></div><ul class="roster">${rows}</ul><div class="row"><button class="btn" type="button" data-act="close">${t('close')}</button></div>`, '[data-act="shop"]');
+  openCard(`<h2 id="cardTitle">${t('rosterT')}</h2><div class="row start"><button class="btn go" type="button" data-act="shop">${t('buyEngine')}</button>${typeof trialsCard === 'function' ? `<button class="btn" type="button" data-act="trials">${t('trialsBtn')}</button>` : ''}</div><ul class="roster">${rows}</ul><div class="row"><button class="btn" type="button" data-act="close">${t('close')}</button></div>`, '[data-act="shop"]');
 }
 function trainCard(tr, focus) {
   cardTrain = tr;
@@ -1905,6 +1935,7 @@ $('#card').addEventListener('click', e => {
   else if (a === 'buy') { placing = b.dataset.k; tool = 'place'; closeCard(); renderTools(); say(t('placeTrain', { e: t('engines.' + placing + '.0') }), engPic(placing), 3600); }
   else if (a === 'roster') rosterCard();
   else if (a === 'shop') shopCard();
+  else if (a === 'trials') trialsCard();
   else if (a === 'open') trainCard(trainById(b.dataset.id));
   else if (a === 'find') { const o = trainById(b.dataset.id); closeCard(); const v = placeVehicles(o)[0]; camOn(v.x, v.y); }
   else if (a === 'car' && tr) {
@@ -2126,6 +2157,20 @@ const BOOK = [
     const bx = k < 2.5 ? (n < 5 ? n + 5 : n - 1) : k < 4 ? w : k < 5 ? 6 : 1, by = k < 2.5 ? (n < 5 ? 0 : 1) : k < 4 ? 5 : 2;
     g.strokeStyle = C.y; g.lineWidth = 1; g.strokeRect(bx * T + .5, by * T + .5, (k >= 4 ? 2 : 1) * T - 1, (k >= 4 ? 2 : 1) * T - 1);
   } },
+  { id: 'trials', title: STR.book.trials[0], text: STR.book.trials[1], loop: 7, draw(g, k) {
+    // three lanes of test track, side on: your engine, a rival, the horse engine
+    g.fillStyle = '#8fd17a'; g.fillRect(0, 0, BW * T, BH * T);
+    for (let y = 0; y < BH * T; y += 4) { g.fillStyle = (y / 4) % 2 ? '#fff' : C.k; g.fillRect(150, y, 3, 4); }
+    const lanes = [['express', 1.15], ['american', 1], ['horse', 1.05]];
+    lanes.forEach(([kind, sp], n) => {
+      const y = 12 + n * 26; g.fillStyle = '#6b4423'; for (let x = 0; x < 160; x += 5) g.fillRect(x, y + 13, 2, 7); g.fillStyle = '#c8ccd4'; g.fillRect(0, y + 14, 160, 1); g.fillRect(0, y + 18, 160, 1);
+      const s = engSpr(kind, true), x = Math.min(148, 30 + k * 18 * sp);
+      g.drawImage(s, Math.round(x - s.width), y + 20 - s.height);
+    });
+    // the pressure gauge, kept in the green by tapping
+    const p = 60 + Math.sin(k * 5) * 18;
+    g.fillStyle = C.k; g.fillRect(10, 86, 102, 7); g.fillStyle = '#5a3818'; g.fillRect(11, 87, 100, 5); g.fillStyle = '#3f8a3c'; g.fillRect(66, 87, 35, 5); g.fillStyle = C.y; g.fillRect(11 + p, 85, 2, 9);
+  } },
   { id: 'rival', title: STR.book.rival[0], text: STR.book.rival[1], loop: 8, draw(g, k) {
     // a road grows from the farm toward the town across your track, a truck
     // drives it; then the Deconstruction train comes down the track and the
@@ -2213,7 +2258,7 @@ function openBook(from, page = 0) { bookFrom = from; openCard('<div id="book"></
 // is the round of the book a device has been shown (round 2 kept `seenNew`).
 // Round 4 added the Make a map page: a device shown round 3's book starts
 // the news there instead.
-const BOOK_VER = 5, NEW_FROM = { 3: 'maker', 4: 'rival' };
+const BOOK_VER = 6, NEW_FROM = { 3: 'maker', 4: 'trials', 5: 'trials' };
 let NEW_PAGE = BOOK.findIndex(p => p.id === 'land');
 function newsCard() {
   openCard(`<h2 id="cardTitle">${t('book.newT')}</h2><p>${t('book.news')}</p><div class="row"><button class="btn" type="button" data-act="close">${t('book.start')}</button><button class="btn go" type="button" data-act="bookNew">${t('book.open')}</button></div>`);
