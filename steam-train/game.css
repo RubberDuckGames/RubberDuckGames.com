@@ -132,3 +132,5 @@ button:focus-visible,a:focus-visible,canvas:focus-visible{outline:3px solid var(
 @media (max-width:30rem){#clockPill .day{display:none}}
 @media (max-width:44rem),(orientation:portrait) and (max-width:60rem){.panel.mk .tools{grid-template-columns:repeat(6,1fr);max-height:9rem}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* round 5: the race line under the orders */
+.race{margin:.5rem 0 0;font-size:.9rem;font-weight:600}
