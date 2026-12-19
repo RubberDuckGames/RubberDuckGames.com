@@ -601,9 +601,11 @@ addEventListener('keydown', e => {
   }
   if (!$('#cover').hidden) return;
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
-  if (screen === 'press') { if (k === ' ' || k === 'enter' || k.startsWith('arrow')) pressStart(); return; }
+  if (screen === 'press') { if (k === ' ' || k === 'x' || k === 'enter' || k.startsWith('arrow')) pressStart(); return; }
   keys[k] = true;
-  if (k === ' ' && !e.repeat) honk();
+  // Space is A and X is B on the controls standard (#68); here both are the
+  // horn, since the captain can't read yet and any button should toot
+  if ((k === ' ' || k === 'x') && !e.repeat) honk();
 });
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 addEventListener('blur', () => Object.keys(keys).forEach(k => keys[k] = false));
@@ -615,7 +617,10 @@ function honk() {
 $('#hornBtn').addEventListener('pointerdown', e => { e.preventDefault(); if (screen === 'play') honk(); else pressStart(); });
 // the steering stick, like Bread's: the boat goes the way it's pushed
 const stick = RDG.stick('#pad', '#knob');
-RDG.pad({ a: ' ', stick });   // a game controller: A is the horn
+// A controller, on the controls standard (19 Dec): A and B are both the horn,
+// Start is the Menu in play and starts the game on PRESS START. The one round
+// button on touch stays where it was, on the right, where A goes.
+RDG.pad({ standard: true, b: ' ', x: '', start: () => (screen === 'press' ? 'Enter' : 'menu'), stick });
 RDG.noZoom(() => screen === 'play', ['#pad', '#hornBtn']);
 
 // ---------- Screen size ----------
@@ -635,8 +640,9 @@ let last = 0;
 function loop(t) {
   const dt = Math.min(.05, (t - last) / 1000 || 0); last = t;
   if (screen === 'press') drawPress(t);
-  else if (G && G.mode === 'river') { if ($('#cover').hidden) stepRiver(dt); drawRiver(t); }
-  else if (G) { if ($('#cover').hidden) step(dt, t); drawHarbor(t); }
+  // the water stops for the Menu card (shared/menu.js) the way it does for a card
+  else if (G && G.mode === 'river') { if ($('#cover').hidden && !RDG.menuOpen()) stepRiver(dt); drawRiver(t); }
+  else if (G) { if ($('#cover').hidden && !RDG.menuOpen()) step(dt, t); drawHarbor(t); }
   out.imageSmoothingEnabled = false;
   out.drawImage(lo, 0, 0, cv.width, cv.height);
   requestAnimationFrame(loop);

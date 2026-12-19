@@ -482,10 +482,11 @@ addEventListener('keydown', e => {
   if (G?.state === 'menu') return;   // Space and Enter press the event buttons
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
   keys[k] = true;
-  if (k === ' ' && !e.repeat) { urge(); press(); }
+  // Space is A and X is B on the controls standard (#68); here both are GO
+  if ((k === ' ' || k === 'x') && !e.repeat) { urge(); press(); }
   if (k === 'enter' && G?.state === 'done') again();
 });
-addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; if (e.key === ' ') release(); });
+addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys[k] = false; if (k === ' ' || k === 'x') release(); });
 addEventListener('blur', () => Object.keys(keys).forEach(k => keys[k] = false));
 document.addEventListener('pointerdown', e => { if (G?.state === 'title' && !e.target.closest('a,#soundBtn')) pressStart(); });
 let goId = null;   // only this finger lets go of GO, not the one on the stick
@@ -494,7 +495,10 @@ cv.addEventListener('pointerdown', e => { if (!matchMedia('(pointer:coarse)').ma
 ['pointerup', 'pointercancel'].forEach(ev => addEventListener(ev, e => { if (e.pointerId === goId) { goId = null; release(); } }));
 // the stick works like Math Force's: push it the way you want the horse to go
 const stick = RDG.stick('#stick', '#knob');
-RDG.pad({ a: ' ', stick });   // a game controller: A is GO
+// A controller, on the controls standard (19 Dec): A and B are both GO, Start
+// is the Menu in a run and starts the game on the title screen. The one
+// round button on touch stays where it was, on the right, where A goes.
+RDG.pad({ standard: true, b: ' ', x: '', start: () => (G?.state === 'title' ? 'Enter' : 'menu'), stick });
 // pinch and double-tap zoom were zooming the screen mid-run (31 Oct); only
 // during a run, so the results card can still be zoomed to read
 RDG.noZoom(() => G && !['done', 'menu', 'title'].includes(G.state), ['#goBtn', '#stick']);
@@ -517,7 +521,10 @@ addEventListener('resize', resize);
 let last = 0;
 function loop(t) {
   const dt = Math.min(.05, (t - last) / 1000 || 0); last = t;
-  step(dt); draw(t);
+  // the run and its clock stop while the Menu card is up (shared/menu.js): a
+  // controller's Start opens it now, and the clock kept running behind it
+  if (!RDG.menuOpen()) step(dt);
+  draw(t);
   out.imageSmoothingEnabled = false;
   out.drawImage(lo, 0, 0, cv.width, cv.height);
   requestAnimationFrame(loop);
