@@ -53,15 +53,9 @@ main{max-width:64rem;margin:0 auto;padding:0 .75rem 2rem}
 .hctrl .stick{position:relative;width:8rem;height:8rem;border-radius:50%;background:rgba(58,36,20,.12);border:3px solid rgba(58,36,20,.4);touch-action:none;visibility:hidden;flex:none}
 @media (pointer:coarse){.hctrl .stick{visibility:visible}}
 .hctrl .stick i{position:absolute;left:50%;top:50%;width:3.4rem;height:3.4rem;margin:-1.7rem;border-radius:50%;background:var(--ink);opacity:.8}
-.fartBtn{width:5.6rem;height:5.6rem;border-radius:50%;background:#7aa83a;color:#14210a;font-family:"Press Start 2P",monospace;font-size:.8rem;box-shadow:0 .35rem 0 #4f7a20;touch-action:none;margin-left:auto;flex:none}
-.fartBtn:active{transform:translateY(.25rem);box-shadow:0 .1rem 0 #4f7a20}
-.hacts{display:flex;gap:.9rem;align-items:flex-start;margin-left:auto}
-/* Game Boy style (Randi, 20 Nov: "an action and interact"): two round buttons
-   on a diagonal, Use (B) low on the left, Fart (A) high on the right. Each says
-   what it does; Use reads Open or Close next to a door or the fridge. */
-.useBtn{width:5.6rem;height:5.6rem;border-radius:50%;background:#a3244a;color:#fff;font-family:"Press Start 2P",monospace;font-size:.65rem;box-shadow:0 .35rem 0 #6e1631;touch-action:none;margin-top:2.6rem}
-.useBtn:active:not(:disabled){transform:translateY(.25rem);box-shadow:0 .1rem 0 #6e1631}
-.useBtn:disabled{opacity:.45}
+/* The round buttons are the kit's (RDG.buttons, the controls standard):
+   Use is A on the right, Fart is B below it. They take this game's font. */
+.rdg-btn{font-family:"Press Start 2P",monospace;font-size:.6rem}
 /* While you're in the house it fills the screen, with the bar, buttons and
    messages floating over it, like Mission Directive (Randi's ask, 20 Nov: no
    wasted space on a phone). */
@@ -78,6 +72,8 @@ body.housePlay .hhud .meter{height:1.1rem}
 body.housePlay .hmsg{position:fixed;top:calc(8.4rem + env(safe-area-inset-top));z-index:8}
 body.housePlay .hctrl{position:fixed;z-index:8;left:0;right:0;bottom:0;margin:0;padding:1rem max(1rem,env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left));pointer-events:none}
 body.housePlay .hctrl>*{pointer-events:auto}
+/* the buttons' own box lets taps through to the house between them */
+body.housePlay .hctrl>.rdg-btns{pointer-events:none}
 body.housePlay .hctrl .stick{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.55)}
 body.housePlay .hctrl .stick i{background:#f4f1e4}
 /* how to play stays behind the ? button (Randi, 20 Nov: no instructions left up) */

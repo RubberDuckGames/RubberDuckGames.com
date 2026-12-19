@@ -21,7 +21,7 @@
 Object.assign(T, {
   jobBtn: 'On the job',
   jobIntro: 'Night shift at the grocery store. Get the plumbing in before morning, and don\'t get caught.',
-  jobHint: 'On the job: he\'s the plumber on the night shift at a grocery store. Walk with the arrows or the stick (or hold a finger on the store). Each job blinks when he\'s at it: tap Use (E) as fast as you can to get it done. Tap, don\'t hold. Every tap is a strain and fills the bar, and a full bar is a shart that ends the shift, so fart (Space, F or the Fart button) between jobs. When the foreman smells a fart, he blames whoever is closest to him, so leave them by the crew. A fart into a pipe before the job is done stays in the pipe until the foreman checks it. Open a new freezer, fart in it and shut it, and the refrigeration tech finds it. The drinking fountain\'s first drink goes to the foreman. A customer who smells one complains, and the foreman catching him is a strike. Three strikes and he\'s sent home. The loading dock door in the back room lets it out safely. With a controller: A farts, B is Use, Select opens this.',
+  jobHint: 'On the job: he\'s the plumber on the night shift at a grocery store. Walk with the arrows or the stick (or hold a finger on the store). Each job blinks when he\'s at it: tap Use (Space) as fast as you can to get it done. Tap, don\'t hold. Every tap is a strain and fills the bar, and a full bar is a shart that ends the shift, so fart (X or the Fart button) between jobs. When the foreman smells a fart, he blames whoever is closest to him, so leave them by the crew. A fart into a pipe before the job is done stays in the pipe until the foreman checks it. Open a new freezer, fart in it and shut it, and the refrigeration tech finds it. The drinking fountain\'s first drink goes to the foreman. A customer who smells one complains, and the foreman catching him is a strike. Three strikes and he\'s sent home. The loading dock door in the back room lets it out safely. With a controller: A is Use, B farts, Select opens this.',
   useWork: 'Work', useOpen: 'Open', useClose: 'Close', useDock: 'Door',
   jobs: ['the freezer drain', 'the other freezer drain', 'the back room sink', 'the new toilet', 'the drinking fountain'],
   jobDone: '{job}: done! +{n}',
@@ -424,14 +424,9 @@ const JOB = (() => {
   document.addEventListener('keydown', e => {
     if (mode !== 'job' || document.querySelector('dialog[open]')) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-    if ((k === ' ' || k === 'f') && !e.repeat) { e.preventDefault(); audio(); fart(); }
-    else if ((k === 'e' || k === 'Enter') && !e.repeat && !(e.target.closest && e.target.closest('button'))) { e.preventDefault(); use(); }   // held keys don't count: tap it
+    if ((k === 'x' || k === 'f') && !e.repeat) { e.preventDefault(); audio(); fart(); }
+    else if ((k === ' ' || k === 'e' || k === 'Enter') && !e.repeat && !(e.target.closest && e.target.closest('button'))) { e.preventDefault(); use(); }   // held keys don't count: tap it
   });
-  for (const [id, fn] of [['#hFart', () => fart()], ['#hUse', use]]) {
-    const b = $(id);
-    b.addEventListener('pointerdown', e => { if (mode === 'job') { e.preventDefault(); audio(); fn(); } });
-    b.addEventListener('click', e => { if (e.detail === 0 && mode === 'job') fn(); });
-  }
   const prevAgain = $('#hdAgain').onclick;
   $('#hdAgain').onclick = () => { if (ended) { ended = false; $('#houseDone').hidden = true; start(); } else prevAgain(); };
   $('#jobBtn').textContent = T.jobBtn;

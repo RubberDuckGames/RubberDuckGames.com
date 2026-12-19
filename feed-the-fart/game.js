@@ -9,7 +9,7 @@ const NAME = 'Uncle Stinky Butt';   // which nickname goes on screen is Randi's 
 // Every visible string, by key (the parent CLAUDE.md wants a catalogue in a new game).
 const T = {
   start: `It's Thanksgiving dinner. Feed ${NAME} from the table. When he holds out his finger, pull it. Find every kind of fart, and maybe the secret one.`,
-  keys: 'On a keyboard: Tab to a food and press Enter. F pulls his finger. C opens the collection.',
+  keys: 'On a keyboard: Tab to a food and press Enter. X pulls his finger. C opens the collection.',
   hintEmpty: 'Pick something from the table for him to eat.',
   hintReady: 'He\'s holding out his finger. Pull it now, or keep eating for a bigger one.',
   hintFull: 'He\'s full. Pull his finger!',
@@ -507,11 +507,14 @@ document.addEventListener('keydown', e => {
   if (!$('#collCover').hidden && e.key === 'Escape') return closeColl();
   if (mode === 'house' || mode === 'car' || mode === 'rest' || mode === 'wed' || mode === 'movie' || mode === 'date' || mode === 'job') return;   // the levels have their own keys
   if (!$('#startCover').hidden || !$('#winCover').hidden || !$('#collCover').hidden) return;
-  if (e.key === 'f' || e.key === 'F') { if (coma) wake(true); else pull(); }
+  // X is the forceful button of the controls standard (#68); F still works
+  if (/^[fx]$/i.test(e.key)) { if (coma) wake(true); else pull(); }
   else if (e.key === 'c' || e.key === 'C') showColl();
   else if (e.key.startsWith('Arrow') && mode === 'dinner') { e.preventDefault(); dinnerNav(e.key); }
-  // Space with nothing picked pulls the finger (a controller's A, #56)
-  else if (e.key === ' ' && mode === 'dinner' && (!document.activeElement || document.activeElement === document.body)) { e.preventDefault(); pull(); }
+  // Space is the gentle button (a controller's A): it eats the food picked,
+  // and with nothing picked it picks the first. It pulled the finger until
+  // the controls standard (19 Dec), which gives that to B.
+  else if (e.key === ' ' && mode === 'dinner' && (!document.activeElement || document.activeElement === document.body)) { e.preventDefault(); dinnerNav('ArrowDown'); }
 });
 // The arrow keys (and a controller's cross pad, #56) move around the food
 // tiles as a grid: left and right one tile, up and down a row, and up from

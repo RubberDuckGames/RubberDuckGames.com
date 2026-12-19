@@ -31,7 +31,7 @@ Object.assign(T, {
   popcornWait: 'The popcorn is still popping.',
   // the stand sells three things in turn (22 Nov, "more variety"); the button says which is next
   stand: [['Popcorn', 'Extra butter! More gas.'], ['Nachos', 'Nachos with extra cheese!'], ['Milkshake', 'A chocolate milkshake! Brain freeze.']],
-  movHint: 'The movies: fart the loud talkers out. People in the audience start talking (a glowing phone and dots). Every second they talk upsets the crowd. Walk behind a talker and fart (Space, F or the Fart button): when they’ve breathed enough, they leave. Shush (Use or E) quiets a talker you’re next to for a few seconds. But the gas drifts onto quiet people too, and a fart in a quiet scene gets heard. Loud scenes (explosions, car chases) cover the sound. If the crowd gets too upset, the usher shows him out. And watch the usher with the flashlight: a fart in the beam, or right next to the usher, is a strike. Three strikes and you’re out. Shushing is fine. Low on gas? Walk to the snack stand at the back and press Use: popcorn, then nachos, then a milkshake. What he eats changes the fart. With a controller: A farts, B is Use, Select opens this.',
+  movHint: 'The movies: fart the loud talkers out. People in the audience start talking (a glowing phone and dots). Every second they talk upsets the crowd. Walk behind a talker and fart (X or the Fart button): when they’ve breathed enough, they leave. Shush (Use or Space) quiets a talker you’re next to for a few seconds. But the gas drifts onto quiet people too, and a fart in a quiet scene gets heard. Loud scenes (explosions, car chases) cover the sound. If the crowd gets too upset, the usher shows him out. And watch the usher with the flashlight: a fart in the beam, or right next to the usher, is a strike. Three strikes and you’re out. Shushing is fine. Low on gas? Walk to the snack stand at the back and press Use: popcorn, then nachos, then a milkshake. What he eats changes the fart. With a controller: A is Use, B farts, Select opens this.',
 });
 
 const THEATER = (() => {
@@ -314,14 +314,9 @@ const THEATER = (() => {
   document.addEventListener('keydown', e => {
     if (mode !== 'movie' || document.querySelector('dialog[open]')) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-    if ((k === ' ' || k === 'f') && !e.repeat) { e.preventDefault(); audio(); fart(); }
-    else if ((k === 'e' || k === 'Enter') && !e.repeat && !(e.target.closest && e.target.closest('button'))) { e.preventDefault(); shush(); }
+    if ((k === 'x' || k === 'f') && !e.repeat) { e.preventDefault(); audio(); fart(); }
+    else if ((k === ' ' || k === 'e' || k === 'Enter') && !e.repeat && !(e.target.closest && e.target.closest('button'))) { e.preventDefault(); shush(); }
   });
-  for (const [id, fn] of [['#hFart', fart], ['#hUse', shush]]) {
-    const b = $(id);
-    b.addEventListener('pointerdown', e => { if (mode === 'movie') { e.preventDefault(); audio(); fn(); } });
-    b.addEventListener('click', e => { if (e.detail === 0 && mode === 'movie') fn(); });
-  }
   const prevAgain = $('#hdAgain').onclick, prevDinner = $('#hdDinner').onclick;
   $('#hdAgain').onclick = () => { if (ended) { $('#houseDone').hidden = true; start(); } else prevAgain(); };
   $('#hdDinner').onclick = () => { if (ended) home(); else prevDinner(); };

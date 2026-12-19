@@ -16,14 +16,14 @@ Object.assign(T, {
   // the start card stays short (Randi, 22 Nov: "the base menu is a little wordy"); how to play each one is in its ? help
   start: `It's Thanksgiving with ${NAME}. Pick where to go, or poke him. Press ? in the game for how to play.`,
   keys: '',
-  dinnerHint: `It's Thanksgiving dinner. Feed ${NAME} from the table. When he holds out his finger, pull it. Find every kind of fart, and maybe the secret one. Keyboard: arrows (or Tab) to a food, Space or Enter to eat, F pulls his finger, C opens the collection. With a controller: A eats, X pulls the finger, Select opens this.`,
+  dinnerHint: `It's Thanksgiving dinner. Feed ${NAME} from the table. When he holds out his finger, pull it. Find every kind of fart, and maybe the secret one. Keyboard: arrows (or Tab) to a food, Space or Enter to eat, X pulls his finger, C opens the collection. With a controller: A eats, B pulls the finger, Select opens this.`,
   playHouse: 'Play the house', justDinner: 'Just dinner',
   barLabel: 'Fart bar', fart: 'Fart', open: 'Open', close: 'Close', use: 'Use',
   barWords: ['Empty', 'Rumbling', 'Ready', 'Full!'],
   score: 'Score {n}', food: 'Food {n}/{all}',
   where: 'Dinner is through the glowing door at the end of the big hall.',
   allFood: "That's all the food! Head to the dining room.",
-  houseHint: 'Grab the food and fart where people and pets will smell it. Trap them in small spaces! Walk with the arrows or the stick (or hold a finger on the house). Fart with Space, F or the Fart button: the gas spreads through open rooms and stops at closed doors. Use (or E) opens or closes the door, window or fridge next to you. People who smell it open a window, so shut them in a room without one. Goals has things to try. Fill the bar all the way and run for the bathroom. The glowing door at the end of the big hall goes to dinner. With a controller: A farts, B is Use, Select opens this.',
+  houseHint: 'Grab the food and fart where people and pets will smell it. Trap them in small spaces! Walk with the arrows or the stick (or hold a finger on the house). Fart with X or the Fart button: the gas spreads through open rooms and stops at closed doors. Use (or Space) opens or closes the door, window or fridge next to you. People who smell it open a window, so shut them in a room without one. Goals has things to try. Fill the bar all the way and run for the bathroom. The glowing door at the end of the big hall goes to dinner. With a controller: A is Use, B farts, Select opens this.',
   intro: 'Find the food. Trap them with your farts!',
   ow: ['OW!', 'OW OW OW!', 'Who left Legos here?!', 'My foot!'],
   slow1: 'Ugh, so full. Slowing down...',
@@ -757,29 +757,34 @@ const HOUSE = (() => {
     if (mode !== 'house' || document.querySelector('dialog[open]')) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd'].includes(k)) { keys[k] = true; e.preventDefault(); }
-    else if ((k === ' ' || k === 'f') && !e.repeat) { e.preventDefault(); fart(); }
-    else if ((k === 'e' || k === 'Enter') && !e.repeat && !(e.target.closest && e.target.closest('button'))) { e.preventDefault(); use(); }
+    else if ((k === 'x' || k === 'f') && !e.repeat) { e.preventDefault(); fart(); }
+    else if ((k === ' ' || k === 'e' || k === 'Enter') && !e.repeat && !(e.target.closest && e.target.closest('button'))) { e.preventDefault(); use(); }
     else if (k === 'c') showColl();
   });
   document.addEventListener('keyup', e => { const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; keys[k] = false; });
   window.addEventListener('blur', () => { keys = {}; stick.letGo(); hold = null; });
+  // The round buttons are the kit's (the controls standard, #68, 19 Dec): A
+  // is Use and B is Fart, where a Nintendo controller has them, and they
+  // press the keys (Space and X), so each level's keys are its one way in.
+  // Before, every level wired these two to its own functions as well, and
+  // Fart sat high on the right with Use low on the left (20 Nov); the
+  // standard puts the gentle button on the right in every game. They keep
+  // their ids, since every level sets Use's word and greys it out by id.
+  const BTNS = RDG.buttons({ host: '#hActs', a: T.use, b: T.fart });
+  BTNS.el.querySelector('[data-btn="a"]').id = 'hUse'; BTNS.el.querySelector('[data-btn="b"]').id = 'hFart';
   // the stick and the zoom block come from the kit, like the other steered games
   const stick = RDG.stick('#hStick', '#hStick i');
   RDG.noZoom(() => mode === 'house' || mode === 'car' || mode === 'rest' || mode === 'wed' || mode === 'movie' || mode === 'date' || mode === 'job', ['#hStick', '#hFart', '#hUse', '#hc']);
-  // A game controller (#56): A farts, B is Use, X is F (a fart in the house,
-  // the finger or waking him at dinner), Select is the ? help, Start is Enter,
-  // and the left thumbstick drives the stick. The cross pad is the arrow keys.
-  RDG.pad({ a: ' ', b: 'e', x: 'f', select: 'h', stick });
+  // A game controller, on the controls standard (#68): A is Use (and eats at
+  // dinner), B farts (and pulls the finger or wakes him), Select is the ?
+  // help, Start is the Menu, and the left thumbstick drives the stick. No
+  // special button here. Until 19 Dec A farted and B was Use (#56).
+  RDG.pad({ standard: true, x: '', stick });
   cv.dataset.hold = '';
   const holdAt = e => { const r = cv.getBoundingClientRect(); hold = { x: (e.clientX - r.left) / r.width * VW, y: (e.clientY - r.top) / r.height * VH }; };
   cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); holdAt(e); });
   cv.addEventListener('pointermove', e => { if (cv.hasPointerCapture(e.pointerId)) holdAt(e); });
   cv.addEventListener('pointerup', () => hold = null); cv.addEventListener('pointercancel', () => hold = null);
-  for (const [id, fn] of [['#hFart', fart], ['#hUse', use]]) {
-    const b = $(id);
-    b.addEventListener('pointerdown', e => { e.preventDefault(); fn(); });
-    b.addEventListener('click', e => { if (e.detail === 0) fn(); });   // Enter or Space on the focused button
-  }
   const leave = () => document.body.classList.remove('housePlay');
   function goalsHTML() {
     const esc = x => x.replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);

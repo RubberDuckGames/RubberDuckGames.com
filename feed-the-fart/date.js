@@ -19,7 +19,7 @@ Object.assign(T, {
   dateBtn: 'Date night',
   dateIntro: 'Make dinner for your wife before she gets hungry. Take the food out of the fridge and heat it up!',
   wife: 'His wife',
-  dateHint: 'Date night: he "cooks" dinner for his wife. He heats. Walk with the arrows or the stick (or hold a finger on the kitchen). Use (E) does what fits where he stands: take the next thing from the fridge, put it in the oven, microwave or toaster, take it out when it dings, and serve it at the table. Lasagna goes in the oven, mac and cheese in the microwave, garlic bread in the toaster. Leave it in too long and it burns, and the smoke alarm brings her running. Farts (Space, F or the Fart button) hang in the kitchen: open the window, turn on the fan over the stove, or fart out the open back door. Light the candles on the table. She checks on him every so often, and a loud fart brings her running. When the time is up or all three are served, she sits down to eat.',
+  dateHint: 'Date night: he "cooks" dinner for his wife. He heats. Walk with the arrows or the stick (or hold a finger on the kitchen). Use (Space) does what fits where he stands: take the next thing from the fridge, put it in the oven, microwave or toaster, take it out when it dings, and serve it at the table. Lasagna goes in the oven, mac and cheese in the microwave, garlic bread in the toaster. Leave it in too long and it burns, and the smoke alarm brings her running. Farts (X or the Fart button) hang in the kitchen: open the window, turn on the fan over the stove, or fart out the open back door. Light the candles on the table. She checks on him every so often, and a loud fart brings her running. When the time is up or all three are served, she sits down to eat.',
   useFridge: 'Fridge', usePut: 'Put in', useTake: 'Take out', useServe: 'Serve', useCandles: 'Candles', useWindow: 'Window', useDoor: 'Door', useFan: 'Fan',
   dishes: { lasagna: 'the lasagna', mac: 'the mac and cheese', garlic: 'the garlic bread' },
   apps: { O: 'oven', W: 'microwave', T: 'toaster' },
@@ -388,14 +388,9 @@ const DATE = (() => {
   document.addEventListener('keydown', e => {
     if (mode !== 'date' || document.querySelector('dialog[open]')) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-    if ((k === ' ' || k === 'f') && !e.repeat) { e.preventDefault(); audio(); fart(); }
-    else if ((k === 'e' || k === 'Enter') && !e.repeat && !(e.target.closest && e.target.closest('button'))) { e.preventDefault(); use(); }
+    if ((k === 'x' || k === 'f') && !e.repeat) { e.preventDefault(); audio(); fart(); }
+    else if ((k === ' ' || k === 'e' || k === 'Enter') && !e.repeat && !(e.target.closest && e.target.closest('button'))) { e.preventDefault(); use(); }
   });
-  for (const [id, fn] of [['#hFart', () => fart()], ['#hUse', use]]) {
-    const b = $(id);
-    b.addEventListener('pointerdown', e => { if (mode === 'date') { e.preventDefault(); audio(); fn(); } });
-    b.addEventListener('click', e => { if (e.detail === 0 && mode === 'date') fn(); });
-  }
   const prevAgain = $('#hdAgain').onclick;
   $('#hdAgain').onclick = () => { if (ended) { ended = false; $('#houseDone').hidden = true; start(); } else prevAgain(); };
   $('#dateBtn').textContent = T.dateBtn;

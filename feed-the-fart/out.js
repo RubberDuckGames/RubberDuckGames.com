@@ -34,7 +34,7 @@ Object.assign(T, {
   outText: 'Score {score}. In the car you knocked out {car} of {carAll}; at the restaurant, {diners} of {dinersAll}. Best score {best}.',
   outAgain: 'Go out again',
   riders: { mom: 'Mom', kidA: 'The kid', kidB: 'The other kid', crumb: 'Crumb' },
-  outHint: 'Out to dinner: car farts on the way, then a race for the restaurant bathroom. In the car: fart with Space, F or the Fart button. Use (or E) locks the windows so nobody can roll one down. At the restaurant: walk with the arrows or the stick (or hold a finger on the screen) and get to the bathroom at the back before the time runs out. A fart on the way buys a few seconds. With a controller: A farts, B is Use, Select opens this.',
+  outHint: 'Out to dinner: car farts on the way, then a race for the restaurant bathroom. In the car: fart with X or the Fart button. Use (or Space) locks the windows so nobody can roll one down. At the restaurant: walk with the arrows or the stick (or hold a finger on the screen) and get to the bathroom at the back before the time runs out. A fart on the way buys a few seconds. With a controller: A is Use, B farts, Select opens this.',
 });
 
 const OUT = (() => {
@@ -396,14 +396,9 @@ const OUT = (() => {
   document.addEventListener('keydown', e => {
     if ((mode !== 'car' && mode !== 'rest') || document.querySelector('dialog[open]')) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-    if ((k === ' ' || k === 'f') && !e.repeat) { e.preventDefault(); audio(); fart(); }
-    else if ((k === 'e' || k === 'Enter') && !e.repeat && !(e.target.closest && e.target.closest('button'))) { e.preventDefault(); use(); }
+    if ((k === 'x' || k === 'f') && !e.repeat) { e.preventDefault(); audio(); fart(); }
+    else if ((k === ' ' || k === 'e' || k === 'Enter') && !e.repeat && !(e.target.closest && e.target.closest('button'))) { e.preventDefault(); use(); }
   });
-  for (const [id, fn] of [['#hFart', fart], ['#hUse', use]]) {
-    const b = $(id);
-    b.addEventListener('pointerdown', e => { if (mode === 'car' || mode === 'rest') { e.preventDefault(); audio(); fn(); } });
-    b.addEventListener('click', e => { if (e.detail === 0 && (mode === 'car' || mode === 'rest')) fn(); });
-  }
   // the end card is the house's; after a night out its buttons go out again or home
   const houseAgain = $('#hdAgain').onclick, houseDinner = $('#hdDinner').onclick;
   $('#hdAgain').onclick = () => { if (ended) { $('#houseDone').hidden = true; startCar(); } else houseAgain(); };

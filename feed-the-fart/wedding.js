@@ -21,7 +21,7 @@ Object.assign(T, {
   wedText: 'Score {score}. He snuck out {safe} without anyone noticing and got caught {caught} times. Best score {best}.',
   wedAgain: 'Go to the wedding again',
   disturbed: 'Caught {n}/3',
-  wedHint: 'The wedding: try NOT to fart. Hold it in! The bar fills on its own, faster after he eats. Let one out (Space, F or the Fart button) only when the room is loud: laughing, clapping, cheering or the band. A bigger bar is a louder fart. The strip under the room shows what is coming: yellow is loud, green is chatter, dark is quiet. A fart in a quiet moment, or a full bar, disturbs the wedding; three times and he has to leave. When food comes, Eat (E or Use). With a controller: A farts, B is Use, Select opens this.',
+  wedHint: 'The wedding: try NOT to fart. Hold it in! The bar fills on its own, faster after he eats. Let one out (X or the Fart button) only when the room is loud: laughing, clapping, cheering or the band. A bigger bar is a louder fart. The strip under the room shows what is coming: yellow is loud, green is chatter, dark is quiet. A fart in a quiet moment, or a full bar, disturbs the wedding; three times and he has to leave. When food comes, Eat (E or Use). With a controller: A is Use, B farts, Select opens this.',
 });
 
 const WEDDING = (() => {
@@ -220,14 +220,9 @@ const WEDDING = (() => {
   document.addEventListener('keydown', e => {
     if (mode !== 'wed' || document.querySelector('dialog[open]')) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-    if ((k === ' ' || k === 'f') && !e.repeat) { e.preventDefault(); audio(); release(false); }
-    else if ((k === 'e' || k === 'Enter') && !e.repeat && !(e.target.closest && e.target.closest('button'))) { e.preventDefault(); eat(); }
+    if ((k === 'x' || k === 'f') && !e.repeat) { e.preventDefault(); audio(); release(false); }
+    else if ((k === ' ' || k === 'e' || k === 'Enter') && !e.repeat && !(e.target.closest && e.target.closest('button'))) { e.preventDefault(); eat(); }
   });
-  for (const [id, fn] of [['#hFart', () => release(false)], ['#hUse', eat]]) {
-    const b = $(id);
-    b.addEventListener('pointerdown', e => { if (mode === 'wed') { e.preventDefault(); audio(); fn(); } });
-    b.addEventListener('click', e => { if (e.detail === 0 && mode === 'wed') fn(); });
-  }
   // the end card is the house's; after the wedding its buttons go again or home
   const prevAgain = $('#hdAgain').onclick, prevDinner = $('#hdDinner').onclick;
   $('#hdAgain').onclick = () => { if (ended) { $('#houseDone').hidden = true; start(); } else prevAgain(); };

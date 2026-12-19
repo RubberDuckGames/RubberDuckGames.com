@@ -6,6 +6,8 @@
 //   const tone = RDG.sound({ on: () => S.sound, type: 'sine', vol: .06 });
 //   const stick = RDG.stick('#pad', '#knob');          // stick.x, stick.y, stick.on
 //   RDG.noZoom(() => playing, ['#pad', '#goBtn']);
+//   RDG.pad({ standard: true, stick });                  // a controller, the same in every game
+//   RDG.buttons({ a: 'Take', b: 'Bark' });               // the round touch buttons
 //   const img = RDG.sprite(ROWS, COLORS, { flip: true }); // pixel art from rows of letters
 //   RDG.text(ctx, '$250', x, y, '#fff');                // the 3 x 5 pixel font
 //   RDG.book({ pages }).show(el, 0);                     // How to play, a picture book
@@ -109,13 +111,33 @@ const RDG = (() => {
   //
   // On a card or menu, the cross pad moves between its buttons and A presses
   // the one picked, unless the game does that itself.
+  //
+  // The controls standard (#68, 18 Dec): every game the same, A gentle, B
+  // forceful, X the one special, Start the Menu, Select How to play.
+  //
+  //   RDG.pad({ standard: true, stick });   // then only a game's exceptions
+  //
+  // With `standard`, a is Space, b is x, x is c, select is h and start is
+  // 'menu', and the letters are the ones printed on the controller. The names
+  // above go by where a button sits, Xbox style, and every game gave its main
+  // action to the bottom one; on a Nintendo controller the bottom button is
+  // printed B and the right one A, so "A is gentle" was only true on an Xbox.
+  // The browser gives the controller's name, and Nintendo's (maker 057e) has
+  // a and b, and x and y, the other way round. While a card is up, B is
+  // Escape: back.
+  //   'menu' as a button's value presses the Menu button (shared/menu.js), or
+  //   closes the Menu card if it's up.
+  // Without `standard` nothing here changes for a game.
   const BUTTON = { a: 0, b: 1, x: 2, y: 3, l: 4, r: 5, zl: 6, zr: 7, select: 8, start: 9, up: 12, down: 13, left: 14, right: 15 };
+  const NINTENDO = { ...BUTTON, a: 1, b: 0, x: 3, y: 2 };
+  const STANDARD = { a: ' ', b: 'x', x: 'c', select: 'h', start: 'menu' };
   const FOCUSABLE = 'button:not([disabled]), a[href], input, select, [tabindex]:not([tabindex="-1"])';
   function pad(opt = {}) {
     const shown = e => e.offsetParent !== null || getComputedStyle(e).position === 'fixed';
     const o = {
       a: ' ', start: 'Enter', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', stick: null, deadzone: .25,
       menu: () => [...document.querySelectorAll('.card, dialog[open], [role="dialog"]')].some(shown),
+      ...(opt.standard ? STANDARD : {}),
       ...opt,
     };
     const held = {};      // key -> true while a button or the thumbstick holds it
@@ -153,14 +175,28 @@ const RDG = (() => {
       held[key] = down;
       send(down ? 'keydown' : 'keyup', key);
     }
+    // Start on the standard: the Menu card, opened and closed by the same
+    // button. menu.js closes its card on an Escape that isn't a real key.
+    function toggleMenu() {
+      const dlg = document.getElementById('menuDlg'), btn = document.getElementById('menuBtn');
+      if (dlg && dlg.open) (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      else if (btn) btn.click();
+    }
+    let menuDown = false;
     function poll() {
       const gp = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(g => g && g.connected);
       if (gp) {
         const want = {};
-        for (const [name, i] of Object.entries(BUTTON)) {
+        const where = o.standard && /057e|nintendo|pro controller|joy-con/i.test(gp.id || '') ? NINTENDO : BUTTON;
+        let menuNow = false;
+        for (const [name, i] of Object.entries(where)) {
           const b = gp.buttons[i];
-          if (o[name] && b && (b.pressed || b.value > .5)) want[o[name]] = true;
+          if (!(o[name] && b && (b.pressed || b.value > .5))) continue;
+          if (o[name] === 'menu') menuNow = true;
+          else want[o.standard && name === 'b' && o.menu() ? 'Escape' : o[name]] = true;
         }
+        if (menuNow && !menuDown) toggleMenu();
+        menuDown = menuNow;
         const lx = gp.axes[0] || 0, ly = gp.axes[1] || 0, far = Math.hypot(lx, ly) > o.deadzone;
         const s = o.stick;
         if (s && s.id == null) {           // a thumb on the touch stick wins
@@ -182,6 +218,46 @@ const RDG = (() => {
     if ([...(navigator.getGamepads ? navigator.getGamepads() : [])].some(g => g)) start();
     // a controller unplugged mid-press lets go of everything
     addEventListener('gamepaddisconnected', () => { Object.keys(held).forEach(k => hold(k, false)); if (o.stick && steering) { o.stick.x = o.stick.y = 0; o.stick.on = false; steering = false; } });
+  }
+
+  // ---------- Touch buttons ----------
+  // The round buttons of the controls standard (#68, 18 Dec), where a
+  // Nintendo controller has them: A on the right, B below it, X above it. A
+  // is the gentle button, B the forceful one, X the one special; a game gives
+  // each its word, and a button with no word isn't there.
+  // They press the same keys the keyboard does (A is Space, B is x, X is c),
+  // and a held button holds its key, so a game reads its actions in one
+  // place. Before this each game wired its own buttons to its own functions,
+  // eleven names for them across thirteen games.
+  //   const btns = RDG.buttons({ a: 'Take', b: 'Bark', x: 'Stay' });
+  //   btns.label('a', 'Read');   btns.label('x', '');   btns.el.hidden = true;
+  //   keys: other keys for a, b, x;  host: an element to put them in
+  // Their look and places are in base.css (.rdg-btns); a game sets --btn-a,
+  // --btn-b and --btn-x only if its colours need it. They hide under a card.
+  function buttons(opt = {}) {
+    const keys = { a: ' ', b: 'x', x: 'c', ...(opt.keys || {}) };
+    const host = opt.host ? el(opt.host) : document.body.appendChild(document.createElement('div'));
+    host.classList.add('rdg-btns', 'under-card');
+    const made = {};
+    // Sent from the body, not from whatever has the focus: a game skips Space
+    // on a focused button (that press is the button's), and a tap on ? before
+    // a tap on Use left ? focused (found moving Feed the Fart, 19 Dec).
+    const send = (type, k) => document.body.dispatchEvent(new KeyboardEvent(type, { key: keys[k], bubbles: true, cancelable: true }));
+    for (const k of ['x', 'b', 'a']) {
+      const b = made[k] = document.createElement('button');
+      b.type = 'button'; b.className = 'rdg-btn rdg-' + k; b.dataset.btn = k;
+      let down = false;
+      const up = () => { if (!down) return; down = false; b.classList.remove('down'); send('keyup', k); };
+      b.addEventListener('pointerdown', e => { e.preventDefault(); if (down) return; down = true; b.classList.add('down'); send('keydown', k); });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => b.addEventListener(ev, up));
+      // pressed with a keyboard or a switch, not a finger: one press and release
+      b.addEventListener('click', e => { if (e.detail === 0) { send('keydown', k); send('keyup', k); } });
+      host.append(b);
+    }
+    // the word is the button's name; a game may also set its text itself
+    const label = (k, word) => { const b = made[k]; b.hidden = !word; b.textContent = word || ''; };
+    for (const k of ['a', 'b', 'x']) label(k, opt[k] || '');
+    return { label, el: host };
   }
 
   // ---------- Pixel sprites ----------
@@ -489,5 +565,5 @@ const RDG = (() => {
     return { step, update, pinching: () => !!p };
   }
 
-  return { sound, stick, noZoom, pad, sprite, tile, text, textWidth, rpc, played, book, card, menuOpen, zoom };
+  return { sound, stick, noZoom, pad, buttons, sprite, tile, text, textWidth, rpc, played, book, card, menuOpen, zoom };
 })();
