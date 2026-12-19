@@ -386,7 +386,7 @@ addEventListener('keydown', e => {
   if (KEYDIR[k]) { held.add(k); lastDir = k; if (!e.repeat && P) P.queued = KEYDIR[k]; e.preventDefault(); return; }
   if (e.repeat) return;
   if (k === ' ' || k === 'Enter') { act(); e.preventDefault(); }
-  else if (k === 'r' || k === 'b') makeRoom();
+  else if (k === 'x' || k === 'r' || k === 'b') makeRoom();   // X is the forceful button of the controls standard (#68); R still works
   else if (k === 'n') openBook();
   else if (k === 'h' || k === '?') toggleHelp();
 });
@@ -400,15 +400,22 @@ cv.addEventListener('pointerdown', e => {
 });
 cv.addEventListener('pointermove', e => { if (hold && e.pointerId === hold.id) Object.assign(hold, loPoint(e)); });
 ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => cv.addEventListener(ev, e => { if (hold && e.pointerId === hold.id) hold = null; }));
-$('#actBtn').addEventListener('pointerdown', e => { e.preventDefault(); if (playing()) act(); });
-$('#actBtn').addEventListener('click', e => { if (e.detail === 0 && playing()) act(); });   // keyboard on the button
-$('#roomBtn').addEventListener('click', () => { if (playing()) makeRoom(); });
+// The round buttons are the kit's (the controls standard, #68, 19 Dec): A is
+// Pick up, Put down or Feed, B is Room, where a Nintendo controller has
+// them. They press the keys (Space and X), so the keys above are the one way
+// in; before, each button was wired to its own function as well. They keep
+// their ids, since the frame loop sets A's word by id.
+const BTNS = RDG.buttons({ host: '#btns', a: 'Pick up', b: 'Room' });
+BTNS.el.querySelector('[data-btn="a"]').id = 'actBtn'; BTNS.el.querySelector('[data-btn="b"]').id = 'roomBtn';
 $('#bookBtn').onclick = () => { if (screen === 'play') openBook(); };
 $('#helpBtn').onclick = () => toggleHelp();
 $('#howHelp').onclick = () => { if (screen === 'play') openGuide(0); };
 $('#soundBtn').onclick = () => { S.sound = !S.sound; persist(); hud(); };
 RDG.noZoom(playing, ['#pad', '#actBtn', '#roomBtn']);
-RDG.pad({ a: ' ', b: 'r', x: 'n', select: 'h', start: 'Enter', stick });
+// A controller, on the controls standard: A acts, B is Room, Select is the ?
+// help, Start is the Menu (and starts the game on the PRESS START screen), R
+// opens the notebook. Until 19 Dec X was the notebook and Start was Enter.
+RDG.pad({ standard: true, x: '', r: 'n', start: () => (screen === 'title' ? 'Enter' : 'menu'), stick });
 
 // ---------- You ----------
 let bumpT = 0;

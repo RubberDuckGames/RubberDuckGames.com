@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="game.css">
 <script src="../shared/no-menu.js"></script>
 <script src="../shared/menu.js"></script>
-<script src="../shared/kit.js?v=20261212"></script>
+<script src="../shared/kit.js?v=20261219"></script>
 </head>
 <body>
 <div class="bar">
@@ -31,8 +31,8 @@
       <p class="goal" id="goalNow"></p>
       <ul>
         <li><b>Walk:</b> arrow keys, the stick, or hold a finger on the farm. Walk into sand to dig.</li>
-        <li><b>Pick up, Put down, Feed:</b> Space or the big button.</li>
-        <li><b>Room:</b> R or the Room button digs a room where you stand.</li>
+        <li><b>Pick up, Put down, Feed:</b> Space or the A button.</li>
+        <li><b>Room:</b> X or the Room button digs a room where you stand.</li>
         <li><b>Notebook:</b> N. <b>This help:</b> H or ?.</li>
       </ul>
       <p class="needsH"><b>What your colony needs</b></p>
@@ -46,10 +46,7 @@
 </div>
 <div class="ctrl" id="ctrl" hidden>
   <div class="stick" id="pad" aria-label="Walking stick"><i id="knob"></i></div>
-  <div class="btns">
-    <button class="rnd room" id="roomBtn" type="button">Room</button>
-    <button class="rnd act" id="actBtn" type="button">Pick up</button>
-  </div>
+  <div id="btns"></div>
 </div>
 
 <script src="../shared/files.js"></script>

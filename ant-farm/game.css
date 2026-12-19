@@ -58,12 +58,11 @@ canvas{display:block;width:100%;image-rendering:pixelated;background:#8fd3ff;tou
 .ctrl>*{pointer-events:auto}
 .stick{position:relative;width:9rem;height:9rem;border-radius:50%;background:#2a1a10;border:3px solid #120a05;touch-action:none}
 .stick i{position:absolute;left:50%;top:50%;width:3.8rem;height:3.8rem;margin:-1.9rem;border-radius:50%;background:#f2e2bc;box-shadow:0 .25rem 0 #a8743c;pointer-events:none}
-.btns{position:relative;width:10rem;height:9rem;pointer-events:none}
-.btns>*{pointer-events:auto}
-.rnd{position:absolute;border-radius:50%;color:#fff;font-family:"Press Start 2P",monospace;font-size:.6rem;line-height:1.4;padding:.3rem;touch-action:none}
-.rnd.act{right:0;top:0;width:6rem;height:6rem;background:#c43a24;box-shadow:0 .35rem 0 #7e2216}
-.rnd.room{left:0;bottom:0;width:4.6rem;height:4.6rem;background:#6b4a2a;box-shadow:0 .3rem 0 #3a2414}
-.rnd:active{transform:translateY(.25rem);box-shadow:none}
+/* The round buttons are the kit's (RDG.buttons, the controls standard): the
+   action is A on the right, Room is B below it. They take this game's font,
+   and their own box lets a finger through to the farm between them. */
+.rdg-btn{font-family:"Press Start 2P",monospace;font-size:.6rem;line-height:1.4}
+.ctrl>.rdg-btns{pointer-events:none}
 @media (pointer:coarse) and (orientation:portrait){.wrap{align-items:flex-start;padding-top:3.4rem}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 /* a phone: short labels in the bar, and cards over the whole screen, since

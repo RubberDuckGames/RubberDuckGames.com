@@ -126,7 +126,8 @@ const RDG = (() => {
   // a and b, and x and y, the other way round. While a card is up, B is
   // Escape: back.
   //   'menu' as a button's value presses the Menu button (shared/menu.js), or
-  //   closes the Menu card if it's up.
+  //   closes the Menu card if it's up. A value can be a function that gives
+  //   the key (or 'menu') for now: start: () => onTitle ? 'Enter' : 'menu'.
   // Without `standard` nothing here changes for a game.
   const BUTTON = { a: 0, b: 1, x: 2, y: 3, l: 4, r: 5, zl: 6, zr: 7, select: 8, start: 9, up: 12, down: 13, left: 14, right: 15 };
   const NINTENDO = { ...BUTTON, a: 1, b: 0, x: 3, y: 2 };
@@ -192,8 +193,13 @@ const RDG = (() => {
         for (const [name, i] of Object.entries(where)) {
           const b = gp.buttons[i];
           if (!(o[name] && b && (b.pressed || b.value > .5))) continue;
-          if (o[name] === 'menu') menuNow = true;
-          else want[o.standard && name === 'b' && o.menu() ? 'Escape' : o[name]] = true;
+          // a value may be a function, for a button that means different
+          // things at different times (Start on a PRESS START screen starts
+          // the game; in play it's the Menu)
+          const v = typeof o[name] === 'function' ? o[name]() : o[name];
+          if (!v) continue;
+          if (v === 'menu') menuNow = true;
+          else want[o.standard && name === 'b' && o.menu() ? 'Escape' : v] = true;
         }
         if (menuNow && !menuDown) toggleMenu();
         menuDown = menuNow;
