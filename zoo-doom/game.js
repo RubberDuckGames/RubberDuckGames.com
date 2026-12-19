@@ -1216,7 +1216,7 @@ function moveCard(a, from) {
     return `<button class="pick" type="button" data-act="${full ? 'swapIn' : 'moveTo'}" data-aid="${a.id}" data-to="${o.id}" data-id="${from.id}"${none ? ' disabled' : ''}><img src="${picSrc(ICON[o.kind])}" alt="">${t('kinds.' + o.kind)}${o.kind === A.home ? `<span class="cost">${t('itsHome')}</span>` : ''}<span class="cost">${none ? t('fullShort') : full ? t('swapShort') : t('holds', { n, m: capOf(o) })}</span></button>`;
   };
   openCard(`<h2 id="cardTitle">${t('moveTitle', { a: A.s })}</h2><img class="bigpic" src="${picSrc(a.sp)}" alt="">${others.length ? `<p>${t('moveAsk')}</p><div class="grid">${others.map(btn).join('')}</div>` : `<p class="soft">${t('noOther')}</p>`}
-    <div class="row"><button class="btn" data-act="sellAnimal" data-aid="${a.id}" data-id="${from.id}">${t('sellAnimal', { c: sellPrice(a) })}</button><button class="btn go" data-act="moveBack" data-id="${from.id}">${t('back')}</button></div>`, 'button.pick:not(:disabled)');
+    <div class="row"><button class="btn" data-act="sellAnimal" data-aid="${a.id}" data-id="${from.id}">${t('sellAnimal', { c: sellPrice(a) })}</button><button class="btn go" data-act="moveBack" data-id="${from.id}">${t('back')}</button></div>`, 'button.pick:not(:disabled)', false, 'moveBack');
 }
 // Selling (9 Dec, the testers: a crowded exhibit, or "sell off some
 // alligators"): half what it costs to order, `TUNE.resell`.
@@ -1227,7 +1227,7 @@ function swapCard(a, from, to) {
   const A = ANIMALS[a.sp], them = animalsIn(to).sort((p, q) => (ANIMALS[q.sp].home === from.kind) - (ANIMALS[p.sp].home === from.kind));
   openCard(`<h2 id="cardTitle">${t('swapTitle', { a: A.s })}</h2><img class="bigpic" src="${picSrc(a.sp)}" alt=""><p>${t('swapAsk')}</p>
     <div class="grid">${them.map(b => `<button class="pick" type="button" data-act="swapWith" data-aid="${a.id}" data-bid="${b.id}" data-id="${from.id}"><img src="${picSrc(b.sp)}" alt="">${ANIMALS[b.sp].s}${ANIMALS[b.sp].home === from.kind ? `<span class="cost">${t('itsHome')}</span>` : ''}</button>`).join('')}</div>
-    <div class="row"><button class="btn go" data-act="pickAnimal" data-aid="${a.id}" data-id="${from.id}">${t('back')}</button></div>`, 'button.pick');
+    <div class="row"><button class="btn go" data-act="pickAnimal" data-aid="${a.id}" data-id="${from.id}">${t('back')}</button></div>`, 'button.pick', false, 'pickAnimal');
 }
 // The designer: the exhibit drawn big on its own canvas, a row of things to
 // paint, and a tap or a drag paints squares. Each square costs `TUNE.paint`;
@@ -1240,7 +1240,7 @@ function designCard(o) {
     <p class="soft">${likes.length ? t('design.likes', { l: likes.map(l => t('extras.' + l)).join(', ') }) : t('design.nobody')}</p>
     <div class="paints" role="group">${PAINTS.map(ch => `<button class="pick" type="button" data-act="brush" data-k="${ch}" data-id="${o.id}" aria-pressed="${brush === ch}"><canvas class="sw" width="8" height="8" data-sw="${ch}"></canvas>${t('design.paints.' + (ch === '.' ? 'clear' : ch))}<span class="cost">${t('design.counts.' + (ch === '.' ? 'clear' : ch))}</span></button>`).join('')}</div>
     <canvas class="designer" id="designer" width="${P}" height="${P}"></canvas>
-    <div class="row"><button class="btn go" data-act="designDone" data-id="${o.id}">${t('design.done')}</button></div>`, '.btn.go');
+    <div class="row"><button class="btn go" data-act="designDone" data-id="${o.id}">${t('design.done')}</button></div>`, '.btn.go', false, 'designDone');
   for (const c of document.querySelectorAll('#card canvas.sw')) { const g = c.getContext('2d'); g.fillStyle = '#d8d0b0'; g.fillRect(0, 0, 8, 8); drawSquare(g, c.dataset.sw, 0, 0, 0); }
   const dc = $('#designer'), dg = dc.getContext('2d'); dg.imageSmoothingEnabled = false;
   const redraw = () => { dg.clearRect(0, 0, P, P); drawExhibit(o, performance.now(), dg, 0, 0); for (const a of animalsIn(o).slice(0, 6)) { const r = animalHome(a), s = spr(a.sp); dg.drawImage(s, Math.round(r.px - s.width / 2), Math.round(r.py - s.height)); } };
@@ -1275,19 +1275,16 @@ function standCard(o, keep) {
 }
 
 // ---------- Cards ----------
-let cardBack = null;
+// The card itself is the kit's (RDG.card, #68): this game used to hold its own
+// copy, where Escape did nothing on any card.
 // keep: the same card drawn again after a tap in it (an order, food), so it
 // stays scrolled where it was and the button tapped keeps the focus
-function openCard(html, focusSel, keep) {
-  const card = $('#card'), top = card.scrollTop, was = keep && document.activeElement?.closest('#card') ? document.activeElement : null;
-  const sel = was && ['act', 'sp', 'f', 'kind', 'k'].map(k => was.dataset[k] ? `[data-${k}="${was.dataset[k]}"]` : '').join('');
-  card.innerHTML = html; $('#cover').hidden = false;
-  if (keep) { card.scrollTop = top; const f = sel && card.querySelector('button' + sel); if (f && !f.disabled) f.focus({ preventScroll: true }); else card.focus?.(); return; }
-  card.scrollTop = 0;
-  const f = card.querySelector(focusSel || '.btn.go') || card.querySelector('button'); if (f) f.focus();
-}
-function closeCard() { $('#cover').hidden = true; cv.focus({ preventScroll: true }); if (cardBack) { const f = cardBack; cardBack = null; f(); } }
-const cardOpen = () => !$('#cover').hidden;
+// esc: the button Escape (a controller's B) presses, where it isn't Close
+let cardBack = null;
+const CARD = RDG.card({ onClose() { cv.focus({ preventScroll: true }); if (cardBack) { const f = cardBack; cardBack = null; f(); } } });
+function openCard(html, focusSel, keep, esc) { CARD.open(html, { focus: focusSel, keep, esc }); }
+function closeCard() { CARD.close(); }
+const cardOpen = CARD.isOpen;
 $('#card').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const a = b.dataset.act, o = b.dataset.id && thingById(+b.dataset.id);
@@ -2154,7 +2151,7 @@ function ownCard(mi, who, what) {
     <p class="ownline" aria-live="polite">${line}</p>
     <div class="row"><button class="btn" type="button" data-act="ownBack" data-m="${mi}">${t('own.back')}</button>
     <button class="btn go" type="button" data-act="ownGo" data-m="${mi}" data-who="${who || ''}" data-what="${what || ''}"${!ready || S.money < cost ? ' disabled' : ''}>${t('own.go')}${cost ? ' · ' + t('costEach', { c: cost }) : ''}</button></div>`,
-    'button.pick', !!(who || what));
+    'button.pick', !!(who || what), 'ownBack');
 }
 function applyOwn(mi, who, what) {
   const m = D.mish[+mi], def = MISHAPS[m.id], cost = ownCost(m, who, what);

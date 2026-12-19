@@ -1857,13 +1857,13 @@ function tapMap(fx, fy) {
 }
 
 // ---------- Cards ----------
+// The card itself is the kit's (RDG.card, #68); this game used to hold its own copy.
+// esc: the button Escape (a controller's B) presses, where it isn't Close
 let cardBack = null;
-function openCard(html, focusSel) {
-  $('#card').innerHTML = html; $('#cover').hidden = false; $('#card').scrollTop = 0;
-  const f = $('#card').querySelector(focusSel || '.btn.go') || $('#card').querySelector('button'); if (f) f.focus();
-}
-function closeCard() { $('#cover').hidden = true; cv.focus({ preventScroll: true }); if (cardBack) { const f = cardBack; cardBack = null; f(); } }
-const cardOpen = () => !$('#cover').hidden;
+const CARD = RDG.card({ onClose() { cv.focus({ preventScroll: true }); if (cardBack) { const f = cardBack; cardBack = null; f(); } } });
+function openCard(html, focusSel, esc) { CARD.open(html, { focus: focusSel, esc }); }
+function closeCard() { CARD.close(); }
+const cardOpen = CARD.isOpen;
 const meter = (v, max) => `<span class="meter" style="width:${Math.round(v / max * 6)}rem" aria-hidden="true"></span>`;
 const wheelsOf = k => ENGINES[k].horse ? t('horsePower') : t('engines.' + k + '.2') ? t('wheels', { w: t('engines.' + k + '.2') }) : t('hisT');
 function shopCard() {
@@ -1872,7 +1872,7 @@ function shopCard() {
     return `<button class="btn choice${k === 'tank' ? ' go' : ''}" type="button" data-act="buy" data-k="${k}"${can ? '' : ' disabled'}><img src="${engPic(k)}" alt=""><span>${esc(t('engines.' + k + '.0'))} · ${free() ? t('free') : t('cost', { c: E.cost })}<small>${esc(t('engines.' + k + '.1'))} ${esc(wheelsOf(k))}</small><span class="stats"><span>${t('speed')}</span><span>${meter(E.speed, 3.6)}</span><span>${t('pulls')}</span><span>${t('pullsN', { n: E.pull })}</span><span>${t('sturdy')}</span><span>${meter(.3 / E.wear, 1)}</span></span></span></button>`;
   };
   const ours = ENGINE_KEYS.filter(k => !ENGINES[k].his).map(btn).join(''), his = HIS.map(btn).join('');   // (the horse engine is with ours)
-  openCard(`<h2 id="cardTitle">${t('shopT')}</h2><p>${t('shopNote')}</p><h3>${t('hisT')}</h3><div class="choices">${his}</div><h3>${t('oursT')}</h3><div class="choices">${ours}</div><div class="row"><button class="btn" type="button" data-act="roster">${t('back')}</button></div>`, '.choice:not(:disabled)');
+  openCard(`<h2 id="cardTitle">${t('shopT')}</h2><p>${t('shopNote')}</p><h3>${t('hisT')}</h3><div class="choices">${his}</div><h3>${t('oursT')}</h3><div class="choices">${ours}</div><div class="row"><button class="btn" type="button" data-act="roster">${t('back')}</button></div>`, '.choice:not(:disabled)', 'roster');
 }
 // what a train is doing, in a few words
 function statusOf(tr) {
@@ -1924,12 +1924,12 @@ function schedCard(tr, focus) {
     ${n ? `<button class="btn small" type="button" data-act="sUp" data-n="${n}">${t('up1')}</button>` : ''}
     <button class="btn small" type="button" data-act="sDel" data-n="${n}">${t('remove')}</button></span></li>`).join('');
   openCard(`<h2 id="cardTitle">${t('scheduleT')} · ${esc(trainName(tr))}</h2><p>${t('schedHelp')}</p>${rows ? `<ol class="stops">${rows}</ol>` : `<p class="soft">${t('schedNone')}</p>`}
-    <div class="row"><button class="btn" type="button" data-act="back">${t('back')}</button>${tr.sched.length ? `<button class="btn" type="button" data-act="sClear">${t('clearSched')}</button>` : ''}<button class="btn go" type="button" data-act="addStop">${t('addStop')}</button></div>`, focus);
+    <div class="row"><button class="btn" type="button" data-act="back">${t('back')}</button>${tr.sched.length ? `<button class="btn" type="button" data-act="sClear">${t('clearSched')}</button>` : ''}<button class="btn go" type="button" data-act="addStop">${t('addStop')}</button></div>`, focus, 'back');
 }
 function stopPickCard(tr) {
   const pl = PLACES.map(p => `<button class="btn choice" type="button" data-act="pickStop" data-p="${p.id}"><img src="${placePic(p)}" alt=""><span>${esc(placeName(p))}</span></button>`).join('');
   const sh = G.sheds.map((i, n) => `<button class="btn choice" type="button" data-act="pickStop" data-shed="${i}"><img src="${toolPic('shed')}" alt=""><span>${esc(t('shedName', { n: n + 1 }))}</span></button>`).join('');
-  openCard(`<h2 id="cardTitle">${t('stopPick')}</h2><div class="choices">${pl}${sh}</div><div class="row"><button class="btn" type="button" data-act="sched">${t('back')}</button></div>`, '.choice');
+  openCard(`<h2 id="cardTitle">${t('stopPick')}</h2><div class="choices">${pl}${sh}</div><div class="row"><button class="btn" type="button" data-act="sched">${t('back')}</button></div>`, '.choice', 'sched');
 }
 const placePic = p => p.city ? pic('pcity' + G.city.level, () => { const c = document.createElement('canvas'); c.width = c.height = 48; drawPlace(c.getContext('2d'), 'city', 0, 0, G.city.level); return c; })
   : pic('p' + p.art, () => { const c = document.createElement('canvas'); c.width = c.height = 32; drawPlace(c.getContext('2d'), p.art, 0, 0); return c; });
@@ -1948,7 +1948,7 @@ function pickPersonCard(tr, job) {
   const a = applicant(job);
   openCard(`<h2 id="cardTitle">${t('pickPerson', { j: t(job).toLowerCase() })}</h2>${list ? `<div class="choices">${list}</div>` : `<p class="soft">${t('nobodyFree')}</p>`}
     <div class="choices"><button class="btn choice go" type="button" data-act="hireFor" data-k="${job}"><span>${esc(t('hire', { n: '' }))}${personLine(a)}</span></button></div>
-    <div class="row"><button class="btn" type="button" data-act="back">${t('back')}</button><button class="btn" type="button" data-act="nextAppFor" data-k="${job}">${t('someoneElse')}</button></div>`, '.choice');
+    <div class="row"><button class="btn" type="button" data-act="back">${t('back')}</button><button class="btn" type="button" data-act="nextAppFor" data-k="${job}">${t('someoneElse')}</button></div>`, '.choice', 'back');
 }
 let cardBlock = null;
 // land for sale (round 3)

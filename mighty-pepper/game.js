@@ -1642,17 +1642,16 @@ function draw(now) {
 }
 
 // ---------- Cards ----------
-function openCard(html, focusSel) {
-  $('#card').innerHTML = html; $('#cover').hidden = false; stick.letGo(); hold = null; touchStay = false;
-  for (const k in keys) keys[k] = false;
-  const f = $('#card').querySelector(focusSel || '.btn.go') || $('#card').querySelector('button'); if (f) f.focus();
-}
-function closeCard() { $('#cover').hidden = true; }
+// The card itself is the kit's (RDG.card, #68); this game used to hold its own
+// copy, where Escape did nothing on any card.
+const CARD = RDG.card({ onOpen() { stick.letGo(); hold = null; touchStay = false; for (const k in keys) keys[k] = false; } });
+function openCard(html, focusSel, esc) { CARD.open(html, { focus: focusSel, esc }); }
+function closeCard() { CARD.close(); }
 $('#card').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const a = b.dataset.act;
   if (a === 'play') startPlay();
-  else if (a === 'over') openCard(`<h2 id="cardTitle">${t('startOver')}</h2><p>${t('startOverAsk')}</p><div class="row"><button class="btn" data-act="title">${t('cancel')}</button><button class="btn go" data-act="reset">${t('startOver')}</button></div>`);
+  else if (a === 'over') openCard(`<h2 id="cardTitle">${t('startOver')}</h2><p>${t('startOverAsk')}</p><div class="row"><button class="btn" data-act="title">${t('cancel')}</button><button class="btn go" data-act="reset">${t('startOver')}</button></div>`, null, 'title');
   else if (a === 'title') titleCard();
   else if (a === 'reset') { Object.assign(S, { respect: TUNE.respect.start, star: false, sneak: false, job: null, done: {}, started: false }); save(); freshDay(); startPlay(); }
   else if (a === 'job') takeJob(b.dataset.job);
@@ -1734,6 +1733,9 @@ function fillStash() {
 }
 function toggleHelp(open = $('#help').hidden) {
   $('#help').hidden = !open; $('#helpBtn').setAttribute('aria-expanded', open);
+  // the stick, action and zoom buttons step aside (base.css): on a phone the
+  // help opened by itself with all of them lying on its words
+  document.documentElement.classList.toggle('help-open', open);
   if (open) { $('#goalNow').textContent = goalText(); fillHelp(); } else hintUntil = performance.now() + TUNE.hint;
 }
 $('#helpBtn').addEventListener('click', () => toggleHelp());

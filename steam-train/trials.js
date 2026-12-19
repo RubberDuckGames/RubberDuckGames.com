@@ -63,7 +63,7 @@ function trialsCard() {
     <div class="choices"><button class="btn choice go" type="button" data-tr="open"><img src="${engPic('horse')}" alt=""><span>${t('openRace')}<small>${free() ? t('openNoteFree') : t('openNote', { c: TRIALS.prize })}</small></span></button></div>
     <h3>${t('accountT')}</h3><p class="soft">${t('accountNote')}</p>
     ${acc.length ? `<div class="cars">${acc.map(id => `<button class="carbtn" type="button" data-tr="account" data-k="${id}"><img src="${placePic(PLACE[id])}" alt="">${esc(t('accountFor', { p: placeName(PLACE[id]) }))}</button>`).join('')}</div>` : `<p class="soft">${t('noAccounts')}</p>`}
-    <div class="row"><button class="btn" type="button" data-act="roster">${t('back')}</button></div>`, '[data-tr="open"]');
+    <div class="row"><button class="btn" type="button" data-act="roster">${t('back')}</button></div>`, '[data-tr="open"]', 'roster');
 }
 // Lanes, top to bottom: you first, then the rivals. An account race has
 // the truck on a road beside your track.
@@ -188,7 +188,7 @@ function raceDone() {
   RACE = null;
   openCard(`<h2 id="cardTitle">${t('trialsT')}</h2><p class="${first ? '' : 'soft'}"><b>${esc(line)}</b></p>
     <ol class="stoplist">${R.finished.concat(R.lanes.filter(l => !l.done)).map(l => `<li>${esc(l.who)}</li>`).join('')}</ol>
-    <div class="row"><button class="btn" type="button" data-tr="back">${t('back')}</button>${acc && first ? '' : `<button class="btn go" type="button" data-tr="${acc ? 'account' : 'open'}" data-k="${acc || ''}">${t('again')}</button>`}</div>`);
+    <div class="row"><button class="btn" type="button" data-tr="back">${t('back')}</button>${acc && first ? '' : `<button class="btn go" type="button" data-tr="${acc ? 'account' : 'open'}" data-k="${acc || ''}">${t('again')}</button>`}</div>`, null, '[data-tr="back"]');
 }
 // winning a place's account: the rival's roads to it stop running, and it
 // won't build one there again

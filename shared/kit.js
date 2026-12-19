@@ -9,6 +9,7 @@
 //   const img = RDG.sprite(ROWS, COLORS, { flip: true }); // pixel art from rows of letters
 //   RDG.text(ctx, '$250', x, y, '#fff');                // the 3 x 5 pixel font
 //   RDG.book({ pages }).show(el, 0);                     // How to play, a picture book
+//   const card = RDG.card(); card.open(html);            // a card over the game
 //   RDG.zoom({ get, set, buttons: ['#zoomIn', '#zoomOut'], on: '#cv' }); // zoom in and out
 const RDG = (() => {
   const el = q => typeof q === 'string' ? document.querySelector(q) : q;
@@ -349,6 +350,83 @@ const RDG = (() => {
     return { show, get page() { return at; }, get count() { return o.pages.length; } };
   }
 
+  // ---------- Cards ----------
+  // One card for every game (#68, 18 Dec). A review of all 18 games found 17
+  // home-made card systems that disagreed on Escape (it worked in 4), on a
+  // controller's B, on where focus goes and on what sits on top: on a phone a
+  // card's button could end up under the game's action button. The games
+  // already shared the markup (#cover holding #card) and the call, so this
+  // takes over that markup and each game keeps its own cards and its own
+  // button handling.
+  // It is not a <dialog>. A modal one switches off everything outside it, and
+  // a card is up from the first second (the title card with Pick a file), so
+  // All games, Menu, the file pill and sound would all stop working there.
+  //   const card = RDG.card({ onOpen, onClose });
+  //   card.open(html, { focus, keep, esc });  card.close();  card.isOpen();
+  //   focus: selector of the button to focus (else .btn.go, else the first)
+  //   keep:  the same card drawn again after a tap in it: it stays scrolled
+  //          where it was and the button tapped keeps the focus
+  //   esc:   data-act of the button Escape presses ('close'), or a selector
+  //          for it ('[data-mk="back"]'); false for a card that has to be
+  //          answered. A controller's B is Escape
+  //          through RDG.pad.
+  //   onOpen(), onClose(): the game lets go of its stick, or takes focus back
+  // A game marks its stick, action buttons and zoom buttons .under-card, and
+  // base.css hides them while a card is up. A game whose ? help lies over
+  // the play area puts help-open on <html> while it's open, for the same
+  // reason (The Mighty Pepper's help opened under the stick and buttons).
+  function card(opt = {}) {
+    const o = { cover: '#cover', card: '#card', onOpen: () => {}, onClose: () => {}, ...opt };
+    const cover = el(o.cover), box = el(o.card), root = document.documentElement;
+    let escAct = 'close';
+    cover.classList.add('rdg-cover'); box.classList.add('rdg-card');
+    const isOpen = () => !cover.hidden;
+    const first = sel => [...box.querySelectorAll(sel)].find(b => !b.disabled);
+    function open(html, opts = {}) {
+      const top = box.scrollTop, was = opts.keep && box.contains(document.activeElement) ? document.activeElement : null;
+      // the tapped button is gone once the card is drawn again, so it is found
+      // by its data- attributes
+      const same = was && Object.keys(was.dataset).length
+        ? was.tagName + Object.entries(was.dataset).map(([k, v]) => `[data-${k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${CSS.escape(v)}"]`).join('') : '';
+      box.innerHTML = html; cover.hidden = false; root.classList.add('card-open');
+      escAct = opts.esc === undefined ? 'close' : opts.esc;
+      box.scrollTop = opts.keep ? top : 0;
+      const f = (same && first(same)) || (opts.focus && first(opts.focus)) || first('.btn.go') || first('button, a[href], input, select');
+      // Focus without scrolling: the main button is often at the bottom, and
+      // scrolling to it cut the top off a long card (Blueprint's client card
+      // opened on a phone with its heading out of sight).
+      if (f) f.focus({ preventScroll: true });
+      o.onOpen();
+    }
+    function close() {
+      if (!isOpen()) return;
+      cover.hidden = true; root.classList.remove('card-open');
+      o.onClose();
+    }
+    // Escape belongs to the card while one is up, so the game under it doesn't
+    // also put a tool down or hop out of a train. The picture book closes
+    // itself and the Menu dialog has its own, so both are left alone.
+    addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || !isOpen() || e.defaultPrevented || box.querySelector('.book') || document.querySelector('dialog[open]')) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      // a held key repeats: one press closes one card, not the whole stack
+      // (Steam Line's stop picker, schedule and train card all went at once)
+      if (e.repeat) return;
+      const sel = escAct && (/^[\[.#]/.test(escAct) ? escAct : `[data-act="${CSS.escape(escAct)}"]`);
+      const b = sel && [...box.querySelectorAll(sel)].find(x => !x.disabled);
+      if (b) b.click();
+    }, true);
+    // Tab can't wander onto the game under the card; the top bar stays in reach.
+    document.addEventListener('focusin', e => {
+      if (!isOpen() || box.contains(e.target) || e.target.closest?.('.bar, dialog')) return;
+      const f = first('.btn.go') || first('button, a[href], input, select');
+      if (f) f.focus();
+    });
+    // escTo(act): a card that changes its own Back button after it opens
+    // (The Flip Shop's tag card turns Back into Done) says so here
+    return { open, close, isOpen, escTo(act) { escAct = act; } };
+  }
+
   // ---------- Zoom ----------
   // Decided 12 Dec (Randi): games are full screen, with zoom. Zoo Doom and
   // Blueprint each wrote their own; this is the same controls made once, for
@@ -407,5 +485,5 @@ const RDG = (() => {
     return { step, update, pinching: () => !!p };
   }
 
-  return { sound, stick, noZoom, pad, sprite, tile, text, textWidth, rpc, played, book, zoom };
+  return { sound, stick, noZoom, pad, sprite, tile, text, textWidth, rpc, played, book, card, zoom };
 })();

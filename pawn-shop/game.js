@@ -1460,7 +1460,7 @@ const coarse = () => matchMedia('(pointer:coarse)').matches;
 const playing = () => mode === 'play' && $('#cover').hidden;
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
-  if (!$('#cover').hidden) { if (k === 'escape') { e.preventDefault(); escCard(); } return; }
+  if (!$('#cover').hidden) return;   // Escape on a card is the kit's (RDG.card)
   if (mode !== 'play') return;
   if (DIRK[k]) { keys[k] = true; e.preventDefault(); P.route = null; P.goal = null; }
   if (e.repeat) return;
@@ -1554,15 +1554,12 @@ function use(o) {
 // ---------- Cards ----------
 // A card covers the room and the day stops while it's up, so nobody waits at
 // the register while you're pricing something.
-let escAct = 'close';
-function openCard(html, focusSel, esc = 'close') {
-  $('#card').innerHTML = html; $('#cover').hidden = false; stick.letGo();
-  for (const k in keys) keys[k] = false;
-  P.route = null; P.goal = null; escAct = esc;
-  const f = $('#card').querySelector(focusSel || '.btn.go:not(:disabled)') || $('#card').querySelector('button:not(:disabled)'); if (f) f.focus();
-}
-function closeCard() { $('#cover').hidden = true; }
-function escCard() { const b = $('#card').querySelector(`[data-act="${escAct}"]`); if (b) b.click(); else if (escAct === 'close') closeCard(); }
+// The card itself is the kit's (RDG.card, #68); this game used to hold its own
+// copy. esc names the button Escape (a controller's B) presses; 'none' is a
+// card that has to be answered.
+const CARD = RDG.card({ onOpen() { stick.letGo(); for (const k in keys) keys[k] = false; P.route = null; P.goal = null; } });
+function openCard(html, focusSel, esc = 'close') { CARD.open(html, { focus: focusSel, esc }); }
+function closeCard() { CARD.close(); }
 const btn = (act, label, go = false, extra = '') => `<button class="btn${go ? ' go' : ''}" type="button" data-act="${act}" ${extra}>${label}</button>`;
 const h2 = s => `<h2 id="cardTitle">${s}</h2>`;
 let cardFind = null, cardFrom = null, cardSpot = null;
@@ -2941,7 +2938,7 @@ function findCard(f, from, spot = null) {
     <div class="tag"><label for="tagIn">${t('tagLabel')}</label>${btn('less', t('less'))}<input id="tagIn" type="number" inputmode="numeric" min="0" step="1" value="${f.tag || ''}">${btn('more', t('more'))}</div>
     <p class="soft" id="putWhy" role="status"></p>
     <div class="row">${btn(from === 'spot' && !onSpot ? 'spotList' : 'desk', t('back'))}${acts.join('')}</div>`, coarse() ? null : '#tagIn', from === 'spot' && !onSpot ? 'spotList' : 'desk');
-  if (from === 'spot' && onSpot) { const b = $('#card').querySelector('[data-act="desk"]'); b.dataset.act = 'close'; b.textContent = t('done'); escAct = 'close'; }
+  if (from === 'spot' && onSpot) { const b = $('#card').querySelector('[data-act="desk"]'); b.dataset.act = 'close'; b.textContent = t('done'); CARD.escTo('close'); }
   refreshFindBtns(f);
 }
 // where a find would go from here: the spot picked, or the first free one; a
@@ -3437,6 +3434,7 @@ function goalText() {
 }
 function toggleHelp(open = $('#help').hidden) {
   $('#help').hidden = !open; $('#helpBtn').setAttribute('aria-expanded', open);
+  document.documentElement.classList.toggle('help-open', open);   // the stick, action and zoom buttons step aside (base.css)
   if (open) { $('#goalNow').textContent = goalText(); $('#helpList').innerHTML = STR.help.map(l => `<li>${l}</li>`).join('') + deedsHtml(); }
   else hintUntil = performance.now() + TUNE.hint;
 }

@@ -14,3 +14,13 @@ button{font:inherit;color:inherit;cursor:pointer;border:none;background:none}
 .book .book-dots i{width:.5rem;height:.5rem;background:currentColor;opacity:.25}
 .book .book-dots i.on{opacity:1}
 .book .row{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:flex-end}
+
+/* RDG.card (kit.js): the frame every game's card shares. The card never
+   spills past the screen and scrolls inside; the top bar stays in reach above
+   it. Each game's game.css gives the tint, the card's colours and its type. */
+/* .rdg-cover and .rdg-card are put on by the kit, so a game that still has
+   its own card (and its own .cover and .card rules) is left as it was. */
+.rdg-cover{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:20;padding:3.6rem 1rem 1rem;overflow:auto}
+.rdg-card{width:100%;max-width:38rem;max-height:100%;overflow:auto}
+/* the stick, action buttons and zoom buttons, so none sits on a card's button */
+html.card-open .under-card,html.help-open .under-card{visibility:hidden}

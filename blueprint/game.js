@@ -1354,14 +1354,13 @@ function startJob(id, card = true) {
 }
 
 // ---------- Cards ----------
+// The card itself is the kit's (RDG.card, #68); this game used to hold its own copy.
+// esc: the button Escape (a controller's B) presses, where it isn't Close
 let cardBack = null;
-function openCard(html, focusSel) {
-  const card = $('#card');
-  card.innerHTML = html; $('#cover').hidden = false; card.scrollTop = 0;
-  const f = card.querySelector(focusSel || '.btn.go') || card.querySelector('button'); if (f) f.focus();
-}
-function closeCard() { $('#cover').hidden = true; cv.focus({ preventScroll: true }); if (cardBack) { const f = cardBack; cardBack = null; f(); } }
-const cardOpen = () => !$('#cover').hidden;
+const CARD = RDG.card({ onClose() { cv.focus({ preventScroll: true }); if (cardBack) { const f = cardBack; cardBack = null; f(); } } });
+function openCard(html, focusSel, esc) { CARD.open(html, { focus: focusSel, esc }); }
+function closeCard() { CARD.close(); }
+const cardOpen = CARD.isOpen;
 $('#card').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const a = b.dataset.act;
@@ -1372,8 +1371,6 @@ $('#card').addEventListener('click', e => {
   else if (a === 'titleBook') openBook('title');
   else if (a === 'plot') { const P = PLOTS[b.dataset.k]; if (P && resizeBuild(B, P.w, P.dp)) { SFX.place(); floor = 0; cut = 0; save(); renderPanel(); clientCard(job); } }
 });
-// Escape closes a card while building (the picture book closes itself, and says so with preventDefault)
-addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented && cardOpen() && mode === 'build' && !$('#card .book')) { e.preventDefault(); closeCard(); } });
 
 // ---------- Pick a file, title, help ----------
 function fileSum(d) {

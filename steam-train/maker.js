@@ -112,7 +112,7 @@ function makerList() {
     <button class="btn small go" type="button" data-mk="play" data-k="${e.key}"${mapProblems(e.def).length ? ' disabled' : ''}>${t('play')}</button></li>`).join('');
   openCard(`<h2 id="cardTitle">${t('makerT')}</h2><p>${t('makerIntro')}</p><div class="row start"><button class="btn go" type="button" data-mk="new">${t('newMap')}</button></div>
     <h3>${t('myMaps')}</h3>${rows ? `<ul class="roster">${rows}</ul>` : `<p class="soft">${t('noMaps')}</p>`}
-    <div class="row"><button class="btn" type="button" data-mk="back">${t('back')}</button></div>`, '[data-mk="new"]');
+    <div class="row"><button class="btn" type="button" data-mk="back">${t('back')}</button></div>`, '[data-mk="new"]', '[data-mk="back"]');
 }
 let newSize = 'm', newStart = 'grass';
 function newMapCard() {
@@ -120,7 +120,7 @@ function newMapCard() {
   openCard(`<h2 id="cardTitle">${t('newMap')}</h2>
     <h3>${t('sizeT')}</h3><div class="cars">${Object.keys(SIZES).map(k => opt('size', k, t('sizes.' + k), k === newSize)).join('')}</div>
     <h3>${t('startT')}</h3><div class="cars">${['grass', 'island', 'copy'].map(k => opt('start', k, t('starts.' + k), k === newStart)).join('')}</div>
-    <div class="row"><button class="btn" type="button" data-mk="list">${t('back')}</button><button class="btn go" type="button" data-mk="make">${t('makeIt')}</button></div>`, '[data-mk="make"]');
+    <div class="row"><button class="btn" type="button" data-mk="list">${t('back')}</button><button class="btn go" type="button" data-mk="make">${t('makeIt')}</button></div>`, '[data-mk="make"]', '[data-mk="list"]');
 }
 function makeMap() {
   const [w, h] = SIZES[newSize];
@@ -269,7 +269,7 @@ async function shareMap(e) {
   }
   const url = location.origin + location.pathname + '?map=' + e.shared;
   openCard(`<h2 id="cardTitle">${esc(t('shareT', { n: mapName(e.def) }))}</h2><p>${t('shareNote')}</p><p class="link"><code>${esc(url)}</code></p>
-    <div class="row"><button class="btn" type="button" data-mk="list">${t('back')}</button><button class="btn go" type="button" data-mk="copyLink" data-url="${esc(url)}">${t('copy')}</button></div>`);
+    <div class="row"><button class="btn" type="button" data-mk="list">${t('back')}</button><button class="btn go" type="button" data-mk="copyLink" data-url="${esc(url)}">${t('copy')}</button></div>`, null, '[data-mk="list"]');
 }
 function playMap(e) {
   e.played = true; saveMaps(MAPLIST);
@@ -288,7 +288,7 @@ document.addEventListener('click', e => {
   else if (a === 'edit' && ent) openMaker(ent);
   else if (a === 'play' && ent) playMap(ent);
   else if (a === 'share' && ent) shareMap(ent);
-  else if (a === 'del' && ent) openCard(`<h2 id="cardTitle">${esc(t('removeT', { n: mapName(ent.def) }))}</h2><p>${t('removeNote')}</p><div class="row"><button class="btn" type="button" data-mk="list">${t('back')}</button><button class="btn go" type="button" data-mk="delYes" data-k="${ent.key}">${t('remove')}</button></div>`);
+  else if (a === 'del' && ent) openCard(`<h2 id="cardTitle">${esc(t('removeT', { n: mapName(ent.def) }))}</h2><p>${t('removeNote')}</p><div class="row"><button class="btn" type="button" data-mk="list">${t('back')}</button><button class="btn go" type="button" data-mk="delYes" data-k="${ent.key}">${t('remove')}</button></div>`, null, '[data-mk="list"]');
   else if (a === 'delYes' && ent) { MAPLIST = MAPLIST.filter(x => x !== ent); saveMaps(MAPLIST); if (chosenMap && chosenMap.key === ent.key) chosenMap = null; makerList(); }
   else if (a === 'copyLink') { navigator.clipboard?.writeText(b.dataset.url).then(() => say(t('copied'), null, 1600), () => { }); }
   else if (!MK) return;
