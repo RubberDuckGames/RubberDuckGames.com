@@ -1863,7 +1863,8 @@ let cardBack = null;
 const CARD = RDG.card({ onClose() { cv.focus({ preventScroll: true }); if (cardBack) { const f = cardBack; cardBack = null; f(); } } });
 function openCard(html, focusSel, esc) { CARD.open(html, { focus: focusSel, esc }); }
 function closeCard() { CARD.close(); }
-const cardOpen = CARD.isOpen;
+// the Menu card (shared/menu.js) stops the game and its keys the way a card does
+const cardOpen = () => CARD.isOpen() || RDG.menuOpen();
 const meter = (v, max) => `<span class="meter" style="width:${Math.round(v / max * 6)}rem" aria-hidden="true"></span>`;
 const wheelsOf = k => ENGINES[k].horse ? t('horsePower') : t('engines.' + k + '.2') ? t('wheels', { w: t('engines.' + k + '.2') }) : t('hisT');
 function shopCard() {

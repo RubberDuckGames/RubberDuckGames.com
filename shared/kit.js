@@ -427,6 +427,10 @@ const RDG = (() => {
     return { open, close, isOpen, escTo(act) { escAct = act; } };
   }
 
+  // The Menu card (shared/menu.js) is up. A game's clock stops for it the way
+  // it stops for its own cards: its cardOpen is "a card, or the Menu".
+  const menuOpen = () => document.documentElement.classList.contains('menu-open');
+
   // ---------- Zoom ----------
   // Decided 12 Dec (Randi): games are full screen, with zoom. Zoo Doom and
   // Blueprint each wrote their own; this is the same controls made once, for
@@ -485,5 +489,5 @@ const RDG = (() => {
     return { step, update, pinching: () => !!p };
   }
 
-  return { sound, stick, noZoom, pad, sprite, tile, text, textWidth, rpc, played, book, card, zoom };
+  return { sound, stick, noZoom, pad, sprite, tile, text, textWidth, rpc, played, book, card, menuOpen, zoom };
 })();

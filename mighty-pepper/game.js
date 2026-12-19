@@ -1783,7 +1783,8 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   // one bad frame mustn't stop the game (Mission Directive, 16 Nov)
-  try { if ($('#cover').hidden || mode === 'title') step(dt, now); draw(now); stepMsg(now); } catch (e) { console.error(e); }
+  // the Menu card (shared/menu.js) stops the ranch like a card does
+  try { if (($('#cover').hidden && !RDG.menuOpen()) || mode === 'title') step(dt, now); draw(now); stepMsg(now); } catch (e) { console.error(e); }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

@@ -1457,7 +1457,7 @@ const DIRK = { arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1], arrow
 let mode = 'title', hintUntil = 0;
 // on a phone, a card that focused the price box would pop the keyboard up
 const coarse = () => matchMedia('(pointer:coarse)').matches;
-const playing = () => mode === 'play' && $('#cover').hidden;
+const playing = () => mode === 'play' && $('#cover').hidden && !RDG.menuOpen();   // the Menu card stops the day like a card
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (!$('#cover').hidden) return;   // Escape on a card is the kit's (RDG.card)
@@ -3928,6 +3928,6 @@ function frame(now) {
   // asked for first, so one bad frame can't stop the game (Mission Directive, 16 Nov)
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (now - last) / 1000); last = now;
-  try { if ($('#cover').hidden) step(dt, now); draw(now); guideDraw(now); stepMsg(now); } catch (e) { console.error(e); }
+  try { if ($('#cover').hidden && !RDG.menuOpen()) step(dt, now); draw(now); guideDraw(now); stepMsg(now); } catch (e) { console.error(e); }
 }
 requestAnimationFrame(frame);

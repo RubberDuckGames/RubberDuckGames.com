@@ -108,7 +108,9 @@ function raceFrame(now, id) {
   if (!R || !cv2) { if (!R || R.id === id) RACE = null; return; }
   if (id != null && R.id !== id) return;
   requestAnimationFrame(n => raceFrame(n, R.id));
-  const dt = Math.max(0, Math.min(.05, (now - (R.last || now)) / 1000)); R.last = now;
+  // the race stops for the Menu card (shared/menu.js): it has its own loop,
+  // which cardOpen doesn't gate
+  const dt = RDG.menuOpen() ? 0 : Math.max(0, Math.min(.05, (now - (R.last || now)) / 1000)); R.last = now;
   if (!R.over) {
     const was = R.t; R.t += dt;
     if (was < 0 && R.t >= 0) SFX.whistle();
@@ -213,4 +215,4 @@ document.addEventListener('click', e => {
   else if (a === 'quit') { RACE = null; trialsCard(); }
   else if (a === 'back') trialsCard();
 });
-addEventListener('keydown', e => { if (RACE && (e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); e.stopPropagation(); raceTap(); } }, true);
+addEventListener('keydown', e => { if (RACE && !RDG.menuOpen() && (e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); e.stopPropagation(); raceTap(); } }, true);

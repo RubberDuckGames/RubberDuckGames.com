@@ -1284,7 +1284,8 @@ let cardBack = null;
 const CARD = RDG.card({ onClose() { cv.focus({ preventScroll: true }); if (cardBack) { const f = cardBack; cardBack = null; f(); } } });
 function openCard(html, focusSel, keep, esc) { CARD.open(html, { focus: focusSel, keep, esc }); }
 function closeCard() { CARD.close(); }
-const cardOpen = CARD.isOpen;
+// the Menu card (shared/menu.js) stops the game and its keys the way a card does
+const cardOpen = () => CARD.isOpen() || RDG.menuOpen();
 $('#card').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const a = b.dataset.act, o = b.dataset.id && thingById(+b.dataset.id);

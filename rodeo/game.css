@@ -23,8 +23,9 @@ canvas{display:block;width:100%;margin:0 auto;image-rendering:pixelated;backgrou
 .ctrl>*{pointer-events:auto}
 .stick{position:relative;width:8rem;height:8rem;border-radius:50%;background:rgba(59,42,26,.15);border:3px solid rgba(59,42,26,.4);touch-action:none}
 .stick i{position:absolute;left:50%;top:50%;width:3.5rem;height:3.5rem;margin:-1.75rem;border-radius:50%;background:var(--ink);opacity:.8}
-.go{width:7rem;height:7rem;border-radius:50%;background:var(--accent);color:#fff;font-family:"Press Start 2P",monospace;font-size:1rem;box-shadow:0 .35rem 0 #7f241a;touch-action:none}
-.go:active{transform:translateY(.25rem);box-shadow:0 .1rem 0 #7f241a}
+/* #goBtn, not .go: the Menu card's main button is .btn.go and came out as a 7rem red circle */
+#goBtn{width:7rem;height:7rem;border-radius:50%;background:var(--accent);color:#fff;font-family:"Press Start 2P",monospace;font-size:1rem;box-shadow:0 .35rem 0 #7f241a;touch-action:none}
+#goBtn:active{transform:translateY(.25rem);box-shadow:0 .1rem 0 #7f241a}
 /* Decided 31 Oct: phone first, the same two ways Bread plays. Held upright it's
    a Game Boy: the arena in a dark screen frame, the stick and a round red GO
    below it, and the results cover the whole screen because the arena is short.
@@ -44,8 +45,8 @@ canvas{display:block;width:100%;margin:0 auto;image-rendering:pixelated;backgrou
   .ctrl{position:static;flex:1;padding:1rem 1.5rem calc(1rem + env(safe-area-inset-bottom))}
   .stick{width:8.5rem;height:8.5rem;background:#b3ae9f;border-color:#a8a294}
   .stick i{background:#2a2a33;opacity:1}
-  .go{width:6.5rem;height:6.5rem;background:#a3244a;box-shadow:0 .35rem 0 #6e1631}
-  .go:active{box-shadow:0 .1rem 0 #6e1631}
+  #goBtn{width:6.5rem;height:6.5rem;background:#a3244a;box-shadow:0 .35rem 0 #6e1631}
+  #goBtn:active{box-shadow:0 .1rem 0 #6e1631}
 }
 @media (pointer:coarse) and (orientation:landscape){
   html,body{background:#d9b67a}
@@ -55,5 +56,5 @@ canvas{display:block;width:100%;margin:0 auto;image-rendering:pixelated;backgrou
   .ctrl{top:0;padding:0 max(.6rem,env(safe-area-inset-right)) 0 max(.6rem,env(safe-area-inset-left))}
   .stick{width:6.5rem;height:6.5rem}
   .stick i{width:3rem;height:3rem;margin:-1.5rem}
-  .go{width:6rem;height:6rem;opacity:.9}
+  #goBtn{width:6rem;height:6rem;opacity:.9}
 }
