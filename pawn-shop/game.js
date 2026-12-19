@@ -95,9 +95,9 @@ const STR = {
   scoutGone: 'The lawn chair is empty. He\'s gone fishing.', scoutGoneSold: 'The lot is empty. The scout car is at the museum now.',
   townSwap: 'Shop the stalls, or rent a table and sell your own finds.', townShop: 'Shop (${fee})', townSell: 'Sell at a table (${fee})', townIn: 'Go in (${fee})',
   goTown: 'Go into town', notNow: 'Not now', actEnter: 'Go in', actHome: 'Go home', actLookAt: 'Look',
-  townSigns: { park: 'PARK', home: 'FLIP SHOP', sale: 'SALE', diner: 'DINER', main: 'MAIN ST', dump: 'DUMP', lot: 'USED CARS', swap: 'SWAP MEET', estate: 'ESTATE SALE', moving: 'MOVING SALE', curb: 'FREE STUFF' },
+  townSigns: { park: 'PARK', home: 'FLIP SHOP', sale: 'SALE', diner: 'DINER', main: 'MAIN ST', dump: 'DUMP', lot: 'USED CARS', swap: 'SWAP MEET', thrift: 'THRIFT', estate: 'ESTATE SALE', moving: 'MOVING SALE', curb: 'FREE STUFF' },
   flashNews: { estate: 'Flash sale! An estate sale just opened on Oak Street. It closes in {n} seconds.', moving: 'Flash sale! A moving sale on Oak Street, everything half price. It closes in {n} seconds.', curb: 'Flash sale! Free stuff on the curb on Oak Street. Gone in {n} seconds.' },
-  miniLabels: { gas: 'GAS', food: 'FOOD', diner: 'EAT', home: 'SHOP', saleA: 'SALE', saleB: 'SALE', main: 'MAIN', dumpG: 'DUMP', lot: 'CARS', scout: 'ARMY', swapG: 'SWAP', flash: 'SALE!' },
+  miniLabels: { gas: 'GAS', food: 'FOOD', diner: 'EAT', home: 'SHOP', saleA: 'SALE', saleB: 'SALE', main: 'MAIN', dumpG: 'DUMP', lot: 'CARS', scout: 'ARMY', swapG: 'SWAP', flash: 'SALE!', thrift: 'THRIFT' },
   fuelPill: { energy: 'Energy {n}%', gas: 'Gas {n}%' }, fuelShort: { energy: 'Energy {n}', gas: 'Gas {n}' }, fuelLow: 'low',
   lowEnergy: 'Getting tired. The food truck in the park and the diner sell food.', noEnergy: 'Too tired to hurry. Get something to eat.',
   lowGas: 'Low on gas. The gas station is by the park.', noGas: 'Out of gas! You get out and push.',
@@ -135,6 +135,7 @@ const STR = {
     estate: { name: 'Estate sale on Oak Street', line: 'A whole house of old things, and more real finds than most sales. Flash sale!' },
     moving: { name: 'Moving sale on Oak Street', line: 'Everything half price. They want it gone. Flash sale!' },
     curb: { name: 'Free stuff on Oak Street', line: 'A pile on the curb. Free to whoever gets there first. Flash sale!' },
+    thrift: { name: 'Second Chance Thrift', line: 'Every find wears a coloured tag, and one colour is on sale today.' },
     dump: { name: 'Oakridge Dump', line: 'Sweep through the junk piles for {time} seconds. Whatever you find is yours. Entry is ${fee}.' },
   },
   // what each seller says when you talk to them
@@ -142,6 +143,7 @@ const STR = {
     garage: ['Everything must go!', 'Cleaning out the garage.', 'Grandpa kept everything.', 'Ask if you want a deal.'],
     toys: ['My kids grew up. Everything goes!', 'Toys! Lots of toys!', 'Some of these are older than me.'],
     dump: ['Fifty bucks, sixty seconds. Go!', 'Mind the smashed tablets.', 'Whatever you dig up is yours.'],
+    thrift: ['Prices are on the tags, hon.', 'Check the sign for today\'s colour.', 'Everything in here has a story.', 'We price it, you find it.'],
     carlot: ['Every one of these is a classic. Mostly.', 'She runs! Probably.', 'I\'ll throw in the fuzzy dice.', 'Kick the tires all you like.'],
     house: ['Just clearing out the attic.', 'My grandma kept everything!', 'Make me an offer.', 'Moving next week. It all goes!'],
     estate: ['Grandma collected everything. Have a look.', 'It all has to go by tonight.', 'Some of this is very old.'],
@@ -352,6 +354,9 @@ const STR = {
   carNote: 'Cars park out front of the shop. Give it a price tag, and now and then someone comes by to look at it.',
   carLotFull: 'There\'s no room to park another car at your shop ({n} is the most).', carTowed: 'The {item} gets towed to your shop.',
   carDrive: 'Drive it yourself', carDriven: 'The {item} is your ride now!', carBuyerIn: ['Is that car out front for sale?', 'I saw the car outside!'],
+  goalThrift: 'Every find wears a coloured tag. Today {color} tags are {pct}% off. The price is on the tag: no haggling here.',
+  tagColors: { yellow: 'yellow', green: 'green', blue: 'blue', pink: 'pink', orange: 'orange' },
+  tagSign: 'TODAY {color} {pct}% OFF', tagLbl: 'Tag', tagSale: '{color}, so {pct}% off today (it was ${was})',
   goalCarLot: 'Look over the old cars. Some run, some don\'t. Whatever you buy is towed to your shop.',
   // collector sets (his idea)
   setsBtn: 'Collector sets', setsTitle: 'Collector sets', setsText: 'Collectors pay more for a whole set. Real ones only, snapped at the desk. Get every piece, then call a collector.',
@@ -393,7 +398,7 @@ const STR = {
     scale: 'balance scale', lantern: 'brass lantern', box: 'sealed mystery box',
     robot: 'tin toy robot', tincar: 'tin toy car', figure: '80s action figure', junk: 'bag of plastic toys', hairball: 'hairball sculpture',
     insulator: 'glass insulator', typewriter: 'old typewriter', iron: 'flat iron', duck: 'rubber duck',
-    sharpener: 'crank pencil sharpener', train: 'toy train in its box', bottle: 'black glass train bottle', sub: 'tin submarine',
+    sharpener: 'crank pencil sharpener', train: 'toy train in its box', trainset: 'scale model train set', brassloco: 'brass scale locomotive', bottle: 'black glass train bottle', sub: 'tin submarine',
     moviecam: '8mm movie camera', flashcam: 'folding camera with flash', shiplamp: 'copper ship lantern', radiometer: 'glass light mill',
     tlr: 'twin-lens camera', tablet: 'smashed tablet', boxcam: '1920s box camera', folding: '1930s folding camera', enlarger: 'photo enlarger',
     truck: 'moving truck toy', plane: 'tin airliner', biplane: 'tin biplane', ship: 'model battleship',
@@ -444,6 +449,8 @@ const STR = {
     duck: ['A vintage squeaky duck. The paint has faded the way only old toys do.', 'A new rubber duck. Cute, but there are millions of them.'],
     sharpener: ['Cast iron with a brass band. Schools bolted these to the wall for years.', 'A plastic copy. Light as anything, and no brass band.'],
     train: ['Still in its window box. The box is half of what collectors pay for.', 'A loose engine, no box, and a wheel missing.'],
+    brassloco: ['A hand-built brass steam engine for a model railroad, every rivet and rod in place. Hobbyists spend hundreds on one.', 'Plastic, painted gold to look like brass. The paint rubs off on your thumb.'],
+    trainset: ['A whole model train set from the early 2000s: engine, cars, track and the transformer. New sets cost $200 to $600, so collectors pay well for a full one.', 'Two cars and some track rattling in the box. No engine and no transformer, so it won\'t run.'],
     bottle: ['Pressed black glass that shines in the light. It used to hold aftershave.', 'Painted plastic. No shine at all.'],
     sub: ['Tin, with its wind-up key on the side. It dives in the bathtub.', 'A plastic copy. No key, so it doesn\'t go.'],
     tablet: ['A smashed tablet from the dump. Not even the dealer wants it.', 'A smashed tablet from the dump. Not even the dealer wants it.'],
@@ -534,6 +541,12 @@ const KINDS = {
   // the biplane wasn't in his table, so its numbers are ours.
   sharpener: { ask: [12, 18], worth: 115, dud: 5, real: .5 },
   train: { ask: [30, 40], worth: 215, dud: 8, real: .5 },
+  // Randi, 18 Dec: a full set from the early 2000s found at a thrift store,
+  // tagged $35 and worth about $150. The odds and the dud's worth are ours.
+  trainset: { ask: [30, 40], worth: 150, dud: 15, real: .6 },
+  // the oldest kid tester, 18 Dec: the scale models hobbyists spend all their
+  // money on. A brass engine, rare and often priced like a toy. All ours.
+  brassloco: { ask: [15, 60], worth: 650, dud: 12, real: .35 },
   bottle: { ask: [20, 30], worth: 160, dud: 4, real: .5 },
   sub: { ask: [35, 45], worth: 280, dud: 6, real: .45 },
   truck: { ask: [20, 30], worth: 135, dud: 5, real: .5 },
@@ -695,6 +708,9 @@ const TUNE = {
   // the play corner: $15 a go is his; the rest ours
   play: 15, playTime: [8, 12], cornerCarts: 4, gamer: .3, gamerPerCart: .07,
   kidChance: .15,
+  // the thrift store's colour tags (Randi, 18 Dec): how much the day's colour is off, and
+  // how often a model train set is on the shelves. All ours.
+  tagOff: [25, 50, 75], trainsetThrift: .35, brassThrift: .15,
   // flash sales in town (Randi, 29 Nov): how often a day has one, how long
   // after you step out it starts, and how long it stays open. All ours.
   flashChance: .5, flashWait: [4, 10], flashTime: 40,
@@ -925,6 +941,8 @@ const PIX = {
   // drawn 26 Nov from Randi's photos of the real toys (shapes and colours only)
   sharpener: ['.iiiiiii....', 'iIIIIIIIi...', 'iIIIIIIIiSS.', 'iBBBBBBBi.S.', 'iIIIIIIIi.S.', 'iIIIIIRIi.bb', '.iiiiiii..bb', '...ii.......', '.iiiiii.....'],
   train: ['yyyyyyyyyyyyyyyy', 'yVVyhhhhhhhhhhhy', 'yyyyhPPPPPPPPPhy', 'yVVyhPPPPPPPPPhy', 'yyyyhBBBBBBBBBhy', 'yVVyhhbbhhhbbhhy', 'yyyyyyyyyyyyyyyy'],
+  trainset: ['KKKKKKKKKKKKKKKKKK', 'KzzzzzzzzzzzzzzzzK', 'KzbbbbzzVVVVzzEEzK', 'KzbhbbbbVVVVzzEEzK', 'KzbbbbbbVVVVzzEEzK', 'KzzbbzbzzbzbzzbzzK', 'KiiiiiiiiiiiiiiiiK', 'KKKKKKKKKKKKKKKKKK'],
+  brassloco: ['..........QQ....', '.QQQQ.....BB....', '.QBBQ..BBBBBBBB.', '.QBBBBBBBBBBBBBB', 'BBBBBBBBBBBBBBBQ', 'BQBQBQBQBQBQBQB.', '.bb..bb..bb.bb..'],
   trainLoose: ['................', '..PPPPPPPPPP....', '.PPPPPPPPPPPP...', '.BBBBBBBBBBBB...', '..bb.....b......'],
   bottle: ['.........bb...', '.bbbb.....b...', '.bhbb.bb.bbb..', '.bbbbbhbbbbbb.', 'bbhbbbbbbbbhbb', 'bbbbbbbbbbbbbb', '.bb..bbb..bb..', '.bb..bbb..bb..'],
   sub: ['.......JJ.......', '......JjjJ......', '..JJJJJJJJJJJJ..', '.JjjjjjjjjjjjjJV', 'JjjnjnjnjnjjjjJV', '.JjjjjjjjjjjjJ.V', '...VV.....VV....'],
@@ -1018,6 +1036,10 @@ const LOOK = {
   duck: [swap(PIX.duck, 'f', 'F'), PIX.duck],
   sharpener: [PIX.sharpener, swap(swap(swap(PIX.sharpener, 'B', 'S'), 'I', 'S'), 'R', 'S')],
   train: [PIX.train, PIX.trainLoose],
+  // the copy's gold paint is flat and wearing through to grey plastic
+  brassloco: [PIX.brassloco, swap(swap(PIX.brassloco, 'Q', 'y'), 'B', 'E').map((row, i) => i === 4 ? row.replace(/E/g, (c, k) => k % 4 === 1 ? 'd' : c) : row)],
+  // the dud's tray has no engine and no transformer
+  trainset: [PIX.trainset, PIX.trainset.map((row, i) => i >= 2 && i <= 5 ? row.slice(0, 2) + row.slice(2, 8).replace(/[bh]/g, 'z') + row.slice(8, 14) + row.slice(14, 16).replace(/E/g, 'z') + row.slice(16) : row)],
   bottle: [PIX.bottle, swap(swap(PIX.bottle, 'b', 'i'), 'h', 'i')],
   sub: [edit(PIX.sub, [[3, 1, 'y'], [4, 1, 'y']]), swap(swap(PIX.sub, 'j', 'o'), 'J', 'P')],
   tlr: [PIX.tlr, edit(PIX.tlr, [[3, 4, 'n'], [4, 3, 'n'], [5, 4, 'n']])],
@@ -1210,7 +1232,7 @@ const SALES = {
 };
 const STALLS = {
   toys: { sign: 'TOYS', canopy: '#c84a3a', finds: () => shuffle([...shuffle(TOYS).slice(0, 3), 'junk', 'junk']).slice(0, 2) },
-  trains: { sign: 'TRAINS', canopy: '#3b4a6a', finds: () => ['train', pick(['train', 'bottle'])] },
+  trains: { sign: 'TRAINS', canopy: '#3b4a6a', finds: () => ['train', pick(['train', 'bottle', 'trainset', 'brassloco'])] },
   surplus: { sign: 'SURPLUS', canopy: '#6a7a4a', finds: () => ['canteen', pick(['canteen', 'shovel', 'sharpener'])] },
   books: { sign: 'BOOKS', canopy: '#5e3a1c', finds: () => shuffle(['comics', 'book', 'comics', 'plush']).slice(0, 2) },
   glass: { sign: 'GLASS', canopy: '#4a9a6a', finds: () => shuffle(['plate', pick(['plate', 'lantern', 'insulator', 'radiometer']), 'insulator', 'radiometer']).slice(0, 2) },
@@ -1675,7 +1697,7 @@ function goBuying(id, mine = null) {
   S.pocket -= fee; S.yardDone = true; S.been = [...(S.been || []), id]; save();
   queue.length = 0;
   MK = buildPlace(id, mine); MK.place = id; MK.bought = outing;
-  if (!mine && (id === 'swap' || (!['dump', 'downtown', 'carlot'].includes(id) && Math.random() < TUNE.rivalYard)))
+  if (!mine && (id === 'swap' || (!['dump', 'downtown', 'carlot', 'thrift'].includes(id) && Math.random() < TUNE.rivalYard)))
     MK.rival = { x: MK.start.x + 1.5, y: MK.start.y, look: RIVAL_LOOK, rows: CUST, mode: 'rest', t: randIn(TUNE.rivalStart), took: 0, max: TUNE.rivalMax[MK.kind], face: 1, walkT: 0, route: null, speed: TUNE.rivalWalk };
   scene = 'yard'; P.x = MK.start.x; P.y = MK.start.y; P.route = null; custs = []; floats = [];
   setWidth(MK.w);
@@ -1690,6 +1712,7 @@ function goBuying(id, mine = null) {
   }
   if (id === 'downtown') say(t('goalDowntown'));
   if (id === 'carlot') say(t('goalCarLot'));
+  if (id === 'thrift') { const d = tagDay(); say(t('goalThrift', { color: t(`tagColors.${d.color}`), pct: d.pct })); }
   if (S.tip && (MK.kind === 'yard' || MK.kind === 'downtown')) {
     const i = MK.items.findIndex((f, i) => f && !f.good && KINDS[f.kind].real > 0 && f.kind !== 'box' && !MK.vendors[MK.slots[i].vendor].rival && !f.free);
     if (i >= 0) { let g = makeFind(MK.items[i].kind); for (let n = 0; n < 20 && !g.good; n++) g = makeFind(MK.items[i].kind); if (g.good) { MK.items[i] = g; S.tip = false; save(); say(t('tipHere')); } }
@@ -1705,7 +1728,7 @@ function goBuying(id, mine = null) {
 // place goes back out onto the street, and what he's carrying adds up over
 // the outing (`outing`) until he's home, so a bike still holds 5.
 let outing = 0;
-const buildPlace = (id, mine) => id === 'swap' ? buildSwap(mine) : id === 'dump' ? buildDump() : id === 'downtown' ? buildDowntown() : id === 'carlot' ? buildCarLot() : buildYard(id);
+const buildPlace = (id, mine) => id === 'swap' ? buildSwap(mine) : id === 'dump' ? buildDump() : id === 'downtown' ? buildDowntown() : id === 'carlot' ? buildCarLot() : id === 'thrift' ? buildThrift() : buildYard(id);
 function goLooking(id, why) {
   closeCard(); SFX.car(); queue.length = 0;
   MK = buildPlace(id); MK.place = id; MK.quiet = true; MK.bought = outing;
@@ -2084,7 +2107,7 @@ const TOWN_AT = {
   home: [1, 6, 'A', 1], diner: [7, 6, 'A', 17], saleA: [19.5, 6, 'A', 9], flash: [25.5, 5, 'A', 42], main: [37.5, 6, 'A', 34],
   lot: [2, 9, 'B', 3], gas: [20, 5, 'B', 36], food: [26, 4, 'B', 49], scout: [39.5, 8, 'B', 14],
   saleB: [3, 6, 'C', 9], dumpG: [39, 8, 'C', 48],
-  swapG: [0.5, 12, 'D', 23],
+  swapG: [0.5, 12, 'D', 23], thrift: [14, 7, 'D', 14],
 };
 function buildTown() {
   const M = { id: 'town', kind: 'town', w: TOWN_W, h: TOWN_H, top: 3.25, bottom: 21, items: [], slots: [], vendors: [], solid: [], objs: [], start: { x: 4.5, y: 3.9 }, near: null };
@@ -2106,6 +2129,7 @@ function buildTown() {
   place('scout', { act: 'actTalk' });
   if (!S.scout) M.vendors.push({ x: 21.6 + TOWN_AT.scout[0] - 14, y: 10.4, look: OWNER_LOOK, rows: CUST, face: -1, walkT: 0 });
   place('swapG', { place: 'swap' });
+  place('thrift', { place: 'thrift' });
   place('gas', { act: 'actGas' });
   place('food', { act: 'actFood' });
   place('diner', { act: 'actFood' });
@@ -2270,9 +2294,15 @@ function drawTown(now) {
     px(49.6 * T, 9 * T + 34, 7, 7, '#1a1a1a'); px(52 * T, 9 * T + 34, 7, 7, '#1a1a1a'); townSign(t('miniLabels.food'), 51 * T, 9 * T + 1, '#f08ab0', '#2a1a10');
   });
   // the park: the middle blocks, and trees where there's room
-  for (const [x0, x1, y] of [[19.5, 31, 12], [19.5, 31, 13.4], [19.5, 31, 21], [19.5, 31, 22.4], [13.5, 18, 21], [37.5, 50, 21], [47.5, 50, 9], [47.5, 50, 12], [31.5, 36, 21]])
+  for (const [x0, x1, y] of [[19.5, 31, 12], [19.5, 31, 13.4], [21.5, 31, 21], [21.5, 31, 22.4], [37.5, 50, 21], [47.5, 50, 9], [47.5, 50, 12], [31.5, 36, 21]])
     for (let x = x0; x + 1 <= x1; x += 1.6) townTree(Math.round(x * T), Math.round(y * T));
   townSign(t('townSigns.park'), 25 * T, 14 * T + 4, '#2f7a4a', '#ffffff');
+  // the thrift store, with today's colour in the window
+  { const x = 14 * T, y = 21 * T, d = tagDay();
+    px(x, y, 7 * T, 3 * T, '#c4a8d8'); px(x, y, 7 * T, 4, '#8a6aa8');
+    px(x + 6, y + 14, 2 * T, 20, '#a8d8f0'); px(x + 4.6 * T, y + 14, 2 * T, 20, '#a8d8f0'); px(x + 3 * T, y + 12, 1.2 * T, 36, '#7a2a22');
+    px(x + 10, y + 20, 10, 6, TAG_C[d.color]); px(x + 4.6 * T + 8, y + 20, 10, 6, TAG_C[d.color]);
+    townSign(t('townSigns.thrift'), x + 3.5 * T, y + 3, '#8a6aa8', '#ffffff'); }
 }
 // ----- stamina and gas (Randi, 29 Nov) -----
 // Town is free to explore, so getting about is what costs: walking or biking
@@ -2334,7 +2364,7 @@ function eat(what) {
 // little canvas and laid over the view, so it stays put while the town
 // scrolls under it. (It began as a strip across the top for the long street.)
 const mini = document.createElement('canvas');
-const MINI_C = { gas: '#e8e0d0', food: '#f08ab0', diner: '#e8e0d0', home: '#2f7a4a', saleA: '#ffd040', saleB: '#ffd040', main: '#6a8ad0', dumpG: '#a8784a', lot: '#e8a030', scout: '#a8985a', swapG: '#d85a4a', flash: '#ffffff' };
+const MINI_C = { gas: '#e8e0d0', food: '#f08ab0', diner: '#e8e0d0', home: '#2f7a4a', saleA: '#ffd040', saleB: '#ffd040', main: '#6a8ad0', dumpG: '#a8784a', lot: '#e8a030', scout: '#a8985a', swapG: '#d85a4a', flash: '#ffffff', thrift: '#8cc4f0' };
 function drawMini(now) {
   const s = VW >= 20 ? 2 : 1, mw = W * s + 4, mh = LH * s + 4;
   if (mini.width !== mw || mini.height !== mh) { mini.width = mw; mini.height = mh; }
@@ -2454,6 +2484,62 @@ function mailMorning() {
 // lot of parts and three shop days). Bought cars are towed to the shop and
 // park out front, as many as the shop has room for. Tagged, they bring car
 // buyers now and then. A running one can be your ride instead.
+// ----- the thrift store (Randi, 18 Dec) -----
+// From a real find: a whole model train set at a thrift store, tagged $35,
+// with the tag colour that was 75% off that day. Every find wears a coloured
+// tag, and each morning one colour is a percent off (`tagDay`, TUNE.tagOff);
+// the sign on the back wall and in the window says which. Thrift prices
+// are fixed, so there's no Ask for less here (`f.fixed`). The colour is
+// said in words on the look card and the sign too, not only shown.
+const TAG_C = { yellow: '#ffe070', green: '#9ad47a', blue: '#8cc4f0', pink: '#f4a8c8', orange: '#f0b060' };
+function tagDay() {
+  if (!S.tagDay || S.tagDay.day !== S.day) { S.tagDay = { day: S.day, color: pick(Object.keys(TAG_C)), pct: pick(TUNE.tagOff) }; save(); }
+  return S.tagDay;
+}
+const THRIFT_FINDS = ['plate', 'camera', 'lantern', 'scale', 'insulator', 'typewriter', 'iron', 'duck', 'sharpener', 'train', 'bottle', 'boxcam', 'folding', 'tlr', 'flashcam', 'radiometer', 'robot', 'tincar', 'figure', 'plush', 'book', 'comics', 'computer', 'cart', 'junk', 'junk', 'junk', ...TOOLS];
+function buildThrift() {
+  const d = tagDay(), kinds = shuffle(THRIFT_FINDS).slice(0, 8);
+  if (Math.random() < TUNE.trainsetThrift) kinds[Math.floor(Math.random() * 4)] = 'trainset';
+  if (Math.random() < TUNE.brassThrift) kinds[4 + Math.floor(Math.random() * 4)] = 'brassloco';
+  const M = { id: 'thrift', kind: 'thrift', w: 20, top: 3.4, bottom: 11.2, items: [], slots: [], vendors: [], solid: [], objs: [], cats: [], bought: 0, start: { x: 3, y: 10.2 } };
+  M.vendors.push({ x: 16.5, y: 5.6, look: { ...C, h: '#d8d8d8', t: '#8a6aa8', s: '#e8b890', p: '#3b4a6a' }, rows: CUST, lines: 'sellers.thrift', yes: 0, no: 'sellerNo', face: -1, walkT: 0 });
+  // two rows of shelves, four finds on each
+  [[3, 4.6], [8, 4.6], [3, 7.6], [8, 7.6]].forEach(([sx, sy], k) => {
+    M.solid.push({ x: sx, y: sy, w: 4, h: 1 });
+    for (const dx of [1, 3]) {
+      const si = M.slots.length, f = makeFind(kinds[si]);
+      f.tagC = pick(Object.keys(TAG_C)); f.full = f.ask; f.fixed = true;
+      if (f.tagC === d.color) f.ask = Math.max(1, Math.round(f.ask * (100 - d.pct) / 100));
+      M.items.push(f); M.slots.push({ x: sx + dx, y: sy + .45, tagY: sy + 1, vendor: 0 });
+      M.objs.push({ id: 'slot' + si, x: sx + dx - 1, y: sy, w: 2, h: 1, stand: { x: sx + dx, y: sy + 1.7 }, slot: si, act: 'actLook' });
+    }
+  });
+  M.solid.push({ x: 15, y: 6, w: 3, h: 1 });
+  M.objs.push({ id: 'seller', x: 15, y: 5, w: 3, h: 2, stand: { x: 16.5, y: 7.6 }, vendor: 0, act: 'actSeller' });
+  M.objs.push({ id: 'car', x: 1, y: 10.2, w: 2, h: 1, stand: { x: 3, y: 10.2 }, act: 'actCar' });
+  return M;
+}
+function drawThrift(now) {
+  for (let j = 2; j < H; j++) for (let i = 0; i < W; i++) put(floorTile((i * 7 + j * 3) % 4), i * T, j * T);
+  px(0, 0, W * T, 2 * T + 6, '#e8dcf0'); for (let i = 0; i < W * T; i += 8) px(i, 0, 2, 2 * T + 6, '#dccce8');
+  px(0, 2 * T + 6, W * T, 4, '#6b4426');
+  // the sign with today's colour, in words and in colour
+  const d = tagDay(), s = t('tagSign', { color: t(`tagColors.${d.color}`).toUpperCase(), pct: d.pct }), sw = RDG.textWidth(s) + 20;
+  // at the left, where the view starts on a phone held upright (12 tiles across)
+  text('SECOND CHANCE THRIFT', 1 * T, 5, '#8a6aa8');
+  const sx = 1 * T;
+  px(sx, 15, sw, 14, '#fff6e4'); px(sx, 28, sw, 1, '#a88a60');
+  px(sx + 4, 18, 10, 8, TAG_C[d.color]); text(s, sx + 17, 19, '#c84a3a');
+  // the shelves
+  for (const [sx, sy] of [[3, 4.6], [8, 4.6], [3, 7.6], [8, 7.6]]) {
+    px(sx * T, sy * T, 4 * T, T, '#a8743c'); px(sx * T, sy * T, 4 * T, 2, '#c99460'); px(sx * T, (sy + 1) * T - 2, 4 * T, 2, '#7a4a24');
+  }
+  drawFinds(now);
+  // the counter and register
+  px(15 * T, 6 * T, 3 * T, T - 2, '#7a4a24'); px(15 * T, 6 * T, 3 * T, 2, '#a8743c'); px(16 * T, 6 * T - 6, 12, 7, '#5e626c'); px(16 * T + 2, 6 * T - 5, 8, 3, '#7ad4cc');
+  // the door out
+  px(0, 10 * T - 4, 2, 1.6 * T, '#7a2a22');
+}
 function buildCarLot() {
   const M = { id: 'carlot', kind: 'carlot', w: 20, top: 2.4, bottom: 11.2, items: [], slots: [], vendors: [], solid: [], objs: [], cats: [], bought: 0, start: { x: 3.5, y: 8.6 } };
   M.vendors.push({ x: 17.5, y: 9.4, look: { ...C, h: '#1a1a1a', t: '#e8e0d0', s: '#e8b890', p: '#3b4a6a' }, rows: CUST, lines: 'sellers.carlot', yes: .4, no: 'sellerNo', face: -1, walkT: 0 });
@@ -2676,9 +2762,10 @@ function lookCard(slot) {
   const cant = cantCarry(f); if (cant) note += `<p class="note">${cant}</p>`;
   const poor = S.pocket < f.ask || !!cant;
   const rough = S.guide && f.q ? `<dt>${t('condLbl')}</dt><dd>${STR.guideSays[f.q - 1]}</dd>` : '';
-  openCard(`${h2(Name(f))}<div class="look">${picHtml(f)}<div class="facts"><dl><dt>${t('ask')}</dt><dd>$${f.ask}</dd>${rough}</dl><p class="soft">${t('yourPocket', { n: S.pocket })}</p></div></div>${note}
+  const d = f.tagC && tagDay(), tag = f.tagC ? `<dt>${t('tagLbl')}</dt><dd>${f.ask < f.full ? t('tagSale', { color: t(`tagColors.${f.tagC}`), pct: d.pct, was: f.full }) : t(`tagColors.${f.tagC}`)}</dd>` : '';
+  openCard(`${h2(Name(f))}<div class="look">${picHtml(f)}<div class="facts"><dl><dt>${t('ask')}</dt><dd>$${f.ask}</dd>${tag}${rough}</dl><p class="soft">${t('yourPocket', { n: S.pocket })}</p></div></div>${note}
     <p id="sellerSays" class="soft" role="status">“${f.reply || (f.free ? t('giveaway') : sl.line)}”</p>
-    <div class="row">${btn('close', t('leave'))}${canTell(f, sl) ? btn('honest', t('honestBtn'), false, `data-slot="${slot}"`) : ''}${have ? btn('wishGive', t('wishGive', { item: t(`kinds.${w.kind}`) }), false, `data-uid="${have.uid}"`) : ''}${f.free ? '' : btn('askLess', t('askLess'), false, `data-slot="${slot}" ${f.asked ? 'disabled' : ''}`)}${btn('buy', f.free ? t('takeFree') : t('buy', { n: f.ask }), true, `data-slot="${slot}" ${poor ? 'disabled' : ''}`)}</div>`);
+    <div class="row">${btn('close', t('leave'))}${canTell(f, sl) ? btn('honest', t('honestBtn'), false, `data-slot="${slot}"`) : ''}${have ? btn('wishGive', t('wishGive', { item: t(`kinds.${w.kind}`) }), false, `data-uid="${have.uid}"`) : ''}${f.free || f.fixed ? '' : btn('askLess', t('askLess'), false, `data-slot="${slot}" ${f.asked ? 'disabled' : ''}`)}${btn('buy', f.free ? t('takeFree') : t('buy', { n: f.ask }), true, `data-slot="${slot}" ${poor ? 'disabled' : ''}`)}</div>`);
 }
 // Ask for less: a timing bar instead of a coin flip (Randi, 26 Nov). One try per
 // find. Where the green sits moves each time, so it can't be learned by heart.
@@ -2724,7 +2811,7 @@ function buy(slot) {
     S.stock.push(f); MK.items[slot] = null; save(); closeCard(); SFX.car(); say(t('carTowed', { item: nameOf(f) })); showBar(); return;
   }
   if (S.pocket < f.ask) { say(t('tooPoor')); return; }
-  S.pocket -= f.ask; f.cost = f.ask; delete f.ask; delete f.asked; delete f.reply;
+  S.pocket -= f.ask; f.cost = f.ask; delete f.ask; delete f.asked; delete f.reply; delete f.full; delete f.tagC; delete f.fixed;
   S.stock.push(f); MK.items[slot] = null; MK.bought++; save();
   closeCard(); SFX.coin(); say(t('bought', { item: nameOf(f), n: f.cost }));
   float(MK.slots[slot].x, MK.slots[slot].y - .6, `-$${f.cost}`, '#c84a3a');
@@ -3339,7 +3426,7 @@ function nextThing() {
 }
 function goalText() {
   if (inTown()) return t('goalTown');
-  if (scene === 'yard') return t(MK.selling ? 'goalMeet' : MK.kind === 'dump' ? 'goalDump' : MK.kind === 'downtown' ? 'goalDowntown' : MK.kind === 'carlot' ? 'goalCarLot' : 'goalYard');
+  if (scene === 'yard') return t(MK.selling ? 'goalMeet' : MK.kind === 'dump' ? 'goalDump' : MK.kind === 'downtown' ? 'goalDowntown' : MK.kind === 'carlot' ? 'goalCarLot' : MK.kind === 'thrift' ? 'goalThrift' : 'goalYard', MK.kind === 'thrift' ? { color: t(`tagColors.${tagDay().color}`), pct: tagDay().pct } : undefined);
   if (firstWaiting()) return t('goalRegister');
   if (S.phase === 'open') return t('goalOpen');
   const back = inBack();
@@ -3509,10 +3596,10 @@ function drawItemAt(f, x, y, now) {
 }
 // price tags are drawn last, over anyone standing in front of a table
 let tags = [];
-function tagAt(n, x, y) { tags.push([n, x, y]); }
-function drawTag(n, x, y) {
+function tagAt(n, x, y, bg) { tags.push([n, x, y, bg]); }
+function drawTag(n, x, y, bg = '#fff6e4') {
   const s = n ? '$' + n : 'FREE', w = RDG.textWidth(s) + 4;
-  px(x - w / 2, y, w, 9, '#fff6e4'); px(x - w / 2, y + 8, w, 1, '#a88a60');
+  px(x - w / 2, y, w, 9, bg); px(x - w / 2, y + 8, w, 1, '#a88a60');
   text(s, x - w / 2 + 2, y + 2, '#2a1a10');
 }
 function drawShop(now) {
@@ -3661,7 +3748,7 @@ function drawFinds(now) {
     if (!f) return;
     const s = MK.slots[i];
     drawItemAt(f, s.x * T, s.y * T, now);
-    tagAt(s.mine ? f.tag : f.ask, s.x * T, s.tagY * T + 2);
+    tagAt(s.mine ? f.tag : f.ask, s.x * T, s.tagY * T + 2, f.tagC && TAG_C[f.tagC]);
   });
 }
 // your car: a little red hatchback
@@ -3775,7 +3862,7 @@ function bubbleAt(s, x, y) {
 function draw(now) {
   cx.clearRect(0, 0, lo.width, lo.height);
   tags = [];
-  if (scene === 'shop') drawShop(now); else if (MK.kind === 'swap') drawSwap(now); else if (MK.kind === 'dump') drawDump(now); else if (MK.kind === 'downtown') drawDowntown(now); else if (MK.kind === 'carlot') drawCarLot(now); else if (MK.kind === 'town') drawTown(now); else drawYard(now);
+  if (scene === 'shop') drawShop(now); else if (MK.kind === 'swap') drawSwap(now); else if (MK.kind === 'dump') drawDump(now); else if (MK.kind === 'downtown') drawDowntown(now); else if (MK.kind === 'carlot') drawCarLot(now); else if (MK.kind === 'thrift') drawThrift(now); else if (MK.kind === 'town') drawTown(now); else drawYard(now);
   // people, drawn top to bottom so nearer ones stand in front
   const people = [{ o: P, rows: meRows(), col: meCol() }, ...custs.map(c => ({ o: c, rows: c.rows || CUST, col: c.look }))];
   if (scene === 'yard') {
