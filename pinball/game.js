@@ -37,13 +37,9 @@ const $ = q => document.querySelector(q);
 // read first; these are the words every table shares.
 const STR = {
   title: 'Pinball',
-  intro: 'Pick a file, then a table: The Mighty Pepper\'s ranch or Zombies of Tomorrow.',
-  pickFile: 'Pick a file',
   pickTable: 'Pick a table',
-  fileNew: 'No games yet',
-  fileSum: '{table} {best}',
-  tableBest: 'Best score: {best}',
-  tableNone: 'Not played yet.',
+  tableTop: 'Top score: {best} {i}',
+  tableNone: 'No scores yet.',
   howH: 'How to play',
   howKeys: 'Flippers: ← and →, or Z and /. Plunger: hold Space or ↓, let go to shoot. Nudge the table: ↑ or X.',
   howTouch: 'Flippers: tap the left or right side of the screen. Plunger: hold the right side, let go to shoot. Nudge the table: swipe up.',
@@ -54,13 +50,9 @@ const STR = {
   play: 'Play {table}',
   again: 'Play again',
   changeTable: 'Change table',
-  changeFile: 'Change file',
   allGames: '← All games',
   overH: 'Game over',
-  newBest: 'New best score!',
-  best: 'Best: {best}',
-  statGames: 'Games played: {n}',
-  statRamps: 'Ramps: {n}',
+  toBeat: 'Score to beat: {best}',
   liveBall: 'Ball {n} of 3',
   liveSaved: 'Ball saved',
   liveRamp: 'Ramp, {v} points',
@@ -89,14 +81,13 @@ const STR = {
   liveMisDone: 'Mission done, {v} points.',
   liveMisAll: 'Every mission done, {v} points more.',
   liveMisOut: 'Out of time for that mission.',
-  statMissions: 'Missions done: {n}',
   // the high score table: one a table for the whole device, like a cabinet
   hsH: 'High scores',
   hsNone: 'No high scores yet.',
   hsRow: '{i} {s}',
   hsNew: 'New',
   hsEnterH: 'New high score!',
-  hsEnter: 'Number {rank} on {table}. Put in your initials: tap the arrows, or type them.',
+  hsEnter: 'Number {rank}. Your initials:',
   hsUp: 'Letter {n}, next',
   hsDown: 'Letter {n}, back',
   hsNow: 'Your initials: {i}',
@@ -119,7 +110,6 @@ const STR = {
   liveLiftOff: 'Lift off',
   liveOrbit: 'In orbit, {v} points',
   liveTouchdown: 'Touchdown',
-  statFlights: 'Rocket flights: {n}',
   // multiball, on a layout that has it
   dLock: 'BALL LOCKED {n}/{of}',
   dMulti: 'MULTIBALL!',
@@ -129,41 +119,30 @@ const STR = {
   liveMulti: 'Multiball: three balls. The ramp is the jackpot',
   liveJackpot: 'Jackpot, {v} points',
   liveMultiOver: 'Multiball over',
-  statMultis: 'Multiballs: {n}',
-  statJackpots: 'Multiball jackpots: {n}',
 };
 const t = (k, v = {}) => ((TB && TB.str[k]) ?? STR[k]).replace(/\{(\w+)\}/g, (_, n) => v[n] ?? '');
 const fmt = n => Math.round(n).toLocaleString('en-US');
 
 // ---------- Save data ----------
-// Decided 26 Nov (Randi): every game with progress has the three save files
-// from the start (shared/files.js), the way Bread and Math Force do. A file
-// keeps a best score and counts for each table, `{ pepper: {...}, zombies:
-// {...} }`; S is the open table's. Sound is one setting per game.
-const KEY = 'pinball', SOUND = 'pinball-sound';
-const DEF = { best: 0, games: 0, ramps: 0, stash: 0, stashes: 0, secrets: 0, frenzies: 0, ducks: 0, rows: 0, tubs: 0, flights: 0, multis: 0, jackpots: 0, missions: 0 };
+// Decided 18 Dec (Randi): Pinball works like an old cabinet, with a top score
+// list and nothing else. It had the three save files from 26 Nov, each with
+// its own best score and running counts, and the list was added on 28 Nov so
+// the files could see each other's scores; the list turned out to be the
+// part that mattered. What is kept: the list, the last initials entered on
+// this device, and sound. S counts things for the game being played.
+const SOUND = 'pinball-sound', INI_KEY = 'pinball-ini';
+const DEF = { ramps: 0, stash: 0, stashes: 0, secrets: 0, frenzies: 0, ducks: 0, rows: 0, tubs: 0, flights: 0, multis: 0, jackpots: 0, missions: 0 };
 const SND = { on: (() => { try { return localStorage.getItem(SOUND) !== 'off'; } catch (e) { return true; } })() };
-let FILE = {}, S = { ...DEF };
-let me = null, meName = null;   // the open file's number and its name and buddy
-function useFile(n, m) {
-  me = n; meName = m;
-  const data = SaveFiles.load(KEY, n) || {};
-  // a file saved before there were two tables (27 Nov, never released) kept
-  // the Pepper table's numbers at the top
-  FILE = 'best' in data ? { pepper: data } : data;
-  // the shared file pill: on a phone held upright only the buddy shows
-  SaveFiles.badge($('#whoBtn'), n, m);
-}
-const stats = id => (FILE[id] = { ...DEF, ...FILE[id] });
-function persist() { if (me) SaveFiles.save(KEY, me, FILE); }
+let S = { ...DEF };
+const lastIni = () => { try { const i = localStorage.getItem(INI_KEY); return /^[A-Z]{3}$/.test(i) ? i : 'AAA'; } catch (e) { return 'AAA'; } };
 
-// The high score table (28 Nov, Randi's ask). A file's best score is that
-// file's; this is the device's, per table, the way an arcade cabinet keeps
-// one list for everyone who plays it, so the save files can see each other's
-// scores. Five places (ours), three initials each, A to Z, kept under
-// `pinball-scores` as `{ pepper: [{ i, s }], zombies: [...] }`, highest
-// first; a tie goes under the score already there. Erasing a file leaves it.
-const HS_KEY = 'pinball-scores', HS_N = 5, ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+// The high score table (28 Nov, Randi's ask): one list per table for the
+// device, the way an arcade cabinet keeps one for everyone who plays it.
+// Ten places since 18 Dec (five at first, ours; ten gives a whole family
+// room), three initials each, A to Z, kept under `pinball-scores` as
+// `{ pepper: [{ i, s }], zombies: [...] }`, highest first; a tie goes under
+// the score already there.
+const HS_KEY = 'pinball-scores', HS_N = 10, ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 let HS = (() => { try { return JSON.parse(localStorage.getItem(HS_KEY)) || {}; } catch (e) { return {}; } })();
 const highs = id => (Array.isArray(HS[id]) ? HS[id] : []).filter(h => h && typeof h.s === 'number' && /^[A-Z]{3}$/.test(h.i));
 // where a score would go on the list (1 to HS_N), or 0 if it doesn't make it
@@ -180,6 +159,24 @@ function hsAdd(id, i, score) {
   HS[id] = list.slice(0, HS_N);
   try { localStorage.setItem(HS_KEY, JSON.stringify(HS)); } catch (e) { }
   return r;
+}
+// The save files' best scores go onto the list once, so nobody's best was
+// lost when the files went: each file's best on each table, under the
+// initials that file last entered (else AAA), unless that very score is on
+// the list already. The old saves are left where they are.
+function foldOldFiles() {
+  try {
+    if (localStorage.getItem('pinball-folded')) return;
+    for (let n = 1; n <= 3; n++) {
+      const d = JSON.parse(localStorage.getItem(`pinball:file${n}`) || 'null'); if (!d) continue;
+      const f = 'best' in d ? { pepper: d } : d, ini = /^[A-Z]{3}$/.test(d.ini) ? d.ini : 'AAA';
+      for (const id of Object.keys(TABLES)) {
+        const best = f[id] && f[id].best;
+        if (best > 0 && !highs(id).some(h => h.s === Math.round(best))) hsAdd(id, ini, best);
+      }
+    }
+    localStorage.setItem('pinball-folded', '1');
+  } catch (e) { }
 }
 const saveSound = () => { try { localStorage.setItem(SOUND, SND.on ? 'on' : 'off'); } catch (e) { } };
 function showSound() {
@@ -1073,7 +1070,6 @@ function drain() {
     // no ball save and no bonus; the next ball comes once the last is gone
     if (BALLS.some(b => b !== B && b.live)) return;
     G.multi = false;
-    persist();
     setTimeout(() => {
       if (state !== 'play') return;
       if (G.ball >= 3) { G.tilted = false; return gameOver(); }
@@ -1098,7 +1094,6 @@ function drain() {
   const b = G.bonus * G.mult;
   add(b);
   say(G.mult > 1 ? t('dBonusX', { b: fmt(G.bonus), m: G.mult }) : t('dBonus', { b: fmt(G.bonus) }), 2);
-  persist();
   setTimeout(() => {
     if (state !== 'play') return;
     if (G.ball >= 3) return gameOver();
@@ -1107,15 +1102,11 @@ function drain() {
 }
 function gameOver() {
   state = 'over';
-  const wasBest = G.score > S.best;
-  S.games++;
-  if (wasBest) S.best = G.score;
-  persist();
   sfx.over(); say(STR.dOver, 1e9);
   live(t('liveOver', { score: fmt(G.score) }));
   letGoAll();
   const rank = hsRank(TB.id, G.score);
-  setTimeout(() => rank ? showInitials(wasBest, rank) : showOver(wasBest, 0), 1200);
+  setTimeout(() => rank ? showInitials(rank) : showOver(0), 1200);
 }
 
 // ---------- Per frame ----------
@@ -1596,44 +1587,30 @@ function showCard(html) {
 }
 const home = () => `<p class="home"><a href="../">${STR.allGames}</a></p>`;
 const tableName = id => TABLES[id].str.name;
-function showFiles() {
-  state = 'menu'; G = null; B = null; BALLS = []; RK = null; SMOKE.length = 0; letGoAll();
-  $('#whoBtn').hidden = true;
-  showCard(`<h2 id="cardTitle">${STR.title}</h2><p>${STR.intro}</p><p><b>${STR.pickFile}</b></p><div id="who"></div>${home()}`);
-  SaveFiles.mount($('#who'), {
-    game: KEY,
-    // each table played on this file, with its best score
-    summary: d => {
-      const f = 'best' in d ? { pepper: d } : d;
-      const played = Object.keys(TABLES).filter(id => f[id] && f[id].games);
-      return played.length ? played.map(id => t('fileSum', { table: tableName(id), best: fmt(f[id].best || 0) })).join(' · ') : STR.fileNew;
-    },
-    onPick: (n, m) => { useFile(n, m); showTables(); },
-  });
-}
 function how() {
   const touch = matchMedia('(pointer:coarse)').matches;
   return `<h3 class="sr">${STR.howH}</h3><ul><li>${touch ? STR.howTouch : STR.howKeys}</li><li>${STR.howPad}</li><li>${STR.howBalls}</li><li>${STR.howMissions}</li><li>${STR.howTilt}</li></ul>`;
 }
-// Pick a table: each is a big button with its name, a line about it and
-// this file's best score on it
+// Pick a table, the first card: each is a big button with its name, a few
+// words about it and the top score on its list
 function showTables() {
-  state = 'menu'; G = null; B = null; BALLS = []; RK = null; SMOKE.length = 0;
-  $('#whoBtn').hidden = false;
+  state = 'menu'; G = null; B = null; BALLS = []; RK = null; SMOKE.length = 0; letGoAll();
   const btns = Object.keys(TABLES).map(id => {
-    const st = FILE[id], tb = TABLES[id].str;
-    return `<button class="btn table go" type="button" data-do="play" data-table="${id}"><span class="tname">${tb.name}</span><span class="tblurb">${tb.blurb}</span><span class="tbest">${st && st.best ? t('tableBest', { best: fmt(st.best) }) : STR.tableNone}</span></button>`;
+    const top = highs(id)[0], tb = TABLES[id].str;
+    return `<button class="btn table go" type="button" data-do="play" data-table="${id}"><span class="tname">${tb.name}</span><span class="tblurb">${tb.blurb}</span><span class="tbest">${top ? t('tableTop', { best: fmt(top.s), i: top.i }) : STR.tableNone}</span></button>`;
   }).join('');
-  showCard(`<h2 id="cardTitle">${SaveFiles.esc(meName.name)}</h2><p><b>${STR.pickTable}</b></p><div class="tables">${btns}</div>
-    <details><summary>${STR.hsH}</summary>${Object.keys(TABLES).map(id => `<h3>${tableName(id)}</h3>${hsList(id, 0)}`).join('')}</details>${how()}
-    <div class="row"><button class="btn" type="button" data-do="files">${STR.changeFile}</button></div>${home()}`);
+  // Few words (Randi, 18 Dec: "so many words on that screen"): it had an
+  // intro line, four lines about each table and the whole rules list. The
+  // rules are behind How to play, as on the game over card.
+  showCard(`<h2 id="cardTitle">${STR.pickTable}</h2><div class="tables">${btns}</div>
+    <details><summary>${STR.hsH}</summary>${Object.keys(TABLES).map(id => `<h3>${tableName(id)}</h3>${hsList(id, 0)}`).join('')}</details>
+    <details><summary>${STR.howH}</summary>${how()}</details>${home()}`);
 }
 // three letter wheels: ▲ and ▼ under each (a controller's cross pad moves
 // between the buttons and A presses), or type the letters; Backspace goes
-// back one. The last initials this file used come up first, else AAA.
-function showInitials(wasBest, rank) {
-  $('#whoBtn').hidden = true;
-  const ini = (/^[A-Z]{3}$/.test(FILE.ini) ? FILE.ini : 'AAA').split('');
+// back one. The last initials entered on this device come up first, else AAA.
+function showInitials(rank) {
+  const ini = lastIni().split('');
   let at = 0;
   const wheel = n => `<div class="wheel"><button class="btn arrow" type="button" data-hs="up" data-n="${n}" aria-label="${t('hsUp', { n: n + 1 })}">▲</button><span class="letter" data-l="${n}" aria-hidden="true">${ini[n]}</span><button class="btn arrow" type="button" data-hs="down" data-n="${n}" aria-label="${t('hsDown', { n: n + 1 })}">▼</button></div>`;
   showCard(`<h2 id="cardTitle">${STR.hsEnterH}</h2>
@@ -1649,8 +1626,9 @@ function showInitials(wasBest, rank) {
   const turn = (n, d) => { ini[n] = ABC[(ABC.indexOf(ini[n]) + d + 26) % 26]; at = n; sfx.flip(); show(); };
   const done = () => {
     removeEventListener('keydown', typed, true);
-    FILE.ini = ini.join(''); persist();
-    showOver(wasBest, hsAdd(TB.id, FILE.ini, G.score));
+    const mine = ini.join('');
+    try { localStorage.setItem(INI_KEY, mine); } catch (e) { }
+    showOver(hsAdd(TB.id, mine, G.score));
   };
   // typed letters fill the wheels in turn (caught before the card's own keys)
   const typed = e => {
@@ -1673,32 +1651,29 @@ function hsList(id, mine) {
   if (!list.length) return `<p class="soft">${STR.hsNone}</p>`;
   return `<ol class="highs">${list.map((h, k) => `<li${k + 1 === mine ? ' class="mine"' : ''}><span class="hi">${h.i}</span><span class="hs">${fmt(h.s)}</span>${k + 1 === mine ? `<span class="hnew">${STR.hsNew}</span>` : ''}</li>`).join('')}</ol>`;
 }
-function showOver(wasBest, mine) {
-  $('#whoBtn').hidden = false;
-  const rows = [['statGames', S.games], ['statRamps', S.ramps], ['statStash', S.stash], ['statStashes', S.stashes], ['statSecrets', S.secrets], ['statFrenzies', S.frenzies], ['statDucks', S.ducks], ['statRows', S.rows], ['statTubs', S.tubs]].concat(ROCKET ? [['statFlights', S.flights]] : []).concat(MB ? [['statMultis', S.multis], ['statJackpots', S.jackpots]] : []).concat([['statMissions', S.missions]]);
+// Game over: the score, then the list (yours marked New if it made it). A
+// score that missed the list is shown the one to beat, the last place.
+function showOver(mine) {
+  const list = highs(TB.id), last = list.length >= HS_N ? list[list.length - 1] : null;
   showCard(`<h2 id="cardTitle">${STR.overH}</h2>
     <p class="big">${fmt(G.score)}</p>
-    <p>${wasBest ? `<span class="new">${STR.newBest}</span>` : t('best', { best: fmt(S.best) })}</p>
+    ${!mine && last ? `<p>${t('toBeat', { best: fmt(last.s) })}</p>` : ''}
     <h3>${STR.hsH}</h3>${hsList(TB.id, mine)}
-    <ul class="stats">${rows.map(([k, n]) => `<li>${t(k, { n: fmt(n) })}</li>`).join('')}</ul>
     <details><summary>${STR.howH}</summary><p>${t('howBalls')}</p></details>
     <div class="row"><button class="btn" type="button" data-do="tables">${STR.changeTable}</button><button class="btn go" type="button" data-do="play" data-table="${TB.id}">${STR.again}</button></div>${home()}`);
 }
 card.addEventListener('click', e => {
   const el = e.target.closest('[data-do]'), d = el && el.dataset.do;
-  if (d === 'files') showFiles();
   if (d === 'tables') showTables();
   if (d === 'play') startGame(el.dataset.table);
 });
 function startGame(id) {
-  useTable(id); S = stats(TB.id);
+  useTable(id); S = { ...DEF };
   cv.setAttribute('aria-label', t('canvas', { table: t('name') }));
   cover.hidden = true; card.innerHTML = '';
-  $('#whoBtn').hidden = true;
   document.activeElement && document.activeElement.blur && document.activeElement.blur();
   newGame(); state = 'play'; acc = 0;
 }
-$('#whoBtn').onclick = () => { if (state !== 'play') showFiles(); };
 $('#soundBtn').onclick = e => { SND.on = !SND.on; saveSound(); showSound(); e.currentTarget.blur(); };
 
 // ---------- Loop ----------
@@ -1715,6 +1690,7 @@ addEventListener('DOMContentLoaded', () => {
   useTable('pepper');
   showSound();
   fit();
-  showFiles();
+  foldOldFiles();
+  showTables();
   requestAnimationFrame(loop);
 });

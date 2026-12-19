@@ -85,15 +85,8 @@
     target: [spr(SQ_ROWS), spr(SQ_ROWS, true)], targetAt: [-3, -8, -5],   // facing right (left bank), left (right bank)
     str: {
       name: 'The Mighty Pepper',
-      blurb: "Pepper's ranch. Ride the fence ramp, shoot into the barn to find her lost shoes and socks under the porch, and knock down the Squirrel Gang.",
+      blurb: "Pepper's ranch",
       howBalls: 'Shoot the fence ramp again and again for more each time. Shoot into the barn and the ball goes under the porch, where Pepper lost her shoes and socks: every trip finds one more. The dinner bowl rings the Dinner Bell. Knock down the squirrels to get at their hole behind them; a whole row keeps the way open. Light S I T for a bonus multiplier.',
-      statStash: 'Lost things found: {n}',
-      statStashes: 'Stashes complete: {n}',
-      statSecrets: 'Squirrel holes: {n}',
-      statFrenzies: 'Dinner Bells: {n}',
-      statDucks: 'Squirrels knocked down: {n}',
-      statRows: 'Squirrel rows: {n}',
-      statTubs: 'S I T lit: {n}',
       liveSecret: 'Squirrel hole, 10,000 points',
       liveFrenzy: 'Dinner Bell',
       liveFound: 'Found the {thing} under the porch',
