@@ -129,27 +129,30 @@ function syncThings(glows, tgt) {
 }
 // you, a picture facing the camera, walking frames as in the old side view
 function syncMe() {
-  const P = V.P, fr = V.moving && Math.floor(V.walkT / .18) % 2 ? 1 : 0, key = 'forager_side' + fr + (P.face < 0 ? ':f' : '');
+  // P.face is the world's way (+x or -x); the picture faces the screen's,
+  // and the road's camera sees +x on the left (V.SCREEN)
+  const P = V.P, fr = V.moving && Math.floor(V.walkT / .18) % 2 ? 1 : 0, back = P.face * V.SCREEN < 0, key = 'forager_side' + fr + (back ? ':f' : '');
   let e = sprites.get('me');
   if (!e || e.userData.key !== key) {
     if (e) live.remove(e);
-    e = sprite(spr('forager_side' + fr, { flip: P.face < 0 }), key, .42); e.userData.key = key; sprites.set('me', e); live.add(e);
+    e = sprite(spr('forager_side' + fr, { flip: back }), key, .42); e.userData.key = key; sprites.set('me', e); live.add(e);
   }
   const p = at(P); e.position.set(p.x, p.y, p.z - .3);
   return p;
 }
 
-// the beetle: its side picture, turned the way it walks; frosted until it's
+// the beetle: its side picture (which faces right, eye on the right),
+// turned the way it walks on screen; frosted until it's
 // freed; small and soft while it's still coming along the back layer
 function syncBeetle(glows) {
   const b = V.beetle; let e = sprites.get('beetle');
   if (!b) { if (e) { live.remove(e); sprites.delete('beetle'); } return null; }
-  const name = (b.plain ? 'beetle_' : 'beetle_frost_') + 'side', flip = Math.cos(b.ang) > 0, key = name + (flip ? ':f' : '');
+  const name = (b.plain ? 'beetle_' : 'beetle_frost_') + 'side', flip = Math.cos(b.ang) * V.SCREEN < 0, key = name + (flip ? ':f' : '');
   if (!e || e.userData.key !== key) { if (e) live.remove(e); e = sprite(spr(name, { flip }), key, .4); e.userData.key = key; sprites.set('beetle', e); live.add(e); }
   e.material.color.set(b.flash > 0 ? 0xffb0b0 : 0xffffff);
   const p = at(b); e.position.set(p.x, p.y, p.z - .25);
   const r = STAGE.rect(p.x, p.y, p.z - .25, .4, .4);
-  if (r && !b.plain) glows.push({ x: r.x + r.w * (flip ? .8 : .2), y: r.y + r.h * .55, r: Math.max(3, r.h * .3), rgb: '126,240,255', a: .5 });
+  if (r && !b.plain) glows.push({ x: r.x + r.w * (flip ? .2 : .8), y: r.y + r.h * .55, r: Math.max(3, r.h * .3), rgb: '126,240,255', a: .5 });
   return r;
 }
 

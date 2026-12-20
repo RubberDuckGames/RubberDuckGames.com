@@ -135,8 +135,10 @@ VIEWS.road = (() => {
       if (way) take(way);
       else if (intent === 'up') { const sh = FW.roadShaft(R, P); if (sh) return intoShaft(sh); }
     }
-    let dx = Math.abs(d.x) > .3 ? d.x : 0;
-    if (!dx && !d.y && IN.point) { const sx = IN.point.x - 160; dx = Math.abs(sx) > 12 ? Math.sign(sx) : 0; }
+    // left and right are the screen's: the camera faces the tangle, so the
+    // world's +x is on the screen's left (FW.screenRight)
+    let dx = (Math.abs(d.x) > .3 ? d.x : 0) * SCREEN;
+    if (!dx && !d.y && IN.point) { const sx = IN.point.x - 160; dx = Math.abs(sx) > 12 ? Math.sign(sx) * SCREEN : 0; }
     const moved = dx ? FW.roadMove(R, P, dx, dt, S) : 0;
     if (dx) P.face = Math.sign(dx);
     moving = moved > 0; if (moving) { walkT += dt; FW.walked(S, moved); }
@@ -158,12 +160,12 @@ VIEWS.road = (() => {
   // The camera beside the path, framed on it and following you along; it
   // never moves back with you into a layer (DESIGN.md, build 2). Ours: 5
   // tiles out and about 2 up, looking down over the path into the layers.
-  const CAM = { back: 5, y: 1.9, pitch: -.3 };
+  const CAM = { back: 5, y: 1.9, pitch: -.3 }, YAW = -Math.PI, SCREEN = FW.screenRight(YAW);
   let camX = null;
   function sidePose(p = P) {
     const want = Math.max(R.from + 5, Math.min(R.to - 5, p.x));
     camX = camX == null ? want : camX;
-    return { x: camX, y: CAM.y, z: R.z - CAM.back, yaw: -Math.PI, pitch: CAM.pitch };
+    return { x: camX, y: CAM.y, z: R.z - CAM.back, yaw: YAW, pitch: CAM.pitch };
   }
   function follow(dt) { const want = Math.max(R.from + 5, Math.min(R.to - 5, P.x)); camX = camX == null ? want : camX + (want - camX) * Math.min(1, dt * 4); }
 
@@ -173,7 +175,7 @@ VIEWS.road = (() => {
     return { lens: 'gentle', glows: [], motes: true, at: () => 9 };
   }
   return {
-    enter, step, draw, things, sidePose, follow, span, CAM, pose, swingState,
+    enter, step, draw, things, sidePose, SCREEN, follow, span, CAM, pose, swingState,
     get beetle() { return rb; }, get sting() { return sting; }, get swinging() { return !!swingNow; },
     reach: () => reach(), standingOn: () => standingOn(),
     drawWith(fn) { drawer = fn; },

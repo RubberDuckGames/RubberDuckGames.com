@@ -360,6 +360,13 @@ const FW = (() => {
   // Up in a shaft lands you a tile inside the opening, facing in; on the
   // opening's own tile you were back out onto the road the next frame
   // (review, 20 Dec).
+  // Which way the world's x runs on screen for a camera turned yaw (three.js:
+  // a camera's right is (cos yaw, 0, -sin yaw)): 1 if +x is to the screen's
+  // right, -1 if it's to the left. The road's camera looks toward the tangle
+  // (+z), so +x is on the left there, and the first road walked you the
+  // wrong way on screen (Randi, 20 Dec: "you get stuck backwards walking or
+  // where the controls are flipped in the side scroll").
+  const screenRight = yaw => Math.cos(yaw) < 0 ? -1 : 1;
   const shaftLanding = sh => ({ x: sh.tx, y: 1 });
   // The swing between the road's side view and your eyes in the tangle: one
   // camera move from pose a to pose b, k from 0 to 1, eased in and out, the
@@ -399,7 +406,7 @@ const FW = (() => {
     use, newSave, add, remove, count, hasRoom, tick, sun, lit, crystals, melted, takeToday, resume, rng, hash,
     canCraft, craft, sell, buy, work, walked, speed, eat, hurt,
     beetle, frostbit, smash, free, spreadFrost, note, beetleStep, canFree, behind,
-    swing, shaftLanding, roadSpan, roadMove, roadWay, roadShaft, roadIntent, readRune, caches, roadBeetle,
+    swing, screenRight, shaftLanding, roadSpan, roadMove, roadWay, roadShaft, roadIntent, readRune, caches, roadBeetle,
     solidAt, castRay, slide, sees, chase, fresh, move, look, stepPrint, printAlpha, lookingAt, spotMark, see, isSeen, found, mapSeg, take, isTaken, open, isOpen, endDay,
   };
 })();
