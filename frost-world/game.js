@@ -1,5 +1,5 @@
 // Frost Runes: the page. Saves, the frame loop, input, the bar, the quick
-// bar and every card. The views (top.js, fp.js, side.js) draw and move;
+// bar and every card. The views (top.js, fp.js, road.js) draw and move;
 // the rules (rules.js) decide. See DESIGN.md for what the game is.
 FW.use(FW_WORLD);
 const W = FW_WORLD, TUNE = W.TUNE;
@@ -42,14 +42,35 @@ const SFX = (() => {
 // ---------- Where you are ----------
 // mode is the view on screen: 'title' while picking a file, or one of
 // VIEWS: 'top' (the nook), 'first' (the tangle, first person, fp.js) and
-// 'side' (the walk along the log).
+// 'road' (the road along the log, side-on in 3D since 2b build 2).
 let mode = 'title', here = 'area:base';
+let waiting3d = false;
+// The tangle and the road are drawn in 3D by modules that load after this
+// file (fp3d.js, road3d.js). On a slow load you wait at the door until the
+// view is ready. A browser with no 3D gets a card instead, and so does one
+// where it hasn't come after 5 s (no import maps, a missing file, a page
+// opened from disk): going in anyway was a blank fog you could walk in but
+// not see (review, 9 Dec). One wait at a time; the 5 s is by the clock,
+// since a hidden tab runs timers only once a second. True means go on in.
+function need3d(view, where, from, opt) {
+  const noGL = () => { here = from; openCard(`<h2 id="cardTitle">${t('cards.noGLT')}</h2><p>${t('cards.noGL')}</p><div class="row"><button class="btn go" type="button" data-act="close">${t('cards.close')}</button></div>`, 'noGL'); };
+  if (window.FWGL && !FWGL.ok) { noGL(); return false; }
+  if (view.ready) return true;
+  const since = opt.since || performance.now();
+  if (performance.now() - since >= 5000) { noGL(); return false; }
+  here = from; if (waiting3d && !opt.since) return false; waiting3d = true;
+  setTimeout(() => { waiting3d = false; if (here === from && !cardOpen()) go(where, { ...opt, since }); }, 100);
+  return false;
+}
 function go(where, opt = {}) {
   const from = here; here = where;
   const [kind, id] = where.split(':');
+  // the mouse is the tangle's alone: walking out with it captured left it
+  // hidden in the nook, piling up a turn for the way back in (review, 9 Dec)
+  if (kind !== 'tangle') IN.unlock();
   if (kind === 'area') { VIEWS.top.enter(id, from, opt.at); mode = 'top'; }
-  else if (kind === 'tangle') { VIEWS.first.enter(opt.at); mode = 'first'; }
-  else if (kind === 'journey') { VIEWS.side.enter(opt.x); mode = 'side'; }
+  else if (kind === 'tangle') { if (!need3d(VIEWS.first, where, from, opt)) return; VIEWS.first.enter(opt.at); mode = 'first'; }
+  else if (kind === 'road') { if (!need3d(VIEWS.road, where, from, opt)) return; VIEWS.road.enter(opt); mode = 'road'; }
   S.where = { area: where };
   hud();
 }
@@ -68,15 +89,29 @@ function setPrompt(text) { if (text === promptNow) return; promptNow = text; $('
 const IN = (() => {
   const held = new Set(), taps = new Set();
   const stick = RDG.stick('#pad', '#knob');
-  let point = null;
+  let point = null, lastA = null, lastB = null;
+  // First person in 3D (2b, build 1, 9 Dec): the standard controls. W/S and
+  // up/down walk, A/D sidestep, left/right turn, Page Up/Down look up and
+  // down, and the mouse looks once the view has it (a click takes it, Esc
+  // gives it back). On a phone, dragging on the view looks. The look comes
+  // back as a change since the last frame (IN.look), so it never drifts.
+  let mx = 0, my = 0, padLook = { x: 0, y: 0 }, drag = null, lockLost = -1e9;
+  const locked = () => document.pointerLockElement === cv;
+  const unlock = () => { if (locked() && document.exitPointerLock) document.exitPointerLock(); mx = my = 0; };
+  document.addEventListener('pointerlockchange', () => { if (!locked()) lockLost = performance.now(); mx = my = 0; });
+  addEventListener('mousemove', e => { if (locked()) { mx += e.movementX || 0; my += e.movementY || 0; } });
   const k = e => e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  // an Esc the browser used to give the mouse back closes nothing else. It
+  // listens first, in the capture phase, since the kit's card listens there
+  // too (RDG.card, #68), and this one is added before it.
+  addEventListener('keydown', e => { if (e.key === 'Escape' && performance.now() - lockLost < 100) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   addEventListener('keydown', e => {
     const key = k(e);
-    if (cardOpen()) { if (key === 'Escape') cardEscape(); return; }
+    if (cardOpen()) return;   // the kit's card has Escape and its buttons
     if (!$('#help').hidden && (key === 'Escape' || key === 'h' || key === '?')) { e.preventDefault(); toggleHelp(false); return; }
     if (mode === 'title') return;
     if (e.target.closest && e.target.closest('button, a') && (key === ' ' || key === 'Enter')) return;
-    if ([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(key)) e.preventDefault();
+    if ([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown'].includes(key)) e.preventDefault();
     if (!held.has(key)) taps.add(key);
     held.add(key);
     if (key === 'i') packCard();
@@ -85,20 +120,29 @@ const IN = (() => {
     else if ('1234'.includes(key)) useQuick(+key - 1);
   });
   addEventListener('keyup', e => held.delete(k(e)));
-  addEventListener('blur', () => { held.clear(); stick.letGo(); point = null; });
+  addEventListener('blur', () => { held.clear(); stick.letGo(); point = null; drag = null; unlock(); });
   const pos = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * 320, y: (e.clientY - r.top) / r.height * 180 }; };
-  cv.addEventListener('pointerdown', e => { if (mode === 'title' || cardOpen()) return; point = pos(e); try { cv.setPointerCapture(e.pointerId); } catch (err) { } cv.focus({ preventScroll: true }); });
-  cv.addEventListener('pointermove', e => { if (point) point = pos(e); });
-  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => cv.addEventListener(ev, () => { point = null; }));
-  const btn = (sel, key) => {
-    const b = $(sel);
-    b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('held'); if (!held.has(key)) taps.add(key); held.add(key); });
-    const up = () => { b.classList.remove('held'); held.delete(key); };
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => b.addEventListener(ev, up));
-  };
-  btn('#actBtn', ' '); btn('#useBtn', 'e');
-  RDG.pad({ a: ' ', b: 'Escape', x: 'e', y: 'h', l: 'i', r: 'm', start: 'm', stick });
-  RDG.noZoom(() => mode !== 'title' && !cardOpen(), ['#pad', '#actBtn', '#useBtn']);
+  cv.addEventListener('pointerdown', e => {
+    if (mode === 'title' || cardOpen()) return;
+    cv.focus({ preventScroll: true });
+    if (mode === 'first') {
+      // a mouse click takes the mouse for looking; a finger drags to look
+      if (e.pointerType === 'mouse') { if (!locked() && cv.requestPointerLock) { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } return; }
+      drag = { x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
+    } else point = pos(e);
+    try { cv.setPointerCapture(e.pointerId); } catch (err) { }
+  });
+  cv.addEventListener('pointermove', e => { if (drag) { drag.dx += e.clientX - drag.x; drag.dy += e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; } else if (point) point = pos(e); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => cv.addEventListener(ev, () => { point = null; drag = null; }));
+  // The controls standard (#68; Randi approved Frost Runes' mapping 19 Dec):
+  // A is gentle (take, talk, read, open, and held behind a beetle, free it),
+  // B is the pick (the ice wall, a beetle). The round buttons are the kit's
+  // and press the keys (Space and X), so the views read keys only. Start is
+  // the Menu and Select How to play (the standard); L the pack, R the map.
+  // Until 19 Dec, A also swung the pick and X (E) held freed a beetle.
+  const btns = RDG.buttons({ host: '#acts' });
+  RDG.pad({ standard: true, x: '', l: 'i', r: 'm', stick, look: (x, y) => { padLook = { x, y }; } });
+  RDG.noZoom(() => mode !== 'title' && !cardOpen(), ['#pad', '#acts']);
   const any = (...ks) => ks.some(x => held.has(x));
   return {
     stick, get point() { return point; },
@@ -108,12 +152,38 @@ const IN = (() => {
       if (stick.on) { x = stick.x; y = stick.y; }
       return { x, y };
     },
+    // fwd is forward, side is right, turn is right; each -1 to 1. The
+    // stick walks and sidesteps; only the arrow keys turn.
+    walk() {
+      let fwd = (any('ArrowUp', 'w') ? 1 : 0) - (any('ArrowDown', 's') ? 1 : 0);
+      let side = (any('d') ? 1 : 0) - (any('a') ? 1 : 0);
+      const turn = (any('ArrowRight') ? 1 : 0) - (any('ArrowLeft') ? 1 : 0);
+      if (stick.on) { fwd = -stick.y; side = stick.x; }
+      return { fwd, side, turn };
+    },
+    // The look since the last call, in radians: yaw to the right, pitch up.
+    look(dt) {
+      if (locked() && (mode !== 'first' || cardOpen() || !$('#help').hidden)) unlock();
+      const T = FW_WORLD.TUNE, rate = (FX.reduce ? T.lookSlow : T.look) * dt;
+      let yaw = mx * T.mouse, pitch = -my * T.mouse;
+      mx = my = 0;
+      pitch += ((any('PageUp') ? 1 : 0) - (any('PageDown') ? 1 : 0)) * rate;
+      yaw += padLook.x * rate; pitch -= padLook.y * rate;
+      if (drag) { yaw += drag.dx * T.mouse * 2; pitch -= drag.dy * T.mouse * 2; drag.dx = drag.dy = 0; }
+      return { yaw, pitch };
+    },
+    get locked() { return locked(); },
+    unlock,
     tap: key => taps.has(key),
     held: key => held.has(key),
     act: () => taps.has(' ') || taps.has('Enter'),
-    use: () => held.has('e'),
+    hit: () => taps.has('x'),
+    use: () => held.has(' '),
+    // the buttons' words for what A and B would do here (a view calls it each
+    // frame with what's in reach); no word hides the button
+    words(a, b) { if (a !== lastA) btns.label('a', lastA = a); if (b !== lastB) btns.label('b', lastB = b); },
     endFrame() { taps.clear(); },
-    clear() { held.clear(); taps.clear(); stick.letGo(); point = null; },
+    clear() { held.clear(); taps.clear(); stick.letGo(); point = null; drag = null; unlock(); },
   };
 })();
 
@@ -169,23 +239,49 @@ $('#mapBtn').addEventListener('click', () => mapCard());
 $('#soundBtn').addEventListener('click', () => { S.sound = !S.sound; save(); hud(); });
 
 // ---------- Cards ----------
+// The card is the kit's (RDG.card, #68), since 20 Dec: it holds the focus,
+// keeps itself above the stick and buttons, and Escape (a controller's B)
+// presses its Close button, or Start the day on the day card. The title card,
+// with Pick a file, has to be answered. Until then this game had its own.
 let cardKind = null;
-const cardOpen = () => !$('#cover').hidden;
+const CARD = RDG.card({
+  onOpen() { IN.clear(); setPrompt(''); },
+  onClose() { cv.focus({ preventScroll: true }); },
+});
+const cardOpen = () => CARD.isOpen() || RDG.menuOpen();
 function openCard(html, kind, focusSel) {
   // the top bar stays live over the day card; leaving it by the map, the
   // help or the file pill still starts the new day (it once left the day
   // stuck ending, so the sun never came up again)
   if (ending && kind !== 'day' && mode !== 'title') wakeUp();
-  const card = $('#card'), top = card.scrollTop, same = kind === cardKind && cardOpen();
-  cardKind = kind; card.classList.remove('book'); card.innerHTML = html; $('#cover').hidden = false;
-  IN.clear(); setPrompt('');
-  if (same) { card.scrollTop = top; return; }
-  card.scrollTop = 0;
-  const f = card.querySelector(focusSel || '.btn.go') || card.querySelector('button'); if (f) f.focus();
+  const same = kind === cardKind && CARD.isOpen();
+  cardKind = kind; $('#card').classList.remove('book');
+  CARD.open(html, { focus: focusSel, keep: same, esc: kind === 'title' ? false : kind === 'day' ? 'newDay' : 'close' });
+}
+// The round buttons say what A and B would do with what's in reach (the
+// controls standard: A gentle, B the pick); nothing in reach hides them.
+const A_WORD = { crystal: 'take', pcrystal: 'take', res: 'take', find: 'take', drop: 'take', cache: 'take', item: 'take', bed: 'sleep', stash: 'open', bench: 'open', bridge: 'read', rune: 'read', trader: 'talk' };
+function showWords(o, free) {
+  const a = o && (o.kind === 'beetle' ? (free ? 'free' : '') : A_WORD[o.kind]);
+  const b = o && (o.kind === 'beetle' || o.kind === 'icewall');
+  IN.words(a ? t('ctrl.' + a) : '', b ? t('ctrl.hit') : '');
+}
+// The frost pick at a frostbit beetle (B), in the tangle and on the road
+// (2b build 2: the road's beetle hits the same way, so it's one helper, not a
+// copy). Three hits shatter it; its crystals drop where at(i) says, in the
+// save under S.drops[where]. True when it shattered.
+function pickHit(b, where, at) {
+  if (!FW.count(S, 'frost_pick')) { SFX.no(); msg('needPick'); return false; }
+  if (!FW.work(S)) { SFX.no(); msg('tooTired'); return false; }
+  b.hits++; b.flash = .15; SFX.hit(); hud();
+  if (b.hits < W.TUNE.pickHits) return false;
+  S.drops[where] = S.drops[where] || [];
+  FW.smash(S, b.id).forEach((d, i) => S.drops[where].push({ id: d.id, n: d.n, ...at(i) }));
+  SFX.crack(); save(); return true;
 }
 function closeCard() {
   const wasDay = cardKind === 'day';
-  $('#cover').hidden = true; cardKind = null; cv.focus({ preventScroll: true });
+  CARD.close(); cardKind = null;
   if (wasDay && ending) wakeUp();
 }
 function cardEscape() {
@@ -225,6 +321,13 @@ function benchCard() {
     return `<div class="recipe"><img src="${picURL(r.makes || r.id)}" alt=""><div class="what"><b>${esc(itemName(r.makes || r.id))}</b>${what ? `<br><span class="soft">${what}</span>` : ''}<div class="needs">${t('cards.needs')}: ${needs}</div>${done || can ? '' : `<div class="why">${t('cards.notYet')}</div>`}</div>${done ? `<span class="soft">${t('cards.made')}</span>` : `<button class="btn${can ? ' go' : ''}" type="button" data-act="make" data-id="${r.id}" ${can ? '' : 'disabled'}>${t('cards.make')}</button>`}</div>`;
   }).join('');
   openCard(`<h2 id="cardTitle">${t('cards.benchT')}</h2>${rows}<div class="row"><button class="btn" type="button" data-act="close">${t('cards.close')}</button></div>`, 'bench', '.btn.go, .btn');
+}
+// A rune on the road, drawn big: it's the clue, so it has no words of its
+// own; its twin mark is somewhere in the tangle (2b build 2).
+function runeCard(r) {
+  const c = PIX.rune(r.glyph), k = 12, o = document.createElement('canvas'); o.width = c.width * k; o.height = c.height * k;
+  const g = o.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(c, 0, 0, o.width, o.height);
+  openCard(`<h2 id="cardTitle">${t('cards.runeT')}</h2><img class="bigpic" src="${o.toDataURL()}" alt="${esc(t('cards.runeT'))}"><div class="row"><button class="btn go" type="button" data-act="close">${t('cards.close')}</button></div>`, 'rune');
 }
 function traderCard() {
   const sell = S.pack.items.filter(Boolean).map(it => {
@@ -292,7 +395,7 @@ function mapPic() {
   blob(14, 5, 7, 4, '75,56,44', t('mapLabel.nook'), here === 'area:base');
   if (Object.keys(S.seen).length) blob(14, 17, 12, 8, '63,90,29', t('mapLabel.tangle'), inTangle && !inRoom);
   if (FW.found(S, 'clearing')) blob(16, 25, 7, 3.5, '150,170,120', t('mapLabel.clearing'), inRoom);
-  if (FW.found(S, 'journey')) { g.fillStyle = 'rgba(119,88,63,.7)'; g.fillRect(20 * k, 4 * k, 18 * k, 2 * k); blob(38, 6, 5, 3, '90,63,106', t('mapLabel.trade'), mode === 'side'); }
+  if (FW.found(S, 'journey')) { g.fillStyle = 'rgba(119,88,63,.7)'; g.fillRect(20 * k, 4 * k, 18 * k, 2 * k); blob(38, 6, 5, 3, '90,63,106', t('mapLabel.trade'), mode === 'road'); }
   return c.toDataURL();
 }
 function mapCard() {
@@ -344,8 +447,6 @@ $('#helpBook').addEventListener('click', () => { toggleHelp(false); openBook('he
 $('#helpClose').addEventListener('click', () => { toggleHelp(false); cv.focus(); });
 $('#helpClose').setAttribute('aria-label', t('closeHelp'));
 $('#sun').setAttribute('aria-label', t('sunLabel'));
-$('#actBtn').textContent = t('ctrl.act'); $('#useBtn').textContent = t('ctrl.use');
-$('#actBtn').setAttribute('aria-label', t('ctrl.actLabel')); $('#useBtn').setAttribute('aria-label', t('ctrl.useLabel'));
 $('#pad').setAttribute('aria-label', t('ctrl.move'));
 cv.setAttribute('aria-label', t('title'));
 
@@ -388,7 +489,10 @@ function frame(now) {
       else if (S.t >= TUNE.morningSec) { msg('sunUp'); endDay('sun'); }
     } else if (!VIEWS[mode] || paused()) setPrompt(cardOpen() ? '' : promptNow);
     gpx.setTransform(1, 0, 0, 1, 0, 0);
-    const o = V.draw(gpx) || {};
+    // the view as it is now: a step can change it (the swing up a shaft ends
+    // in the tangle), and drawing the old one showed a frame of the road
+    // after every swing in (review, 20 Dec)
+    const o = (VIEWS[mode] || VIEWS.top).draw(gpx) || {};
     FX.screen(px, cv, { ...o, sunP: FW.sun(S) });
   } catch (e) { console.error(e); }
   IN.endFrame();
@@ -415,14 +519,36 @@ function BOOK_PAGES() {
   const cr = (g, c, x, y) => { const img = crystalArt(c); g.drawImage(img, x, y - img.height); };
   const pages = [
     { loop: 4, draw: (g, k) => { floor(g); g.drawImage(PIX.bed(), 30, 34); me(g, 72 + Math.min(20, k * 10), 42, k < 2 ? 0 : k); [[20, 70], [120, 30], [140, 70]].forEach(([x, y], i) => cr(g, ['clear', 'pink', 'mint'][i], x, y)); g.fillStyle = 'rgba(20,26,42,.35)'; g.fillRect(0, 0, 160, 96); } },
-    { loop: 6, draw: (g, k) => {   // turning in the tangle: the view sweeps left, then right
-      const turn = Math.sin(k / 6 * Math.PI * 2) * 40;
-      g.fillStyle = '#1d2a16'; g.fillRect(0, 0, 160, 40); g.fillStyle = '#4b382c'; g.fillRect(0, 40, 160, 56);
-      [[-1, 'm'], [1, 'k']].forEach(([s2, ch]) => { const t2 = wallTex(ch), c2 = document.createElement('canvas'); c2.width = t2.w; c2.height = t2.h; c2.getContext('2d').putImageData(new ImageData(t2.d, t2.w, t2.h), 0, 0); const x0 = 80 + turn + s2 * 30; g.drawImage(c2, s2 < 0 ? x0 - 70 : x0, 10, 70, 70); });
-      g.fillStyle = 'rgba(30,40,62,.9)'; g.fillRect(50 + turn, 22, 60, 30);
-      g.fillStyle = 'rgba(10,14,24,.85)'; g.fillRect(14 + turn, 30, 16, 26);
-      const l = layer('frond', 40, false, 1); g.drawImage(l, 120 + turn, 70 - l.height);
-      RDG.text(g, turn > 5 ? '<' : turn < -5 ? '>' : '^', 76, 80, '#f2fbff', 2);
+    { loop: 6, draw: (g, k) => {   // in the 3D tangle (2b): looking up into a gap of light, footprints on the floor
+      const up = Math.max(0, Math.sin(k / 6 * Math.PI * 2)) * 26, hz = 48 + up;   // the horizon drops as you look up
+      const tex = ch => { const t2 = wallTex(ch), c2 = document.createElement('canvas'); c2.width = t2.w; c2.height = t2.h; c2.getContext('2d').putImageData(new ImageData(t2.d, t2.w, t2.h), 0, 0); return c2; };
+      g.fillStyle = '#141e12'; g.fillRect(0, 0, 160, 96);
+      g.fillStyle = '#4b382c'; g.beginPath(); g.moveTo(0, 96); g.lineTo(64, hz); g.lineTo(96, hz); g.lineTo(160, 96); g.fill();
+      // the gap in the canopy, the sky through it and its shaft of light
+      g.fillStyle = '#d29678'; g.fillRect(70, hz - 44, 20, 10);
+      g.fillStyle = 'rgba(236,244,255,.25)'; g.beginPath(); g.moveTo(70, hz - 34); g.lineTo(90, hz - 34); g.lineTo(100, hz + 14); g.lineTo(60, hz + 14); g.fill();
+      g.drawImage(tex('m'), 0, hz - 60, 52, 120); g.drawImage(tex('k'), 108, hz - 60, 52, 120);
+      g.fillStyle = 'rgba(30,40,62,.85)'; g.fillRect(60, hz - 14, 40, 14);   // fog far down the way
+      // your footprints, bigger as they come nearer
+      const pr = PIX.print(); [[78, hz + 6, 1], [82, hz + 14, 1.4], [77, hz + 25, 2], [83, hz + 40, 2.8]].forEach(([x, y, sc]) => { g.globalAlpha = .85; g.drawImage(pr, x - pr.width * sc / 2, y, pr.width * sc, pr.height * sc); });
+      g.globalAlpha = 1;
+    } },
+    { loop: 6, draw: (g, k) => {   // the road (2b build 2): the path sharp, a layer soft behind; you drop through a gap
+      g.fillStyle = '#2a3148'; g.fillRect(0, 0, 160, 96);
+      g.fillStyle = '#1e2030'; for (let i = 0; i < 8; i++) g.fillRect(i * 22 + 4, 14, 10, 30);
+      const shelf = (y, dim) => { for (let x = 0; x < 160; x += 16) g.drawImage(groundTile('m', 'frost', 10), x, y); g.fillStyle = `rgba(30,40,62,${dim})`; g.fillRect(0, y, 160, 16); };
+      shelf(44, .55); for (let i = 0; i < 6; i++) g.drawImage(rockArt(10, 7, i % 4), 8 + i * 27, 38);
+      g.fillStyle = 'rgba(30,40,62,.45)'; g.fillRect(0, 30, 160, 24);
+      shelf(70, 0); g.fillStyle = '#4b382c'; g.fillRect(0, 80, 160, 16);
+      g.fillStyle = '#0c0907'; g.fillRect(96, 70, 12, 3);   // the dark gap in the moss
+      if (k < 3) me(g, 30 + k * 22, 60, k, 'side');
+      else { g.globalAlpha = .7; me(g, 96 + (k - 3) * 10, 36, k, 'side'); g.globalAlpha = 1; }
+    } },
+    { loop: 6, draw: (g, k) => {   // a rune on the road, and its twin mark in the tangle with a cache under it
+      g.fillStyle = '#20283a'; g.fillRect(0, 0, 160, 96);
+      const big = (c, x, y, n) => g.drawImage(c, x, y, c.width * n, c.height * n);
+      if (k < 3) { for (let x = 0; x < 160; x += 16) g.drawImage(groundTile('m', 'frost', 10), x, 72); big(PIX.rune(1), 56, 24, 4); me(g, 112, 62, 0, 'side', true); }
+      else { g.fillStyle = '#4b382c'; g.fillRect(0, 50, 160, 46); for (let x = 0; x < 160; x += 16) g.drawImage(groundTile('b', 'frost', 15), x, 60); big(PIX.mark(1), 56, 34, 4); if (k > 4.2) { const c = crystalArt('lilac'); g.drawImage(c, 64, 44); g.drawImage(c, 76, 44); g.drawImage(c, 70, 40); } }
     } },
     { loop: 5, draw: (g, k) => {
       floor(g); const p = Math.min(1, k / 4);

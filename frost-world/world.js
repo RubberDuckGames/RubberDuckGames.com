@@ -17,6 +17,16 @@ const FW_WORLD = (() => {
     // walking in tiles a second, your size and reach in tiles, and the
     // beetle's sight cone (degrees each side), range and leash in tiles
     fov: 66, fog: 4.2, turn: 2.4, turnSlow: 1.5, walk: 2.6, radius: .22, reach: 1.1,
+    // the road (2b build 2): how near a hidden way or a shaft you must stand
+    wayReach: .6,
+    // the swing between the road and the tangle, in seconds (ours)
+    swing: .9,
+    // version 2b, build 1 (9 Dec, all ours): looking up and down stops at
+    // lookMax radians (70°), turns at look radians a second on keys or the
+    // right stick (lookSlow with reduced motion) and mouse radians a mouse
+    // pixel; a footprint every printGap tiles, printMax kept, never fainter
+    // than printMin; the blocky blur's strength; how close a mark is seen.
+    lookMax: 1.22, look: 1.6, lookSlow: 1, mouse: .0025, printGap: .45, printMax: 400, printMin: .2, blurK: .5, markReach: 2.2,
     beetleCone: 25, beetleRange: 5, beetleLeash: 4,
   };
 
@@ -70,7 +80,7 @@ const FW_WORLD = (() => {
       spots: { bed: { x: 3, y: 2 }, stash: { x: 6, y: 2 }, bench: { x: 14, y: 2 } },
       crystalSpots: [{ x: 9, y: 6, tier: 'open' }, { x: 2, y: 9, tier: 'hard' }],
       resSpots: [{ x: 11, y: 7, id: 'bark_chip' }, { x: 15, y: 6, id: 'lichen_thread' }],
-      exits: [{ x: 19, y: 4, to: 'journey' }, { x: 9, y: 11, to: 'tangle' }, { x: 10, y: 11, to: 'tangle' }],
+      exits: [{ x: 19, y: 4, to: 'road' }, { x: 9, y: 11, to: 'tangle' }, { x: 10, y: 11, to: 'tangle' }],
       start: { x: 4, y: 3 },
     },
   };
@@ -114,7 +124,10 @@ const FW_WORLD = (() => {
     // the rest of the tangle: a loop round a block west, a loop east, and
     // side openings that end nowhere
     [[[9, 4], [9, 2], [13, 2], [13, 4]], [[22, 4], [27, 4], [27, 9], [22, 9]], [[27, 4], [27, 1], [24, 1]],
-      [[27, 9], [27, 13]], [[16, 2], [19, 2]], [[12, 9], [12, 7]]].forEach(carve);
+      [[27, 9], [27, 13]], [[16, 2], [19, 2]], [[12, 9], [12, 7]],
+      // 2b build 2: a second opening onto the road, so the tangle can be
+      // crossed from one shaft of light to the other
+      [[27, 1], [27, 0]]].forEach(carve);
     // the canyon: you see across it to the far ledge, but can't walk it
     for (let y = 12; y < 14; y++) for (let x = 3; x < 12; x++) g[y][x] = 'x';
     for (let x = 3; x < 12; x++) g[14][x] = '.';
@@ -131,6 +144,16 @@ const FW_WORLD = (() => {
       w, h, rows: g.map(r => r.join('')), stretches,
       start: { x: 16, y: 1, ang: Math.PI / 2 }, roomStart: { x: 15, y: 17, ang: Math.PI / 2 },
       room: { x: C.x, y: C.y, w: 24, h: 14 },
+      // a mark on the underside of a root, seen only by looking up: over the
+      // rainbow crystal's spot behind the ice wall (2b build 1, ours). The
+      // road's runes (build 2) will point to marks like it.
+      marks: [
+        { id: 'm1', x: 15, y: 16, on: 'roof', glyph: 0 },
+        // the twins of the road's runes (2b build 2): spotting one shows a
+        // cache under it, more than a day's single crystal, back each dawn
+        { id: 'm2', x: 19, y: 2, on: 'floor', glyph: 1, cache: { id: 'crystal_lilac', n: 3 } },
+        { id: 'm3', x: 12, y: 7, on: 'roof', glyph: 2, cache: { id: 'crystal_mint', n: 3 } },
+      ],
       crystalSpots: [
         { x: 16, y: 3, tier: 'open' }, { x: 20, y: 4, tier: 'open' }, { x: 9, y: 6, tier: 'open' }, { x: 13, y: 2, tier: 'open' },
         { x: 19, y: 12, tier: 'open' }, { x: 25, y: 1, tier: 'hard' }, { x: 27, y: 12, tier: 'hard' },
@@ -152,7 +175,8 @@ const FW_WORLD = (() => {
       finds: [{ name: 'barkCache', x: 4, y: 8, id: 'bark_chip', n: 3 }],
       icewall: { x: 15, y: 15 }, behind: { x: 15, y: 16, id: 'crystal_rainbow' }, bridge: { x: 7, y: 12 },
       beetles: [{ id: 'b1', route: [[8, 25], [15, 25], [15, 28], [8, 28]] }],
-      exits: [{ x: 16, y: 0, to: 'area:base' }],
+      // both openings come out onto the road, each by its shaft of light
+      exits: [{ x: 16, y: 0, to: 'road', at: 16.5 }, { x: 27, y: 0, to: 'road', at: 27.5 }],
     };
   })();
   AREAS.tangle = TANGLE;
@@ -164,7 +188,34 @@ const FW_WORLD = (() => {
     ledges: [{ vine: 18, from: 14, to: 24, item: { x: 22, id: 'crystal_sky' } }, { vine: 37, from: 32, to: 42, item: { x: 33, id: 'crystal_pink' } }],
   };
 
-  const W = { TUNE, ITEMS, PASTELS, RECIPES, SHOP, SOLID, AREAS, JOURNEY, CLEARING_ROWS, CLEARING_AT };
+  // The road (2b build 2): side-on, in the same 3D space as the tangle. The
+  // path runs along x in front of the tangle (whose tiles sit at z 0 to 29,
+  // x 0 to 31); the back layers stand behind the path where the tangle
+  // isn't, west and east of it, lower the deeper they are. A way joins two
+  // layers one way: down from a layer to a deeper one, or up, at another
+  // spot, so a trip back also takes you along the road. Shafts of light stand
+  // where the tangle opens onto the path. All of it is ours.
+  const ROAD = {
+    z: -1.5, from: -24, to: 58, trader: 54,
+    shafts: [{ x: 16.5, tx: 16 }, { x: 27.5, tx: 27 }],
+    layers: {
+      b1: { z: 2.5, y: -.5, from: -22, to: -3 },
+      b2: { z: 5, y: -1, from: -20, to: -6 },
+      e1: { z: 2.5, y: -.5, from: 35, to: 51 },
+    },
+    ways: [
+      { from: 'path', x: -6, to: 'b1', tx: -6 }, { from: 'b1', x: -20, to: 'path', tx: -20 },
+      { from: 'b1', x: -14, to: 'b2', tx: -14 }, { from: 'b2', x: -8, to: 'b1', tx: -8 },
+      { from: 'path', x: 38, to: 'e1', tx: 38 }, { from: 'e1', x: 49, to: 'path', tx: 49 },
+    ],
+    // the old walk's two crystals, in the layers' shade now
+    items: [{ key: 'road:i0', layer: 'b1', x: -17, id: 'crystal_sky' }, { key: 'road:i1', layer: 'e1', x: 44, id: 'crystal_pink' }],
+    runes: [{ id: 'r1', layer: 'b2', x: -17, mark: 'm2', glyph: 1 }, { id: 'r2', layer: 'e1', x: 46, mark: 'm3', glyph: 2 }],
+    // the thing coming: a beetle along the east layer, up onto the path
+    beetles: [{ id: 'rb1', start: { layer: 'e1', x: 51 }, upAt: 49, round: [40, 47] }],
+  };
+
+  const W = { TUNE, ITEMS, PASTELS, RECIPES, SHOP, SOLID, AREAS, JOURNEY, ROAD, CLEARING_ROWS, CLEARING_AT };
   return W;
 })();
 if (typeof module === 'object') module.exports = FW_WORLD;

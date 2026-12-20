@@ -93,10 +93,9 @@ canvas{display:block;background:#000;touch-action:none;border:4px solid var(--sh
 .stick{position:relative;width:8.5rem;height:8.5rem;border-radius:50%;background:rgba(19,26,39,.75);border:3px solid #0a0f18;touch-action:none}
 .stick i{position:absolute;left:50%;top:50%;width:3.6rem;height:3.6rem;margin:-1.8rem;border-radius:50%;background:#eef6f8;box-shadow:0 .25rem 0 #7ea6c9;pointer-events:none}
 .btns{position:relative;width:10.5rem;height:8.5rem}
-.rnd{position:absolute;border-radius:50%;color:#fff;font-family:"Press Start 2P",monospace;font-size:.5rem;line-height:1.4;padding:.3rem;touch-action:none;-webkit-user-select:none}
-.rnd.act{right:0;top:0;width:5.6rem;height:5.6rem;background:#2c5a7a;box-shadow:0 .35rem 0 #17344a}
-.rnd.use{left:0;bottom:0;width:4.6rem;height:4.6rem;background:#7a5a8c;box-shadow:0 .3rem 0 #4a3458}
-.rnd.held,.rnd:active{transform:translateY(.25rem);box-shadow:none}
+/* the round buttons are the kit's (RDG.buttons, the controls standard); here
+   they sit in the control strip instead of fixed to the corner */
+.ctrl .rdg-btns{position:relative;right:auto;bottom:auto}
 
 /* a phone held upright: the view on top, the quick bar in a row under it */
 @media (max-width:44rem),(orientation:portrait) and (max-width:60rem){

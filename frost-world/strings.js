@@ -50,7 +50,9 @@ const STR = {
 
   // the round buttons carry a controller's letters, no words (Randi, 8 Dec);
   // X, not B, because on a controller B closes cards and X is Use
-  ctrl: { act: 'A', use: 'X', actLabel: 'A: act (Space)', useLabel: 'X: use (E)', move: 'Move' },
+  // the round buttons' words (the controls standard: A gentle, B forceful);
+  // a button with no word isn't shown
+  ctrl: { take: 'Take', talk: 'Talk', read: 'Read', open: 'Open', sleep: 'Sleep', free: 'Free', hit: 'Hit', move: 'Move' },
   // the map's place names, in its little pixel letters
   mapLabel: { nook: 'NOOK', tangle: 'TANGLE', clearing: 'CLEARING', trade: 'TRADE', here: 'YOU' },
   cards: {
@@ -65,6 +67,7 @@ const STR = {
     dayT: 'Day {d}', dayDone: 'The sun is up and the frost has melted.', daySlept: 'You curl up in bed until the next frost.',
     fainted: 'Everything went dark. You wake up in your nook.', lost: 'You dropped some of what you carried:',
     newFrost: 'A new frost has covered the log, with new crystals in it.', spread: 'Something frostbit is moving in the clearing again.',
+    noGLT: 'A newer browser', runeT: 'A rune', noGL: 'The road and the tangle need a newer browser to draw them.',
     mapT: 'Map', mapHint: 'Places you have found. The way through the tangle is yours to remember.', go: 'Go home',
     youAreHere: 'You are here',
   },
@@ -77,19 +80,23 @@ const STR = {
     labels: { title: 'How to play', page: 'Page {n} of {of}', next: 'Next', back: 'Back', done: 'Done', close: 'Close' },
     pages: [
       ['Wake up', 'Dawn on a frosted log. You wake in your nook.'],
-      ['Into the tangle', 'Up walks, left and right turn. Find your own way through the frost.'],
+      ['Into the tangle', 'Walk and look around. Look up through the gaps. Your footprints show the way you came.'],
+      ['The road', 'Behind the road are layers, soft in the distance. Find a gap in the moss and drop down into them.'],
+      ['Runes', 'A rune on the road has a twin mark in the tangle. Find the mark, and something is hidden there.'],
       ['Before the sun', 'Take crystals before the sunlight reaches them. Melted, they\'re only dew.'],
       ['Make things', 'At the bench, turn what you find into tools, like a frost pick.'],
-      ['Frostbit', 'A frostbit beetle stings. Sneak past, hit it, or hold X behind it to free it.'],
+      ['Frostbit', 'A frostbit beetle stings. Sneak past, hit it with your pick (B), or hold A behind it to free it.'],
       ['Sun up', 'When the sun is up, sleep. A new frost brings new crystals.'],
     ],
   },
 
   helpTitle: 'How to play',
   help: [
-    'Walk with the arrow keys or W A S D (the stick on a phone). In the tangle, up and down walk and left and right turn.',
-    'A (Space) takes, opens and hits. Hold X (E) behind a frostbit beetle to shatter its frost off.',
-    '1 to 4 use the quick bar. I opens your pack, M the map, H this help, Escape closes a card.',
+    'Walk with the arrow keys or W A S D (the stick on a phone).',
+    'In the tangle, W and S walk, A and D step sideways, and the left and right arrows turn. Click the view to look around with the mouse; Escape gives the mouse back. Page Up and Page Down look up and down.',
+    'With a controller, the left stick walks and the right stick looks. On a phone, drag on the view to look.',
+    'A (Space) takes, talks, reads and opens. Hold A behind a frostbit beetle to shatter its frost off. B (the X key) swings your frost pick, at the ice wall or a beetle.',
+    '1 to 4 use the quick bar. I opens your pack (L on a controller), M the map (R), H How to play (Select), Start the Menu, Escape closes a card.',
     'Health: stings from frostbit beetles. At zero you wake at home and drop half of what you carried.',
     'Energy: working costs it, walking a little. Out of energy you walk slowly and can\'t work. Eat to get it back.',
     'The sun comes up over the morning. Crystals in its light melt to dew. Only the crystals and frost come back each day; everything else you do stays.',

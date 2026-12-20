@@ -77,6 +77,21 @@ function line(set, x0, y0, x1, y1, c) {
 }
 // a crystal of three shards, h pixels tall; the rarity's sparkles are drawn
 // over it while it twinkles (drawSparks)
+// A frosted stone for the levels of plants and rocks along the tangle's
+// walls and the road's edges (2b build 2): a rounded lump, light from the
+// top right like the sun, darker underneath, rime on its top.
+function rockArt(w, h, v = 0) {
+  return RDG.tile(`rock:${w}:${h}:${v}`, w, h, (set, fill, rnd) => {
+    const cx = w / 2, cy = h * .62, rx = w / 2 - .5, ry = h * .62;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const dx = (x + .5 - cx) / rx, dy = (y + .5 - cy) / ry, d = dx * dx + dy * dy;
+      if (d > 1 - rnd() * .12) continue;
+      const lit = dx - dy * 1.3;   // up and to the right is lit
+      set(x, y, d > .8 ? '#3a3e45' : lit > .6 ? '#8d939b' : lit > -.2 ? '#6b7078' : lit > -.9 ? '#575c64' : '#43474e');
+    }
+    for (let i = 0; i < Math.max(2, w / 3); i++) { const x = Math.floor(rnd() * w), y = Math.floor(h * .15 + rnd() * h * .2); set(x, y, i % 2 ? '#d6e8f2' : '#a9c2d2'); }
+  });
+}
 function crystalArt(color, h = 9) {
   return RDG.tile(`cr:${color}:${h}`, 11, h + 2, (set) => {
     const shards = [[2, .75, 0], [5, 1, 1], [8, .7, 2]];
@@ -158,7 +173,35 @@ const PIX = {
     line(set, 26, 8, 31, 14, '#5b4535'); line(set, 26, 12, 30, 18, '#3a2a20');
     fill(36, 14, 12, 4, '#5b4535'); line(set, 36, 14, 47, 12, '#77583f');
   }),
+  // your footprints in the frost (2b build 1): two little pressed-in marks,
+  // drawn toes up, laid flat on the floor and turned the way you walked
+  print: () => RDG.tile('print', 6, 8, (set, fill) => {
+    fill(0, 2, 2, 4, '#5a6f86'); set(0, 1, '#7d93a8'); set(1, 1, '#7d93a8');
+    fill(4, 4, 2, 4, '#5a6f86'); set(4, 3, '#7d93a8'); set(5, 3, '#7d93a8');
+  }),
+  // The marks in the tangle and the runes on the road (2b build 2): one
+  // glyph per pair, a rune on the road and its twin mark in the tangle drawn
+  // alike, so a rune points to its mark. Glyph 0 is the first mark's, under
+  // the root behind the ice wall (build 1), which has no rune. A mark is pale
+  // lichen in the bark; a rune is the same glyph cut into grey stone. The
+  // glyphs are ours.
+  mark: (g = 0) => RDG.tile('mark:' + g, 12, 12, (set, fill) => { fill(0, 0, 12, 12, PAL.bark[2]); glyph(set, g, '#cfe8c8', '#8fb08a'); }),
+  rune: (g = 0) => RDG.tile('rune:' + g, 12, 12, (set, fill) => { fill(0, 0, 12, 12, '#59606a'); fill(0, 0, 12, 1, '#727a85'); glyph(set, g, '#d8efe2', '#9fb8a8'); }),
 };
+function glyph(set, g, c, d) {
+  if (g === 0) {   // a cross with a ring of dots
+    for (let i = 2; i < 10; i++) { set(6, i, c); set(i, 6, i % 2 ? d : c); }
+    [[3, 3], [8, 3], [3, 8], [8, 8], [2, 2], [9, 2], [2, 9], [9, 9]].forEach(([x, y], k) => set(x, y, k < 4 ? c : d));
+    set(6, 1, d); set(6, 10, d); set(1, 6, d); set(10, 6, d);
+  } else if (g === 1) {   // a ring with a line down through it
+    [[4, 2], [5, 2], [6, 2], [7, 2], [3, 3], [8, 3], [2, 4], [9, 4], [2, 5], [9, 5], [2, 6], [9, 6], [2, 7], [9, 7], [3, 8], [8, 8], [4, 9], [5, 9], [6, 9], [7, 9]].forEach(([x, y]) => set(x, y, c));
+    for (let y = 1; y < 11; y++) { set(5, y, d); set(6, y, c); }
+  } else {   // a fork: a stem and two branches, three dots over it
+    for (let y = 5; y < 11; y++) set(6, y, c);
+    for (let k = 0; k < 4; k++) { set(5 - k, 5 - k, c); set(7 + k, 5 - k, c); }
+    [[3, 1], [6, 1], [9, 1]].forEach(([x, y]) => set(x, y, d));
+  }
+}
 function crystalSprite(id) { const it = FW_WORLD.ITEMS[id]; return crystalArt(it.color); }
 // a picture for a card or the quick bar
 function itemPic(id) {

@@ -11,7 +11,9 @@
 <link rel="stylesheet" href="game.css">
 <script src="../shared/no-menu.js"></script>
 <script src="../shared/menu.js"></script>
-<script src="../shared/kit.js?v=20261212"></script>
+<script src="../shared/kit.js?v=20261221"></script>
+<!-- three.js 0.187.0, saved in shared/three: its add-ons import the bare name "three", which only an import map resolves (the one inline exception, decided 9 Dec) -->
+<script type="importmap">{ "imports": { "three": "../shared/three/three.module.js", "three/addons/": "../shared/three/addons/" } }</script>
 </head>
 <body>
 <div class="bar">
@@ -45,11 +47,8 @@
   </div>
 </div>
 <div class="ctrl" id="ctrl" hidden>
-  <div class="stick" id="pad"><i id="knob"></i></div>
-  <div class="btns">
-    <button class="rnd use" id="useBtn" type="button"></button>
-    <button class="rnd act" id="actBtn" type="button"></button>
-  </div>
+  <div class="stick under-card" id="pad"><i id="knob"></i></div>
+  <div class="btns" id="acts"></div>
 </div>
 <script src="../shared/files.js"></script>
 <script src="world.js"></script>
@@ -57,8 +56,10 @@
 <script src="strings.js"></script>
 <script src="art.js"></script>
 <script src="top.js"></script>
-<script src="side.js"></script>
+<script src="road.js"></script>
 <script src="fp.js"></script>
 <script src="game.js"></script>
+<script type="module" src="fp3d.js"></script>
+<script type="module" src="road3d.js"></script>
 </body>
 </html>

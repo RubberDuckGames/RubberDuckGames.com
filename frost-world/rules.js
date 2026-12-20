@@ -17,6 +17,7 @@ const FW = (() => {
       pack: { slots: T.packSlots, items: Array(T.packSlots).fill(null) },
       quick: Array(T.quickSlots).fill(null),
       mapped: {}, seen: {}, taken: {}, opened: {}, today: {}, beetles: {}, drops: {}, spread: 0,
+      prints: [], marks: {}, runes: {},
       counts: { smash: 0, save: 0, read: 0, craft: 0, sneak: 0, find: 0 },
       upgrades: {}, stash: {},
       where: { area: 'base', x: b.start.x, y: b.start.y },
@@ -77,7 +78,7 @@ const FW = (() => {
   const melted = (a, c, p) => c.id !== 'crystal_rainbow' && lit(a, c.x, c.y, p);
   const takeToday = (s, key) => { s.today[key] = true; };
   // A reload, or a new dawn: the morning starts again, nothing lasting changes.
-  function resume(s) { s.t = 0; s.today = {}; }
+  function resume(s) { s.t = 0; s.today = {}; s.prints = []; }
 
   // ---------- Crafting and trading ----------
   const recipe = rid => W.RECIPES.find(r => r.id === rid);
@@ -129,7 +130,10 @@ const FW = (() => {
   // ---------- Frostbit beetles ----------
   // Whatever you did to one lasts; new frostbite creeps in every few days
   // once none is left (DESIGN.md, after the builder check).
-  const knownBeetles = s => [...new Set([...Object.values(W.AREAS).flatMap(a => (a.beetles || []).map(b => b.id)), ...Object.keys(s.beetles)])];
+  const knownBeetles = s => [...new Set([...Object.values(W.AREAS).flatMap(a => (a.beetles || []).map(b => b.id)), ...((W.ROAD && W.ROAD.beetles) || []).map(b => b.id), ...Object.keys(s.beetles)])];
+  // the road's beetle (2b build 2) is its own: the tangle leaves it out, and
+  // it neither stops nor numbers the tangle's new frostbite
+  const roadBeetle = id => !!(W.ROAD && W.ROAD.beetles.some(b => b.id === id));
   const beetle = (s, id) => s.beetles[id] || 'frostbit';
   const frostbit = s => knownBeetles(s).filter(id => beetle(s, id) === 'frostbit');
   function smash(s, id) {
@@ -140,7 +144,8 @@ const FW = (() => {
   function free(s, id) { s.beetles[id] = 'saved'; s.counts.save++; }
   function spreadFrost(s) {
     s.spread++;
-    if (s.spread % W.TUNE.spreadDays === 0 && !frostbit(s).length) s.beetles['b' + (knownBeetles(s).length + 1)] = 'frostbit';
+    const tangle = knownBeetles(s).filter(id => !roadBeetle(id));
+    if (s.spread % W.TUNE.spreadDays === 0 && !frostbit(s).some(id => !roadBeetle(id))) s.beetles['b' + (tangle.length + 1)] = 'frostbit';
   }
   // Up close, frame by frame (top.js draws it and says what happened). The
   // first version chased to your exact spot, stung every second and knocked
@@ -205,7 +210,14 @@ const FW = (() => {
   // ---------- Version 2 saves and what you've seen ----------
   // Version 1 saves start fresh (Randi, 8 Dec: nobody but her had played
   // it, so carrying the old path's keys over wasn't worth it).
-  const fresh = s => s && s.v === 2 ? s : newSave();
+  // 2b added footprints and marks; a 2a save gets them empty.
+  function fresh(s) {
+    if (!(s && s.v === 2)) return newSave();
+    if (!Array.isArray(s.prints)) s.prints = [];
+    if (!s.marks) s.marks = {};
+    if (!s.runes) s.runes = {};
+    return s;
+  }
   // The tangle remembers each tile you've seen, so the map can show the
   // places you've found and known ground can go side-on (slice 2b).
   const see = (s, x, y) => { s.seen[x + ',' + y] = true; };
@@ -282,6 +294,88 @@ const FW = (() => {
   // It chases only while it sees you and you're near its home; past the
   // leash it gives up and goes back, so it never gets lost in the tangle.
   // round is how far its round reaches from home; the leash counts from there.
+  // ---------- First person in 3D (2b, build 1) ----------
+  // fwd is forward, side is right (90° clockwise of the facing, y down);
+  // a diagonal is no faster than walking straight.
+  function move(a, s, p, fwd, side, dt) {
+    const n = Math.hypot(fwd, side); if (!n) return 0;
+    const k = W.TUNE.walk * speed(s) * dt * Math.min(1, n) / n;
+    const c = Math.cos(p.ang), sn = Math.sin(p.ang);
+    const dx = (c * fwd - sn * side) * k, dy = (sn * fwd + c * side) * k;
+    const q = slide(a, s, p.x, p.y, dx, dy, W.TUNE.radius), d = Math.hypot(q.x - p.x, q.y - p.y);
+    p.x = q.x; p.y = q.y; return d;
+  }
+  const look = (pitch, d) => Math.max(-W.TUNE.lookMax, Math.min(W.TUNE.lookMax, pitch + d));
+  // Footprints show the way you came (Randi, 8 Dec: lost, with no way back).
+  function stepPrint(s, x, y, ang) {
+    const P = s.prints || (s.prints = []), last = P[P.length - 1];
+    if (last && Math.hypot(x - last.x, y - last.y) < W.TUNE.printGap) return false;
+    const r = v => Math.round(v * 100) / 100;
+    P.push({ x: r(x), y: r(y), a: r(ang), t: r(s.t) });
+    if (P.length > W.TUNE.printMax) P.splice(0, P.length - W.TUNE.printMax);
+    return true;
+  }
+  const printAlpha = (s, p) => Math.max(W.TUNE.printMin, 1 - (s.t - p.t) / W.TUNE.morningSec);
+  // A mark is seen when it's near and in the middle of the view, up or down;
+  // the eye is .35 tiles up, a root's underside 1.4.
+  // a and s, when given, make it need a clear view: the first mark sits
+  // just behind the ice wall and was found through it (review, 9 Dec)
+  function lookingAt(p, pitch, m, a, s) {
+    const mx = m.x + .5, my = m.y + .5, d = Math.hypot(mx - p.x, my - p.y);
+    if (d > W.TUNE.markReach) return false;
+    if (a && d > .3 && castRay(a, s, p.x, p.y, Math.atan2(my - p.y, mx - p.x), d - .5).ch) return false;
+    const lim = 20 * Math.PI / 180, wrap = v => { while (v > Math.PI) v -= 2 * Math.PI; while (v < -Math.PI) v += 2 * Math.PI; return v; };
+    if (d > .3 && Math.abs(wrap(Math.atan2(my - p.y, mx - p.x) - p.ang)) > lim) return false;
+    const up = Math.atan2((m.on === 'roof' ? 1.4 : 0) - .35, d);
+    return Math.abs(up - pitch) <= lim;
+  }
+  // ---------- The road (2b build 2) ----------
+  // A layer's span; 'path' is the path itself, at height 0.
+  const roadSpan = (R, layer) => layer === 'path' ? { from: R.from, to: R.to, z: R.z, y: 0 } : R.layers[layer];
+  // Walk along the layer you're on, as far as its ends. s, when given, slows
+  // you when tired as walking anywhere does. Returns how far you went.
+  function roadMove(R, p, dx, dt, s) {
+    const sp = roadSpan(R, p.layer), x0 = p.x, k = Math.max(-1, Math.min(1, dx));
+    p.x = Math.max(sp.from, Math.min(sp.to, p.x + k * W.TUNE.walk * (s ? speed(s) : 1) * dt));
+    return Math.abs(p.x - x0);
+  }
+  // The way you're standing on that goes the way you pressed: down to a
+  // deeper layer, up to a nearer one.
+  function roadWay(R, p, dir) {
+    const here = roadSpan(R, p.layer).z;
+    return R.ways.find(w => w.from === p.layer && Math.abs(p.x - w.x) < W.TUNE.wayReach && (dir === 'down' ? roadSpan(R, w.to).z > here : roadSpan(R, w.to).z < here)) || null;
+  }
+  const roadShaft = (R, p) => p.layer === 'path' ? R.shafts.find(s => Math.abs(p.x - s.x) < W.TUNE.wayReach) || null : null;
+  // One press takes one way, so holding it doesn't drop you through both
+  // layers: a latch, armed while up or down is under .3, fires once past .6,
+  // and waits to be let go before it arms again. The first rule (an edge
+  // between two frames) never fired for a thumbstick, which passes .35, .5,
+  // .7 over several frames (review, 20 Dec). st is { armed }.
+  function roadIntent(st, y) {
+    const a = Math.abs(y);
+    if (a < .3) { st.armed = true; return null; }
+    if (a <= .6 || !st.armed) return null;
+    st.armed = false; return y > 0 ? 'down' : 'up';
+  }
+  // Up in a shaft lands you a tile inside the opening, facing in; on the
+  // opening's own tile you were back out onto the road the next frame
+  // (review, 20 Dec).
+  const shaftLanding = sh => ({ x: sh.tx, y: 1 });
+  // The swing between the road's side view and your eyes in the tangle: one
+  // camera move from pose a to pose b, k from 0 to 1, eased in and out, the
+  // turn the short way round.
+  function swing(a, b, k) {
+    if (k <= 0) return { ...a }; if (k >= 1) return { ...b };
+    const e = k * k * (3 - 2 * k), l = (p, q) => p + (q - p) * e;
+    let d = b.yaw - a.yaw; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+    return { x: l(a.x, b.x), y: l(a.y, b.y), z: l(a.z, b.z), yaw: a.yaw + d * e, pitch: l(a.pitch, b.pitch) };
+  }
+  function readRune(s, id) { if (!s.runes) s.runes = {}; if (s.runes[id]) return false; s.runes[id] = true; note(s, 'read'); return true; }
+  // A spotted mark with a cache shows it until it's taken; it's back at dawn.
+  const caches = (a, s) => (a.marks || []).filter(m => m.cache && s.marks && s.marks[m.id] && !s.today['cache:' + m.id])
+    .map(m => ({ key: 'cache:' + m.id, x: m.x, y: m.y, id: m.cache.id, n: m.cache.n }));
+  function spotMark(s, id) { if (!s.marks) s.marks = {}; if (s.marks[id]) return false; s.marks[id] = true; note(s, 'read'); return true; }
+
   const chase = (b, home, px, py, seen, round = 0) => seen && Math.hypot(px - home.x, py - home.y) <= round + W.TUNE.beetleLeash ? 'chase' : 'home';
 
   // ---------- The day's end ----------
@@ -305,7 +399,8 @@ const FW = (() => {
     use, newSave, add, remove, count, hasRoom, tick, sun, lit, crystals, melted, takeToday, resume, rng, hash,
     canCraft, craft, sell, buy, work, walked, speed, eat, hurt,
     beetle, frostbit, smash, free, spreadFrost, note, beetleStep, canFree, behind,
-    solidAt, castRay, slide, sees, chase, fresh, see, isSeen, found, mapSeg, take, isTaken, open, isOpen, endDay,
+    swing, shaftLanding, roadSpan, roadMove, roadWay, roadShaft, roadIntent, readRune, caches, roadBeetle,
+    solidAt, castRay, slide, sees, chase, fresh, move, look, stepPrint, printAlpha, lookingAt, spotMark, see, isSeen, found, mapSeg, take, isTaken, open, isOpen, endDay,
   };
 })();
 if (typeof module === 'object') module.exports = FW;

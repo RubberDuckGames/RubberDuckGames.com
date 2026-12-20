@@ -97,8 +97,10 @@ VIEWS.top = (() => {
     else if (o.kind === 'stash') stashCard();
     else if (o.kind === 'bench') benchCard();
     else if (o.kind === 'bridge') { msg('bridgeCant'); FW.note(S, 'read'); save(); }
-    else if (o.kind === 'beetle') hitBeetle(o.b);
   }
+  // B, the forceful button (the controls standard, 19 Dec): the frost pick
+  // at a beetle. A held behind it frees it.
+  const hit = o => { if (o && o.kind === 'beetle') hitBeetle(o.b); };
 
   // ---------- Frostbit beetles ----------
   const sunny = b => FW.lit(area(), Math.floor(b.x), Math.floor(b.y), sun());
@@ -162,7 +164,7 @@ VIEWS.top = (() => {
     if (tile !== lastTile) {
       lastTile = tile;
       const ex = A.exits.find(e => e.x === Math.floor(P.x) && e.y === Math.floor(P.y));
-      if (ex) { if (ex.to === 'journey') go('journey', { x: 1 }); else go(ex.to); return; }
+      if (ex) { if (ex.to === 'road') go('road', { x: W.ROAD.from + 1, layer: 'path' }); else go(ex.to); return; }
     }
     // stepping onto a drop picks it up, once a step: with a full pack it
     // tried every frame and said so sixty times a second
@@ -172,6 +174,8 @@ VIEWS.top = (() => {
     const o = nearest();
     setPrompt('');
     if (IN.act()) act(o);
+    if (IN.hit()) hit(o);
+    showWords(o, o && o.kind === 'beetle' && canFree(o.b));
     camTo();
   }
   function camTo(snap) {

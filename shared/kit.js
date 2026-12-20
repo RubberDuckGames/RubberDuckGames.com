@@ -106,6 +106,7 @@ const RDG = (() => {
   //   stick:    the game's RDG.stick; the left thumbstick steers it smoothly.
   //             Without one, the thumbstick presses the arrow keys too.
   //   deadzone: how far the thumbstick moves before it counts
+  //   look:     look(x, y) is called each frame with the right thumbstick
   //   menu:     says when a card or menu is open; by default, when a .card or
   //             dialog shows
   //
@@ -204,6 +205,9 @@ const RDG = (() => {
         if (menuNow && !menuDown) toggleMenu();
         menuDown = menuNow;
         const lx = gp.axes[0] || 0, ly = gp.axes[1] || 0, far = Math.hypot(lx, ly) > o.deadzone;
+        // look: the right thumbstick, for a game that looks around with it
+        // (Frost Runes' 3D tangle, 9 Dec). Without the option nothing changes.
+        if (o.look) { const rx = gp.axes[2] || 0, ry = gp.axes[3] || 0, on = Math.hypot(rx, ry) > o.deadzone; o.look(on ? rx : 0, on ? ry : 0); }
         const s = o.stick;
         if (s && s.id == null) {           // a thumb on the touch stick wins
           if (far) { const l = Math.max(1, Math.hypot(lx, ly)); s.x = lx / l; s.y = ly / l; s.on = true; steering = true; }
@@ -223,7 +227,7 @@ const RDG = (() => {
     addEventListener('gamepadconnected', start);
     if ([...(navigator.getGamepads ? navigator.getGamepads() : [])].some(g => g)) start();
     // a controller unplugged mid-press lets go of everything
-    addEventListener('gamepaddisconnected', () => { Object.keys(held).forEach(k => hold(k, false)); if (o.stick && steering) { o.stick.x = o.stick.y = 0; o.stick.on = false; steering = false; } });
+    addEventListener('gamepaddisconnected', () => { Object.keys(held).forEach(k => hold(k, false)); if (o.look) o.look(0, 0); if (o.stick && steering) { o.stick.x = o.stick.y = 0; o.stick.on = false; steering = false; } });
   }
 
   // ---------- Touch buttons ----------
