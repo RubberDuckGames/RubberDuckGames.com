@@ -81,13 +81,11 @@ canvas{display:block;image-rendering:pixelated;background:#b5cc6a;touch-action:n
 .ctrl>*{pointer-events:auto}
 .stick{position:relative;width:9rem;height:9rem;border-radius:50%;background:#2a1a10;border:3px solid #120a05;touch-action:none}
 .stick i{position:absolute;left:50%;top:50%;width:3.8rem;height:3.8rem;margin:-1.9rem;border-radius:50%;background:#f3e2bc;box-shadow:0 .25rem 0 #a8743c;pointer-events:none}
-.btns{position:relative;width:12rem;height:11rem;pointer-events:none}
-.btns>*{pointer-events:auto}
-.rnd{position:absolute;border-radius:50%;color:#fff;font-family:"Press Start 2P",monospace;font-size:.55rem;line-height:1.4;padding:.3rem;touch-action:none;-webkit-user-select:none}
-.rnd.act{right:0;top:0;width:5.6rem;height:5.6rem;background:#b8362f;box-shadow:0 .35rem 0 #7a1f18}
-.rnd.bark{right:5.4rem;top:3.2rem;width:4.4rem;height:4.4rem;background:#8a5a30;box-shadow:0 .3rem 0 #4e2f1a}
-.rnd.stay{right:1rem;bottom:0;width:4.4rem;height:4.4rem;background:#3b5b8a;box-shadow:0 .3rem 0 #23385a}
-.rnd.held,.rnd:active{transform:translateY(.25rem);box-shadow:none}
+/* The round buttons are the kit's (RDG.buttons, the controls standard): A on
+   the right, B below it, Stay is X above it. They take this game's font, and
+   their box lets a finger through to the ranch between them. */
+.rdg-btn{font-family:"Press Start 2P",monospace;font-size:.55rem;line-height:1.4}
+.ctrl>.rdg-btns{pointer-events:none}
 /* on a touch screen the line sits above the stick and buttons */
 @media (pointer:coarse){.msg{bottom:11.5rem}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}

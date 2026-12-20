@@ -35,7 +35,7 @@ const STR = {
     '<b>Walk:</b> arrow keys, WASD, the stick, or hold a finger on the ranch.',
     '<b>Pounce, Read, Fill a hole:</b> Space or the big button. The button says which.',
     '<b>Bark:</b> X or the Bark button.',
-    '<b>Stay:</b> hold Z or Shift, or hold the Stay button.',
+    '<b>Stay:</b> hold C, Z or Shift, or hold the Stay button.',
     '<b>Wake Izzy:</b> sit beside her on the porch (hold Stay).',
     '<b>Help:</b> H or ?. A controller works too.',
   ],
@@ -693,34 +693,41 @@ function showRespect() {
 
 // ---------- Input ----------
 const keys = {};
-let touchStay = false, hold = null;
+let hold = null;
 const stick = RDG.stick('#pad', '#knob');
 const DIRK = { arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1], arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0] };
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (!$('#cover').hidden) return;
   if (mode !== 'play') return;
-  if (DIRK[k] || k === 'z' || k === 'shift') { keys[k] = true; e.preventDefault(); }
+  // the controls standard (#68): Space is A, X is B, C is the special (Stay,
+  // held; Z and Shift still work)
+  if (DIRK[k] || k === 'z' || k === 'shift' || k === 'c') { keys[k] = true; e.preventDefault(); }
   if (e.repeat) return;
   if (k === ' ' || k === 'enter') { e.preventDefault(); act(); }
-  else if (k === 'x') bark();
+  else if (k === 'x') forceful();
   else if (k === 'h') toggleHelp();
   else if (k === 'escape' && !$('#help').hidden) toggleHelp(false);
 });
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; touchStay = false; });
-const press = (id, fn) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); if (mode === 'play' && $('#cover').hidden) fn(); });
-press('#actBtn', () => act()); press('#barkBtn', () => bark());
-const stayBtn = $('#stayBtn');
-stayBtn.addEventListener('pointerdown', e => { e.preventDefault(); touchStay = true; stayBtn.classList.add('held'); try { stayBtn.setPointerCapture(e.pointerId); } catch (err) { } });
-['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => stayBtn.addEventListener(ev, () => { touchStay = false; stayBtn.classList.remove('held'); }));
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+// The round buttons are the kit's (the controls standard, #68, 19 Dec), where
+// a Nintendo controller has them: A on the right, B below it, X above it.
+// They press the keys (Space, X and C; a held button holds its key, which is
+// how Stay works), so the keys above are the one way in. Before, each was
+// wired to its own function. They keep their ids for the zoom block.
+const BTNS = RDG.buttons({ host: '#btns', a: t('actPounce'), b: t('bark'), x: t('stay') });
+for (const [k, id] of [['a', 'actBtn'], ['b', 'barkBtn'], ['x', 'stayBtn']]) BTNS.el.querySelector(`[data-btn="${k}"]`).id = id;
 // holding a finger or the mouse on the ranch walks Pepper toward it, as in Bread
 cv.addEventListener('pointerdown', e => { if (mode !== 'play') return; hold = { id: e.pointerId, cx: e.clientX, cy: e.clientY }; try { cv.setPointerCapture(e.pointerId); } catch (err) { } });
 cv.addEventListener('pointermove', e => { if (hold && hold.id === e.pointerId) { hold.cx = e.clientX; hold.cy = e.clientY; } });
 ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => cv.addEventListener(ev, e => { if (hold && hold.id === e.pointerId) hold = null; }));
 RDG.noZoom(() => mode === 'play' && $('#cover').hidden, ['#pad', '#actBtn', '#barkBtn', '#stayBtn', '#cv']);
-// a controller: A is the action, B barks, X or any shoulder button is Stay
-RDG.pad({ a: ' ', b: 'x', x: 'z', l: 'z', r: 'z', zl: 'z', zr: 'z', select: 'h', start: 'Enter', stick });
+// A controller, on the controls standard: A is the gentle button, B the
+// forceful one, X (or any shoulder button) is Stay, Select is the ? help,
+// Start is the Menu. Until 19 Dec the letters went by where a button sits,
+// so a Nintendo controller's B was the action.
+RDG.pad({ standard: true, l: 'z', r: 'z', zl: 'z', zr: 'z', stick });
 // zoom: the + and − buttons, the keys, a pinch, Ctrl and the wheel (RDG.zoom).
 // The camera follows Pepper, so zoom goes about her, not the fingers.
 const zoomer = RDG.zoom({
@@ -740,7 +747,7 @@ function inputDir() {
   const l = Math.hypot(x, y);
   return l > .15 ? { x: x / Math.max(1, l), y: y / Math.max(1, l) } : { x: 0, y: 0 };
 }
-const holdingStay = () => !!(keys.z || keys.shift || touchStay);
+const holdingStay = () => !!(keys.z || keys.shift || keys.c);
 
 // ---------- Jobs ----------
 const JOB_IDS = ['squirrels', 'woodpecker', 'lizards', 'mice'];
@@ -781,22 +788,46 @@ function onJob(id, face) {
 // ---------- What Pepper does ----------
 function nearBoard() { return dist(P, BOARD) < 1.4; }
 function nearHole() { return holes.find(h => dist(P, h) < TUNE.fill); }
-function actionNow() {
-  if (scene === 'night') return (ROOM[Math.floor(P.y)] || [])[Math.floor(P.x)] === 'Q' ? 'actSleep' : 'actPounce';
+// A is the gentle button and B the forceful one (the controls standard). The
+// gentle things are Sleep, Read and Fill. Bark and Pounce are both forceful,
+// and there is one B, so there are two ways to share them, kept side by side
+// until Randi has tried both (19 Dec):
+//   as it was (the default): Pounce stays on A when nothing gentle is in
+//     reach, and B is Bark. This is how the game has always played.
+//   ?b=shared in the address: A is only gentle (and isn't there when nothing
+//     gentle is in reach), and B is Pounce when a critter is close enough to
+//     land on, else Bark.
+// The one not picked comes out, with this switch.
+const SHARED_B = new URLSearchParams(location.search).get('b') === 'shared';
+function gentleNow() {
+  if (scene === 'night') return (ROOM[Math.floor(P.y)] || [])[Math.floor(P.x)] === 'Q' ? 'actSleep' : null;
   if (P.carry) return 'actMmf';
   if (nearBoard()) return 'actRead';
   if (nearHole()) return 'actFill';
-  return 'actPounce';
+  return null;
 }
+// a critter she could land on: a leap is TUNE.pounce long and catches within TUNE.pounceHit
+function critterNear() {
+  const r = TUNE.pounce + TUNE.pounceHit;
+  return [...lizards, ...squirrels, ...mice].some(c => !gone(c) && dist(P, c) < r);
+}
+// A's word ('' is no button) and B's
+function actionNow() { return gentleNow() || (SHARED_B ? '' : 'actPounce'); }
+function forceNow() { return SHARED_B && scene !== 'night' && !P.carry && critterNear() ? 'actPounce' : 'bark'; }
+function forceful() { if (forceNow() === 'actPounce') { if (!busy()) pounce(); } else bark(); }
 function busy() { return P.pounce || P.knock || P.chase || P.eat > 0; }
 function act() {
   if (busy()) return;
   const a = actionNow();
+  if (!a) return;
   if (a === 'actSleep') { startDawn(); return; }
   if (a === 'actMmf') { SFX.mmf(); say('pepper', t('mmf')); return; }
   if (a === 'actRead') { boardCard(); return; }
   if (a === 'actFill') { const h = nearHole(); holes.splice(holes.indexOf(h), 1); SFX.fill(); puff(h.x, h.y, 6); if (!holes.length || Math.random() < .3) say('pepper', t('holeFilled')); return; }
-  // pounce: a leap the way she faces
+  pounce();
+}
+// a leap the way she faces
+function pounce() {
   const d = P.dir.x || P.dir.y ? P.dir : { x: P.face, y: 0 };
   P.pounce = { t: TUNE.pounceTime, vx: d.x * TUNE.pounce / TUNE.pounceTime, vy: d.y * TUNE.pounce / TUNE.pounceTime };
   SFX.pounce();
@@ -1644,7 +1675,7 @@ function draw(now) {
 // ---------- Cards ----------
 // The card itself is the kit's (RDG.card, #68); this game used to hold its own
 // copy, where Escape did nothing on any card.
-const CARD = RDG.card({ onOpen() { stick.letGo(); hold = null; touchStay = false; for (const k in keys) keys[k] = false; } });
+const CARD = RDG.card({ onOpen() { stick.letGo(); hold = null; for (const k in keys) keys[k] = false; } });
 function openCard(html, focusSel, esc) { CARD.open(html, { focus: focusSel, esc }); }
 function closeCard() { CARD.close(); }
 $('#card').addEventListener('click', e => {
@@ -1756,7 +1787,9 @@ function step(dt, now) {
     for (const c of Object.values(cats)) c.bumpCool = Math.max(0, c.bumpCool - dt);
   } else stepRanch(dt, now);
   if (mode === 'play') {
-    const a = t(actionNow()); if ($('#actBtn').textContent !== a) $('#actBtn').textContent = a;
+    const an = actionNow(), a = an ? t(an) : '', b = t(forceNow());
+    if ($('#actBtn').textContent !== a) BTNS.label('a', a);
+    if ($('#barkBtn').textContent !== b) BTNS.label('b', b);
     if (!$('#help').hidden) { const g = goalText(); if ($('#goalNow').textContent !== g) $('#goalNow').textContent = g; }
   }
 }
