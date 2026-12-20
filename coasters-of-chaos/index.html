@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Coasters of Chaos · Rubber Duck Games</title>
+<meta name="description" content="Build a park of coasters and steam trains, open the gates, and laugh when it all goes wrong.">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;800&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="game.css">
+<script src="../shared/no-menu.js"></script>
+<script src="../shared/menu.js"></script>
+<script src="../shared/kit.js?v=20261221"></script>
+</head>
+<body>
+<div class="bar">
+  <a class="pill" href="../">← All games</a>
+  <span class="grow"></span>
+  <button class="pill" id="whoBtn" type="button" hidden></button>
+  <span class="pill" id="moneyPill" hidden></span>
+  <span class="pill" id="dayPill" hidden></span>
+  <button class="pill" id="starPill" type="button" hidden></button>
+  <button class="pill" id="goalBtn" type="button" hidden></button>
+  <button class="pill" id="trophyBtn" type="button" hidden></button>
+  <button class="pill" id="helpBtn" type="button" hidden>?</button>
+  <button class="pill" id="soundBtn" type="button">🔔</button>
+</div>
+<canvas id="cv" tabindex="0"></canvas>
+<div class="zoom under-card" id="zoom" hidden><button class="pill" id="zoomIn" type="button">+</button><button class="pill" id="zoomOut" type="button">−</button></div>
+<p class="msg" id="msg" role="status" hidden></p>
+<div class="panel under-card" id="panel" hidden>
+  <div class="tools" id="tools" role="toolbar"></div>
+  <div class="tools kinds" id="kinds" role="toolbar" hidden></div>
+  <div class="dayinfo" id="dayinfo" hidden>
+    <div class="clock" role="meter" id="clock" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="clockFill"></i></div>
+    <p class="tally" id="tally"></p>
+  </div>
+  <div class="acts" id="acts"></div>
+</div>
+<div class="cover" id="cover" hidden><div class="card" id="card" role="dialog" aria-modal="true" aria-labelledby="cardTitle"></div></div>
+<div class="ride" id="ride" hidden><canvas id="rideCv"></canvas><button class="pill" id="rideOut" type="button">✕</button><p class="rideRead" id="rideRead"></p></div>
+<script src="../shared/files.js"></script>
+<script src="game.js"></script>
+<script src="chaos.js"></script>
+<script src="ride.js"></script>
+<script src="book.js"></script>
+</body>
+</html>
