@@ -1470,7 +1470,13 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
-$('#actBtn').addEventListener('pointerdown', e => { e.preventDefault(); if (playing()) act(); });
+// The round button is the kit's (the controls standard, #68, 19 Dec): A, on
+// the right, where a Nintendo controller has it. It presses Space, so the
+// key above is the one way in; before, it was wired to act() as well. It
+// keeps its id, since the frame loop sets its word by id. There is no B in
+// play here: nothing in the shop is hit.
+const BTNS = RDG.buttons({ host: '#btns', a: t('use') });
+BTNS.el.querySelector('[data-btn="a"]').id = 'actBtn';
 // a tap on a thing walks there and uses it; a tap on the floor walks there
 function tileAt(e) {
   const r = cv.getBoundingClientRect();
@@ -1489,7 +1495,10 @@ function walkTo(to, goal) {
   P.route = r; P.goal = goal; P.stuck = 0;
 }
 RDG.noZoom(playing, ['#pad', '#actBtn', '#cv']);
-RDG.pad({ a: ' ', b: 'Escape', select: 'h', start: 'Enter', stick });
+// A controller, on the controls standard: A is Use, B goes back on a card
+// (and does nothing in play), Select is the ? help, Start is the Menu. No
+// special button. Until 19 Dec Start was Enter, a second Use.
+RDG.pad({ standard: true, x: '', stick });
 // zoom: the + and − buttons, the keys, a pinch, Ctrl and the wheel (RDG.zoom).
 // The view follows the shopkeeper, so zoom goes about them.
 const zoomer = RDG.zoom({ get: () => S.zoom || 1, set: z => { S.zoom = z; resize(); save(); }, buttons: ['#zoomIn', '#zoomOut'], on: '#cv', active: playing });

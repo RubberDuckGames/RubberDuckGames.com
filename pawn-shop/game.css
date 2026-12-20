@@ -112,8 +112,11 @@ canvas{display:block;image-rendering:pixelated;background:#2a1a10;touch-action:n
 .ctrl>*{pointer-events:auto}
 .stick{position:relative;width:8.5rem;height:8.5rem;border-radius:50%;background:#2a1a10;border:3px solid #120a05;touch-action:none}
 .stick i{position:absolute;left:50%;top:50%;width:3.6rem;height:3.6rem;margin:-1.8rem;border-radius:50%;background:#f3e2bc;box-shadow:0 .25rem 0 #a8743c;pointer-events:none}
-.rnd{border-radius:50%;color:#fff;font-family:"Press Start 2P",monospace;font-size:.55rem;line-height:1.4;padding:.3rem;touch-action:none;width:6rem;height:6rem;background:var(--accent);box-shadow:0 .35rem 0 #1b4a2c;margin-bottom:1rem}
-.rnd:active{transform:translateY(.25rem);box-shadow:none}
+/* The round button is the kit's (RDG.buttons, the controls standard): Use is
+   A, on the right. It takes this game's font, and its box lets a finger
+   through to the shop around it. */
+.rdg-btn{font-family:"Press Start 2P",monospace;font-size:.55rem;line-height:1.4}
+.ctrl>.rdg-btns{pointer-events:none}
 /* on a touch screen the line sits above the stick and button */
 @media (pointer:coarse){.msg{bottom:10rem}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
