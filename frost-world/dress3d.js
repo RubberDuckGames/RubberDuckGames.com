@@ -123,12 +123,13 @@ export function dressWalls(scene, list, H) {
 
 // The same levels along a straight edge of the road, from x0 to x1 at depth
 // z and height y, facing the camera (-z). levels picks which (front, mid,
-// back); the deeper ones stand further behind the edge.
-export function dressEdge(scene, x0, x1, y, z, levels = ['front', 'mid', 'back'], kind = 'm') {
+// back); the deeper ones stand further behind the edge. skip(x) leaves a
+// tile bare, where a way goes through.
+export function dressEdge(scene, x0, x1, y, z, levels = ['front', 'mid', 'back'], kind = 'm', skip = () => false) {
   const g = new T.Group(), dummy = new T.Object3D();
   LEVELS.filter(L => levels.includes(L.id)).forEach(L => {
     const by = {};
-    for (let x = Math.floor(x0); x < x1; x++) { const v = FW.hash(`edge${x},${z},${L.id}`) % L.n; (by[v] = by[v] || []).push(x); }
+    for (let x = Math.floor(x0); x < x1; x++) { if (skip(x)) continue; const v = FW.hash(`edge${x},${z},${L.id}`) % L.n; (by[v] = by[v] || []).push(x); }
     Object.entries(by).forEach(([v, xs]) => {
       const key = `${L.id}:${kind}:${v}`;
       const m = new T.InstancedMesh(new T.PlaneGeometry(1, L.h), new T.MeshBasicMaterial({ map: pic(strip(L, +v, kind), 'strip:' + key), alphaTest: .5, side: T.DoubleSide, color: L.tint }), xs.length);

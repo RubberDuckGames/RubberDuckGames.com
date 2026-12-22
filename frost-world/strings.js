@@ -52,7 +52,7 @@ const STR = {
   // X, not B, because on a controller B closes cards and X is Use
   // the round buttons' words (the controls standard: A gentle, B forceful);
   // a button with no word isn't shown
-  ctrl: { take: 'Take', talk: 'Talk', read: 'Read', open: 'Open', sleep: 'Sleep', free: 'Free', hit: 'Hit', move: 'Move', look: 'Look around' },
+  ctrl: { take: 'Take', talk: 'Talk', read: 'Read', open: 'Open', sleep: 'Sleep', free: 'Free', goIn: 'Go in', comeOut: 'Come out', hit: 'Hit', move: 'Move', look: 'Look around' },
   // the map's place names, in its little pixel letters
   mapLabel: { nook: 'NOOK', tangle: 'TANGLE', clearing: 'CLEARING', trade: 'TRADE', here: 'YOU' },
   cards: {
@@ -81,7 +81,7 @@ const STR = {
     pages: [
       ['Wake up', 'Dawn on a frosted log. You wake in your nook.'],
       ['Into the tangle', 'Walk and look around. Look up through the gaps. Your footprints show the way you came.'],
-      ['The road', 'Behind the road are layers, soft in the distance. Find a gap in the moss and drop down into them.'],
+      ['The road', 'Layers rise behind the road. Where stones lead back, Up goes in and Down comes out.'],
       ['Runes', 'A rune on the road has a twin mark in the tangle. Find the mark, and something is hidden there.'],
       ['Before the sun', 'Take crystals before the sunlight reaches them. Melted, they\'re only dew.'],
       ['Make things', 'At the bench, turn what you find into tools, like a frost pick.'],
@@ -94,6 +94,7 @@ const STR = {
   help: [
     'Walk with the arrow keys or W A S D (the stick on a phone).',
     'In the tangle, W and S walk, A and D step sideways, and the left and right arrows turn. Click the view to look around with the mouse; Escape gives the mouse back. Page Up and Page Down look up and down.',
+    'On the road, Up goes in where stones lead back or light comes down, and Down comes out. A (Space) does it too.',
     'With a controller, the left stick walks and the right stick looks. On a phone the tangle has two sticks too, and dragging on the view looks as well.',
     'A (Space) takes, talks, reads and opens. Hold A behind a frostbit beetle to shatter its frost off. B (the X key) swings your frost pick, at the ice wall or a beetle.',
     '1 to 4 use the quick bar. I opens your pack (L on a controller), M the map (R), H How to play (Select), Start the Menu, Escape closes a card.',

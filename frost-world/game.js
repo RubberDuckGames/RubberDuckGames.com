@@ -540,16 +540,19 @@ function BOOK_PAGES() {
       const pr = PIX.print(); [[78, hz + 6, 1], [82, hz + 14, 1.4], [77, hz + 25, 2], [83, hz + 40, 2.8]].forEach(([x, y, sc]) => { g.globalAlpha = .85; g.drawImage(pr, x - pr.width * sc / 2, y, pr.width * sc, pr.height * sc); });
       g.globalAlpha = 1;
     } },
-    { loop: 6, draw: (g, k) => {   // the road (2b build 2): the path sharp, a layer soft behind; you drop through a gap
+    { loop: 6, draw: (g, k) => {   // the road: walk to the stones, Up goes in over them, Down comes out
       g.fillStyle = '#2a3148'; g.fillRect(0, 0, 160, 96);
-      g.fillStyle = '#1e2030'; for (let i = 0; i < 8; i++) g.fillRect(i * 22 + 4, 14, 10, 30);
-      const shelf = (y, dim) => { for (let x = 0; x < 160; x += 16) g.drawImage(groundTile('m', 'frost', 10), x, y); g.fillStyle = `rgba(30,40,62,${dim})`; g.fillRect(0, y, 160, 16); };
-      shelf(44, .55); for (let i = 0; i < 6; i++) g.drawImage(rockArt(10, 7, i % 4), 8 + i * 27, 38);
-      g.fillStyle = 'rgba(30,40,62,.45)'; g.fillRect(0, 30, 160, 24);
-      shelf(70, 0); g.fillStyle = '#4b382c'; g.fillRect(0, 80, 160, 16);
-      g.fillStyle = '#0c0907'; g.fillRect(96, 70, 12, 3);   // the dark gap in the moss
-      if (k < 3) me(g, 30 + k * 22, 60, k, 'side');
-      else { g.globalAlpha = .7; me(g, 96 + (k - 3) * 10, 36, k, 'side'); g.globalAlpha = 1; }
+      g.fillStyle = '#1e2030'; for (let i = 0; i < 8; i++) g.fillRect(i * 22 + 4, 4, 10, 30);
+      const shelf = (y, dim) => { for (let x = 0; x < 160; x += 16) { g.drawImage(groundTile('b', 'frost', 10), x, y + 8); g.drawImage(groundTile('m', 'frost', 10), 0, 0, 16, 10, x, y, 16, 10); } g.fillStyle = `rgba(30,40,62,${dim})`; g.fillRect(0, y, 160, 24); };
+      const inside = k >= 2.4 && k < 4.6;
+      shelf(34, inside ? 0 : .45); for (let i = 0; i < 6; i++) g.drawImage(rockArt(10, 7, i % 4), 8 + i * 27, 28);
+      shelf(72, inside ? .45 : 0);
+      [[88, 64, 22], [91, 56, 19], [94, 48, 16]].forEach(([x, y, w]) => { g.fillStyle = '#4c5462'; g.fillRect(x, y, w, 6); g.fillStyle = '#9aa3ae'; g.fillRect(x, y, w, 3); });
+      // on the path, over the stones, along the layer and back, and out again
+      const go = (a, b, f) => a + (b - a) * Math.max(0, Math.min(1, f));
+      const x = k < 1.8 ? go(30, 92, k / 1.8) : k < 2.4 ? 92 : k < 3.5 ? go(92, 120, k - 2.4) : k < 4.6 ? go(120, 92, k - 3.5) : k < 5.2 ? 92 : go(92, 70, (k - 5.2) / .8);
+      const y = k < 1.8 ? 60 : k < 2.4 ? go(60, 22, (k - 1.8) / .6) : k < 4.6 ? 22 : go(22, 60, (k - 4.6) / .6);
+      me(g, Math.round(x), Math.round(y), k, 'side');
     } },
     { loop: 6, draw: (g, k) => {   // a rune on the road, and its twin mark in the tangle with a cache under it
       g.fillStyle = '#20283a'; g.fillRect(0, 0, 160, 96);

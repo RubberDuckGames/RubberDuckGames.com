@@ -1,7 +1,7 @@
 // Frost Runes: the road drawn in 3D (2b build 2). The road stands in front
 // of the tangle on the one shared stage (stage3d.js), seen side-on: the path
-// is the top of the log, sharp; the back layers are lower moss shelves behind
-// it, soft, since the focus stays on the path whichever layer you're on. The
+// is the top of the log; the back layers are moss shelves behind it, each a
+// step up. The focus is on the layer you're on, and the others are soft. The
 // tangle shows behind the path between its two openings. Everything that
 // isn't a box is a picture from art.js that turns to face the camera.
 // road.js plays; this file only draws, and hands its drawing in by drawWith.
@@ -13,8 +13,6 @@ const T = FWGL.THREE, V = VIEWS.road, W = FW_WORLD, R = W.ROAD, VW = 320, VH = 1
 const pic = (src, key) => FWGL.tex(src, key);
 // how far the road sees: past both layers and the far trees (ours)
 const VIEW = { fog: [7, 24], far: 32 };
-// the path's distance from the camera: the focus, whatever layer you're on
-const FOCUS = Math.hypot(V.CAM.back, V.CAM.y);
 const DEEP = 1.2;   // how far down the log's front and the layers' fronts go
 
 // Two groups: what the road shares with the tangle (the path, the layers,
@@ -56,20 +54,27 @@ function build(sc) {
   // the path's back edge, and each layer backed by tall fronds and a dense
   // dark mass, so the road has depth from the path back to the far trees.
   // Between the tangle's openings the tangle's own walls stand behind.
-  dressEdge(g, R.from, 0, 0, R.z + .45, ['front']);
-  dressEdge(g, 32, R.to, 0, R.z + .45, ['front']);
-  Object.values(R.layers).forEach(l => { dressEdge(g, l.from, l.to + 1, l.y, l.z + .8, ['front', 'mid', 'back']); });
-  // a way down is a dark gap in the moss, and nothing more; a way up is a
-  // root from the layer to the one above
-  const gapMat = new T.MeshBasicMaterial({ color: 0x0c0907, transparent: true, opacity: .75, depthWrite: false });
-  const rootMat = new T.MeshBasicMaterial({ map: pic(groundTile('b', 'frost', 15), 'bark'), color: 0x9c8070 });
+  // Where a way goes in, the plants part (skip); and a layer with a deeper
+  // one behind it has only its low plants there, or its fronds and dark mass
+  // hid the deeper layer completely (22 Dec).
+  const inAt = layer => R.ways.filter(w => w.a === layer).map(w => w.x), parts = xs => x => xs.some(w => Math.abs(x + .5 - w) < 1);
+  const pathWays = parts(inAt('path'));
+  dressEdge(g, R.from, 0, 0, R.z + .45, ['front'], 'm', pathWays);
+  dressEdge(g, 32, R.to, 0, R.z + .45, ['front'], 'm', pathWays);
+  Object.entries(R.layers).forEach(([id, l]) => {
+    const behind = R.ways.filter(w => w.a === id).map(w => R.layers[w.b]), has = x => behind.some(b => x >= b.from - 1 && x <= b.to + 1);
+    dressEdge(g, l.from, l.to + 1, l.y, l.z + .8, ['front'], 'm', parts(inAt(id)));
+    dressEdge(g, l.from, l.to + 1, l.y, l.z + .8, ['mid', 'back'], 'm', has);
+  });
+  // a way is stepping stones up from one layer to the next, through a gap in
+  // the plants (a dark gap and a thin root at first; nobody could read them)
+  const stoneTop = new T.MeshBasicMaterial({ map: pic(canvasOf(16, 16, c => { const r = FW.rng(5); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const n = r(); c.fillStyle = n < .12 ? '#dfeaf0' : n < .5 ? '#8f98a4' : '#7d8692'; c.fillRect(x, y, 1, 1); } }), 'stoneTop') });
+  const stoneSide = new T.MeshBasicMaterial({ color: 0x4c5462 });
   R.ways.forEach(w => {
-    const a = FW.roadSpan(R, w.from), b = FW.roadSpan(R, w.to);
-    if (b.z > a.z) {
-      const p = new T.Mesh(new T.PlaneGeometry(.7, .45), gapMat); p.rotation.x = -Math.PI / 2; p.position.set(w.x, a.y + .004, a.z); g.add(p);
-    } else {
-      const from = new T.Vector3(w.x, a.y, a.z), to = new T.Vector3(w.tx, b.y + .02, b.z + .4), len = from.distanceTo(to);
-      const r = new T.Mesh(new T.BoxGeometry(.12, .12, len), rootMat); r.position.copy(from).add(to).multiplyScalar(.5); r.lookAt(to); g.add(r);
+    const a = FW.roadSpan(R, w.a), b = FW.roadSpan(R, w.b), z0 = a.z + (w.a === 'path' ? .5 : .8), z1 = b.z - .8, n = Math.max(2, Math.round((z1 - z0) / .8));
+    for (let i = 0; i < n; i++) {
+      const k = (i + .5) / n, m = new T.Mesh(new T.BoxGeometry(.95 - (i % 2) * .15, .22, (z1 - z0) / n * .72), [stoneSide, stoneSide, stoneTop, stoneSide, stoneSide, stoneSide]);
+      m.position.set(w.x + (i % 2 ? .1 : -.08), a.y + (b.y - a.y) * k - .11, z0 + (z1 - z0) * k); g.add(m);
     }
   });
   // shafts of light where the tangle opens onto the path (the tangle's own
@@ -137,7 +142,7 @@ function syncMe() {
     if (e) live.remove(e);
     e = sprite(spr('forager_side' + fr, { flip: back }), key, .42); e.userData.key = key; sprites.set('me', e); live.add(e);
   }
-  const p = at(P); e.position.set(p.x, p.y, p.z - .3);
+  const p = V.me(); e.position.set(p.x, p.y, p.z - .3);
   return p;
 }
 
@@ -167,7 +172,7 @@ function draw3d(g) {
   live.visible = true;
   const tgt = V.reach(), r1 = syncThings(glows, tgt), rb = syncBeetle(glows);
   const me = syncMe();
-  STAGE.render(g, pose, FOCUS + (1.5 - FOCUS) * k, view);
+  STAGE.render(g, pose, V.focus + (1.5 - V.focus) * k, view);
   if (sw.fade) { g.fillStyle = `rgba(30,40,62,${sw.fade.toFixed(2)})`; g.fillRect(0, 0, VW, VH); }
   if (V.swinging) return { lens: 'gentle', glows: [], motes: false, at: () => 9 };
   const tr = tgt && tgt.kind === 'beetle' ? rb : r1;
@@ -176,7 +181,7 @@ function draw3d(g) {
   const b = V.beetle; if (b && b.ring > 0 && rb) { g.strokeStyle = '#f4fbff'; g.lineWidth = 1; g.beginPath(); g.arc(rb.x + rb.w / 2, rb.y - 6, 5, -Math.PI / 2, -Math.PI / 2 + b.ring * Math.PI * 2); g.stroke(); }
   // a sting is a red flash at the edges, as in the tangle
   if (V.sting > 0) { const gr = g.createRadialGradient(160, 90, 40, 160, 90, 190); gr.addColorStop(0, 'rgba(200,30,40,0)'); gr.addColorStop(1, `rgba(200,30,40,${(V.sting / .4 * .55).toFixed(2)})`); g.fillStyle = gr; g.fillRect(0, 0, 320, 180); }
-  // a way or a shaft you stand on gets faint corners too, never a mark of its own
+  // a way or a shaft you stand on gets faint corners too
   const on = V.standingOn();
   if (on && !tgt) { const r = STAGE.rect(me.x, me.y, me.z - .3, .5, .5); if (r) markCorners(g, Math.round(r.x), Math.round(r.y), Math.round(r.w), Math.round(r.h)); }
   // the sunrise bands as on the old walk: the light comes in from the top right

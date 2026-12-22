@@ -339,23 +339,39 @@ const FW = (() => {
     p.x = Math.max(sp.from, Math.min(sp.to, p.x + k * W.TUNE.walk * (s ? speed(s) : 1) * dt));
     return Math.abs(p.x - x0);
   }
-  // The way you're standing on that goes the way you pressed: down to a
-  // deeper layer, up to a nearer one.
+  // The way you're standing on, if it goes the way you pressed: up goes in to
+  // a deeper layer, down comes out to a nearer one. With no dir (A), the
+  // nearest that goes anywhere.
   function roadWay(R, p, dir) {
-    const here = roadSpan(R, p.layer).z;
-    return R.ways.find(w => w.from === p.layer && Math.abs(p.x - w.x) < W.TUNE.wayReach && (dir === 'down' ? roadSpan(R, w.to).z > here : roadSpan(R, w.to).z < here)) || null;
+    let best = null, bd = W.TUNE.wayReach;
+    R.ways.forEach(w => {
+      const d = Math.abs(p.x - w.x), go = w.a === p.layer ? 'up' : w.b === p.layer ? 'down' : '';
+      if (!go || d >= bd || (dir && dir !== go)) return;
+      bd = d; best = { to: go === 'up' ? w.b : w.a, x: w.x, dir: go };
+    });
+    return best;
+  }
+  // The camera for a depth z and height y on the road: beside the path on the
+  // path, and part of the way in, and up, with you in a layer, focused on
+  // where you are. It stayed with the path at first, and one layer back you
+  // were a smudge behind the bushes (22 Dec). The shares are ours; it has to stay
+  // under the tangle's sky, a sheet 2.6 up over everything (fp3d.js).
+  function roadCam(R, cam, at) {
+    const z = R.z - cam.back + (at.z - R.z) * .5, y = cam.y + at.y * .4;
+    return { z, y, focus: Math.hypot(at.z - z, y - at.y) };
   }
   const roadShaft = (R, p) => p.layer === 'path' ? R.shafts.find(s => Math.abs(p.x - s.x) < W.TUNE.wayReach) || null : null;
-  // One press takes one way, so holding it doesn't drop you through both
-  // layers: a latch, armed while up or down is under .3, fires once past .6,
-  // and waits to be let go before it arms again. The first rule (an edge
-  // between two frames) never fired for a thumbstick, which passes .35, .5,
-  // .7 over several frames (review, 20 Dec). st is { armed }.
+  // One press takes one way, so holding it doesn't carry you through both
+  // layers: a latch, armed while up or down is under .3, that says which way
+  // you push past .6. Whoever takes a way sets armed to false, and it waits to
+  // be let go. It used to disarm by itself on the press, so holding Up while
+  // you walked to a way did nothing (22 Dec); before that, an edge between two
+  // frames never fired for a thumbstick (review, 20 Dec). st is { armed }.
   function roadIntent(st, y) {
     const a = Math.abs(y);
     if (a < .3) { st.armed = true; return null; }
     if (a <= .6 || !st.armed) return null;
-    st.armed = false; return y > 0 ? 'down' : 'up';
+    return y > 0 ? 'down' : 'up';
   }
   // Up in a shaft lands you a tile inside the opening, facing in; on the
   // opening's own tile you were back out onto the road the next frame
@@ -406,7 +422,7 @@ const FW = (() => {
     use, newSave, add, remove, count, hasRoom, tick, sun, lit, crystals, melted, takeToday, resume, rng, hash,
     canCraft, craft, sell, buy, work, walked, speed, eat, hurt,
     beetle, frostbit, smash, free, spreadFrost, note, beetleStep, canFree, behind,
-    swing, screenRight, shaftLanding, roadSpan, roadMove, roadWay, roadShaft, roadIntent, readRune, caches, roadBeetle,
+    swing, screenRight, shaftLanding, roadSpan, roadMove, roadWay, roadCam, roadShaft, roadIntent, readRune, caches, roadBeetle,
     solidAt, castRay, slide, sees, chase, fresh, move, look, stepPrint, printAlpha, lookingAt, spotMark, see, isSeen, found, mapSeg, take, isTaken, open, isOpen, endDay,
   };
 })();

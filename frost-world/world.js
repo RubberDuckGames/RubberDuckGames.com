@@ -18,7 +18,8 @@ const FW_WORLD = (() => {
     // beetle's sight cone (degrees each side), range and leash in tiles
     fov: 66, fog: 4.2, turn: 2.4, turnSlow: 1.5, walk: 2.6, radius: .22, reach: 1.1,
     // the road (2b build 2): how near a hidden way or a shaft you must stand
-    wayReach: .6,
+    // (.6 at first, about half a second of walking, and too easy to miss)
+    wayReach: 1.1,
     // the swing between the road and the tangle, in seconds (ours)
     swing: .9,
     // version 2b, build 1 (9 Dec, all ours): looking up and down stops at
@@ -193,22 +194,25 @@ const FW_WORLD = (() => {
   // The road (2b build 2): side-on, in the same 3D space as the tangle. The
   // path runs along x in front of the tangle (whose tiles sit at z 0 to 29,
   // x 0 to 31); the back layers stand behind the path where the tangle
-  // isn't, west and east of it, lower the deeper they are. A way joins two
-  // layers one way: down from a layer to a deeper one, or up, at another
-  // spot, so a trip back also takes you along the road. Shafts of light stand
+  // isn't, west and east of it, each a step up from the one before it, so in
+  // is also up the screen. They went down at first, and each way went one way
+  // only and came back at another spot: Down moved you up the screen, the
+  // second layer was hidden behind the first one's plants, and Randi and her
+  // tester couldn't get back and forth (22 Dec). Shafts of light stand
   // where the tangle opens onto the path. All of it is ours.
   const ROAD = {
     z: -1.5, from: -24, to: 58, trader: 54,
     shafts: [{ x: 16.5, tx: 16 }, { x: 27.5, tx: 27 }],
     layers: {
-      b1: { z: 2.5, y: -.5, from: -22, to: -3 },
-      b2: { z: 5, y: -1, from: -20, to: -6 },
-      e1: { z: 2.5, y: -.5, from: 35, to: 51 },
+      b1: { z: 2.5, y: .4, from: -22, to: -3 },
+      b2: { z: 5, y: 1.2, from: -20, to: -6 },
+      e1: { z: 2.5, y: .4, from: 35, to: 51 },
     },
+    // the ways between them, each both ways: a is the nearer, b the deeper
     ways: [
-      { from: 'path', x: -6, to: 'b1', tx: -6 }, { from: 'b1', x: -20, to: 'path', tx: -20 },
-      { from: 'b1', x: -14, to: 'b2', tx: -14 }, { from: 'b2', x: -8, to: 'b1', tx: -8 },
-      { from: 'path', x: 38, to: 'e1', tx: 38 }, { from: 'e1', x: 49, to: 'path', tx: 49 },
+      { a: 'path', b: 'b1', x: -6 }, { a: 'path', b: 'b1', x: -20 },
+      { a: 'b1', b: 'b2', x: -14 }, { a: 'b1', b: 'b2', x: -10 },
+      { a: 'path', b: 'e1', x: 38 }, { a: 'path', b: 'e1', x: 49 },
     ],
     // the old walk's two crystals, in the layers' shade now
     items: [{ key: 'road:i0', layer: 'b1', x: -17, id: 'crystal_sky' }, { key: 'road:i1', layer: 'e1', x: 44, id: 'crystal_pink' }],

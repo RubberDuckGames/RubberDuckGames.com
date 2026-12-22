@@ -1,21 +1,21 @@
 // Frost Runes: the road along the log (2b build 2), seen side-on, in the
 // same 3D space as the tangle. It replaced the flat walk to the peddler
 // (side.js), which had vines up to two branches. Here the path runs in front
-// of the tangle and back layers stand behind it, lower and softer the deeper
-// they are, reached only by hidden ways down; each comes back up at another
-// spot. Runes in the layers point into the tangle. This file plays; road3d.js
+// of the tangle and back layers stand behind it, each a step up and softer
+// the deeper it is, reached where stones lead back: Up (or A) goes in, Down
+// (or A) comes out. Runes in the layers point into the tangle. This file plays; road3d.js
 // draws, and hands its drawing in by drawWith. The rules are FW.road* in
 // rules.js, and the layout is W.ROAD.
 VIEWS.road = (() => {
   const W = FW_WORLD, R = W.ROAD, TUNE = W.TUNE;
   let P = { x: R.from + 1, layer: 'path', face: 1 }, upDown = { armed: false }, walkT = 0, moving = false, drawer = null;
-  let swingNow = null, rb = null, sting = 0;
+  let swingNow = null, rb = null, sting = 0, hop = null;
 
   function enter(opt = {}) {
     P = { x: opt.x != null ? opt.x : R.from + 1, layer: opt.layer || 'path', face: 1 };
     upDown = { armed: false };   // a key still held from the door doesn't take a way at once
-    walkT = 0; moving = false; sting = 0;
-    camX = null; sidePose();
+    walkT = 0; moving = false; sting = 0; hop = null;
+    camX = null; camAt = null; sidePose();
     // out of the tangle, the camera swings back from your eyes to beside you
     swingNow = opt.swingFrom ? { from: opt.swingFrom, to: null, t: 0, then: null } : null;
     comeOn();
@@ -42,7 +42,7 @@ VIEWS.road = (() => {
     return best;
   }
   // a way or a shaft you're standing on, for its faint corners
-  const standingOn = () => FW.roadShaft(R, P) || R.ways.find(w => w.from === P.layer && Math.abs(P.x - w.x) < TUNE.wayReach) || null;
+  const standingOn = () => hop ? null : FW.roadShaft(R, P) || FW.roadWay(R, P);
 
   function act(o) {
     if (!o) return;
@@ -62,8 +62,19 @@ VIEWS.road = (() => {
       msg('gotThing', { n: 1, what: itemName(o.id) });
     }
   }
+  // Over the stones to the other layer: a short hop you can follow (it was a
+  // jump between frames at first). Nothing else moves you meanwhile.
+  const HOP = .4;
+  const spot = (layer, x) => { const l = FW.roadSpan(R, layer); return { x, y: l.y, z: l.z }; };
   function take(way) {
-    P.layer = way.to; P.x = way.tx; SFX.take();
+    hop = { from: me(), to: spot(way.to, way.x), t: 0 };
+    P.layer = way.to; P.x = way.x; upDown.armed = false; SFX.take();
+  }
+  // where you're drawn: in your layer, or part way across
+  function me() {
+    if (!hop) return spot(P.layer, P.x);
+    const k = Math.min(1, hop.t / HOP), l = c => hop.from[c] + (hop.to[c] - hop.from[c]) * k;
+    return { x: l('x'), y: l('y') + (FX.reduce ? 0 : Math.sin(k * Math.PI) * .35), z: l('z') };
   }
 
   // ---------- The beetle coming (2b build 2) ----------
@@ -127,13 +138,15 @@ VIEWS.road = (() => {
       if (swingNow.t >= swingDur()) { const s = swingNow; swingNow = null; if (s.then) s.then(); }
       return;
     }
+    if (hop) { hop.t += dt; if (hop.t >= HOP) hop = null; moving = false; IN.words('', ''); return stepBeetle(dt); }
     const d = IN.dir();
-    // up and down take a way or a shaft, one press at a time
+    // up goes in (to a deeper layer, or up a shaft), down comes out, one way
+    // a press; held while you walk, it takes the next one you reach
     const intent = FW.roadIntent(upDown, d.y);
     if (intent) {
       const way = FW.roadWay(R, P, intent);
       if (way) take(way);
-      else if (intent === 'up') { const sh = FW.roadShaft(R, P); if (sh) return intoShaft(sh); }
+      else if (intent === 'up') { const sh = FW.roadShaft(R, P); if (sh) { upDown.armed = false; return intoShaft(sh); } }
     }
     // left and right are the screen's: the camera faces the tangle, so the
     // world's +x is on the screen's left (FW.screenRight)
@@ -149,7 +162,10 @@ VIEWS.road = (() => {
     const o = reach();
     setPrompt('');
     showWords(o, o && o.kind === 'beetle' && FW.canFree(o.b, meOnLine(), false));
-    if (IN.act()) act(o);
+    // with nothing else in reach, A takes the way or the shaft you're at
+    const sh = !o && FW.roadShaft(R, P), way = !o && !sh && FW.roadWay(R, P);
+    if (sh || way) IN.words(t(way && way.dir === 'down' ? 'ctrl.comeOut' : 'ctrl.goIn'), '');
+    if (IN.act()) { if (sh) return intoShaft(sh); if (way) take(way); else act(o); }
     if (IN.hit()) hit(o);
   }
   function intoShaft(sh) {
@@ -157,17 +173,20 @@ VIEWS.road = (() => {
     swingNow = { from: sidePose(), to: eye, t: 0, then: () => go('tangle:', { at: { x: l.x, y: l.y, ang: Math.PI / 2 } }) };
   }
 
-  // The camera beside the path, framed on it and following you along; it
-  // never moves back with you into a layer (DESIGN.md, build 2). Ours: 5
-  // tiles out and about 2 up, looking down over the path into the layers.
+  // The camera beside the path, following you along and part of the way into
+  // a layer (FW.roadCam). Ours: 5 tiles out and about 2 up, looking down over
+  // the path into the layers.
   const CAM = { back: 5, y: 1.9, pitch: -.3 }, YAW = -Math.PI, SCREEN = FW.screenRight(YAW);
-  let camX = null;
+  let camX = null, camAt = null;   // camAt: the depth and height it's framed on, easing to your layer's
   function sidePose(p = P) {
     const want = Math.max(R.from + 5, Math.min(R.to - 5, p.x));
     camX = camX == null ? want : camX;
-    return { x: camX, y: CAM.y, z: R.z - CAM.back, yaw: YAW, pitch: CAM.pitch };
+    const c = lens();
+    return { x: camX, y: c.y, z: c.z, yaw: YAW, pitch: CAM.pitch };
   }
-  function follow(dt) { const want = Math.max(R.from + 5, Math.min(R.to - 5, P.x)); camX = camX == null ? want : camX + (want - camX) * Math.min(1, dt * 4); }
+  function lens() { if (!camAt) { const l = FW.roadSpan(R, P.layer); camAt = { z: l.z, y: l.y }; } return FW.roadCam(R, CAM, camAt); }
+  function follow(dt) { const want = Math.max(R.from + 5, Math.min(R.to - 5, P.x)); camX = camX == null ? want : camX + (want - camX) * Math.min(1, dt * 4);
+    lens(); const l = FW.roadSpan(R, P.layer), k = Math.min(1, dt * (FX.reduce ? 60 : 5)); camAt.z += (l.z - camAt.z) * k; camAt.y += (l.y - camAt.y) * k; }
 
   function draw(g) {
     if (drawer) return drawer(g);
@@ -177,6 +196,7 @@ VIEWS.road = (() => {
   return {
     enter, step, draw, things, sidePose, SCREEN, follow, span, CAM, pose, swingState,
     get beetle() { return rb; }, get sting() { return sting; }, get swinging() { return !!swingNow; },
+    me, get focus() { return lens().focus; },
     reach: () => reach(), standingOn: () => standingOn(),
     drawWith(fn) { drawer = fn; },
     get ready() { return !!drawer; },
