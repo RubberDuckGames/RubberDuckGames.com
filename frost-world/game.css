@@ -96,6 +96,21 @@ canvas{display:block;background:#000;touch-action:none;border:4px solid var(--sh
 /* the round buttons are the kit's (RDG.buttons, the controls standard); here
    they sit in the control strip instead of fixed to the corner */
 .ctrl .rdg-btns{position:relative;right:auto;bottom:auto}
+/* In the tangle a phone has two sticks (Randi, 21 Dec: "it really needs two
+   joy stick controls for the first person view part on the phone"): the
+   left walks and steps aside, the right looks round, as in phone shooters.
+   A and B move up above the look stick, a quarter smaller; on the road and
+   in the nook there's one stick. html.fp is set by go(). */
+.ctrl .right{display:flex;flex-direction:column;align-items:flex-end;gap:.5rem}
+.stick.look{display:none}
+html.fp .stick.look{display:block}
+html.fp .ctrl .rdg-btns{transform:scale(.75);transform-origin:bottom right;margin:-2.6rem 0 0 -2.6rem}
+/* Sideways, the view gets the screen and a stick sits in each corner: the
+   quick bar steps aside in the tangle (it sat under the look stick), and the
+   pack is a pill in the bar instead (Randi: maybe better sideways, "but maybe
+   we can accomidate"; upright keeps the quick bar under the view). */
+#packPill{display:none}
+@media (pointer:coarse) and (orientation:landscape){html.fp #packPill{display:inline-flex}html.fp #panel{display:none}}
 
 /* a phone held upright: the view on top, the quick bar in a row under it */
 @media (max-width:44rem),(orientation:portrait) and (max-width:60rem){

@@ -72,6 +72,8 @@ function go(where, opt = {}) {
   else if (kind === 'tangle') { if (!need3d(VIEWS.first, where, from, opt)) return; VIEWS.first.enter(opt.at); mode = 'first'; }
   else if (kind === 'road') { if (!need3d(VIEWS.road, where, from, opt)) return; VIEWS.road.enter(opt); mode = 'road'; }
   S.where = { area: where };
+  document.documentElement.classList.toggle('fp', mode === 'first');
+  fit();
   hud();
 }
 
@@ -88,7 +90,7 @@ function setPrompt(text) { if (text === promptNow) return; promptNow = text; $('
 // key pressed since the last frame.
 const IN = (() => {
   const held = new Set(), taps = new Set();
-  const stick = RDG.stick('#pad', '#knob');
+  const stick = RDG.stick('#pad', '#knob'), lookStick = RDG.stick('#lookPad', '#lookKnob');
   let point = null, lastA = null, lastB = null;
   // First person in 3D (2b, build 1, 9 Dec): the standard controls. W/S and
   // up/down walk, A/D sidestep, left/right turn, Page Up/Down look up and
@@ -120,7 +122,7 @@ const IN = (() => {
     else if ('1234'.includes(key)) useQuick(+key - 1);
   });
   addEventListener('keyup', e => held.delete(k(e)));
-  addEventListener('blur', () => { held.clear(); stick.letGo(); point = null; drag = null; unlock(); });
+  addEventListener('blur', () => { held.clear(); stick.letGo(); lookStick.letGo(); point = null; drag = null; unlock(); });
   const pos = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * 320, y: (e.clientY - r.top) / r.height * 180 }; };
   cv.addEventListener('pointerdown', e => {
     if (mode === 'title' || cardOpen()) return;
@@ -142,7 +144,7 @@ const IN = (() => {
   // Until 19 Dec, A also swung the pick and X (E) held freed a beetle.
   const btns = RDG.buttons({ host: '#acts' });
   RDG.pad({ standard: true, x: '', l: 'i', r: 'm', stick, look: (x, y) => { padLook = { x, y }; } });
-  RDG.noZoom(() => mode !== 'title' && !cardOpen(), ['#pad', '#acts']);
+  RDG.noZoom(() => mode !== 'title' && !cardOpen(), ['#pad', '#acts', '#lookPad']);
   const any = (...ks) => ks.some(x => held.has(x));
   return {
     stick, get point() { return point; },
@@ -169,6 +171,8 @@ const IN = (() => {
       mx = my = 0;
       pitch += ((any('PageUp') ? 1 : 0) - (any('PageDown') ? 1 : 0)) * rate;
       yaw += padLook.x * rate; pitch -= padLook.y * rate;
+      // the phone's second stick, in the tangle only (html.fp shows it)
+      if (lookStick.on) { yaw += lookStick.x * rate * T.lookStick; pitch -= lookStick.y * rate * T.lookStick; }
       if (drag) { yaw += drag.dx * T.mouse * 2; pitch -= drag.dy * T.mouse * 2; drag.dx = drag.dy = 0; }
       return { yaw, pitch };
     },
@@ -183,7 +187,7 @@ const IN = (() => {
     // frame with what's in reach); no word hides the button
     words(a, b) { if (a !== lastA) btns.label('a', lastA = a); if (b !== lastB) btns.label('b', lastB = b); },
     endFrame() { taps.clear(); },
-    clear() { held.clear(); taps.clear(); stick.letGo(); point = null; drag = null; unlock(); },
+    clear() { held.clear(); taps.clear(); stick.letGo(); lookStick.letGo(); point = null; drag = null; unlock(); },
   };
 })();
 
@@ -206,7 +210,7 @@ function hud() {
   $('#mapBtn').textContent = t('map');
   $('#soundBtn').textContent = S.sound ? '🔔' : '🔕';
   $('#soundBtn').setAttribute('aria-label', S.sound ? t('soundOn') : t('soundOff'));
-  $('#packBtn').textContent = t('pack');
+  $('#packBtn').textContent = t('pack'); $('#packPill').textContent = t('pack');
   quickBar();
   if (!play) setPrompt('');
 }
@@ -235,6 +239,7 @@ function eatIt(id) {
   SFX.make(); msg('ate', { what: itemName(id), n: Math.round(S.energy - before) }); save(); hud();
 }
 $('#packBtn').addEventListener('click', () => packCard());
+$('#packPill').addEventListener('click', () => packCard());
 $('#mapBtn').addEventListener('click', () => mapCard());
 $('#soundBtn').addEventListener('click', () => { S.sound = !S.sound; save(); hud(); });
 
@@ -447,7 +452,7 @@ $('#helpBook').addEventListener('click', () => { toggleHelp(false); openBook('he
 $('#helpClose').addEventListener('click', () => { toggleHelp(false); cv.focus(); });
 $('#helpClose').setAttribute('aria-label', t('closeHelp'));
 $('#sun').setAttribute('aria-label', t('sunLabel'));
-$('#pad').setAttribute('aria-label', t('ctrl.move'));
+$('#pad').setAttribute('aria-label', t('ctrl.move')); $('#lookPad').setAttribute('aria-label', t('ctrl.look'));
 cv.setAttribute('aria-label', t('title'));
 
 let bookFrom = 'help';
@@ -464,7 +469,9 @@ function fit() {
   const touch = matchMedia('(pointer:coarse)').matches;
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   const vw = document.documentElement.clientWidth || innerWidth, vh = document.documentElement.clientHeight || innerHeight;
-  const availW = vw - (upright ? .6 * rem : 12 * rem) - 8;
+  // a phone held sideways in the tangle has no quick bar beside the view
+  const sideFp = touch && !upright && mode === 'first';
+  const availW = vw - (upright ? .6 * rem : sideFp ? 0 : 12 * rem) - 8;
   const availH = vh - (upright ? 4.6 * rem + 4.4 * rem + (touch ? 10.5 * rem : 0) : 4.4 * rem) - 8;
   const s = Math.max(.5, Math.min(availW / 320, availH / 180));
   document.documentElement.style.setProperty('--cw', Math.floor(320 * s) + 'px');

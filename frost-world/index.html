@@ -24,6 +24,7 @@
   <span class="pill meter" id="healthPill" role="meter" aria-valuemin="0" aria-valuemax="100" hidden><span class="lbl" id="healthLbl"></span><span class="track"><i id="healthFill"></i></span></span>
   <span class="pill meter" id="energyPill" role="meter" aria-valuemin="0" aria-valuemax="100" hidden><span class="lbl" id="energyLbl"></span><span class="track"><i id="energyFill"></i></span></span>
   <span class="pill" id="moneyPill" hidden></span>
+  <button class="pill" id="packPill" type="button"></button>
   <button class="pill" id="mapBtn" type="button" hidden></button>
   <button class="pill" id="helpBtn" type="button" hidden aria-expanded="false" aria-controls="help">?</button>
   <button class="pill" id="soundBtn" type="button">🔔</button>
@@ -48,7 +49,10 @@
 </div>
 <div class="ctrl" id="ctrl" hidden>
   <div class="stick under-card" id="pad"><i id="knob"></i></div>
-  <div class="btns" id="acts"></div>
+  <div class="right">
+    <div class="btns" id="acts"></div>
+    <div class="stick look under-card" id="lookPad"><i id="lookKnob"></i></div>
+  </div>
 </div>
 <script src="../shared/files.js"></script>
 <script src="world.js"></script>

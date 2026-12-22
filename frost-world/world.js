@@ -26,7 +26,9 @@ const FW_WORLD = (() => {
     // right stick (lookSlow with reduced motion) and mouse radians a mouse
     // pixel; a footprint every printGap tiles, printMax kept, never fainter
     // than printMin; the blocky blur's strength; how close a mark is seen.
-    lookMax: 1.22, look: 1.6, lookSlow: 1, mouse: .0025, printGap: .45, printMax: 400, printMin: .2, blurK: .5, markReach: 2.2,
+    lookMax: 1.22, look: 1.6, lookSlow: 1,
+    // the phone's look stick turns a little faster than the keys (ours)
+    lookStick: 1.4, mouse: .0025, printGap: .45, printMax: 400, printMin: .2, blurK: .5, markReach: 2.2,
     beetleCone: 25, beetleRange: 5, beetleLeash: 4,
   };
 

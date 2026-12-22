@@ -52,7 +52,7 @@ const STR = {
   // X, not B, because on a controller B closes cards and X is Use
   // the round buttons' words (the controls standard: A gentle, B forceful);
   // a button with no word isn't shown
-  ctrl: { take: 'Take', talk: 'Talk', read: 'Read', open: 'Open', sleep: 'Sleep', free: 'Free', hit: 'Hit', move: 'Move' },
+  ctrl: { take: 'Take', talk: 'Talk', read: 'Read', open: 'Open', sleep: 'Sleep', free: 'Free', hit: 'Hit', move: 'Move', look: 'Look around' },
   // the map's place names, in its little pixel letters
   mapLabel: { nook: 'NOOK', tangle: 'TANGLE', clearing: 'CLEARING', trade: 'TRADE', here: 'YOU' },
   cards: {
@@ -94,7 +94,7 @@ const STR = {
   help: [
     'Walk with the arrow keys or W A S D (the stick on a phone).',
     'In the tangle, W and S walk, A and D step sideways, and the left and right arrows turn. Click the view to look around with the mouse; Escape gives the mouse back. Page Up and Page Down look up and down.',
-    'With a controller, the left stick walks and the right stick looks. On a phone, drag on the view to look.',
+    'With a controller, the left stick walks and the right stick looks. On a phone the tangle has two sticks too, and dragging on the view looks as well.',
     'A (Space) takes, talks, reads and opens. Hold A behind a frostbit beetle to shatter its frost off. B (the X key) swings your frost pick, at the ice wall or a beetle.',
     '1 to 4 use the quick bar. I opens your pack (L on a controller), M the map (R), H How to play (Select), Start the Menu, Escape closes a card.',
     'Health: stings from frostbit beetles. At zero you wake at home and drop half of what you carried.',
