@@ -10,8 +10,11 @@
 // for it (envMap), so steel, gold and titanium look like what they are.
 import * as THREE from 'three';
 import M3D from '../shared/model3d.js';
-import { buildSuit, pose, arms, thumb, setGlow, picture } from './suit3d.js';
+import { buildSuit, pose, arms, thumb, setGlow, picture, dispose } from './suit3d.js';
 import { buildBuddy, buddyPose, buildDuck } from './dog3d.js';
+import { roomEnv } from './env3d.js';
+import { makeCreator } from './creator3d.js';
+import { buildPart } from './forge3d.js';
 
 const T = THREE;
 const AL3D = { ok: false };
@@ -36,23 +39,8 @@ function start() {
 
   // ---------- The room the metal reflects ----------
   // A dark sphere with a few bright panels, blurred into a light probe.
-  const pm = new T.PMREMGenerator(renderer);
-  function envFrom(top, bottom, panels) {
-    const sc = new T.Scene();
-    const g = new T.SphereGeometry(20, 32, 16), cols = [];
-    const ct = new T.Color(top), cb = new T.Color(bottom);
-    for (let i = 0; i < g.attributes.position.count; i++) { const y = g.attributes.position.getY(i) / 20; const c = cb.clone().lerp(ct, (y + 1) / 2); cols.push(c.r, c.g, c.b); }
-    g.setAttribute('color', new T.Float32BufferAttribute(cols, 3));
-    sc.add(new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide })));
-    for (const [x, y, z, w, h, c, k] of panels) {
-      const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side: T.DoubleSide }));
-      m.position.set(x, y, z); m.lookAt(0, 0, 0); sc.add(m);
-    }
-    const rt = pm.fromScene(sc, .035);
-    return rt.texture;
-  }
-  const labEnv = envFrom('#1b2436', '#05070c', [[0, 14, 0, 12, 4, '#ffffff', 3], [-14, 4, 6, 4, 8, '#9fd8ff', 2], [14, 5, -4, 4, 10, '#ffffff', 2.2], [0, 3, -15, 16, 2, '#4fe3ff', 1.6], [6, -6, 12, 6, 2, '#ffb36b', .8]]);
-  const hallEnv = envFrom('#5a6778', '#1a1d24', [[0, 16, 0, 20, 8, '#ffffff', 3.2], [-15, 6, 0, 3, 12, '#dfefff', 2], [15, 6, 0, 3, 12, '#dfefff', 2], [0, 6, 15, 12, 3, '#ffe2b0', 1.4]]);
+  const labEnv = roomEnv(renderer);
+  const hallEnv = roomEnv(renderer, '#5a6778', '#1a1d24', [[0, 16, 0, 20, 8, '#ffffff', 3.2], [-15, 6, 0, 3, 12, '#dfefff', 2], [15, 6, 0, 3, 12, '#dfefff', 2], [0, 6, 15, 12, 3, '#ffe2b0', 1.4]]);
   AL3D.env = labEnv;
 
   // sparks: one pool of glowing dots, shared by both places
@@ -79,7 +67,7 @@ function start() {
   function resize() {
     W = innerWidth; H = innerHeight;
     renderer.setSize(W, H);
-    for (const c of [lab.cam, hall.cam]) { c.aspect = W / H; c.updateProjectionMatrix(); }
+    for (const c of [lab.cam, hall.cam, creator.cam]) { c.aspect = W / H; c.updateProjectionMatrix(); }
   }
 
   // =================== The lab ===================
@@ -175,6 +163,27 @@ function start() {
     let model = null, explodeK = 0, explodeTo = 0, target = new T.Vector3(0, 1.05, 0), targetTo = target.clone();
     const tt = M3D.turntable(cv, { yaw: .5, pitch: .12, dist: 4.2, min: 1.6, max: 8, enabled: () => AL3D.mode === 'lab' && !AL3D.busy?.(), onTap: (x, y) => AL3D.onTap?.(x, y) });
     let job = null;   // a piece being fitted: { id, t, done }
+    // one part of the body by itself (round 2): the rest of the suit is
+    // hidden and the camera comes in close on what's left
+    let only = null, onlyPiece = null, near = 0, nearTo = 0;
+    const areaOf = id => id.startsWith('w-') ? 'weapons' : AL_DATA.piece(id)?.area;
+    function focus() {
+      if (!model) return;
+      model.root.traverse(o => {
+        const id = o.userData.m3d?.id.split(':')[0];
+        // the base layer shows only when it's the piece picked
+        if (id) o.visible = !only || (areaOf(id) === only && (id !== 'body' || onlyPiece === 'body'));
+        if (o.userData.wearer) o.visible = !only;
+      });
+      if (dog) dog.root.visible = !only || only === 'corgi';
+      duck.visible = !only; armRoot.visible = !only;
+      if (!only) { nearTo = 0; return; }
+      if (only === 'corgi') { nearTo = .32; targetTo.set(dogSpot.position.x, .25, dogSpot.position.z); return; }
+      const box = new T.Box3(); model.root.updateMatrixWorld(true);
+      model.root.traverse(o => { if (!o.isMesh || o.userData.noPick) return; for (let q = o; q; q = q.parent) if (!q.visible) return; box.expandByObject(o); });
+      if (box.isEmpty()) { nearTo = .4; targetTo.set(0, { head: 1.75, chest: 1.4, shoulders: 1.55, arms: 1.25, hands: 1, legs: .75, feet: .25, back: 1.45, weapons: 1.05 }[only], 0); return; }
+      box.getCenter(targetTo); nearTo = Math.max(.24, Math.min(.9, box.getSize(new T.Vector3()).length() * .62));
+    }
     let floatT = 0;
 
     function offset() {
@@ -185,7 +194,7 @@ function start() {
     return {
       sc, cam, tt,
       setSuit(suit, stats, blue, labels) {
-        if (model) holder.remove(model.root);
+        if (model) { holder.remove(model.root); dispose(model.root); }
         model = buildSuit(suit, { stats, blueprint: blue, labels });
         pose(model.rig, 'stand');
         model.root.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
@@ -195,7 +204,10 @@ function start() {
         if (dog) dogSpot.remove(dog.root);
         dog = buildBuddy(suit.buddy || 'corgi', suit, stats.power); if (dog) dogSpot.add(dog.root);
         ringMat.emissiveIntensity = .6 + 1.8 * stats.power;
+        focus();
       },
+      // one body area, or null for the whole suit
+      only(a, id) { only = a; onlyPiece = id; if (!a) targetTo.set(0, 1.05, 0); else if (a === 'back') tt.yaw = Math.PI - .5; focus(); },
       explode(on) { explodeTo = on ? 1 : 0; },
       exploded: () => explodeTo > .5,
       // where the camera looks: a height on the suit, or the buddy beside it
@@ -217,7 +229,8 @@ function start() {
         tt.update(dt);
         target.lerp(targetTo, 1 - Math.exp(-4 * dt));
         // apart, the suit needs more room: the camera backs off with it
-        const d0 = tt.dist; tt.dist = d0 * (1 + .55 * explodeK) * (W < H ? Math.min(1.9, H / W * .85) : 1);   // upright, a narrow screen needs more room across
+        near += (nearTo - near) * (1 - Math.exp(-5 * dt)); if (Math.abs(nearTo - near) < .002) near = nearTo;
+        const d0 = tt.dist; tt.dist = d0 * (near ? 1 - (1 - near) * Math.min(1, near / (nearTo || 1)) : 1) * (1 + .55 * explodeK) * (W < H ? Math.min(1.9, H / W * .85) : 1);   // upright, a narrow screen needs more room across
         tt.place(cam, target); tt.dist = d0;
         offset();
         explodeK += (explodeTo - explodeK) * Math.min(1, dt * 5);
@@ -257,13 +270,13 @@ function start() {
       bored(k) { holder.rotation.z = Math.sin(performance.now() / 260) * .05 * k; },
       // a small picture of the suit for the rack
       snapshot() {
-        const was = { yaw: tt.yaw, pitch: tt.pitch, dist: tt.dist }, k = explodeK;
+        const was = { yaw: tt.yaw, pitch: tt.pitch, dist: tt.dist }, k = explodeK, o = only; only = null; const at = targetTo.clone(); focus(); cam.clearViewOffset();
         tt.yaw = .45; tt.pitch = .1; tt.dist = 4.4; explodeK = 0; if (model) M3D.explode(model.root, 0);
         tt.place(cam, new T.Vector3(0, 1.05, 0)); renderer.render(sc, cam);
         const c = document.createElement('canvas'); c.width = 120; c.height = 150;
         const g = c.getContext('2d'), sw = cv.width, sh = cv.height, w = Math.min(sw, sh * .8), h = w * 1.25;
         g.drawImage(cv, (sw - w) / 2, (sh - h) / 2, w, h, 0, 0, 120, 150);
-        Object.assign(tt, was); explodeK = k;
+        Object.assign(tt, was); explodeK = k; only = o; targetTo.copy(at); focus();
         return c.toDataURL('image/jpeg', .7);
       },
     };
@@ -369,7 +382,7 @@ function start() {
     return {
       sc, cam,
       setSuit(suit, stats) {
-        if (model) suitG.remove(model.root);
+        if (model) { suitG.remove(model.root); dispose(model.root); }
         model = buildSuit(suit, { stats });
         model.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
         suitG.add(model.root);
@@ -469,8 +482,16 @@ function start() {
     };
   })();
 
+  // =================== The part creator ===================
+  const creator = makeCreator(renderer, cv, labEnv, () => ({ W, H }), () => AL3D.mode === 'creator' && !AL3D.busy?.());
+  // pictures of the ready-made helmets (in the finish they'd have) and of
+  // the add-on parts, for the creator's trays; made once each
+  const pics = new Map(), pic = (key, make) => { if (!pics.has(key)) pics.set(key, picture(make(), labEnv)); return pics.get(key); };
+
   Object.assign(AL3D, {
-    ok: true, mode: 'lab', lab, hall, canvas: cv,
+    ok: true, mode: 'lab', lab, hall, creator, canvas: cv,
+    presetPic: (id, pc) => thumb('helmet', { ...pc, shape: 'custom', rev: 'p-' + id, custom: FORGE.preset(id) }, labEnv),
+    kitPic: k => pic('kit-' + k, () => { const c = { base: { w: .14, h: .16, d: .155, p: 2, q: 2 }, parts: [] }; return buildPart(c, { ...FORGE.addPart(k), both: false, at: k === 'crest' ? [180, 80] : k === 'brim' ? [0, 10] : [0, k === 'fin' || k === 'ear' ? 40 : 0] }, 0, { mat: 'ceramic', paint: 'none', wear: 'shiny', light: 'cyan' }, 1).group; }),
     thumb: (pid, pc) => thumb(pid, pc, labEnv),
     // the corgi in one piece of armor, for the panel's tiles
     dogThumb: (() => { const kept = new Map(); return (kind, pid, shape, chest) => {

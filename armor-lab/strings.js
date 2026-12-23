@@ -3,6 +3,14 @@
 // pictures do the rest.
 const STR = {
   title: 'Armor Lab',
+  // the part creator (round 2). Almost none of these show: they are what a
+  // screen reader says for the icon, and its tip.
+  forge: { move: 'Pick and turn', plate: 'Draw a plate', line: 'Draw a line', cut: 'Draw an opening', pull: 'Pull out', push: 'Push in', smooth: 'Smooth', undo: 'Undo', redo: 'Redo', both: 'Both sides',
+    presets: 'Ready-made', add: 'Add a part', wide: 'Wide', tall: 'Tall', deep: 'Thick', boxy: 'Square', turn: 'Turn', sharp: 'Sharp corners', round: 'Round corners', copy: 'Copy', bin: 'Take off', brush: 'Finger size' },
+  presets: { scout: 'Space helmet', hoplite: 'Crested helmet', knight: 'Great helm', dragon: 'Dragon', ace: 'Flying suit', field: 'Field helmet', box: 'Foam box', blank: 'Empty shell' },
+  kit: { vent: 'Vent', fin: 'Fin', horn: 'Horn', spike: 'Spike', crest: 'Brush crest', brim: 'Brim', lamp: 'Lamp', eye: 'Eye', pod: 'Ear pod', rivet: 'Rivet', strap: 'Strap', hose: 'Hose', antenna: 'Antenna', ear: 'Ear', bill: 'Duck bill' },
+  roles: { m: 'Metal', t: 'Bare trim', g: 'Glass', l: 'Light', d: 'Opening' },
+  whole: 'Whole suit',
   intro: 'Design it. Build it. Test it.',
   pickFile: 'Pick a file',
   fileNew: 'New lab',
@@ -24,7 +32,7 @@ const STR = {
   layers: { under: 'Under', armor: 'Armor', extra: 'Extra' },
   more: 'More', less: 'Less',
   shapes: {
-    none: 'None',
+    none: 'None', custom: 'Your own',
     coif: 'Mail hood', cap: 'Field cap', flighthood: 'Flight hood', padhood: 'Pad hood',
     greathelm: 'Great helm', visorhelm: 'Visor helm', tinhat: 'Steel helmet', domehelm: 'Dome helmet', facehelm: 'Face helmet', visorpod: 'Visor pod', boxhelm: 'Box helmet', bikehelm: 'Bike helmet',
     plume: 'Plume', horns: 'Horns', headlamp: 'Head lamp', antenna: 'Antenna', fin: 'Fin',
@@ -82,7 +90,9 @@ const STR = {
 
   helpTitle: 'Armor Lab',
   help: [
-    'Tap a part of the body, then a shape.',
+    'Tap a part of the suit to work on just that part.',
+    'Helmet: draw plates and lines on it, push and pull it, or add parts.',
+    'Tap a piece to move, stretch, turn or paint it. Undo is at the top.',
     'New pieces are blueprints. Build makes them real.',
     'Every plate adds weight. Jets must beat the weight to fly.',
     'Lights, jets and some weapons need power from the chest.',
@@ -96,7 +106,9 @@ const STR = {
     open: 'How to play',
     labels: { title: 'How to play', page: 'Page {n} of {of}', next: 'Next', back: 'Back', done: 'Done', close: 'Close' },
     pages: [
-      { title: 'Pieces', text: 'Pick a body part, then a shape.' },
+      { title: 'Pieces', text: 'Tap a part of the suit to work on it.' },
+      { title: 'Draw', text: 'Draw on the helmet. It turns into armor.' },
+      { title: 'Push and pull', text: 'Hold to pull it out or push it in.' },
       { title: 'Build', text: 'Blueprints turn real when you Build.' },
       { title: 'Layers', text: 'Under, then armor, then extras.' },
       { title: 'Lift', text: 'Jets must beat the weight to fly.' },

@@ -50,6 +50,8 @@ const ALBOOK = (() => {
     if (o.shield) { g.fillStyle = '#2f6fd1'; g.beginPath(); g.arc(-18, -36, 10, 0, Math.PI * 2); g.fill(); g.strokeStyle = '#f1f1ee'; g.lineWidth = 2; g.beginPath(); g.arc(-18, -36, 6, 0, Math.PI * 2); g.stroke(); }
     g.restore();
   }
+  // a fingertip
+  function hand(g, x, y) { g.fillStyle = '#e8c9a8'; g.strokeStyle = '#5a3d28'; g.lineWidth = 1; g.beginPath(); g.roundRect(x - 4, y - 1, 8, 22, 4); g.fill(); g.stroke(); }
   function robot(g, x, y, armOff) {
     g.fillStyle = GOLD; g.fillRect(x - 9, y - 34, 18, 14); g.fillRect(x - 6, y - 44, 12, 9);
     g.fillStyle = '#6dff9a'; g.fillRect(x - 4, y - 41, 8, 2);
@@ -73,6 +75,17 @@ const ALBOOK = (() => {
     // Pieces: the helmet changes shape, the tile picked moves along
     { loop: 3, draw(g, k) { bg(g); stand(g, 70, 104); const h = Math.floor(k) % 3; suit(g, 70, 100, 1.4, { helmet: h, plates: NAVY });
       for (let i = 0; i < 3; i++) { const x = 130 + i * 22, y = 40; g.fillStyle = i === h ? CY : '#1a2130'; g.fillRect(x - 9, y - 9, 18, 18); g.fillStyle = i === h ? BG : STEEL; g.beginPath(); if (i === 1) g.rect(x - 5, y - 5, 10, 10); else if (i === 2) g.roundRect(x - 5, y - 6, 10, 12, 2); else g.arc(x, y, 5, 0, Math.PI * 2); g.fill(); } } },
+    // Draw: a finger draws on the helmet, and the outline rises into a plate
+    { loop: 3.2, draw(g, k) { bg(g); const P = [[84, 30], [116, 30], [126, 46], [100, 54], [74, 46]], up = ease((k - 1.9) / .4);
+      plate(g, 100, 62, 66, 74, NAVY, false, 30); plate(g, 100, 72, 46, 14, '#0b1220', false, 6);
+      const n = Math.min(1, k / 1.6) * P.length, at = i => { const a = P[Math.floor(i) % 5], b = P[(Math.floor(i) + 1) % 5], q = i % 1; return [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q]; };
+      if (up > 0) { g.fillStyle = 'rgba(0,0,0,.6)'; g.beginPath(); P.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x + 1, y + 3 * up)); g.fill(); g.fillStyle = STEEL; g.beginPath(); P.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y - 2 * up)); g.fill(); }
+      else { g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(...P[0]); for (let i = 0; i <= n; i += .1) g.lineTo(...at(i)); g.stroke(); const [x, y] = at(n); hand(g, x, y); } } },
+    // Push and pull: held, the helmet swells out under the finger
+    { loop: 3.2, draw(g, k) { bg(g); const o = k < 1.5 ? ease(k / 1.4) : 1 - ease((k - 1.7) / 1.3), x = 100 + 33 + 22 * o;
+      g.fillStyle = NAVY; g.beginPath(); g.moveTo(67, 100); g.quadraticCurveTo(62, 26, 100, 25); g.quadraticCurveTo(133, 26, 133, 46); g.quadraticCurveTo(x + 6 * o, 62, 133, 80); g.lineTo(130, 100); g.fill(); g.strokeStyle = 'rgba(0,0,0,.5)'; g.stroke();
+      plate(g, 88, 62, 30, 12, '#0b1220', false, 5); const cx = 133 + 14 * o; g.strokeStyle = CY; g.lineWidth = 2; g.beginPath(); g.ellipse(cx, 62, 4, 14, 0, 0, 7); g.stroke();
+      const s = k < 1.5 ? 1 : -1; g.beginPath(); g.moveTo(cx + 14 - 8 * s, 62); g.lineTo(cx + 14 + 8 * s, 62); g.moveTo(cx + 14 + 3 * s, 57); g.lineTo(cx + 14 + 8 * s, 62); g.lineTo(cx + 14 + 3 * s, 67); g.stroke(); hand(g, cx, 66); } },
     // Build: the chest is a blueprint until the arm has fitted it
     { loop: 3.6, draw(g, k) { bg(g); stand(g, 90, 104); const done = k > 2.4; suit(g, 90, 100, 1.4, { plates: NAVY, wire: new Set(done ? [] : ['chest']) });
       const reach = ease((k - .4) / 1), back = ease((k - 2.6) / .8), tx = 90 + 14 * (1 - reach) + 60 * back, ty = 47 - 30 * (1 - reach) - 30 * back;

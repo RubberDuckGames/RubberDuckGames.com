@@ -10,6 +10,7 @@
 // about.
 const AL = (() => {
   const D = typeof AL_DATA !== 'undefined' ? AL_DATA : require('./data.js');
+  const F = typeof FORGE !== 'undefined' ? FORGE : require('./forge.js');
   const G = 9.8;
   const BODY = 35;          // kg: the wearer, before any armor
   const STEP = 1 / 120;     // physics steps this long
@@ -36,6 +37,8 @@ const AL = (() => {
       // an emblem in the suit's own paint would vanish into it
       if (p.id === 'emblem') s.pieces.emblem.paint = st.paint === 'none' ? 'red' : 'white';
     }
+    // the helmet is a made one, so it can be opened and changed (round 2)
+    if (st.helm) { s.pieces.helmet.shape = 'custom'; s.pieces.helmet.custom = F.preset(st.helm); s.pieces.crest.shape = 'none'; }
     s.weapons = { right: 'none', left: 'none', mount: 'none', ...st.weapons };
     s.dog = { ...s.dog, ...(st.dog || {}) };
     return s;
@@ -63,6 +66,12 @@ const AL = (() => {
     let kg = BODY, armor = 0, thrust = 0, supply = 0, draw = 0, glide = false, lights = 0;
     for (const p of D.PIECES) {
       const pc = suit.pieces[p.id]; if (!pc) continue;
+      // a part he made: weighed piece by piece
+      if (pc.shape === 'custom' && pc.custom) {
+        const w = F.weigh(pc.custom, pc, D.mat), k = p.side ? 2 : 1;
+        kg += w.kg * k; armor += w.armor * k; draw += w.draw * k; if (w.draw) lights += k;
+        continue;
+      }
       const sh = D.shape(p.id, pc.shape); if (sh.id === 'none') continue;
       const m = D.mat(pc.mat), k = p.side ? 2 : 1;
       kg += sh.kg * m.kg * k; armor += sh.armor * m.armor * k;

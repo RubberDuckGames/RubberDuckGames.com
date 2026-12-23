@@ -23,6 +23,7 @@ const suit = () => S.suits[S.at];
 
 let mode = 'title';          // title, lab, hall
 let area = 'head', piece = 'helmet', more = false;
+let zoomed = false;          // one body part by itself, not the whole suit
 let busy = false;            // the arm is building: the panel waits
 let stats = null;
 
@@ -66,7 +67,7 @@ const cardOpen = () => CARD.isOpen() || RDG.menuOpen();
 // ---------- The suit and its blueprints ----------
 // A piece's shape and metal are fabricated: change either and it's a
 // blueprint again until Build. Paint, finish and lights go on at once.
-const sig = pid => pid.startsWith('w-') ? suit().weapons[pid.slice(2)] : `${suit().pieces[pid].shape}|${suit().pieces[pid].mat}`;
+const sig = pid => pid.startsWith('w-') ? suit().weapons[pid.slice(2)] : `${suit().pieces[pid].shape}|${suit().pieces[pid].mat}${suit().pieces[pid].shape === 'custom' ? '|' + (suit().pieces[pid].custom?.rev || 0) : ''}`;
 const isDog = pid => D.DOG.some(p => p.id === pid);
 const isOn = pid => pid === 'who' ? suit().buddy !== 'none' : isDog(pid) ? suit().dog[pid] !== 'none' : pid.startsWith('w-') ? suit().weapons[pid.slice(2)] !== 'none' : suit().pieces[pid].shape !== 'none';
 const ALL_IDS = () => [...D.PIECES.map(p => p.id), ...D.HANDS.map(h => 'w-' + h)];
@@ -95,16 +96,21 @@ const LAYER_ORDER = { under: 0, armor: 1, extra: 2 };
 function renderPanel() {
   if (mode !== 'lab') return;
   const s = suit();
-  // body areas, each with a picture of a piece from it
-  $('#areas').innerHTML = AREAS.map(a => {
-    const [pid, sid] = PIC[a] || [], src = a === 'corgi' ? (window.AL3D?.ok ? AL3D.dogThumb(s.buddy === 'none' ? 'corgi' : s.buddy, null, 'none', PLAIN) : '') : thumbOf(pid, { ...PLAIN, shape: sid });
-    return `<button class="area" type="button" data-area="${a}" aria-pressed="${a === area}">${src ? `<img src="${src}" alt="">` : ''}<span>${t('areas.' + a)}</span></button>`;
-  }).join('');
-  // the pieces of this area, under first
-  const all = piecesIn(area).sort((x, y) => LAYER_ORDER[x.layer] - LAYER_ORDER[y.layer]);
-  const list = all.filter(p => more || !p.more || p.id === piece);
-  $('#tabs').innerHTML = list.map(p => `<button class="tab${isOn(p.id) ? ' on' : ''}" type="button" role="tab" data-piece="${p.id}" aria-selected="${p.id === piece}"><span>${t('pieces.' + p.id)}</span>${area !== 'weapons' && area !== 'corgi' ? `<small>${t('layers.' + p.layer)}</small>` : ''}</button>`).join('')
-    + (all.some(p => p.more) ? `<button class="tab moreb" type="button" data-more="1">${more ? t('less') : t('more')}</button>` : '');
+  // The whole suit: outlines of its parts and what it adds up to. One part:
+  // its pieces, their shapes and finishes, and nothing else (round 2; one
+  // panel with all of it at once hid that the parts could be switched)
+  $('#panel').classList.toggle('one', zoomed);
+  $('#backBtn').hidden = !zoomed; $('#suitBtn').hidden = zoomed; $('#zoom').hidden = false;
+  for (const q of ['#areas', '#bars', '#acts']) $(q).hidden = zoomed;
+  for (const q of ['#tabs', '#shapes', '#finish']) $(q).hidden = !zoomed;
+  if (!zoomed) {
+    $('#areas').innerHTML = AREAS.map(a => `<button class="area" type="button" data-area="${a}" aria-label="${t('areas.' + a)}" title="${t('areas.' + a)}">${ICON(a)}</button>`).join('');
+    renderBars(); renderActs(); return;
+  }
+  // the pieces of this part as pictures, under first
+  const list = piecesIn(area).sort((x, y) => LAYER_ORDER[x.layer] - LAYER_ORDER[y.layer]);
+  $('#tabs').hidden = list.length < 2;
+  $('#tabs').innerHTML = list.map(p => `<button class="tab${isOn(p.id) ? ' on' : ''}" type="button" role="tab" data-piece="${p.id}" aria-selected="${p.id === piece}" aria-label="${t('pieces.' + p.id)}" title="${t('pieces.' + p.id)}">${tabPic(p.id)}</button>`).join('');
   // the shapes for this piece; the corgi's are its own
   if (area === 'corgi') return renderDog();
   const isW = piece.startsWith('w-'), hand = isW ? piece.slice(2) : null;
@@ -120,17 +126,26 @@ function renderPanel() {
   let f = '';
   if (!isW && now !== 'none') {
     const sh = D.shape(piece, now);
-    const row = (key, name, items, cur, cls, label, all) => `<div class="frow"><p><b>${t(name)}</b> ${esc(label)}</p><div class="sws">${items.map(i => `<button class="sw ${cls}" type="button" data-${key}="${i.id || i}" aria-pressed="${(i.id || i) === cur}" aria-label="${esc(t(key + 's.' + (i.id || i)))}" title="${esc(t(key + 's.' + (i.id || i)))}"${i.c || i.look ? ` data-c="${i.c || i.look.c}"` : ''}></button>`).join('')}${all ? `<button class="all" type="button" data-all="${key}">${t('allPieces')}</button>` : ''}</div></div>`;
+    const row = (key, name, items, cur, cls, label, all) => `<div class="frow"><div class="sws" role="group" aria-label="${t(name)}">${items.map(i => `<button class="sw ${cls}" type="button" data-${key}="${i.id || i}" aria-pressed="${(i.id || i) === cur}" aria-label="${esc(t(key + 's.' + (i.id || i)))}" title="${esc(t(key + 's.' + (i.id || i)))}"${i.c || i.look ? ` data-c="${i.c || i.look.c}"` : ''}></button>`).join('')}${all ? `<button class="all" type="button" data-all="${key}" aria-label="${t('allPieces')}" title="${t('allPieces')}">${ICON('suit')}</button>` : ''}</div></div>`;
     f += row('mat', 'rowMetal', D.MATS, pc.mat, 'metal', t('mats.' + pc.mat), true);
     f += row('paint', 'rowPaint', D.PAINTS, pc.paint, 'paint', t('paints.' + pc.paint), true);
-    f += `<div class="frow"><p><b>${t('rowWear')}</b></p><div class="wears">${D.WEARS.map(w => `<button class="btn small" type="button" data-wear="${w}" aria-pressed="${w === pc.wear}">${t('wears.' + w)}</button>`).join('')}</div></div>`;
-    if (sh.lights) f += row('light', 'rowLight', D.LIGHTS, pc.light, 'lightsw', t('lights.' + pc.light), true);
+    f += `<div class="frow"><div class="sws" role="group" aria-label="${t('rowWear')}">${D.WEARS.map(w => `<button class="sw wear-${w}" type="button" data-wear="${w}" aria-pressed="${w === pc.wear}" aria-label="${t('wears.' + w)}" title="${t('wears.' + w)}"></button>`).join('')}</div></div>`;
+    if (sh.lights || (now === 'custom' && FORGE.weigh(pc.custom, pc, D.mat).draw)) f += row('light', 'rowLight', D.LIGHTS, pc.light, 'lightsw', t('lights.' + pc.light), true);
   }
   $('#finish').innerHTML = f;
   $('#finish').querySelectorAll('[data-c]').forEach(b => { b.style.setProperty('--c', b.dataset.c); });
-  renderBars();
-  renderActs();
 }
+// a tab's picture: what's on there now, or faintly what could be
+function tabPic(id) {
+  const s = suit(); let src = '', on = isOn(id);
+  if (id === 'who') src = AL3D.dogThumb(s.buddy === 'none' ? 'corgi' : s.buddy, null, 'none', PLAIN);
+  else if (isDog(id)) src = AL3D.dogThumb(s.buddy, id, on ? s.dog[id] : D.DOG.find(p => p.id === id).shapes[1], s.pieces.chest);
+  else if (id.startsWith('w-')) { const h = id.slice(2); src = thumbOf(id, { ...s.pieces.chest, shape: on ? s.weapons[h] : D.WEAPONS.find(w => w.hands.includes(h)).id }); }
+  else { const pc = s.pieces[id]; src = thumbOf(id, on ? withRev(pc) : { ...PLAIN, shape: D.piece(id).shapes[1].id }); }
+  return src ? `<img src="${src}" alt=""${on ? '' : ' class="off"'}>` : ICON('add');
+}
+// a made part's picture is kept until the part changes
+const withRev = pc => pc.shape === 'custom' ? { ...pc, rev: (pc.custom.rev || 'p' + JSON.stringify(pc.custom.parts.length) + pc.custom.base.w + pc.custom.base.h) } : pc;
 function renderDog() {
   const s = suit();
   if (piece === 'who') {
@@ -139,7 +154,7 @@ function renderDog() {
       const src = k !== 'none' && window.AL3D?.ok ? AL3D.dogThumb(k, null, 'none', PLAIN) : '';
       return `<button class="shape" type="button" data-buddy="${k}" aria-pressed="${k === s.buddy}" aria-label="${esc(t('buddies.' + k))}" title="${esc(t('buddies.' + k))}">${src ? `<img src="${src}" alt="">` : '<b aria-hidden="true">✕</b>'}</button>`;
     }).join('');
-    $('#finish').innerHTML = ''; renderBars(); renderActs(); return;
+    $('#finish').innerHTML = ''; return;
   }
   const now = s.dog[piece];
   $('#pickName').textContent = `${t('buddies.' + s.buddy)} · ${t('pieces.' + piece)} · ${t('dogShapes.' + now)}`;
@@ -148,11 +163,10 @@ function renderDog() {
     return `<button class="shape" type="button" data-dog="${id}" aria-pressed="${id === now}" aria-label="${esc(t('dogShapes.' + id))}" title="${esc(t('dogShapes.' + id))}">${id !== 'none' && src ? `<img src="${src}" alt="">` : '<b aria-hidden="true">✕</b>'}</button>`;
   }).join('');
   $('#finish').innerHTML = '';
-  renderBars(); renderActs();
 }
 function renderBars() {
   const st = stats;
-  const bar = (k, val, txt, warn) => `<div class="bar2${warn ? ' warn' : ''}"><span class="bl">${t('bars.' + k)}</span><span class="bt"><i data-w="${Math.round(Math.max(0, Math.min(1, val)) * 100)}"></i></span><span class="bv">${esc(txt)}</span></div>`;
+  const bar = (k, val, txt, warn) => `<div class="bar2${warn ? ' warn' : ''}"><span class="bl" title="${t('bars.' + k)}">${ICON(k)}<span class="sr">${t('bars.' + k)}</span></span><span class="bt"><i data-w="${Math.round(Math.max(0, Math.min(1, val)) * 100)}"></i></span><span class="bv">${esc(txt)}</span></div>`;
   const lift = st.thrust ? (st.canFly ? t('liftOk') : t('liftHop')) : t('liftNo');
   const pw = st.draw ? (st.power >= 1 ? t('powerOk') : st.power > 0 ? t('powerLow') : t('powerNone')) : '–';
   $('#bars').innerHTML = bar('armor', st.armor / 200, Math.round(st.armor)) + bar('kg', (st.kg - AL.BODY) / 80, t('kg', { n: Math.round(st.kg - AL.BODY) }))
@@ -161,23 +175,51 @@ function renderBars() {
 }
 function renderActs() {
   const n = blueprints().length, ex = window.AL3D?.ok && AL3D.lab.exploded();
-  $('#acts').innerHTML = `<button class="btn" type="button" data-act="style">${t('style')}</button>`
-    + `<button class="btn" type="button" data-act="explode" aria-pressed="${!!ex}">${ex ? t('together') : t('explode')}</button>`
-    + `<button class="btn build" type="button" data-act="build"${n ? '' : ' disabled'}>${n ? t('buildN', { n }) : t('build')}</button>`
-    + `<button class="btn go" type="button" data-act="test">${t('test')} ▶</button>`;
+  const act = (k, icon, word, cls = '', extra = '') => `<button class="btn act ${cls}" type="button" data-act="${k}" aria-label="${esc(word)}" title="${esc(word)}"${extra}>${ICON(icon)}</button>`;
+  $('#acts').innerHTML = act('style', 'style', t('style')) + act('explode', 'explode', ex ? t('together') : t('explode'), '', ` aria-pressed="${!!ex}"`)
+    + (n ? act('build', 'build', t('buildN', { n }), 'build') : '') + act('test', 'test', t('test'), 'go');
   $('#suitBtn').textContent = t('suitN', { n: suit().n });
 }
 
 function selectPiece(id) {
   if (!id) return;
   if (id === 'duck') { SFX.squeak(); return; }
-  if (id === 'dog') { buddySound(); area = 'corgi'; piece = piecesIn('corgi').some(p => p.id === piece) ? piece : 'who'; AL3D.lab.look(.45, true); renderPanel(); return; }
+  if (id === 'dog') { buddySound(); return openArea('corgi'); }
   id = id.split(':')[0];
   const a = id.startsWith('w-') ? 'weapons' : D.piece(id)?.area;
-  if (!a) return;
-  area = a; piece = id; if (D.piece(id)?.more) more = true;
-  AL3D.lab.look({ head: 1.55, chest: 1.15, shoulders: 1.35, arms: 1.1, hands: .95, legs: .6, feet: .4, back: 1.15, weapons: 1 }[a]);
+  if (a) openArea(a, id);
+}
+// One part of the suit by itself. The helmet opens its creator.
+function openArea(a, id) {
+  area = a; piece = id || (piecesIn(a).find(p => p.layer === 'armor' && isOn(p.id)) || piecesIn(a).find(p => p.layer === 'armor') || piecesIn(a)[0]).id;
+  zoomed = true; AL3D.lab.explode(false); AL3D.lab.only(a, piece); $('#backBtn').innerHTML = ICON('back2'); $('#backBtn').setAttribute('aria-label', t('whole')); $('#backBtn').title = t('whole');
+  if (a === 'head') return openCreator();
   renderPanel();
+}
+function wholeSuit() {
+  if (CREATOR.isOpen()) return closeCreator();
+  zoomed = false; AL3D.lab.only(null); renderPanel(); SFX.pick();
+}
+$('#backBtn').addEventListener('click', () => { if (!busy) wholeSuit(); });
+
+// ---------- The part creator ----------
+function openCreator() {
+  const pc = suit().pieces.helmet;
+  mode = 'creator'; AL3D.mode = 'creator'; $('#panel').hidden = true; $('#suitBtn').hidden = true; $('#backBtn').hidden = false; $('#zoom').hidden = false; labelsEl.hidden = true;
+  CREATOR.open('helmet', pc, {
+    power: () => { const st = AL.stats(suit()); return st.supply ? Math.max(.35, st.power) : .35; },   // enough to see the lights by
+    save, close: wholeSuit,
+    pic: k => AL3D.presetPic(k, { mat: pc.mat, paint: pc.paint, wear: pc.wear, light: pc.light }), kitPic: AL3D.kitPic,
+    none: () => { pc.shape = 'none'; closeCreator(); },
+  });
+}
+// Back on the stand, the arm fits what he made.
+function closeCreator() {
+  const dirty = CREATOR.close(), pc = suit().pieces.helmet;
+  mode = 'lab'; AL3D.mode = 'lab'; zoomed = false; AL3D.lab.only(null); $('#panel').hidden = false;
+  // ears, horns and the rest were a piece of their own; a made helmet has its own
+  if (dirty && pc.shape === 'custom' && !['ears', 'bill'].includes(suit().pieces.crest.shape)) suit().pieces.crest.shape = 'none';
+  changed(); if (dirty && isOn('helmet')) build(); else SFX.pick();
 }
 
 // a new piece takes the finish of the chest, or its style's own
@@ -192,9 +234,8 @@ $('#panel').addEventListener('click', e => {
   if (busy) return;
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const s = suit(), d = b.dataset;
-  if (d.area) { area = d.area; piece = (piecesIn(area).find(p => p.layer === 'armor') || piecesIn(area)[0]).id; if (area === 'corgi') { AL3D.lab.look(.45, true); renderPanel(); } else selectPiece(piece); SFX.pick(); return; }
-  if (d.more) { more = !more; renderPanel(); return; }
-  if (d.piece) { piece = d.piece; SFX.pick(); renderPanel(); return; }
+  if (d.area) { SFX.pick(); openArea(d.area); return; }
+  if (d.piece) { piece = d.piece; AL3D.lab.only(area, piece); SFX.pick(); renderPanel(); return; }
   if (d.dog) { s.dog[piece] = d.dog; d.dog === 'none' ? SFX.none() : buddySound(); AL3D.lab.dogHop(); changed(); return; }
   if (d.buddy) { s.buddy = d.buddy; d.buddy === 'none' ? SFX.none() : buddySound(); changed(); AL3D.lab.dogHop(); return; }
   if (d.shape) {
@@ -208,7 +249,7 @@ $('#panel').addEventListener('click', e => {
   if (d.all) {
     // the same metal, paint or light on every piece that has one; the under
     // layer keeps its cloth (it isn't plate)
-    for (const p of D.PIECES) { const x = s.pieces[p.id]; if (x.shape === 'none') continue; if (d.all === 'mat' && (p.id === 'body' || p.id === 'hood')) continue; if (d.all === 'light' && !D.shape(p.id, x.shape).lights) continue; x[d.all] = pc[d.all]; }
+    for (const p of D.PIECES) { const x = s.pieces[p.id]; if (x.shape === 'none') continue; if (d.all === 'mat' && (p.id === 'body' || p.id === 'hood')) continue; if (d.all === 'light' && x.shape !== 'custom' && !D.shape(p.id, x.shape).lights) continue; x[d.all] = pc[d.all]; }
     SFX.done(); changed(); return;
   }
   if (d.act === 'style') return styleCard();
@@ -342,6 +383,7 @@ function useFile(n, m) {
   Object.assign(S, DEF(), DEV, store.load(n));
   if (!S.suits.length) { const s = AL.styleSuit('power', S.nextN++); S.suits.push(s); S.at = 0; }
   S.at = Math.min(S.at, S.suits.length - 1);
+  for (const x of S.suits) for (const pc of Object.values(x.pieces)) if (pc.shape === 'custom' && !(pc.custom = FORGE.clean(pc.custom))) pc.shape = 'none';
   for (const x of S.suits) { x.dog = { dhelm: 'none', dvest: 'none', dboots: 'none', dback: 'none', ...(x.dog || {}) }; x.buddy = x.buddy || 'corgi'; }
   SaveFiles.badge($('#whoBtn'), n, m);
   save();
@@ -384,6 +426,8 @@ function openBook(from) { bookFrom = from; openCard('<div id="book"></div>'); bo
 
 // ---------- The lab ----------
 function showLab(on) {
+  if (CREATOR.isOpen()) CREATOR.close();
+  zoomed = false; if (window.AL3D?.ok) AL3D.lab.only(null); $('#backBtn').hidden = true;
   $('#panel').hidden = !on; $('#zoom').hidden = !on; $('#suitBtn').hidden = !on;
   $('#helpBtn').hidden = mode === 'title';
   if (!on) { labelsEl.hidden = true; }
@@ -404,9 +448,9 @@ let idle = 0;
 const IDLE_LAB = 25, IDLE_HALL = 14;
 function idleFart(dt) {
   idle += dt;
-  AL3D.lab.bored(mode === 'lab' && !busy && !cardOpen() ? Math.max(0, Math.min(1, (idle - IDLE_LAB + 7) / 3)) : 0);
+  AL3D.lab.bored(mode === 'lab' && !zoomed && !busy && !cardOpen() ? Math.max(0, Math.min(1, (idle - IDLE_LAB + 7) / 3)) : 0);
   if (H) H.bored = Math.max(0, Math.min(1, (idle - IDLE_HALL + 5) / 3));
-  if (mode === 'lab' && !busy && !cardOpen() && idle > IDLE_LAB) {
+  if (mode === 'lab' && !zoomed && !busy && !cardOpen() && idle > IDLE_LAB) {
     idle = -10 - Math.random() * 20;
     SFX.fart(); AL3D.lab.puff();
     setTimeout(() => { if (suit().buddy !== 'none') { buddySound(); AL3D.lab.dogHop(); } msg(t('oops')); setTimeout(hideMsg, 1800); }, 700);
@@ -563,10 +607,13 @@ addEventListener('keydown', e => {
     held.add(k);
     return;
   }
+  if (mode === 'creator' && !cardOpen() && CREATOR.keyed(e)) return;
+  if (mode === 'creator' && !cardOpen()) { const tt = AL3D.creator.tt; if (k === 'q') tt.turn(.25); else if (k === 'e') tt.turn(-.25); else if (k === 'h') toggleHelp(); }
   if (mode === 'lab' && !cardOpen() && !busy) {
     if (k === 'q') AL3D.lab.tt.turn(.25);
     else if (k === 'e') AL3D.lab.tt.turn(-.25);
     else if (k === 'h') toggleHelp();
+    else if (k === 'Escape' && zoomed) wholeSuit();
     else if (k === 'Escape' && AL3D.lab.exploded()) { AL3D.lab.explode(false); SFX.snap(); renderActs(); }
   }
 });
@@ -679,6 +726,7 @@ function frame(now) {
   idleFart(dt);
   try {
     if (mode === 'hall' && H) { if (!cardOpen()) stepHall(dt, now); else AL3D.hall.frame(0, { body: H.body, shield: false, swing: -1, aim: 0, robots: H.robots, targets: H.targets, shots: H.shots, loose: H.loose, look: 0, dog: H.dog, duck: H.duck, bored: H.bored }, now); }
+    else if (mode === 'creator') { if (!cardOpen()) CREATOR.step(dt); AL3D.creator.frame(dt); }
     else { AL3D.lab.frame(dt, now); drawLabels(); }
   } catch (e) { console.error(e); }
 }
@@ -696,7 +744,9 @@ function ready() {
   const base = 4.2;
   AL3D.lab.tt.limits(1.3, 8.6);
   AL3D.lab.tt.dist = base / S.zoom;
-  zoomer = RDG.zoom({ get: () => base / AL3D.lab.tt.dist, set: z => { AL3D.lab.tt.dist = base / z; S.zoom = z; save(); }, buttons: ['#zoomIn', '#zoomOut'], active: () => mode === 'lab' && !busy });
+  // in the creator the same buttons bring that part closer
+  const near = () => mode === 'creator';
+  zoomer = RDG.zoom({ get: () => near() ? 1.15 / AL3D.creator.tt.dist : base / AL3D.lab.tt.dist, set: z => { if (near()) { AL3D.creator.tt.dist = 1.15 / z; return; } AL3D.lab.tt.dist = base / z; S.zoom = z; save(); }, buttons: ['#zoomIn', '#zoomOut'], active: () => (mode === 'lab' || near()) && !busy });
   requestAnimationFrame(frame);
   pickCard();
 }

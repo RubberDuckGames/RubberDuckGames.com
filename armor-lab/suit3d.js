@@ -10,6 +10,7 @@
 // wearer's right is -x.
 import * as THREE from 'three';
 import M3D from '../shared/model3d.js';
+import { buildForge, dispose } from './forge3d.js';
 
 // data.js is a classic script; its const is in the page's global scope, which modules can read
 const D = AL_DATA;
@@ -143,7 +144,7 @@ function rig() {
 }
 // the wearer, a dark lab mannequin: what shows where there's no armor
 function mannequin(R) {
-  const add = (bone, g, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new T.Mesh(g, SKIN); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.userData.noPick = true; bone.add(m); };
+  const add = (bone, g, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new T.Mesh(g, SKIN); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.userData.noPick = m.userData.wearer = true; bone.add(m); };
   add(R.torso, G.caps(.14, .26), 0, .27, 0, 1.25, 1, .78);
   add(R.pelvis, G.caps(.12, .06), 0, .02, 0, 1.25, 1, .8);
   add(R.head, G.ball(.105), 0, .12, .005, 1, 1.12, 1.05);
@@ -375,9 +376,8 @@ function under(c, k, limbs) {
   c.add('torso', G.caps(.14, .26), 'm', [0, .27, 0], 0, [1.25 * k, k, .78 * k]);
   c.add('pelvis', G.caps(.12, .06), 'm', [0, .02, 0], 0, [1.25 * k, k, .8 * k]);
   if (!limbs) return;
-  // a little fuller than the body under it: the same size, the cloth lost
-  // the draw to the grey mannequin and the sleeves didn't show
-  k *= 1.12;
+  // just over the body under it, and thin enough to stay inside the plates
+  k = 1.05;
   for (const s of [1, -1]) {
     c.addTo('arm', s, G.caps(.052 * k, .2), 'm', [0, -.14, 0]);
     c.addTo('fore', s, G.caps(.046 * k, .17), 'm', [0, -.12, 0]);
@@ -451,7 +451,14 @@ export function buildSuit(suit, opt = {}) {
     return g;
   };
   for (const p of D.PIECES) {
-    const pc = suit.pieces[p.id]; if (!pc || pc.shape === 'none' || !SH[pc.shape]) continue;
+    const pc = suit.pieces[p.id]; if (!pc || pc.shape === 'none') continue;
+    // a part made in the part creator (round 2)
+    if (pc.shape === 'custom') {
+      if (!pc.custom) continue;
+      put(p.id, 0, boneFor(p.id, 0), g => { const f = buildForge(pc.custom, pc, power, glow); f.group.position.y = MADE_Y[p.id]; g.add(f.group); lights.push(...f.lights); }, p.area, opt.labels ? opt.labels[p.id] : p.id);
+      continue;
+    }
+    if (!SH[pc.shape]) continue;
     const lit = D.shape(p.id, pc.shape).lights ? power : 0;
     for (const side of p.side ? [1, -1] : [0]) {
       put(p.id, side, boneFor(p.id, side), g => {
@@ -459,7 +466,9 @@ export function buildSuit(suit, opt = {}) {
           s: side || 1, suit,
           // add on the piece's own bone (named without its side)
           add(bone, geo, role, pos = [0, 0, 0], rot = 0, scl = 1) { meshOn(g, R, bone, side, geo, FIXED[role] || look(pc, role, lit), pos, rot, scl); },
-          addTo(bone, s, geo, role, pos, rot, scl) { meshOn(g, R, bone + (s > 0 ? 'L' : 'R'), 0, geo, look(pc, role, lit), pos, rot, scl); },
+          // scl has to be 1 if it isn't given: without it the under layer's
+          // sleeves and trouser legs had no size, and never showed in version 1
+          addTo(bone, s, geo, role, pos = [0, 0, 0], rot = 0, scl = 1) { meshOn(g, R, bone + (s > 0 ? 'L' : 'R'), 0, geo, look(pc, role, lit), pos, rot, scl); },
           glow(bone, pos, size, kind) { const lc = (D.LIGHTS.find(l => l.id === pc.light) || D.LIGHTS[0]).c; const s = glow(lc, size); placeOn(g, R, bone, side, s, pos); s.material.opacity = Math.min(1, .15 + power); (kind === 'jet' || kind === 'palm' ? jets : lights).push(s); },
         };
         SH[pc.shape](ctx);
@@ -488,6 +497,8 @@ export function buildSuit(suit, opt = {}) {
   }
   return { root: R.root, rig: R, parts, lights, jets };
 }
+// where a made part's middle sits on its bone
+const MADE_Y = { helmet: .135 };
 function boneFor(pid, side) {
   const s = side > 0 ? 'L' : 'R';
   return { hood: 'head', helmet: 'head', crest: 'head', body: 'torso', chest: 'torso', belt: 'pelvis', emblem: 'torso', back: 'torso',
@@ -554,7 +565,7 @@ export function arms(R, { shield = 0, swing = -1, aim = 0 } = {}) {
 let tr = null, tscene = null, tcam = null;
 const thumbs = new Map();
 export function thumb(pid, pc, env) {
-  const key = [pid, pc.shape, pc.mat, pc.paint, pc.wear, pc.light].join('|');
+  const key = [pid, pc.shape, pc.mat, pc.paint, pc.wear, pc.light, pc.rev || ''].join('|');
   if (thumbs.has(key)) return thumbs.get(key);
   const isW = pid.startsWith('w-');
   const s = { pieces: {}, weapons: { right: 'none', left: 'none', mount: 'none' }, n: 0 };
@@ -577,8 +588,8 @@ export function picture(root, env, side = 1, size = 96) {
     tr = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
     tr.setPixelRatio(1); tr.setSize(size, size, false); tr.outputColorSpace = T.SRGBColorSpace; tr.toneMapping = T.ACESFilmicToneMapping;
     tscene = new T.Scene();
-    tscene.add(new T.HemisphereLight(0xcfe6ff, 0x202833, 1.6));
-    const key2 = new T.DirectionalLight(0xffffff, 2.2); key2.position.set(2, 3, 4); tscene.add(key2);
+    tscene.add(new T.HemisphereLight(0xcfe6ff, 0x39434f, 2.6));
+    const key2 = new T.DirectionalLight(0xffffff, 3.6); key2.position.set(2, 3, 4); tscene.add(key2);
     tcam = new T.PerspectiveCamera(30, 1, .01, 20);
   }
   tscene.environment = env || null;
@@ -594,7 +605,7 @@ export function picture(root, env, side = 1, size = 96) {
     tr.render(tscene, tcam);
     url = tr.domElement.toDataURL();
   }
-  tscene.remove(root);
+  tscene.remove(root); dispose(root);
   return url;
 }
 
@@ -603,4 +614,4 @@ export function setGlow(m, power, jets) {
   for (const s of m.lights) s.material.opacity = Math.min(1, .1 + power * .9);
   for (const s of m.jets) { const f = jets ? 2.6 + Math.random() * .8 : 1; s.scale.setScalar(s.userData.glow * f); s.material.opacity = jets ? 1 : Math.min(1, .1 + power * .9); }
 }
-export { SH, W, look, G, glow, outline };
+export { SH, W, look, G, glow, outline, dispose };

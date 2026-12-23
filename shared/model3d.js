@@ -31,17 +31,24 @@ function turntable(el, opt = {}) {
   const t = { yaw: o.yaw, pitch: o.pitch, dist: o.dist, spin: 0, held: false };
   const fingers = new Map();
   let start = null, last = null, pinch = null;
+  // tool: { down(x, y, e), move(x, y), up(x, y), cancel() }. down may take the
+  // finger (returns true) to draw or drag on the model; otherwise it turns
+  // it. A second finger always takes over to pinch, and the tool lets go.
+  let tooling = false;
   const ok = () => o.enabled();
   el.addEventListener('pointerdown', e => {
     if (!ok()) return;
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     try { el.setPointerCapture(e.pointerId); } catch (err) { }
+    if (fingers.size === 1 && o.tool && o.tool.down(e.clientX, e.clientY, e)) { tooling = true; t.spin = 0; return; }
+    if (fingers.size === 2 && tooling) { tooling = false; o.tool.cancel(); }
     if (fingers.size === 1) { start = { x: e.clientX, y: e.clientY, at: performance.now(), moved: false }; last = { x: e.clientX, y: e.clientY, at: performance.now() }; t.held = true; t.spin = 0; }
     if (fingers.size === 2) { const [a, b] = [...fingers.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, dist: t.dist }; if (start) start.moved = true; }
   });
   el.addEventListener('pointermove', e => {
     if (!fingers.has(e.pointerId)) return;
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (tooling) { for (const c of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) o.tool.move(c.clientX, c.clientY); return; }
     if (pinch && fingers.size >= 2) {
       const [a, b] = [...fingers.values()];
       t.dist = Math.max(o.min, Math.min(o.max, pinch.dist * pinch.d / (Math.hypot(a.x - b.x, a.y - b.y) || 1)));
@@ -62,6 +69,7 @@ function turntable(el, opt = {}) {
     fingers.delete(e.pointerId);
     if (fingers.size < 2) pinch = null;
     if (fingers.size) return;
+    if (tooling) { tooling = false; if (e.type === 'pointercancel') o.tool.cancel(); else o.tool.up(e.clientX, e.clientY); return; }
     t.held = false;
     if (start && !start.moved && performance.now() - start.at < 400 && o.onTap) o.onTap(e.clientX, e.clientY);
     if (last && performance.now() - last.at > 80) t.spin = 0;
