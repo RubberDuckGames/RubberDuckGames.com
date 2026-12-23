@@ -1,0 +1,13 @@
+/* The battle ground test: on top of game.css. */
+.hud.duel{width:14rem}
+#foeM .track i{background:var(--warn)}
+.net{position:fixed;right:.7rem;top:3.8rem;z-index:8;margin:0;padding:.55rem .7rem;max-width:15rem;background:rgba(6,14,24,.8);border:1px solid var(--glow);border-radius:.7rem;font-size:.85rem;font-weight:700;white-space:pre-line;text-align:right}
+.net b{font-size:1.05rem}
+.suitpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(6.5rem,1fr));gap:.5rem;margin:.6rem 0}
+.suitpick button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;min-height:6.5rem;padding:.4rem;font-size:.85rem;font-weight:700;color:var(--ink);background:#0b131e;border:2px solid var(--line);border-radius:.7rem}
+.suitpick img{height:5rem;max-width:100%;object-fit:contain}
+.suitpick button[aria-pressed="true"]{border-color:var(--glow);box-shadow:0 0 .6rem rgba(79,227,255,.6)}
+.suitpick button[aria-pressed="true"] span::before{content:"✓ ";color:var(--glow)}
+.linkbox{width:100%;box-sizing:border-box;padding:.6rem;font:inherit;font-size:.95rem;color:var(--ink);background:#0b131e;border:2px solid var(--line);border-radius:.5rem}
+@media (max-width:40rem){.net{top:auto;bottom:auto;top:9.2rem;font-size:.75rem;max-width:11rem}.hud.duel{width:auto;grid-template-columns:1fr 1fr}}
+@media (max-height:26rem){.net{top:3.8rem}}

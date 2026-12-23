@@ -379,8 +379,36 @@ function start() {
     // the camera sits behind the suit: at yaw camYaw from it, camYaw being the
     // suit's own turn plus a half turn (the suit starts facing -z, so 0)
     let camYaw = 0, camPos = new T.Vector3(0, 3, 12), shake = 0;
+    // a suit where its body is, moving the way its body moves
+    function poseSuit(M, g, b, st, now) {
+      const name = b.ground ? (Math.hypot(b.vx, b.vz) > .4 ? 'walk' : 'stand') : b.jets || b.gliding ? 'fly' : 'jump';
+      pose(M.rig, name, b.t, Math.min(1, Math.hypot(b.vx, b.vz) / 3));
+      arms(M.rig, { shield: st.shield ? 1 : 0, swing: st.swing, aim: st.aim });
+      steady(M, { swing: st.swing, shield: st.shield ? 1 : 0 });
+      g.position.set(b.x, b.y, b.z);
+      g.rotation.set(0, b.yaw, 0, 'XYZ');
+      if (st.bored && b.ground) g.rotation.z = Math.sin(now / 260) * .05 * st.bored;
+      if (b.down) { g.rotation.set(-1.45, b.yaw, 0, 'YXZ'); g.position.y = b.y + .25; }   // flat on his back, for repairs
+      // flying leans into the way it goes; a weak lift wobbles
+      if (!b.ground && b.jets) {
+        const sp = Math.hypot(b.vx, b.vz);
+        g.rotation.x = Math.min(.7, sp * .08);
+        g.rotation.z = Math.sin(now / 70) * b.wob * .6;
+      }
+      setGlow(M, M.stats.power, !!b.jets);
+      if (b.jets) for (const s of M.jets) { const p = s.getWorldPosition(new T.Vector3()); smoke.burst(p, 1, .6, -1); }
+    }
+    const rivals = new Map();
     return {
       sc, cam,
+      // another player's suit in the hall, or (no suit) gone again
+      setRival(id, suit, stats) {
+        const old = rivals.get(id); if (old) { sc.remove(old.g, old.disc); dispose(old.model.root); rivals.delete(id); }
+        if (!suit) return;
+        const model = buildSuit(suit, { stats }), g = new T.Group(), disc = shadowDisc.clone(); model.stats = stats;
+        model.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
+        g.add(model.root); sc.add(g, disc); rivals.set(id, { model, g, disc });
+      },
       setSuit(suit, stats) {
         if (model) { suitG.remove(model.root); dispose(model.root); }
         model = buildSuit(suit, { stats });
@@ -394,7 +422,11 @@ function start() {
         for (const m of [...tgtMesh.values(), ...botMesh.values(), ...shotMesh.values(), ...looseMesh.values()]) sc.remove(m);
         tgtMesh.clear(); botMesh.clear(); shotMesh.clear(); looseMesh.clear();
         if (duckM) { sc.remove(duckM); duckM = null; }
-        camYaw = 0; camPos.set(0, 3, 12); shake = 0;
+        shake = 0; camYaw = 0; camPos.set(0, 3, 12);
+      },
+      // behind a suit that starts somewhere else, facing another way
+      behind(b) {
+        camYaw = b.yaw + Math.PI; camPos.set(b.x + Math.sin(camYaw) * 5, b.y + 3, b.z + Math.cos(camYaw) * 5);
       },
       shake(k) { shake = Math.max(shake, k); },
       burst(p, n, kind) { if (kind === 'gas') { gas.burst(p, n, 3.2, .35); return; } (kind === 'smoke' ? smoke : sparks).burst(p, n, kind === 'smoke' ? 1 : 3); },
@@ -402,22 +434,11 @@ function start() {
       // st: everything the game knows this frame
       frame(dt, st, now) {
         const b = st.body;
-        if (model) {
-          const name = b.ground ? (Math.hypot(b.vx, b.vz) > .4 ? 'walk' : 'stand') : b.jets || b.gliding ? 'fly' : 'jump';
-          pose(model.rig, name, b.t, Math.min(1, Math.hypot(b.vx, b.vz) / 3));
-          arms(model.rig, { shield: st.shield ? 1 : 0, swing: st.swing, aim: st.aim });
-          steady(model, { swing: st.swing, shield: st.shield ? 1 : 0 });
-          suitG.position.set(b.x, b.y, b.z);
-          suitG.rotation.set(0, b.yaw, 0);
-          if (st.bored && b.ground) suitG.rotation.z = Math.sin(now / 260) * .05 * st.bored;
-          // flying leans into the way it goes; a weak lift wobbles
-          if (!b.ground && b.jets) {
-            const sp = Math.hypot(b.vx, b.vz);
-            suitG.rotation.x = Math.min(.7, sp * .08);
-            suitG.rotation.z = Math.sin(now / 70) * b.wob * .6;
-          }
-          setGlow(model, model.stats.power, !!b.jets);
-          if (b.jets) for (const s of model.jets) { const p = s.getWorldPosition(new T.Vector3()); smoke.burst(p, 1, .6, -1); }
+        if (model) poseSuit(model, suitG, b, st, now);
+        // the other players' suits (the arena): { id, body, shield, swing, aim }
+        for (const r of st.rivals || []) {
+          const v = rivals.get(r.id); if (!v) continue;
+          poseSuit(v.model, v.g, r.body, r, now); v.disc.position.set(r.body.x, .01, r.body.z);
         }
         if (dog && st.dog) {
           const d = st.dog; dogG.position.set(d.x, d.y, d.z); dogG.rotation.y = d.yaw;
