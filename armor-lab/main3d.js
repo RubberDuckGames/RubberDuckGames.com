@@ -16,6 +16,7 @@ import { roomEnv } from './env3d.js';
 import { makeCreator } from './creator3d.js';
 import { buildPart, wornForge } from './forge3d.js';
 import { buildFoe, foeGround, poseFoe } from './foes3d.js';
+import { buildZombie, poseZombie } from './zombies3d.js';
 import { buildCourse, buildFlag, buildPad, wave } from './courses3d.js';
 
 const T = THREE;
@@ -290,7 +291,7 @@ function start() {
     sc.background = new T.Color('#2a313c'); sc.fog = new T.Fog('#2a313c', 26, 60);
     sc.environment = hallEnv;
     const cam = new T.PerspectiveCamera(55, 1, .05, 120);
-    sc.add(new T.HemisphereLight(0xdfe9ff, 0x2a2f38, 1.1));
+    const hemi = new T.HemisphereLight(0xdfe9ff, 0x2a2f38, 1.1); sc.add(hemi);
     const sun = new T.DirectionalLight(0xffffff, 2.2); sun.position.set(6, 16, 8);
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 50 }); sun.shadow.bias = -.0005;
@@ -353,7 +354,7 @@ function start() {
     const foeMesh = new Map();
     function foeOf(r) {
       let v = foeMesh.get(r); if (v) return v;
-      v = buildFoe(r); v.ground = foeGround(r.kind); sc.add(v.g); if (v.ground) sc.add(v.ground); foeMesh.set(r, v); return v;
+      v = r.zombie ? buildZombie(r) : buildFoe(r); v.ground = foeGround(r.zombie ? 'digger' : r.kind); sc.add(v.g); if (v.ground) sc.add(v.ground); foeMesh.set(r, v); return v;
     }
     const dropFoe = v => { sc.remove(v.g); if (v.ground) sc.remove(v.ground); };
     const botY = new T.MeshStandardMaterial({ color: 0xf0b429, metalness: .3, roughness: .45 });
@@ -411,7 +412,9 @@ function start() {
       for (const m of marks.values()) m.userData.used = false;
       for (const p of st.players || []) {
         const r = mark('r' + p.id + p.color, () => buildPad(p.color, .62)); r.position.set(p.x, COURSES.floor(walls, p.x, p.z, p.y, .05) + .035, p.z);
-        if (p.n && !p.me) { const n = mark('n' + p.id + p.color + p.n, () => new T.Sprite(new T.SpriteMaterial({ map: numTex(p.n, p.color), depthTest: true }))); n.scale.setScalar(.5); n.position.set(p.x, p.y + 2.45, p.z); }
+        if (p.n && !p.me && !p.help) { const n = mark('n' + p.id + p.color + p.n, () => new T.Sprite(new T.SpriteMaterial({ map: numTex(p.n, p.color), depthTest: true }))); n.scale.setScalar(.5); n.position.set(p.x, p.y + 2.45, p.z); }
+        // down, and needs a friend: a ring to stand in, and a mark that shows through walls
+        if (p.help) { const z = mark('h' + p.id, () => buildPad('#ffd23e', 1.9)); z.position.set(p.x, .045, p.z); z.material.opacity = .6 + Math.sin(now * .005) * .3; const n = mark('hn' + p.id, () => new T.Sprite(new T.SpriteMaterial({ map: numTex('!', '#d98a00'), depthTest: false, fog: false }))); n.scale.setScalar(p.me ? 0 : .8); n.position.set(p.x, 2.2 + Math.sin(now * .005) * .1, p.z); }
       }
       (st.flags || []).forEach((f, i) => {
         const pad = mark('fp' + i, () => buildPad(f.color, 1.3)); pad.position.set(f.home[0], .03, f.home[1]);
@@ -447,9 +450,11 @@ function start() {
         shake = 0; camYaw = 0; camPos.set(0, 3, 12);
       },
       // the course to play on (courses.js)
-      setCourse(id) {
+      // night: for the horde, moonlight and mist, so eyes and suit lights glow
+      setCourse(id, night = false) {
         const c = buildCourse(id); if (place) sc.remove(place.g); place = c; sc.add(c.g); walls = COURSES.get(id).boxes;
-        roomG.visible = c.room; bitsG.visible = id === 'hall'; sc.background = new T.Color(c.sky); sc.fog = new T.Fog(c.sky, ...c.fog);
+        roomG.visible = c.room; bitsG.visible = id === 'hall'; const sky = night ? c.room ? '#0d1219' : '#17223a' : c.sky; sc.background = new T.Color(sky); sc.fog = night ? new T.Fog(sky, 9, 46) : new T.Fog(sky, ...c.fog);
+        hemi.intensity = night ? .55 : 1.1; hemi.color.set(night ? 0x8fa9e0 : 0xdfe9ff); sun.intensity = night ? 1.15 : 2.2; sun.color.set(night ? 0xa9c2ff : 0xffffff); sc.environmentIntensity = night ? .38 : 1;
       },
       // behind a suit that starts somewhere else, facing another way
       behind(b) {
@@ -479,7 +484,7 @@ function start() {
           const g = targetMesh(tg);
           g.userData.pivot.rotation.x = tg.ang;
         }
-        for (const r of st.robots) { const v = foeOf(r); poseFoe(v, r, now, v.ground); if (r.mode === 'under' && Math.random() < .3) smoke.burst({ x: r.x, y: .1, z: r.z }, 1, .5); }
+        for (const r of st.robots) { const v = foeOf(r); r.zombie ? poseZombie(v, r, now, v.ground) : poseFoe(v, r, now, v.ground); if (r.mode === 'under' && Math.random() < .3) smoke.burst({ x: r.x, y: .1, z: r.z }, 1, .5); }
         for (const [r, v] of foeMesh) if (!st.robots.includes(r)) { dropFoe(v); foeMesh.delete(r); }
         const live = new Set();
         for (const s of st.shots) {
@@ -541,6 +546,7 @@ function start() {
     thumb: (pid, pc) => thumb(pid, pc, labEnv),
     // the corgi in one piece of armor, for the panel's tiles
     // a bad guy, for the picking screen
+    hordePic: () => pic('horde', () => { const g = new T.Group(); [['shuffler', 0, 0, 2], ['sprinter', -.75, -.35, 4], ['shuffler', .78, -.4, 7]].forEach(([kind, x, z, seed], i) => { const r = { kind, seed, x: 0, y: 0, z: 0, yaw: i ? (i > 1 ? -.25 : .25) : 0, mode: 'go', mt: 1, t: 1 + i * .8, hide: 0, parts: HORDE.PARTS.slice() }, v = buildZombie(r); poseZombie(v, r, 0, null); v.g.position.set(x, 0, z); g.add(v.g); }); return g; }),
     foePic: d => pic('foe-' + JSON.stringify(d), () => { const v = buildFoe(d); if (v.guard) v.guard.position.x = -.5; return v.g; }),
     dogThumb: (() => { const kept = new Map(); return (kind, pid, shape, chest) => {
       const key = [kind, pid, shape, chest.mat, chest.paint, chest.wear, chest.light].join('|');

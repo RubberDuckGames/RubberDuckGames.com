@@ -35,10 +35,10 @@ const FOES = (() => {
     for (const k in RANGE) if (n(x[k])) o[k] = clamp(k === 'armor' ? Math.round(x[k]) : x[k], ...RANGE[k]);
     if (GUNS.includes(x.gun)) o.gun = x.gun; if (PAINTS.includes(x.color)) o.color = x.color; return o;
   }
-  // what a file keeps: whose turn it is ('walker', 'mix' or 'm0' for his
-  // first own one), how many at once, and his own
-  function tidy(f) { const mine = (Array.isArray(f?.mine) ? f.mine : []).map(clean).filter(Boolean).slice(0, MINE), at = f?.pick; return { pick: at === 'mix' || IDS.includes(at) || (/^m\d$/.test(at) && mine[+at[1]]) ? at : 'walker', n: clamp(Math.round(f?.n) || 1, 1, MOST), mine }; }
-  const design = f => f.pick === 'mix' ? null : f.pick[0] === 'm' && f.mine[+f.pick[1]] || plain(f.pick);
+  // what a file keeps: whose turn it is ('walker', 'mix', 'horde' for the
+  // zombies of horde.js, or 'm0' for his first own one), how many at once, and his own
+  function tidy(f) { const mine = (Array.isArray(f?.mine) ? f.mine : []).map(clean).filter(Boolean).slice(0, MINE), at = f?.pick; return { pick: at === 'mix' || at === 'horde' || IDS.includes(at) || (/^m\d$/.test(at) && mine[+at[1]]) ? at : 'walker', n: clamp(Math.round(f?.n) || 1, 1, MOST), mine }; }
+  const design = f => f.pick === 'mix' || f.pick === 'horde' ? null : f.pick[0] === 'm' && f.mine[+f.pick[1]] || plain(f.pick);
 
   // ---------- In the hall ----------
   function make(d, level = 1, x = 0, z = -16) {

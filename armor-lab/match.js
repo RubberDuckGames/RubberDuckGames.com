@@ -6,11 +6,13 @@
 //
 //   battle  most knockouts, first to 10 (teams: 15)
 //   flag    take their flag back to yours, first to 3; always two teams
+//   horde   everyone together against the zombies (horde.js); the score is
+//           the wave, and arena.js says when it's over
 //   middle  stand in the ring alone (or with your team), first to 60 seconds
 //
 // Nobody is ever out: a suit out of armor is back in three seconds.
 const MATCH = (() => {
-  const GAMES = { battle: { to: 10, teamTo: 15 }, flag: { to: 3, teamTo: 3, teams: true }, middle: { to: 60, teamTo: 60 } }, IDS = Object.keys(GAMES), MOST = 4;
+  const GAMES = { battle: { to: 10, teamTo: 15 }, flag: { to: 3, teamTo: 3, teams: true }, middle: { to: 60, teamTo: 60 }, horde: { to: 0, teamTo: 0, teams: true, coop: true } }, IDS = Object.keys(GAMES), MOST = 4;
   const COLORS = ['#2f6fd1', '#d33a2c', '#2f9a55', '#8a4bd0'], ZONE = 2.7, AGAIN = 12, HOME = 15;
   const C = typeof COURSES !== 'undefined' ? COURSES : require('./courses.js');
   const clean = r => { const game = IDS.includes(r?.game) ? r.game : 'battle'; return { game, course: C.IDS.includes(r?.course) ? r.course : 'paintball', teams: !!GAMES[game].teams || !!r?.teams }; };
@@ -22,7 +24,7 @@ const MATCH = (() => {
   // the lowest free place, so two players in a team game are on both sides
   // and four are two and two
   function seat(m, ids) { for (const id in m.slots) if (!ids.includes(id)) delete m.slots[id]; for (const id of ids) if (m.slots[id] === undefined) { const used = Object.values(m.slots), side = s => used.filter(u => u % 2 === s).length; let free = [0, 1, 2, 3].filter(s => !used.includes(s)); if (!free.length) continue; if (m.rules.teams) { const few = side(1) < side(0) ? 1 : 0; free = [...free.filter(s => s % 2 === few), ...free]; } m.slots[id] = free[0]; } }
-  const sideOf = (m, id) => { const s = m.slots[id]; return s === undefined ? -1 : m.rules.teams ? s % 2 : s; };
+  const sideOf = (m, id) => { const s = m.slots[id]; return s === undefined ? -1 : GAMES[m.rules.game].coop ? 0 : m.rules.teams ? s % 2 : s; };
   const mates = (m, a, b) => m.rules.teams && a !== b && sideOf(m, a) >= 0 && sideOf(m, a) === sideOf(m, b);
   const goal = m => GAMES[m.rules.game][m.rules.teams ? 'teamTo' : 'to'];
   // One moment, on the host. players: [{ id, x, y, z, down }]; kos: [{ who, by }]
@@ -31,6 +33,7 @@ const MATCH = (() => {
   function step(m, players, kos, dt) {
     const out = []; m.t += dt; seat(m, players.map(p => p.id));
     if (m.over >= 0) { if (m.t > AGAIN) { const { rules, slots } = m; Object.assign(m, make(rules), { slots, n: m.n + 1 }); out.push(['again']); } return out; }
+    if (m.rules.game === 'horde') return out;
     const add = (side, n) => { m.score[side] += n; };
     if (m.rules.game === 'battle') for (const k of kos) { const by = sideOf(m, k.by); if (k.by !== k.who && by >= 0 && !mates(m, k.by, k.who)) add(by, 1); }
     if (m.rules.game === 'flag') m.flags.forEach((f, side) => {

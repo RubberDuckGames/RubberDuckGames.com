@@ -14,7 +14,8 @@ const A = {
   link: 'Bring your friends', codeNote: 'They tap the crossed swords in Armor Lab and type this code:', linkNote: 'Or send this link. Up to four can play.', haveCode: 'Got a code?', codeBox: 'Code from your friend', codeGo: 'Join', codeBad: 'That code doesn\'t look right. It has 6 letters and numbers.', noSuits: 'Your own suits not here? Open Armor Lab where you made them, tap the crossed swords, and type {code}.',
   orOpen: 'Or start a battle', where: 'Where', game: 'Game', teams: 'Teams', solo: 'Everyone for themselves', copy: 'Copy link', copied: 'Copied', play: 'Go in', linkBtn: 'Code', gameBtn: 'Game', change: 'Change the game', changeGo: 'Start it', suitN: 'Suit {n}', close: 'Close',
   courses: { hall: 'Hall', paintball: 'Paintball', castle: 'Castles', warehouse: 'Warehouse' },
-  games: { battle: 'Battle', flag: 'Capture the flag', middle: 'Hold the middle' }, gameNotes: { battle: 'Knock out the others. First to {n}.', flag: 'Bring their flag back to yours. First to {n}.', middle: 'Stand in the yellow ring alone. First to {n} seconds.' },
+  games: { battle: 'Battle', flag: 'Capture the flag', middle: 'Hold the middle', horde: 'Zombies' }, gameNotes: { battle: 'Knock out the others. First to {n}.', flag: 'Bring their flag back to yours. First to {n}.', middle: 'Stand in the yellow ring alone. First to {n} seconds.', horde: 'All together against the zombies. When a friend goes down, stand close to get them up.' },
+  wave: 'Wave {n}', waveLeft: '{n} left', waveNext: 'Next wave in {n}', waveClear: 'Wave cleared! Armor mended.', help: '{s} is down! Stand close to help.', holdOn: 'Hold on! A friend can get you up.', upAgain: '{s} is back up!', youUp: 'You\'re back up!', hordeOver: 'You got to wave {n}!', hordeDowned: '{n} zombies knocked down together.',
   waiting: 'Waiting for friends', joining: 'Connecting…', lost: 'Lost the connection. Trying again…', full: 'Four players are already in this battle.', newOne: 'Start a new one', came: 'Player {n} is here!', someone: 'Someone is here!', left: 'Player {n} left',
   side: ['Blue', 'Red', 'Green', 'Purple'], you: 'You', to: 'to {n}', down: 'Repairs!', got: 'Down!', knocked: '{a} got {b}!', blocked: 'BLOCKED', fly: 'Fly', jump: 'Jump', fire: 'Fire', swing: 'Swing', fart: 'Fart', throw: 'Throw', shield: 'Shield',
   taken: '{s} has the flag!', yourflag: 'You have the flag! Run home!', dropped: 'The {s} flag is down!', back: 'The {s} flag is home.', scored: '{s} scores!', won: '{s} wins!', youwon: 'You win!', again: 'New game!', soon: 'The next one starts in a moment.', held: '{s} has the middle', fought: 'Fight for the middle!',
@@ -22,6 +23,7 @@ const A = {
 };
 const w_ = (k, o = {}) => (k.split('.').reduce((q, p) => q?.[p], A) ?? k).replace(/\{(\w+)\}/g, (_, n) => o[n]);
 const HURT = 1.5;           // times what a practice robot's hit takes: at 3 a trooper's blaster ended a round in three seconds
+const HELP = 2.5, NEAR = 1.9, UP = .6, MEND = .4;   // against the zombies: seconds beside a friend to get them up, how close, the armor they get back, and what a rest mends
 const REPAIR = 3;           // seconds on his back before he's up again
 const q = new URLSearchParams(location.search);
 let joined = q.has('arena');   // came to someone else's
@@ -35,6 +37,7 @@ const SFX = {
   pick: () => tone(660, .05), fire: () => tone(880, .08, 'square', 0, .03, 300), swing: () => tone(200, .12, 'triangle', 0, .05, 500), block: () => { tone(1500, .12); tone(2200, .1, 'square', .04); }, hit: () => tone(110, .2, 'sawtooth', 0, .05, 60),
   thud: () => tone(70, .3, 'sawtooth', 0, .07, 40), jump: () => tone(300, .12, 'square', 0, .04, 600), join: () => [523, 659, 784].forEach((f, i) => tone(f, .12, 'square', i * .09)), down: () => [784, 659, 523, 392].forEach((f, i) => tone(f, .14, 'square', i * .1)),
   flag: () => [659, 880].forEach((f, i) => tone(f, .14, 'square', i * .12)), score: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .13, 'square', i * .1)), win: () => [523, 523, 659, 784, 784, 1047].forEach((f, i) => tone(f, .16, 'square', i * .13)),
+  groan: d => { const f = 85 + Math.random() * 50, v = .07 / (1 + d * .12); tone(f, .35, 'sawtooth', 0, v, f * 1.25); tone(f * 1.25, .6, 'sawtooth', .32, v, f * .7); }, wave: () => { tone(110, .5, 'sawtooth', 0, .06, 116); tone(82, .9, 'sawtooth', .45, .07, 78); }, rise: () => tone(90, .5, 'sawtooth', 0, .05, 45), crunch: () => { tone(180, .12, 'sawtooth'); tone(90, .2, 'square', .06); },
   fart: () => { for (let i = 0; i < 8; i++) tone(70 + Math.random() * 45, .08, 'sawtooth', i * .055, .07, 50); },
 };
 const showSound = () => { $('#soundBtn').textContent = sound ? '🔔' : '🔕'; $('#soundBtn').setAttribute('aria-label', sound ? 'Sound: on' : 'Sound: off'); };
@@ -92,14 +95,14 @@ function pop(text, x, y, z, cls = '') { const p = AL3D.hall.screen(x, y, z); if 
 
 // ---------- Who's who ----------
 const ME = () => NET?.id || 'me', ids = () => [ME(), ...foes.keys()], hosting = () => !!NET && MATCH.host(ids(), opener) === ME() && (opener === ME() || G.slots[ME()] !== undefined);
-const slot = id => G.slots[id], color = id => { const s = MATCH.sideOf(G, id); return s < 0 ? '#8fb3c8' : MATCH.COLORS[s]; }, sideName = s => G.rules.teams ? w_('side.' + s) : slot(ME()) === s ? w_('you') : w_('side.' + s), nameOf = id => id === ME() ? w_('you') : slot(id) === undefined ? '?' : w_('side.' + slot(id));
+const slot = id => G.slots[id], color = id => { const s = G.rules.game === 'horde' ? slot(id) ?? -1 : MATCH.sideOf(G, id); return s < 0 ? '#8fb3c8' : MATCH.COLORS[s]; }, sideName = s => G.rules.teams ? w_('side.' + s) : slot(ME()) === s ? w_('you') : w_('side.' + s), nameOf = id => id === ME() ? w_('you') : slot(id) === undefined ? '?' : w_('side.' + slot(id));
 
 // ---------- In the arena ----------
 const stick = RDG.stick('#pad', '#knob'), btns = RDG.buttons({ a: w_('jump'), b: w_('fire'), x: w_('shield') }); btns.el.hidden = true;
 const dogOf = b => ({ x: b.x - .8, y: 0, z: b.z + .6, yaw: b.yaw, how: 'stand' });
 function enter(suit) {
   const stats = AL.stats(suit); AL3D.mode = 'hall'; AL3D.hall.reset(); AL3D.hall.setSuit(suit, stats);
-  H = { stats, body: AL.newBody(stats), shots: [], news: [], nid: 0, made: {}, cd: {}, swing: -1, aimT: 0, shield: false, down: 0, lostTo: 0, kos: [], by: null, byT: 0, course: '', n: -1, seated: false, mT: 0, flies: AL.dogFlies(suit) }; H.dog = dogOf(H.body);
+  H = { stats, body: AL.newBody(stats), shots: [], loose: [], z: null, help: 0, night: false, news: [], nid: 0, made: {}, cd: {}, swing: -1, aimT: 0, shield: false, down: 0, lostTo: 0, kos: [], by: null, byT: 0, course: '', n: -1, seated: false, mT: 0, flies: AL.dogFlies(suit) }; H.dog = dogOf(H.body);
   for (const h of D.HANDS) { const m = suit.weapons[h] === 'custom' && suit.made['w-' + h]; if (m) { const a = FORGE.arm(m.custom); H.made[h] = { ...a, c: m.custom, cd: a.guns.map(() => 0), every: .32 + FORGE.weigh(m.custom, m, D.mat).kg * .05 }; H.cd[h] = 0; } }
   const g = Object.values(H.made).flatMap(m => m.guns);
   btns.label('a', w_(stats.canFly ? 'fly' : 'jump')); btns.label('b', w_(!g.length ? 'swing' : g.every(x => x.gun.gas) ? 'fart' : 'fire')); btns.label('x', stats.shield ? w_('shield') : '');
@@ -119,11 +122,13 @@ function enter(suit) {
 }
 // a new game or a new course: everything's put out again
 function played() {
-  if (H.course !== G.rules.course) { H.course = G.rules.course; WORLD.boxes = COURSES.get(H.course).boxes; AL3D.hall.setCourse(H.course); H.seated = false; }
-  if (H.n !== G.n) { H.n = G.n; H.shots = []; H.seated = false; }
+  const night = horde(); if (H.course !== G.rules.course || H.night !== night) { H.course = G.rules.course; H.night = night; WORLD.boxes = COURSES.get(H.course).boxes; AL3D.hall.setCourse(H.course, night); H.seated = false; }
+  if (H.n !== G.n || !H.z !== !night) { H.n = G.n; H.z = night ? HORDE.start(H.course) : null; H.loose = []; H.shots = []; H.seated = false; }
   if (!H.seated && slot(ME()) !== undefined) { H.seated = true; H.down = 0; stand(slot(ME())); } else if (!H.seated) stand(joined ? 1 : 0);
 }
-function stand(i) { const p = COURSES.get(G.rules.course).spots[i]; Object.assign(H.body, { x: p[0], z: p[1], y: 0, vx: 0, vy: 0, vz: 0, yaw: COURSES.facing(p), ground: true, hp: H.stats.hp, down: false }); H.dog = dogOf(H.body); AL3D.hall.behind(H.body); }
+const horde = () => G.rules.game === 'horde';
+// against the zombies everyone starts at the same end
+function stand(i) { const S_ = COURSES.get(G.rules.course).spots, p = horde() ? [S_[i % 2 * 2][0] + (i > 1 ? 1.6 : 0), S_[i % 2 * 2][1]] : S_[i]; Object.assign(H.body, { x: p[0], z: p[1], y: 0, vx: 0, vy: 0, vz: 0, yaw: COURSES.facing(p), ground: true, hp: H.stats.hp, down: false }); H.dog = dogOf(H.body); AL3D.hall.behind(H.body); }
 // back in after repairs: his team's end, or wherever's furthest from the rest
 function backIn() {
   const s = COURSES.get(G.rules.course).spots, mine = slot(ME()) ?? 0, can = [0, 1, 2, 3].filter(i => !G.rules.teams || i % 2 === mine % 2), others = [...foes.values()].filter(o => o.seen && !MATCH.mates(G, ME(), o.id));
@@ -137,21 +142,26 @@ const r2 = v => Math.round(v * 100) / 100, LOOKS = ['me', 'glow', 'dart', 'lob']
 function makeNews() {
   const b = H.body, at = performance.now(); H.news = H.news.filter(n => at - n.at < 350 || !n.sent); for (const n of H.news) n.sent = true;
   const o = { b: [b.x, b.y, b.z, b.yaw, b.vx, b.vy, b.vz].map(r2).concat([(b.ground ? 1 : 0) | (b.jets ? 2 : 0) | (b.gliding ? 4 : 0) | (H.shield ? 8 : 0) | (H.down ? 16 : 0) | (H.aimT > 0 ? 32 : 0), Math.ceil(b.hp)]), a: H.news.map(n => n.a) };
-  if (hosting() && at - H.mT > 150) { H.mT = at; o.m = MATCH.pack(G); } return o;
+  if (hosting() && at - H.mT > 150) { H.mT = at; o.m = MATCH.pack(G); if (H.z) o.z = HORDE.pack(H.z); } return o;
 }
 const did = (...a) => H.news.push({ at: performance.now(), a: [H.nid++, ...a] });
 const nums = (a, n) => Array.isArray(a) && a.length >= n && a.slice(0, n).every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) < 1e4);
 const sendShots = l => { if (l.length) did('s', l.map(s => [s.x, s.y, s.z, s.vx, s.vy, s.vz, s.dmg, s.grav, Math.max(0, LOOKS.indexOf(s.look)), s.big || 1, Math.min(4, s.life)].map(r2))); };
 function readNews(id, d, t) {
   const f = foes.get(id); if (!f || !d || !nums(d.b, 9)) return; f.track.push(t, d.b); f.seen = true;
-  if (d.m && !hosting() && (id === MATCH.host(ids(), opener) || !opener)) { const m = MATCH.unpack(d.m); if (m) { G = m; played(); } }
+  if (d.m && !hosting() && (id === MATCH.host(ids(), opener) || !opener)) { const m = MATCH.unpack(d.m); if (m) { G = m; played(); if (H.z && d.z) for (const [r, part] of HORDE.take(H.z, d.z)) piece(r, part, null); } }
   if (!Array.isArray(d.a)) return; const mate = MATCH.mates(G, ME(), id);
   for (const a of d.a.slice(0, 40)) {
     if (!nums(a, 1) || f.done.has(a[0])) continue; f.done.add(a[0]); if (f.done.size > 400) f.done = new Set([...f.done].slice(-200));
     if (a[1] === 's' && Array.isArray(a[2])) for (const s of a[2].slice(0, 24)) { if (!nums(s, 11)) continue; f.aim = .25; H.shots.push(AL.shot(...s.slice(0, 6), { from: id, dmg: Math.min(3, Math.max(1, s[6])), grav: s[7], look: LOOKS[s[8]] || 'me', lob: s[8] === 3, big: Math.min(2.5, s[9]), r: .12 * Math.max(1, Math.min(2.5, s[9])), life: Math.min(4, s[10]) })); }
     else if (a[1] === 'w' && nums(a.slice(2), 2)) { f.swing = 0; SFX.swing(); if (!mate && !H.down && AL.melee(f.body, { reach: Math.min(4, a[2]) }, [{ x: H.body.x, y: H.body.y, z: H.body.z, r: .6 }]).length && clear(f.body)) ouch(Math.min(3, a[3]), f.body, id); }
     else if (a[1] === 'g' && nums(a.slice(2), 4)) { cloud(a[2], a[3]); if (!mate && !H.down && Math.hypot(H.body.x - a[2], H.body.z - a[3]) < Math.min(4, a[4]) && H.body.y < 2.5) ouch(Math.min(3, a[5]), null, id); }
-    else if (a[1] === 'k') { const by = typeof a[2] === 'string' ? a[2] : ''; H.kos.push({ who: id, by }); SFX.down(); if (by === ME()) { SFX.score(); msg(w_('knocked', { a: nameOf(by), b: nameOf(id) })); } pop(w_('got'), f.body.x, f.body.y + 2.2, f.body.z, 'hit'); }
+    else if (a[1] === 'k') { const by = typeof a[2] === 'string' ? a[2] : ''; if (H.z) msg(w_('help', { s: nameOf(id) }), 5000); H.kos.push({ who: id, by }); SFX.down(); if (by === ME()) { SFX.score(); msg(w_('knocked', { a: nameOf(by), b: nameOf(id) })); } pop(w_('got'), f.body.x, f.body.y + 2.2, f.body.z, 'hit'); }
+    // the zombies: a hit for the host to count, a blow for whoever it's for, and what they're up to
+    else if (a[1] === 'z' && H.z && hosting() && nums(a.slice(2), 4)) hitZ(H.z.list.find(r => r.id === a[2]), Math.min(3, Math.max(0, a[3])), { x: Math.max(-1, Math.min(1, a[4])), z: Math.max(-1, Math.min(1, a[5])) });
+    else if (a[1] === 'b' && H.z && a[2] === ME() && nums(a.slice(3), 4)) blow({ dmg: Math.min(3, Math.max(0, a[3])), x: Math.max(-1, Math.min(1, a[4])), z: Math.max(-1, Math.min(1, a[5])), up: Math.min(6, Math.max(0, a[6])) });
+    else if (a[1] === 'f' && H.z && nums(a.slice(3), 2)) hordeFx(a[2], a[3], a[4]);
+    else if (a[1] === 'u' && H.z) { SFX.join(); msg(w_('upAgain', { s: nameOf(id) })); }
     else if (a[1] === 'e' && typeof a[2] === 'string') announce(a[2], a[3]);
   }
 }
@@ -160,6 +170,7 @@ const clear = p => COURSES.cut({ x: p.x, y: p.y + 1.1, z: p.z }, { x: H.body.x, 
 // what the host says happened
 function announce(k, x) {
   const s = typeof x === 'number' ? sideName(Math.max(0, Math.min(3, x | 0))) : nameOf(String(x)), mySide = MATCH.sideOf(G, ME());
+  if (k === 'over') { SFX.down(); CARD.open(`<h2 id="cardTitle">${w_('hordeOver', { n: Math.floor(+x || 0) })}</h2><p class="final">${w_('hordeDowned', { n: H.z?.downed || 0 })}</p><p>${w_('soon')}</p><div class="row"><button class="btn go" type="button" data-act="close">${w_('close')}</button></div>`); return; }
   if (k === 'taken') { SFX.flag(); msg(w_(x === ME() ? 'yourflag' : 'taken', { s: nameOf(String(x)) })); } else if (k === 'dropped' || k === 'back') { SFX.flag(); msg(w_(k, { s: w_('side.' + (x === 1 ? 1 : 0)).toLowerCase() })); } else if (k === 'scored') { SFX.score(); msg(w_('scored', { s })); }
   else if (k === 'won') { SFX.win(); CARD.open(`<h2 id="cardTitle">${x === mySide ? w_('youwon') : w_('won', { s })}</h2><div class="final">${scoreRows()}</div><p>${w_('soon')}</p><div class="row"><button class="btn go" type="button" data-act="close">${w_('close')}</button></div>`); } else if (k === 'again') { if (CARD.isOpen() && $('.final')) CARD.close(); SFX.join(); msg(w_('again')); }
 }
@@ -171,11 +182,45 @@ function ouch(dmg, from, id) {
   if (from && H.shield) { const dx = from.x - b.x, dz = from.z - b.z, l = Math.hypot(dx, dz) || 1; if ((f.x * dx + f.z * dz) / l > .4) { SFX.block(); pop(w_('blocked'), b.x, b.y + 2, b.z, 'block'); return; } }
   blamed(id); b.hp = Math.max(0, b.hp - AL.HIT * dmg * HURT); SFX.hit(); AL3D.hall.shake(.12); pop('-' + AL.HIT * dmg * HURT, b.x, b.y + 2, b.z, 'ouch');
 }
+// ---------- The zombies (horde.js) ----------
+// The host runs them and counts the hits. A hit is reported to him, a blow is
+// sent to whoever it was aimed at, and they say whether their shield was up.
+function piece(r, part, way) {
+  const y = HORDE.low(r) ? .4 : { head: 1.85, chest: 1.35, armL: 1.4, armR: 1.4, legL: .6, legR: .6 }[part] * r.tall / 2, k = () => (Math.random() - .5) * 3;
+  const o = AL.loose(r.x, y, r.z, (way?.x || 0) * 3 + k(), 2 + Math.random() * 2.5, (way?.z || 0) * 3 + k(), .27); o.kind = part; o.foe = r; H.loose.push(o); if (H.loose.length > 40) H.loose.shift(); SFX.crunch();
+}
+function hitZ(r, dmg, way) { if (r) for (const part of HORDE.hit(H.z, r, dmg, way)) piece(r, part, way); }
+// something of his reached one
+function strike(r, dmg, way) {
+  if (HORDE.hidden(r)) return; r.hurt = 1; AL3D.hall.burst({ x: r.x, y: HORDE.mid(r), z: r.z }, 16);
+  if (hosting()) hitZ(r, dmg, way); else did('z', r.id, dmg, r2(way?.x || 0), r2(way?.z || 0));
+}
+const swatZ = (x, z, rad, dmg) => { if (H.z) for (const r of H.z.list) { const d = Math.hypot(r.x - x, r.z - z); if (d < rad) strike(r, dmg, { x: (r.x - x) / (d || 1), z: (r.z - z) / (d || 1) }); } };
+function blow(q) {
+  const b = H.body, f = AL.facing(b.yaw); if (H.down) return;
+  if (H.shield && !q.up && f.x * -q.x + f.z * -q.z > .4) { SFX.block(); pop(w_('blocked'), b.x, b.y + 2, b.z, 'block'); return; }
+  const n = AL.HIT * q.dmg; b.hp = Math.max(0, b.hp - n); b.vx += q.x * 5; b.vz += q.z * 5; if (q.up) { b.vy = q.up; b.ground = false; } SFX.hit(); AL3D.hall.shake(.25); pop('-' + Math.round(n), b.x, b.y + 2, b.z, 'ouch');
+}
+function hordeFx(f, x, z) {
+  const at = { x, y: .1, z }, d = Math.hypot(H.body.x - x, H.body.z - z);
+  if (f === 'wave') { SFX.wave(); msg(w_('wave', { n: Math.max(1, H.z.wave) })); } else if (f === 'groan') SFX.groan(d); else if (f === 'swipe') SFX.swing(); else if (f === 'rise') { SFX.rise(); AL3D.hall.burst(at, 26, 'smoke'); } else if (f === 'slam') { SFX.thud(); AL3D.hall.shake(d < 6 ? .2 : 0); AL3D.hall.burst(at, 40, 'smoke'); }
+  // a rest: everyone's up and some armor is mended
+  else if (f === 'clear') { SFX.score(); msg(w_('waveClear')); if (H.down) getUp(); else H.body.hp = Math.min(H.stats.hp, H.body.hp + H.stats.hp * MEND); }
+}
+function getUp() { H.down = 0; H.help = 0; Object.assign(H.body, { down: false, hp: H.stats.hp * UP }); did('u'); SFX.join(); msg(w_('youUp')); }
+// down: his bar fills while a friend stands close, on their screen too
+function lying(dt) { const b = H.body, near = [...foes.values()].some(o => o.seen && !o.body.down && Math.hypot(o.body.x - b.x, o.body.z - b.z) < NEAR); H.help = Math.max(0, (H.help || 0) + (near ? dt : -dt * .5)); b.hp = H.stats.hp * UP * Math.min(1, H.help / HELP); if (H.help >= HELP) getUp(); }
+function runHorde(all, dt) {
+  const h = H.z; if (!hosting()) return HORDE.drift(h, dt); HORDE.lead(h, all.length); if (G.over >= 0) return;
+  const o = HORDE.step(h, all, dt, WORLD); G.score[0] = h.wave;
+  for (const [f, x, z] of o.fx) { if (f === 'over') { G.over = 0; G.t = 0; did('e', 'over', h.wave); announce('over', h.wave); } else { did('f', f, r2(x), r2(z)); hordeFx(f, x, z); } }
+  for (const q of o.bumps) if (q.to === ME()) blow(q); else did('b', q.to, q.dmg, r2(q.x), r2(q.z), q.up);
+}
 function fire(hand) {
   const m = H.made[hand]; if (!m) return; const b = H.body;
-  if (m.dmg && H.cd[hand] <= 0) { H.cd[hand] = m.every; if (hand !== 'left') H.swing = 0; SFX.swing(); did('w', r2(m.reach), m.dmg); }
-  const v = AL.volley(m, hand, b, H.stats, AL.aimAt(b, [...foes.values()].filter(o => o.seen && !o.body.down && !MATCH.mates(G, ME(), o.id)).map(o => ({ x: o.body.x, y: o.body.y + 1.2, z: o.body.z })), WORLD.boxes));
-  for (const g of v.gas) { cloud(g.x, g.z); did('g', r2(g.x), r2(g.z), r2(g.r), g.dmg); }
+  if (m.dmg && H.cd[hand] <= 0) { H.cd[hand] = m.every; if (hand !== 'left') H.swing = 0; SFX.swing(); did('w', r2(m.reach), m.dmg); if (H.z) AL.melee(b, m, H.z.list.map(r => ({ x: r.x, y: r.y, z: r.z, r: r.wide }))).forEach(i => strike(H.z.list[i], m.dmg, AL.facing(b.yaw))); }
+  const v = AL.volley(m, hand, b, H.stats, AL.aimAt(b, H.z ? H.z.list.filter(r => !HORDE.hidden(r)).map(r => ({ x: r.x, y: HORDE.mid(r), z: r.z })) : [...foes.values()].filter(o => o.seen && !o.body.down && !MATCH.mates(G, ME(), o.id)).map(o => ({ x: o.body.x, y: o.body.y + 1.2, z: o.body.z })), WORLD.boxes));
+  for (const g of v.gas) { cloud(g.x, g.z); did('g', r2(g.x), r2(g.z), r2(g.r), g.dmg); swatZ(g.x, g.z, g.r, g.dmg); }
   if (v.shots.length) { sendShots(v.shots); H.shots.push(...v.shots); SFX.fire(); H.aimT = .25; }
 }
 
@@ -205,7 +250,8 @@ function step(dt, now) {
   }
   for (const s of H.shots) {
     AL.stepShot(s, dt, WORLD); const mine = s.from === 'me', mate = !mine && MATCH.mates(G, ME(), s.from);
-    if (s.dead) { if (s.lob && s.floor) { AL3D.hall.burst({ x: s.x, y: s.y + .2, z: s.z }, 40, 'smoke'); SFX.thud(); if (!mine && !mate && !H.down && Math.hypot(b.x - s.x, b.z - s.z) < 2.4 && Math.abs(b.y - s.y) < 2) ouch(s.dmg, null, s.from); } else if (s.wall) AL3D.hall.burst({ x: s.x, y: s.y, z: s.z }, 5); continue; }
+    if (s.dead) { if (s.lob && s.floor) { AL3D.hall.burst({ x: s.x, y: s.y + .2, z: s.z }, 40, 'smoke'); SFX.thud(); if (mine) swatZ(s.x, s.z, 2.4, s.dmg); if (!mine && !mate && !H.down && Math.hypot(b.x - s.x, b.z - s.z) < 2.4 && Math.abs(b.y - s.y) < 2) ouch(s.dmg, null, s.from); } else if (s.wall) AL3D.hall.burst({ x: s.x, y: s.y, z: s.z }, 5); continue; }
+    if (H.z) { const r = H.z.list.find(r => HORDE.touches(r, s)); if (r) { s.dead = true; if (mine) strike(r, s.dmg, { x: s.vx / 30, z: s.vz / 30 }); else AL3D.hall.burst({ x: s.x, y: s.y, z: s.z }, 8); continue; } }
     if (mine) { for (const o of foes.values()) if (o.seen && !o.body.down && !MATCH.mates(G, ME(), o.id) && AL.touches(s, o.body.x, o.body.y, o.body.z, .45, 1.85)) { s.dead = true; AL3D.hall.burst({ x: s.x, y: s.y, z: s.z }, 12); break; } }
     else if (!mate && !H.down && AL.touches(s, b.x, b.y, b.z, .45, 1.85)) {
       const d = s.dmg; s.dmg *= HURT;
@@ -214,14 +260,15 @@ function step(dt, now) {
     } else if (!mine) for (const o of foes.values()) if (o.id !== s.from && o.seen && !o.body.down && !MATCH.mates(G, s.from, o.id) && AL.touches(s, o.body.x, o.body.y, o.body.z, .45, 1.85)) { s.dead = true; break; }
   }
   H.shots = H.shots.filter(s => !s.dead); if (H.shots.length > 240) H.shots.splice(0, H.shots.length - 240);
-  if (H.down) { H.down -= dt; if (H.down <= 0) { H.down = 0; backIn(); } }
-  else if (b.hp <= 0) { H.down = REPAIR; b.down = true; H.shield = false; const by = H.by || ''; did('k', by); H.kos.push({ who: ME(), by }); H.by = null; SFX.down(); msg(by && foes.has(by) ? w_('knocked', { a: nameOf(by), b: nameOf(ME()) }) : w_('down'), REPAIR * 1000); AL3D.hall.burst({ x: b.x, y: b.y + 1.2, z: b.z }, 60); }
+  if (H.down && H.z) { if (G.over < 0) lying(dt); }
+  else if (H.down) { H.down -= dt; if (H.down <= 0) { H.down = 0; backIn(); } }
+  else if (b.hp <= 0) { H.down = REPAIR; b.down = true; H.shield = false; const by = H.by || ''; did('k', by); H.kos.push({ who: ME(), by }); H.by = null; H.help = 0; SFX.down(); msg(H.z ? w_('holdOn') : by && foes.has(by) ? w_('knocked', { a: nameOf(by), b: nameOf(ME()) }) : w_('down'), REPAIR * 1000); AL3D.hall.burst({ x: b.x, y: b.y + 1.2, z: b.z }, 60); }
   const all = [{ id: ME(), x: b.x, y: b.y, z: b.z, yaw: b.yaw, down: !!H.down }, ...[...foes.values()].filter(o => o.seen).map(o => ({ id: o.id, x: o.body.x, y: o.body.y, z: o.body.z, yaw: o.body.yaw, down: o.body.down }))];
-  if (hosting()) { const n = G.n; for (const [k, x] of MATCH.step(G, all, H.kos, dt)) { did('e', k, x); announce(k, x); } if (n !== G.n || !H.seated) played(); } H.kos = [];
+  if (hosting()) { const n = G.n; for (const [k, x] of MATCH.step(G, all, H.kos, dt)) { did('e', k, x); announce(k, x); } if (n !== G.n || !H.seated) played(); } H.kos = []; if (H.z) runHorde(all, dt); for (const o of H.loose) AL.stepLoose(o, dt, WORLD);
   const where = new Map(all.map(p => [p.id, p])), c = COURSES.get(G.rules.course);
-  AL3D.hall.frame(dt, { body: b, shield: H.shield, swing: H.swing, aim: H.aimT > 0 ? 1 : 0, robots: [], targets: [], loose: [], shots: H.shots, dog: H.dog, look: look || (key('q') ? -1 : 0) + (key('e') ? 1 : 0),
+  AL3D.hall.frame(dt, { body: b, shield: H.shield, swing: H.swing, aim: H.aimT > 0 ? 1 : 0, robots: H.z ? H.z.list : [], targets: [], loose: H.loose, shots: H.shots, dog: H.dog, look: look || (key('q') ? -1 : 0) + (key('e') ? 1 : 0),
     rivals: [...foes.values()].filter(o => o.seen).map(o => ({ id: o.id, body: o.body, shield: o.shield, swing: o.swing, aim: o.aim > 0 ? 1 : 0, dog: o.dog })),
-    players: all.map(p => ({ ...p, me: p.id === ME(), color: color(p.id), n: slot(p.id) === undefined ? '' : slot(p.id) + 1 })),
+    players: all.map(p => ({ ...p, me: p.id === ME(), help: !!H.z && p.down, color: color(p.id), n: slot(p.id) === undefined ? '' : slot(p.id) + 1 })),
     flags: G.flags.map((g, i) => { const p = where.get(g.at), f = p && AL.facing(p.yaw); return { home: c.flags[i], color: MATCH.COLORS[i], held: !!p, down: g.at === 'floor', yaw: p?.yaw || 0, x: p ? p.x - f.x * .35 : g.x, y: p ? p.y + .5 : 0, z: p ? p.z - f.z * .35 : g.z }; }),
     zone: G.rules.game === 'middle' ? { r: MATCH.ZONE, color: G.holder >= 0 ? MATCH.COLORS[G.holder] : '#f0c419' } : null }, now);
 }
@@ -229,6 +276,7 @@ function step(dt, now) {
 // ---------- The board ----------
 const pct = v => Math.round(Math.max(0, Math.min(1, v)) * 100);
 function scoreRows() {
+  if (H.z) return `<p class="goal"><b>${H.z.rest > 0 ? w_('waveNext', { n: Math.ceil(H.z.rest) }) : w_('wave', { n: H.z.wave }) + ' · ' + w_('waveLeft', { n: HORDE.left(H.z) })}</b></p>`;
   const sides = G.rules.teams ? [0, 1] : ids().map(slot).filter(s => s !== undefined).sort(), to = MATCH.goal(G);
   return sides.map(s => `<div class="side"><i class="dot" style="background:${MATCH.COLORS[s]}">${G.rules.teams ? '' : s + 1}</i><b>${sideName(s)}</b><span class="pts">${Math.floor(G.score[s])}</span></div>`).join('') + `<p class="goal">${w_('games.' + G.rules.game)} · ${w_('to', { n: to })}</p>`;
 }

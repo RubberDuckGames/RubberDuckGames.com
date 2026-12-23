@@ -52,6 +52,8 @@ const SFX = {
   fart: () => { const n = 6 + (Math.random() * 5 | 0); for (let i = 0; i < n; i++) tone(70 + Math.random() * 45, .08, 'sawtooth', i * .055, .07, 45 + Math.random() * 20); },
   dig: () => tone(90, .5, 'sawtooth', 0, .05, 45), rumble: () => { for (let i = 0; i < 6; i++) tone(48 + i * 5, .13, 'sawtooth', i * .12, .06, 40); }, screech: () => tone(1500, .5, 'sawtooth', 0, .025, 700), wind: () => tone(260, .3, 'square', 0, .03, 900),
   fade: () => tone(700, .5, 'sine', 0, .05, 90), eyes: () => { tone(140, .5, 'sine', 0, .07, 260); tone(147, .5, 'sine', .05, .06, 275); },
+  // zombies: a low moan that wavers, quieter from further off
+  groan: d => { const f = 85 + Math.random() * 50, v = .07 / (1 + d * .12); tone(f, .35, 'sawtooth', 0, v, f * 1.25); tone(f * 1.25, .6, 'sawtooth', .32, v, f * .7); }, wave: () => { tone(110, .5, 'sawtooth', 0, .06, 116); tone(82, .9, 'sawtooth', .45, .07, 78); },
   squeak: () => { tone(1200, .12, 'sine', 0, .06, 2200); tone(2000, .1, 'sine', .12, .05, 1300); },
   down: () => [784, 659, 523, 392].forEach((f, i) => tone(f, .14, 'square', i * .1)),
 };
@@ -438,16 +440,16 @@ $('#suitBtn').addEventListener('click', () => { if (!busy && mode === 'lab') rac
 // remember and the ready-made ones are always there. foes.js has the rules.
 const foeName = at => at[0] === 'm' && at !== 'mix' ? t('foeMine', { n: +at[1] + 1 }) : t('foeNames.' + at);
 function foeCard(note = '') {
-  const f = S.foes, d = FOES.design(f), own = f.pick !== 'mix' && f.pick[0] === 'm', full = !own && f.mine.length >= FOES.MINE, off = full ? ' disabled' : '';
+  const f = S.foes, d = FOES.design(f), own = f.pick !== 'mix' && f.pick[0] === 'm', full = !own && f.mine.length >= FOES.MINE, off = full ? ' disabled' : '', horde = f.pick === 'horde';
   const pic = x => AL3D.foePic({ ...x, size: 1, speed: 1 }), tile = (at, x) => `<button class="shape" type="button" data-foe="${at}" aria-pressed="${at === f.pick}" aria-label="${esc(foeName(at))}" title="${esc(foeName(at))}">${x ? `<img src="${pic(x)}" alt="">` : '<b aria-hidden="true">?</b>'}</button>`;
   const slide = (k, icon, [lo, hi], step) => `<label class="slide" title="${t('foe' + k)}">${ICON(icon)}<input type="range" data-foeset="${k.toLowerCase()}" min="${lo}" max="${hi}" step="${step}" value="${d[k.toLowerCase()]}" aria-label="${t('foe' + k)}"${off}></label>`;
-  openCard(`<h2 id="cardTitle">${t('foes')}</h2><div class="foes"><div class="foeBig">${d ? `<span><img src="${pic(d)}" alt="" data-size="${d.size}"></span>` : '<b aria-hidden="true">?</b>'}<p><b>${esc(foeName(f.pick))}</b><br>${t('foeTips.' + (d ? d.kind : 'mix'))}</p></div>
-    <div class="foePick"><div class="shapes">${FOES.IDS.map(k => tile(k, FOES.plain(k))).join('')}${tile('mix')}${f.mine.map((x, i) => tile('m' + i, x)).join('')}</div>
+  openCard(`<h2 id="cardTitle">${t('foes')}</h2><div class="foes"><div class="foeBig">${d ? `<span><img src="${pic(d)}" alt="" data-size="${d.size}"></span>` : horde ? `<span><img src="${AL3D.hordePic()}" alt="" data-size="1.7"></span>` : '<b aria-hidden="true">?</b>'}<p><b>${esc(foeName(f.pick))}</b><br>${t('foeTips.' + (d ? d.kind : f.pick))}</p></div>
+    <div class="foePick"><div class="shapes">${FOES.IDS.map(k => tile(k, FOES.plain(k))).join('')}${tile('mix')}<button class="shape" type="button" data-foe="horde" aria-pressed="${horde}" aria-label="${t('foeNames.horde')}" title="${t('foeNames.horde')}"><img src="${AL3D.hordePic()}" alt=""></button>${f.mine.map((x, i) => tile('m' + i, x)).join('')}</div>
     ${d ? `${full ? `<p class="note">${t('foeFull')}</p>` : ''}${slide('Size', 'wide', FOES.RANGE.size, .05)}${slide('Speed', 'fast', FOES.RANGE.speed, .05)}${slide('Armor', 'armor', FOES.RANGE.armor, 1)}
     <div class="frow"><p>${t('foeGun')}</p><div class="foeRow">${FOES.GUNS.map(k => `<button class="pill" type="button" data-foegun="${k}" aria-pressed="${k === d.gun}"${off}>${t('foeGuns.' + k)}</button>`).join('')}</div></div>
     <div class="frow"><p>${t('foeColor')}</p><div class="sws">${FOES.PAINTS.map(k => `<button class="sw" type="button" data-foecolor="${k}" style="--c:${D.PAINTS.find(p => p.id === k).c}" aria-pressed="${k === d.color}" aria-label="${t('paints.' + k)}" title="${t('paints.' + k)}"${off}></button>`).join('')}</div></div>` : ''}
     <div class="frow"><p>${t('foeWhere')}</p><div class="courses">${COURSES.IDS.map(k => `<button type="button" data-course="${k}" aria-pressed="${k === S.course}">${COURSES.map(k)}<span>${t('courses.' + k)}</span></button>`).join('')}</div></div>
-    <div class="frow"><p>${t('foeMany')}</p><div class="foeRow">${Array.from({ length: FOES.MOST }, (_, i) => `<button class="pill" type="button" data-foemany="${i + 1}" aria-pressed="${f.n === i + 1}">${i + 1}</button>`).join('')}</div></div></div></div>
+    ${horde ? '' : `<div class="frow"><p>${t('foeMany')}</p><div class="foeRow">${Array.from({ length: FOES.MOST }, (_, i) => `<button class="pill" type="button" data-foemany="${i + 1}" aria-pressed="${f.n === i + 1}">${i + 1}</button>`).join('')}</div></div>`}</div></div>
     <p class="note" role="status">${note}</p>
     <div class="row">${own ? `<button class="btn" type="button" data-act="foeBin">${t('rackDelete')}</button>` : ''}<button class="btn" type="button" data-act="close">${t('close')}</button><button class="btn go" type="button" data-act="foeGo">${t('foeGo')}</button></div>`, { keep: true });
   const big = $('.foeBig img'); if (big) big.style.transform = `scale(${.55 + .45 * big.dataset.size / FOES.RANGE.size[1]})`;   // so Size shows
@@ -581,12 +583,12 @@ function goHall() {
   $('#pad').hidden = !matchMedia('(pointer: coarse)').matches;
   btns.el.hidden = false;
   stats = AL.stats(suit());
-  const course = COURSES.get(S.course), plain = S.course === 'hall'; WORLD.boxes = course.boxes;
-  AL3D.hall.reset(); AL3D.hall.setCourse(S.course);
+  const horde = S.foes.pick === 'horde', course = COURSES.get(S.course), plain = S.course === 'hall'; WORLD.boxes = course.boxes;
+  AL3D.hall.reset(); AL3D.hall.setCourse(S.course, horde);
   AL3D.hall.setSuit(suit(), stats);
   H = {
-    body: AL.newBody(stats), shots: [], loose: [], robots: FOES.squad(S.foes, 1), level: 1, next: 0,
-    targets: TARGET_SPOTS.filter(([x, z, , high]) => plain || (!high && !COURSES.covered(x, z, WORLD.boxes, .6))).map(([x, z, h, high]) => ({ x, z, h: h + (high ? 1 : 0), base: 0, face: Math.atan2(-x, -z), ang: 0, w: 0, down: false, back: 0, high: !!high })),
+    body: AL.newBody(stats), shots: [], loose: [], robots: horde ? [] : FOES.squad(S.foes, 1), horde: horde ? HORDE.start(S.course) : null, level: 1, next: 0,
+    targets: horde ? [] : TARGET_SPOTS.filter(([x, z, , high]) => plain || (!high && !COURSES.covered(x, z, WORLD.boxes, .6))).map(([x, z, h, high]) => ({ x, z, h: h + (high ? 1 : 0), base: 0, face: Math.atan2(-x, -z), ang: 0, w: 0, down: false, back: 0, high: !!high })),
     tally: { targets: 0, bots: 0, blocks: 0, ducks: 0 },
     dog: { x: -1.2, y: 0, z: 7.5, yaw: Math.PI, how: 'stand', vy: 0 }, dogFlies: AL.dogFlies(suit()), barkT: 4,
     // the rubber duck, hiding on a crate in a far corner
@@ -610,9 +612,10 @@ function leaveHall() {
   if (!H) return;
   S.best.targets = Math.max(S.best.targets, H.tally.targets);
   S.best.bots = Math.max(S.best.bots, H.tally.bots);
+  if (H.horde) { S.best.wave = Math.max(S.best.wave || 0, H.horde.wave); hideMsg(); }
   save(); H = null;
 }
-$('#labBtn').addEventListener('click', () => { const log = H?.log, tally = H?.tally, reg = H?.regions; leaveHall(); goLab(); if (log && (log.fired || log.took || log.dealt)) reportCard(log, tally, reg); });
+$('#labBtn').addEventListener('click', () => { const log = H?.log, tally = H && { ...H.tally, wave: H.horde?.wave }, reg = H?.regions; leaveHall(); goLab(); if (log && (log.fired || log.took || log.dealt)) reportCard(log, tally, reg); });
 
 // ---------- The report: how it held up, and what to make better ----------
 function reportCard(log, tally, reg, down) {
@@ -623,9 +626,9 @@ function reportCard(log, tally, reg, down) {
   const part = fix && fix !== 'weapon' ? t('repWhere.' + fix) : '', hot = r => { const d = log.where[r]?.dmg || 0; return !d ? 'none' : d >= 40 ? 'bad' : 'some'; };
   const mark = (r, x, y, shape) => `<g class="rep-${hot(r)}">${shape}<text x="${x}" y="${y}">${log.where[r] ? '−' + Math.round(log.where[r].dmg) : '✓'}</text></g>`;
   const body = `<svg class="repBody" viewBox="0 0 150 190" role="img" aria-label="${W.map(r => `${t('repWhere.' + r)} ${log.where[r] ? Math.round(log.where[r].dmg) : 0}`).join(', ')}">${mark('head', 60, 27, '<rect x="42" y="6" width="36" height="34" rx="14"/>')}${mark('chest', 60, 75, '<path d="M34 46h52l4 10-6 44H36l-6-44z"/>')}${mark('arms', 16, 83, '<rect x="4" y="50" width="24" height="60" rx="8"/><rect x="92" y="50" width="24" height="60" rx="8"/>')}${mark('legs', 60, 124, '<path d="M36 106h48l2 76H64l-4-46-4 46H34z"/>')}${mark('back', 134, 83, '<rect x="121" y="58" width="26" height="42" rx="7"/>')}<text class="repName" x="134" y="114">${t('repWhere.back')}</text></svg>`;
-  openCard(`<h2 id="cardTitle">${t(down ? 'repairTitle' : 'report')}</h2><div class="report">${body}<div><p class="repTip"><b>${t(tip, { part })}</b></p>
+  openCard(`<h2 id="cardTitle">${tally.wave ? t('hordeOver', { n: tally.wave }) : t(down ? 'repairTitle' : 'report')}</h2><div class="report">${body}<div><p class="repTip"><b>${t(tip, { part })}</b></p>
     <p>${log.took ? t('repTook', { n: Math.round(log.took) }) : t('repClean')}<br>${t('repBlocks', { n: tally.blocks })}</p><p>${t('repDealt', { n: log.dealt })}${log.fired ? '<br>' + t('repHits', { n: log.landed, of: log.fired }) : ''}</p>
-    <p class="note">🎯 ${tally.targets} · 🤖 ${tally.bots} · 🛡️ ${tally.blocks}<br>${t('best', { t: S.best.targets, b: S.best.bots })}</p></div></div>
+    <p class="note">${tally.wave ? `🧟 ${tally.bots} · 🛡️ ${tally.blocks}<br>${t('bestWave', { n: S.best.wave })}` : `🎯 ${tally.targets} · 🤖 ${tally.bots} · 🛡️ ${tally.blocks}<br>${t('best', { t: S.best.targets, b: S.best.bots })}`}</p></div></div>
     <div class="row"><button class="btn" type="button" data-act="${down ? 'toLab' : 'close'}">${t(down ? 'repairGo' : 'close')}</button><button class="btn${fix ? '' : ' go'}" type="button" data-act="again">${t('tryAgain')}</button>${fix ? `<button class="btn go" type="button" data-fix="${fix}">${fix === 'weapon' ? t('repWeapon') : t('repFix', { part: part.toLowerCase() })}</button>` : ''}</div>`, { esc: down ? 'toLab' : 'close' });
 }
 // its button goes straight to the part to work on
@@ -644,8 +647,8 @@ function hud() {
   meter('pw', stats.draw ? stats.power : 0, `${t('hud.power')} ${stats.draw ? Math.round(stats.power * 100) + '%' : '–'}`);
   meter('lf', stats.lift / 2, `${t('hud.lift')} ×${stats.lift.toFixed(1)}`);
   $('#hpM').classList.toggle('warn', b.hp / stats.hp < .3);
-  $('#tally').innerHTML = `🎯 ${H.tally.targets} · 🤖 ${H.tally.bots} · 🛡️ ${H.tally.blocks}${H.tally.ducks ? ' · 🦆' : ''}`;
-  $('#tally').setAttribute('aria-label', `${t('tally.targets')} ${H.tally.targets}, ${t('tally.bots')} ${H.tally.bots}, ${t('tally.blocks')} ${H.tally.blocks}`);
+  $('#tally').innerHTML = H.horde ? `<b>${H.horde.rest > 0 ? t('waveNext', { n: Math.ceil(H.horde.rest) }) : t('wave', { n: H.horde.wave }) + ' · ' + t('waveLeft', { n: HORDE.left(H.horde) })}</b> · 🧟 ${H.tally.bots}` : `🎯 ${H.tally.targets} · 🤖 ${H.tally.bots} · 🛡️ ${H.tally.blocks}${H.tally.ducks ? ' · 🦆' : ''}`;
+  if (H.horde) $('#tally').removeAttribute('aria-label'); else $('#tally').setAttribute('aria-label', `${t('tally.targets')} ${H.tally.targets}, ${t('tally.bots')} ${H.tally.bots}, ${t('tally.blocks')} ${H.tally.blocks}`);
 }
 let popT = 0;
 function pop(text, x, y, z, cls = '') {
@@ -658,6 +661,7 @@ function pop(text, x, y, z, cls = '') {
 
 // what the weapon hand does: a swing, a shot, a throw. With nothing in the
 // right hand the mount fires, and with nothing at all it's a punch.
+const MEND = .4;   // how much of his armor a rest between waves puts back
 const PUNCH = { id: 'punch', kind: 'melee', reach: 1.2, dmg: 1, every: .4 };
 function useWeapon(hand) {
   if (H.made[hand]) return useMade(hand);
@@ -675,7 +679,7 @@ function useWeapon(hand) {
   const from = { x: b.x + f.x * .5 - f.z * (hand === 'mount' ? .25 : .3), y: b.y + (hand === 'mount' ? 1.55 : 1.2), z: b.z + f.z * .5 + f.x * .3 };
   let aim = null, best = Infinity;
   const consider = (x, y, z) => { const dx = x - from.x, dz = z - from.z, d = Math.hypot(dx, dz); if (d < 1 || d > 30) return; if ((f.x * dx + f.z * dz) / d < .82) return; if (d < best) { best = d; aim = { x, y, z, d }; } };
-  H.robots.forEach(r => { if (!FOES.hidden(r)) consider(r.x, FOES.mid(r), r.z); });
+  H.robots.forEach(r => { if (!hid(r)) consider(r.x, midOf(r), r.z); });
   H.targets.forEach(tg => { if (!tg.down) consider(tg.x, tg.h - .03, tg.z); });
   const sp = w.speed, g = w.grav || 0;
   let v;
@@ -692,33 +696,32 @@ function useWeapon(hand) {
 function useMade(hand) {
   const m = H.made[hand], b = H.body, f = AL.facing(b.yaw);
   if (m.dmg && H.cd[hand] <= 0) { H.cd[hand] = m.every; swingAt({ reach: m.reach, dmg: m.dmg }, b, f, hand); }
-  const v = AL.volley(m, hand, b, stats, AL.aimAt(b, [...H.robots.filter(r => !FOES.hidden(r)).map(r => ({ x: r.x, y: FOES.mid(r), z: r.z })), ...H.targets.filter(tg => !tg.down).map(tg => ({ x: tg.x, y: tg.h - .03, z: tg.z }))], WORLD.boxes));
+  const v = AL.volley(m, hand, b, stats, AL.aimAt(b, [...H.robots.filter(r => !hid(r)).map(r => ({ x: r.x, y: midOf(r), z: r.z })), ...H.targets.filter(tg => !tg.down).map(tg => ({ x: tg.x, y: tg.h - .03, z: tg.z }))], WORLD.boxes));
   for (const g of v.gas) gasCloud(g.x, g.z, g.r, g.dmg);
   if (v.shots.length) { H.shots.push(...v.shots); H.log.fired += v.shots.length; SFX.fire(); H.aimT = .25; }
   while (H.shots.length > 150) H.shots.splice(H.shots.findIndex(s => s.from === 'me'), 1);
 }
 function swingAt(w, b, f, hand) {
   if (hand !== 'left') H.swing = 0; SFX.swing();
-  const bots = H.robots.filter(r => !FOES.hidden(r));
+  const bots = H.robots.filter(r => !hid(r));
   AL.melee(b, w, bots.map(r => ({ x: r.x, y: r.y, z: r.z, r: r.wide }))).forEach(i => hitBot(bots[i], w.dmg, f));
   AL.melee(b, w, H.targets.map(tg => ({ x: tg.x, y: tg.h - 1.5, z: tg.z, r: .5 }))).forEach(i => hitTarget(H.targets[i]));
   if (AL.melee(b, w, [{ x: H.duck.x, y: H.duck.y - 1, z: H.duck.z, r: .3 }]).length) findDuck(f);
 }
 function hitBot(r, dmg, push) {
-  if (FOES.hidden(r)) return;
-  const got = FOES.hit(r, dmg, push), off = got.off, top = r.y + r.tall;
+  if (hid(r)) return;
+  const got = r.zombie ? { off: HORDE.hit(H.horde, r, dmg, push) } : FOES.hit(r, dmg, push), off = got.off, top = r.y + r.tall;
   if (got.block) { SFX.block(); AL3D.hall.burst({ x: r.x + Math.sin(r.yaw) * r.wide, y: r.y + r.tall * .6, z: r.z + Math.cos(r.yaw) * r.wide }, 12); pop(t(got.broke ? 'guardGone' : 'blocked'), r.x, top + .2, r.z, 'block'); return; }
   H.log.dealt += dmg;
   for (const part of off) {
-    const y = r.y + r.size * { head: 1.85, chest: 1.35, armL: 1.4, armR: 1.4, legL: .6, legR: .6 }[part];
-    const o = AL.loose(r.x, y, r.z, (push?.x || 0) * 3 + (Math.random() - .5) * 3, 2 + Math.random() * 2.5, (push?.z || 0) * 3 + (Math.random() - .5) * 3, part.startsWith('leg') ? .3 : .25);
+    const o = AL.loose(r.x, partY(r, part), r.z, (push?.x || 0) * 3 + (Math.random() - .5) * 3, 2 + Math.random() * 2.5, (push?.z || 0) * 3 + (Math.random() - .5) * 3, part.startsWith('leg') ? .3 : .25);
     o.kind = part; o.foe = r; H.loose.push(o);
   }
-  AL3D.hall.burst({ x: r.x, y: FOES.mid(r), z: r.z }, 20);
+  AL3D.hall.burst({ x: r.x, y: midOf(r), z: r.z }, 20);
   SFX.crunch(); pop(t('hit'), r.x, top + .2, r.z, 'hit');
   if (r.down) {
-    H.tally.bots++; SFX.down(); r.gone = true;
-    if (!H.robots.some(q => !q.down)) { H.level++; H.next = 3; }
+    H.tally.bots++; SFX.down(); if (!r.zombie) r.gone = true;
+    if (!r.zombie && !H.robots.some(q => !q.down)) { H.level++; H.next = 3; }
   }
   while (H.loose.length > 40) H.loose.shift();
 }
@@ -734,7 +737,7 @@ function gasCloud(x, z, radius, dmg, why) {
   SFX.fart();
   AL3D.hall.burst({ x, y: .6, z }, 60, 'gas');
   pop(t(why === 'idle' ? 'oops' : 'pfft'), x, 2.4, z, 'gas');
-  H.robots.forEach(rb => { if (!FOES.hidden(rb) && rb.y < 3 && Math.hypot(rb.x - x, rb.z - z) < radius) { hitBot(rb, dmg, { x: (rb.x - x) / radius, z: (rb.z - z) / radius }); pop(t('ew'), rb.x, 2.6, rb.z, 'gas'); } });
+  H.robots.forEach(rb => { if (!hid(rb) && rb.y < 3 && Math.hypot(rb.x - x, rb.z - z) < radius) { hitBot(rb, dmg, { x: (rb.x - x) / radius, z: (rb.z - z) / radius }); pop(t('ew'), rb.x, 2.6, rb.z, 'gas'); } });
   H.targets.forEach(tg => { if (Math.hypot(tg.x - x, tg.z - z) < radius) hitTarget(tg); });
 }
 function hitTarget(tg) {
@@ -742,6 +745,26 @@ function hitTarget(tg) {
   tg.down = true; tg.w = 5; tg.back = 5;
   H.tally.targets++; SFX.ding();
   AL3D.hall.burst({ x: tg.x, y: tg.h, z: tg.z }, 12);
+}
+
+// ---------- The zombies ----------
+// They come apart and are hit like the robots, by horde.js' own rules.
+const hid = r => r.zombie ? HORDE.hidden(r) : FOES.hidden(r), midOf = r => r.zombie ? HORDE.mid(r) : FOES.mid(r), touchBot = (r, s) => r.zombie ? HORDE.touches(r, s) : FOES.touches(r, s);
+// where on it a part was, for the piece that comes off
+const partY = (r, part) => { const y = r.y + r.size * { head: 1.85, chest: 1.35, armL: 1.4, armR: 1.4, legL: .6, legR: .6 }[part]; return !r.zombie ? y : HORDE.low(r) ? .4 : y * r.tall / 2; };
+let calmT = 0;
+function stepHorde(dt) {
+  const h = H.horde, b = H.body, was = h.wave, o = HORDE.step(h, [{ id: 'me', x: b.x, y: b.y, z: b.z, down: false }], dt, WORLD); H.robots = h.list;
+  for (const [f, x, z] of o.fx) hordeSound(f, x, z); for (const q of o.bumps) bumped(q);
+  if (h.wave !== was) { say(t('wave', { n: h.wave })); S.best.wave = Math.max(S.best.wave || 0, h.wave); }
+}
+const say = (text, ms = 2600) => { msg(text); clearTimeout(calmT); calmT = setTimeout(hideMsg, ms); };
+function hordeSound(f, x, z) {
+  const at = { x, y: .1, z }, d = Math.hypot(H.body.x - x, H.body.z - z);
+  if (f === 'wave') SFX.wave(); else if (f === 'groan') SFX.groan(d); else if (f === 'swipe') SFX.swing(); else if (f === 'rise') { SFX.dig(); AL3D.hall.burst(at, 26, 'smoke'); }
+  else if (f === 'slam') { SFX.thud(); AL3D.hall.shake(.2); AL3D.hall.burst(at, 40, 'smoke'); }
+  // a rest: some of his armor is mended, so the next wave is a fair one
+  else if (f === 'clear') { SFX.done(); H.body.hp = Math.min(stats.hp, H.body.hp + stats.hp * MEND); say(t('waveClear')); }
 }
 
 // ---------- Controls ----------
@@ -805,11 +828,13 @@ function stepHall(dt, now) {
   if (H.swing >= 0) { H.swing += dt / .35; if (H.swing >= 1) H.swing = -1; }
   H.aimT = Math.max(0, H.aimT - dt);
 
-  // the robots
+  // the robots, or the zombies
+  if (H.horde) stepHorde(dt); else {
   H.next = Math.max(0, H.next - dt);
   H.robots = H.robots.filter(r => !r.gone || H.next > 0 || H.robots.some(q => !q.down));
   if (!H.robots.some(r => !r.down) && H.next <= 0) H.robots = FOES.squad(S.foes, H.level);
   for (const rb of H.robots) { const o = FOES.step(rb, b, dt, WORLD); H.shots.push(...o.shots); for (const f of o.fx) foeSound(f, rb); if (o.bump) bumped(o.bump); }
+  }
 
   // shots
   for (const s of H.shots) {
@@ -822,7 +847,7 @@ function stepHall(dt, now) {
     }
     if (s.dead) continue;
     if (s.from === 'me') {
-      for (const rb of H.robots) if (FOES.touches(rb, s)) { s.dead = true; if (!s.bounced) H.log.landed++; hitBot(rb, s.dmg, { x: s.vx / 30, z: s.vz / 30 }); break; }
+      for (const rb of H.robots) if (touchBot(rb, s)) { s.dead = true; if (!s.bounced) H.log.landed++; hitBot(rb, s.dmg, { x: s.vx / 30, z: s.vz / 30 }); break; }
       if (!s.dead) for (const tg of H.targets) if (!tg.down && Math.hypot(s.x - tg.x, s.y - (tg.h - .03), s.z - tg.z) < .55) { s.dead = true; if (!s.bounced) H.log.landed++; hitTarget(tg); break; }
       if (!s.dead && Math.hypot(s.x - H.duck.x, s.y - H.duck.y, s.z - H.duck.z) < .4) { s.dead = true; findDuck({ x: s.vx / 30, z: s.vz / 30 }); }
     } else if (AL.touches(s, b.x, b.y, b.z, .45, 1.85)) {
@@ -874,8 +899,8 @@ function stepDog(dt) {
   }
 }
 function repair() {
-  const { log, tally, regions } = H;
-  leaveHall(); reportCard(log, { ...tally }, regions, true);
+  const { log, tally, regions, horde } = H;
+  leaveHall(); reportCard(log, { ...tally, wave: horde?.wave }, regions, true);
   mode = 'lab'; AL3D.mode = 'lab';
 }
 
