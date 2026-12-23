@@ -12,8 +12,8 @@ const $ = s => document.querySelector(s);
 const D = AL_DATA, WORLD = { size: 17.4, top: 13 };
 const A = {
   title: 'Battle ground test', pick: 'Pick your suit', open: 'Open a battle ground', join: 'Join the battle ground',
-  openNote: 'You get a link to send. Whoever opens it joins you.', joinNote: 'Someone is waiting for you in there.',
-  link: 'Send this link', linkNote: 'It works for one other player. Stay on this page while they open it.', copy: 'Copy link', copied: 'Copied', play: 'Go in', linkBtn: 'Link', suitN: 'Suit {n}',
+  orOpen: 'Or start one', openNote: 'You get a code for your friend to type.', joinNote: 'Someone is waiting for you in there.',
+  link: 'Bring a friend', codeNote: 'They tap the crossed swords in Armor Lab and type this code:', linkNote: 'Or send this link. Stay on this page while they join.', haveCode: 'Got a code?', codeBox: 'Code from your friend', codeGo: 'Join', codeBad: 'That code doesn\'t look right. It has 6 letters and numbers.', noSuits: 'Your own suits not here? Open Armor Lab where you made them, tap the crossed swords, and type {code}.', copy: 'Copy link', copied: 'Copied', play: 'Go in', linkBtn: 'Link', suitN: 'Suit {n}',
   waiting: 'Waiting for the other player', joining: 'Connecting…', lost: 'Lost the connection. Trying again…', full: 'Two players are already in this battle ground.', newOne: 'Open a new one', came: 'The other player is here!', left: 'The other player left',
   you: 'You', them: 'Them', score: 'You {a} · Them {b}', down: 'Repairs!', got: 'Down!', blocked: 'BLOCKED', fly: 'Fly', jump: 'Jump', fire: 'Fire', swing: 'Swing', fart: 'Fart', throw: 'Throw', shield: 'Shield',
   smooth: 'Smooth', okay: 'Okay', choppy: 'Choppy', direct: 'Straight to them', server: 'Through our server', delay: '{n} ms there and back', hz: '{n} updates a second', wait: 'Longest wait {n} ms', noGL: 'This needs a newer browser.', ok: 'OK', armor: 'armor {n}',
@@ -23,6 +23,7 @@ const HURT = 1.5;           // times what a practice robot's hit takes: at 3 a t
 const REPAIR = 3;           // seconds on his back before he's up again
 const SPOTS = [[0, 9, Math.PI], [0, -9, 0], [9, 0, -Math.PI / 2], [-9, 0, Math.PI / 2]];
 const q = new URLSearchParams(location.search);
+let joined = q.has('arena');   // came to someone else's, so he starts at the far end
 let room = (q.get('arena') || '').replace(/[^a-z0-9]/g, '').slice(0, 20), NET = null, H = null, SUIT = null, foes = new Map(), netState = '';
 
 // ---------- Sound ----------
@@ -52,17 +53,21 @@ function mySuits() {
 
 // ---------- Cards ----------
 const CARD = RDG.card({}), url = () => location.origin + location.pathname + '?arena=' + room + (q.has('server') ? '&server' : '');
+// a code as typed, or a whole link pasted in
+const roomIn = v => { const m = String(v).match(/arena=([a-z0-9]+)/i), c = (m ? m[1] : String(v).replace(/[^a-z0-9]/gi, '')).toLowerCase(); return c.length >= 6 && c.length <= 20 ? c : ''; };
+const CODE = () => room.toUpperCase();
 let picks = [], at = 0;
 function startCard() {
-  picks = mySuits();
-  CARD.open(`<h2 id="cardTitle">${w_('title')}</h2><p>${w_(room ? 'joinNote' : 'openNote')}</p><h3>${w_('pick')}</h3><div class="suitpick">${picks.map((p, i) => `<button type="button" data-suit="${i}" aria-pressed="${i === at}">${p.pic ? `<img src="${SaveFiles.esc(p.pic)}" alt="">` : ''}<span>${SaveFiles.esc(p.name)}</span></button>`).join('')}</div><div class="row"><button class="btn go" type="button" data-act="in">${w_(room ? 'join' : 'open')}</button></div>`, { esc: false });
+  picks = mySuits(); const own = picks.length > Object.keys(D.STYLES).length;
+  CARD.open(`<h2 id="cardTitle">${w_('title')}</h2>${room ? `<p>${w_('joinNote')}</p>` : ''}<h3>${w_('pick')}</h3><div class="suitpick">${picks.map((p, i) => `<button type="button" data-suit="${i}" aria-pressed="${i === at}">${p.pic ? `<img src="${SaveFiles.esc(p.pic)}" alt="">` : ''}<span>${SaveFiles.esc(p.name)}</span></button>`).join('')}</div>${room && !own ? `<p class="note">${w_('noSuits', { code: `<b class="code">${CODE()}</b>` })}</p>` : ''}${room ? `<div class="row"><button class="btn go" type="button" data-act="in">${w_('join')}</button></div>` : `<div class="ways"><div><h3>${w_('haveCode')}</h3><div class="codeRow"><input class="linkbox" id="codeBox" type="text" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" aria-label="${w_('codeBox')}"><button class="btn" type="button" data-act="code">${w_('codeGo')}</button></div><p class="note" id="codeNote" role="status"></p></div><div><h3>${w_('orOpen')}</h3><p>${w_('openNote')}</p><button class="btn go" type="button" data-act="in">${w_('open')}</button></div></div>`}`, { esc: false });
 }
-function linkCard() { CARD.open(`<h2 id="cardTitle">${w_('link')}</h2><p>${w_('linkNote')}</p><input class="linkbox" readonly value="${url()}" aria-label="${w_('link')}"><div class="row"><button class="btn" type="button" data-act="copy">${w_('copy')}</button><button class="btn go" type="button" data-act="close">${w_('play')}</button></div>`); }
+function linkCard() { CARD.open(`<h2 id="cardTitle">${w_('link')}</h2><p>${w_('codeNote')}</p><p class="code big">${CODE()}</p><p>${w_('linkNote')}</p><input class="linkbox" readonly value="${url()}" aria-label="${w_('link')}"><div class="row"><button class="btn" type="button" data-act="copy">${w_('copy')}</button><button class="btn go" type="button" data-act="close">${w_('play')}</button></div>`); }
 $('#card').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.suit) { at = +d.suit; document.querySelectorAll('[data-suit]').forEach((x, i) => x.setAttribute('aria-pressed', i === at)); return; }
   if (d.act === 'close') return CARD.close();
   if (d.act === 'copy') { const box = $('.linkbox'); try { await navigator.clipboard.writeText(box.value); } catch (x) { box.select(); document.execCommand('copy'); } b.textContent = w_('copied'); return; }
+  if (d.act === 'code') { const c = roomIn($('#codeBox').value); if (!c) { $('#codeNote').textContent = w_('codeBad'); return; } room = c; joined = true; CARD.close(); return enter(picks[at].suit()); }
   if (d.act === 'new') { location.href = location.pathname; return; }
   if (d.act === 'in') { const mine = !room; if (mine) { room = LIVE.code(); history.replaceState(null, '', url()); } CARD.close(); enter(picks[at].suit()); if (mine) linkCard(); }
 });
@@ -78,7 +83,7 @@ function enter(suit) {
   SUIT = suit; const stats = AL.stats(suit); AL3D.mode = 'hall'; AL3D.hall.reset(); AL3D.hall.setSuit(suit, stats);
   H = { stats, body: AL.newBody(stats), shots: [], news: [], nid: 0, made: {}, cd: {}, swing: -1, aimT: 0, shield: false, down: 0, lostTo: 0, sentAt: 0 };
   for (const h of D.HANDS) { const m = suit.weapons[h] === 'custom' && suit.made['w-' + h]; if (m) { const a = FORGE.arm(m.custom); H.made[h] = { ...a, c: m.custom, cd: a.guns.map(() => 0), every: .32 + FORGE.weigh(m.custom, m, D.mat).kg * .05 }; H.cd[h] = 0; } }
-  stand(room && !NET && q.get('arena') ? 1 : 0);
+  stand(joined ? 1 : 0);
   const all = Object.values(H.made), g = all.flatMap(m => m.guns);
   btns.label('a', w_(stats.canFly ? 'fly' : 'jump')); btns.label('b', w_(!g.length ? 'swing' : g.every(x => x.gun.gas) ? 'fart' : 'fire')); btns.label('x', stats.shield ? w_('shield') : '');
   btns.el.hidden = false; $('#hud').hidden = $('#net').hidden = $('#linkBtn').hidden = false; $('#pad').hidden = !matchMedia('(pointer: coarse)').matches;

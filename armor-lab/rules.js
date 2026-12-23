@@ -261,6 +261,23 @@ const AL = (() => {
     return 'hit';
   }
 
+  // ---------- Where it hit, and how that part holds up ----------
+  // Randi, 23 Dec: "so we can see how they hold up and how to make them
+  // better?" Until then a hit took the same wherever it landed, so moving
+  // armor about changed nothing. Now each part of the body has its own: as
+  // much as a usual steel suit has there (USUAL, measured on the ready-made
+  // ones) takes a hit at its plain size, bare takes half as much again, and
+  // heavy armor brings it down, to six tenths at most.
+  const REGION = { head: ['helmet', 'hood', 'crest'], chest: ['chest', 'body', 'belt', 'emblem', 'shoulders'], back: ['back'], arms: ['upper', 'elbow', 'forearm', 'gloves'], legs: ['thigh', 'knee', 'shin', 'boots'] };
+  const USUAL = { head: 23, chest: 50, back: 15, arms: 23, legs: 38 };
+  const partArmor = (pid, x) => !x ? 0 : x.shape === 'custom' ? x.custom ? F.weigh(x.custom, x, D.mat).armor : 0 : (D.shape(pid, x.shape).armor || 0) * D.mat(x.mat).armor;
+  function regions(suit) { const o = {}; for (const r in REGION) { const armor = REGION[r].reduce((n, p) => n + partArmor(p, suit.pieces[p]), 0); o[r] = { armor, take: clamp(1.5 - .5 * armor / USUAL[r], .6, 1.5) }; } return o; }
+  // at: { x, y, z } where it landed; way: { x, z } which way it was going
+  function whereHit(b, at, way) {
+    const f = facing(b.yaw), h = at.y - b.y, side = (at.x - b.x) * f.z - (at.z - b.z) * f.x, l = way ? Math.hypot(way.x, way.z) || 1 : 1;
+    if (h > 1.45) return 'head'; if (h < .85) return 'legs'; if (way && (f.x * way.x + f.z * way.z) / l > .5) return 'back'; return Math.abs(side) > .24 ? 'arms' : 'chest';
+  }
+
   // ---------- The practice robot ----------
   // It loses a piece a hit: its arms first, so knocking them off stops it
   // shooting; then its head, legs and body, and it falls apart.
@@ -319,6 +336,6 @@ const AL = (() => {
     return out;
   }
 
-  return { G, BODY, HIT, ROBOT_PARTS, newSuit, styleSuit, cleanSuit, canAdd, skin, dogFlies, stats, newBody, stepBody, loose, stepLoose, shot, stepShot, touches, hitSuit, robot, stepRobot, hitRobot, melee, kick, facing };
+  return { G, BODY, HIT, ROBOT_PARTS, newSuit, styleSuit, cleanSuit, canAdd, skin, dogFlies, stats, newBody, stepBody, loose, stepLoose, shot, stepShot, touches, hitSuit, robot, stepRobot, hitRobot, melee, kick, facing, clamp, regions, whereHit, REGION };
 })();
 if (typeof module === 'object') module.exports = AL;

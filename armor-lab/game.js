@@ -13,7 +13,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 // A file is its rack of suits (up to six) and its best test. Sound, zoom and
 // How to play seen are the device's.
 const KEY = 'armor-lab';
-const DEF = () => ({ suits: [], at: 0, best: { targets: 0, bots: 0 }, nextN: 1 });
+const DEF = () => ({ suits: [], at: 0, best: { targets: 0, bots: 0 }, nextN: 1, foes: FOES.tidy() });
 const DEV = { sound: true, seenHelp: false, zoom: 1 };
 const store = SaveFiles.split(KEY, Object.keys(DEV));
 const S = Object.assign(DEF(), DEV, store.settings());
@@ -50,6 +50,8 @@ const SFX = {
   // a fart, from low buzzy notes with a wobble (Feed the Fart's are noise
   // through a filter; these are the kit's plain tones, so it stays the kit)
   fart: () => { const n = 6 + (Math.random() * 5 | 0); for (let i = 0; i < n; i++) tone(70 + Math.random() * 45, .08, 'sawtooth', i * .055, .07, 45 + Math.random() * 20); },
+  dig: () => tone(90, .5, 'sawtooth', 0, .05, 45), rumble: () => { for (let i = 0; i < 6; i++) tone(48 + i * 5, .13, 'sawtooth', i * .12, .06, 40); }, screech: () => tone(1500, .5, 'sawtooth', 0, .025, 700), wind: () => tone(260, .3, 'square', 0, .03, 900),
+  fade: () => tone(700, .5, 'sine', 0, .05, 90), eyes: () => { tone(140, .5, 'sine', 0, .07, 260); tone(147, .5, 'sine', .05, .06, 275); },
   squeak: () => { tone(1200, .12, 'sine', 0, .06, 2200); tone(2000, .1, 'sine', .12, .05, 1300); },
   down: () => [784, 659, 523, 392].forEach((f, i) => tone(f, .14, 'square', i * .1)),
 };
@@ -191,7 +193,7 @@ function renderActs() {
   const n = blueprints().length, ex = window.AL3D?.ok && AL3D.lab.exploded();
   const act = (k, icon, word, cls = '', extra = '') => `<button class="btn act ${cls}" type="button" data-act="${k}" aria-label="${esc(word)}" title="${esc(word)}"${extra}>${ICON(icon)}</button>`;
   $('#acts').innerHTML = act('style', 'style', t('style')) + act('explode', 'explode', ex ? t('together') : t('explode'), '', ` aria-pressed="${!!ex}"`)
-    + (n ? act('build', 'build', t('buildN', { n }), 'build') : '') + act('test', 'test', t('test'), 'go');
+    + (n ? act('build', 'build', t('buildN', { n }), 'build') : '') + act('foes', 'foe', t('foes')) + act('battle', 'arena', t('battle')) + act('test', 'test', t('test'), 'go');
   $('#suitBtn').textContent = t('suitN', { n: suit().n });
 }
 
@@ -285,6 +287,11 @@ $('#panel').addEventListener('click', e => {
   }
   if (d.act === 'style') return styleCard();
   if (d.act === 'explode') { const on = !AL3D.lab.exploded(); AL3D.lab.explode(on); on ? SFX.whoosh() : SFX.snap(); renderActs(); return; }
+  if (d.act === 'foes') return foeCard();
+  // inside the game, so it opens where his suits are: on a phone the Home
+  // Screen version keeps its own saves, and a link sent to him opens the
+  // browser, which had none of them (found by a kid tester, 23 Dec)
+  if (d.act === 'battle') { snap(); location.href = 'arena.html'; return; }
   if (d.act === 'build') return build();
   if (d.act === 'test') return build(goHall);
 });
@@ -362,7 +369,7 @@ function useStyle(k) {
 function rackCard(note = '') {
   const s = suit();
   openCard(`<h2 id="cardTitle">${t('rackTitle')}</h2>${note ? `<p class="note">${esc(note)}</p>` : ''}<div class="rack">${S.suits.map((x, i) => `<button class="suitb" type="button" data-open="${i}" aria-pressed="${i === S.at}">${x.pic ? `<img src="${x.pic}" alt="">` : '<b aria-hidden="true">?</b>'}<span>${t('suitN', { n: x.n })}</span></button>`).join('')}</div>
-    <div class="row"><button class="btn" type="button" data-act="del">${t('rackDelete')}</button><button class="btn" type="button" data-act="copy">${t('rackCopy')}</button><button class="btn" type="button" data-act="send">${t('rackSend')}</button><button class="btn" type="button" data-act="new">${t('rackNew')}</button><button class="btn go" type="button" data-act="close">${t('close')}</button></div>`, { keep: true });
+    <div class="row"><button class="btn" type="button" data-act="del">${t('rackDelete')}</button><button class="btn" type="button" data-act="copy">${t('rackCopy')}</button><button class="btn" type="button" data-act="send">${t('rackSend')}</button><button class="btn" type="button" data-act="get">${t('rackGet')}</button><button class="btn" type="button" data-act="new">${t('rackNew')}</button><button class="btn go" type="button" data-act="close">${t('close')}</button></div>`, { keep: true });
   void s;
 }
 // ---------- Sending a suit to another device (send.js) ----------
@@ -374,11 +381,15 @@ async function sendCard() {
   if (!url) return openCard(`${head}<p>${t('sendFail')}</p><div class="row">${back}<button class="btn go" type="button" data-act="send">${t('sendAgain')}</button></div>`, { esc: 'rack' });
   openCard(`${head}<p>${t('sendNote')}</p><input class="linkbox" readonly value="${esc(url)}" aria-label="${t('sendBox')}"><div class="row">${back}${navigator.share ? `<button class="btn" type="button" data-act="shareLink">${t('sendShare')}</button>` : ''}<button class="btn go" type="button" data-act="copyLink">${t('sendCopy')}</button></div>`, { esc: 'rack' });
 }
+// or pasted in, for the Home Screen version, which links never open
+function getCard(note = '') {
+  openCard(`<h2 id="cardTitle">${t('getTitle')}</h2><p>${t('getNote')}</p><input class="linkbox" id="getBox" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="${t('getBox')}"><p class="note" role="status">${note}</p><div class="row"><button class="btn" type="button" data-act="rack">${t('close')}</button><button class="btn go" type="button" data-act="getGo">${t('getGo')}</button></div>`, { esc: 'rack', focus: '#getBox' });
+}
 // opened from a link: once he's picked a file, the suit goes on its rack
 let coming = (new URLSearchParams(location.search).get('suit') || '').replace(/[^a-f0-9]/g, '').slice(0, 32);
 async function receive() {
   if (!coming) return;
-  const plain = () => { coming = ''; history.replaceState(null, '', location.pathname); };
+  const plain = () => { coming = ''; if (location.search) history.replaceState(null, '', location.pathname); };
   const tell = (k, again) => openCard(`<h2 id="cardTitle">${t('gotTitle')}</h2><p>${t(k)}</p><div class="row"><button class="btn${again ? '' : ' go'}" type="button" data-act="close">${t('close')}</button>${again ? `<button class="btn go" type="button" data-act="receive">${t('sendAgain')}</button>` : ''}</div>`);
   if (!AL.canAdd(S.suits)) return tell('gotFull');
   let s; try { s = await SEND.get(coming); } catch (e) { return tell('gotFail', true); }
@@ -410,6 +421,8 @@ $('#card').addEventListener('click', e => {
   if (d.act === 'delYes') { S.suits.splice(S.at, 1); S.at = Math.max(0, S.at - 1); changed(); return rackCard(); }
   if (d.act === 'rack') return rackCard();
   if (d.act === 'send') return sendCard();
+  if (d.act === 'get') return getCard();
+  if (d.act === 'getGo') { const m = $('#getBox').value.match(/(?:suit=|^\s*)([a-f0-9]{16})\b/i); if (!m) return getCard(t('getBad')); coming = m[1].toLowerCase(); closeCard(); return receive(); }
   if (d.act === 'receive') { closeCard(); return receive(); }
   if (d.act === 'copyLink') { const x = $('.linkbox'), ok = () => { b.textContent = t('sendCopied'); }; const old = () => { x.select(); document.execCommand('copy'); ok(); }; navigator.clipboard ? navigator.clipboard.writeText(x.value).then(ok, old) : old(); return; }
   if (d.act === 'shareLink') { navigator.share({ url: $('.linkbox').value }).catch(() => { }); return; }
@@ -419,6 +432,40 @@ $('#card').addEventListener('click', e => {
   if (d.act === 'again') { closeCard(); return goHall(); }
 });
 $('#suitBtn').addEventListener('click', () => { if (!busy && mode === 'lab') rackCard(); });
+
+// ---------- The bad guys: pick who to fight, and change them ----------
+// Changing a ready-made one makes a copy of his own, so there's no saving to
+// remember and the ready-made ones are always there. foes.js has the rules.
+const foeName = at => at[0] === 'm' && at !== 'mix' ? t('foeMine', { n: +at[1] + 1 }) : t('foeNames.' + at);
+function foeCard(note = '') {
+  const f = S.foes, d = FOES.design(f), own = f.pick !== 'mix' && f.pick[0] === 'm', full = !own && f.mine.length >= FOES.MINE, off = full ? ' disabled' : '';
+  const pic = x => AL3D.foePic({ ...x, size: 1, speed: 1 }), tile = (at, x) => `<button class="shape" type="button" data-foe="${at}" aria-pressed="${at === f.pick}" aria-label="${esc(foeName(at))}" title="${esc(foeName(at))}">${x ? `<img src="${pic(x)}" alt="">` : '<b aria-hidden="true">?</b>'}</button>`;
+  const slide = (k, icon, [lo, hi], step) => `<label class="slide" title="${t('foe' + k)}">${ICON(icon)}<input type="range" data-foeset="${k.toLowerCase()}" min="${lo}" max="${hi}" step="${step}" value="${d[k.toLowerCase()]}" aria-label="${t('foe' + k)}"${off}></label>`;
+  openCard(`<h2 id="cardTitle">${t('foes')}</h2><div class="foes"><div class="foeBig">${d ? `<span><img src="${pic(d)}" alt="" data-size="${d.size}"></span>` : '<b aria-hidden="true">?</b>'}<p><b>${esc(foeName(f.pick))}</b><br>${t('foeTips.' + (d ? d.kind : 'mix'))}</p></div>
+    <div class="foePick"><div class="shapes">${FOES.IDS.map(k => tile(k, FOES.plain(k))).join('')}${tile('mix')}${f.mine.map((x, i) => tile('m' + i, x)).join('')}</div>
+    ${d ? `${full ? `<p class="note">${t('foeFull')}</p>` : ''}${slide('Size', 'wide', FOES.RANGE.size, .05)}${slide('Speed', 'fast', FOES.RANGE.speed, .05)}${slide('Armor', 'armor', FOES.RANGE.armor, 1)}
+    <div class="frow"><p>${t('foeGun')}</p><div class="foeRow">${FOES.GUNS.map(k => `<button class="pill" type="button" data-foegun="${k}" aria-pressed="${k === d.gun}"${off}>${t('foeGuns.' + k)}</button>`).join('')}</div></div>
+    <div class="frow"><p>${t('foeColor')}</p><div class="sws">${FOES.PAINTS.map(k => `<button class="sw" type="button" data-foecolor="${k}" style="--c:${D.PAINTS.find(p => p.id === k).c}" aria-pressed="${k === d.color}" aria-label="${t('paints.' + k)}" title="${t('paints.' + k)}"${off}></button>`).join('')}</div></div>` : ''}
+    <div class="frow"><p>${t('foeMany')}</p><div class="foeRow">${Array.from({ length: FOES.MOST }, (_, i) => `<button class="pill" type="button" data-foemany="${i + 1}" aria-pressed="${f.n === i + 1}">${i + 1}</button>`).join('')}</div></div></div></div>
+    <p class="note" role="status">${note}</p>
+    <div class="row">${own ? `<button class="btn" type="button" data-act="foeBin">${t('rackDelete')}</button>` : ''}<button class="btn" type="button" data-act="close">${t('close')}</button><button class="btn go" type="button" data-act="foeGo">${t('foeGo')}</button></div>`, { keep: true });
+  const big = $('.foeBig img'); if (big) big.style.transform = `scale(${.55 + .45 * big.dataset.size / FOES.RANGE.size[1]})`;   // so Size shows
+}
+function foeSet(k, v) {
+  const f = S.foes, own = f.pick[0] === 'm' && f.pick !== 'mix'; let note = '';
+  if (!own) { if (f.mine.length >= FOES.MINE) return; f.mine.push(FOES.design(f)); f.pick = 'm' + (f.mine.length - 1); note = t('foeSaved'); }
+  const i = +f.pick[1]; f.mine[i] = FOES.clean({ ...f.mine[i], [k]: v }); save(); SFX.pick(); foeCard(note);
+}
+$('#card').addEventListener('change', e => { const k = e.target.dataset?.foeset; if (k) foeSet(k, +e.target.value); });
+$('#card').addEventListener('click', e => {
+  const b = e.target.closest('button'), d = b?.dataset; if (!d || b.disabled) return; const f = S.foes;
+  if (d.foe) { f.pick = d.foe; save(); SFX.pick(); foeCard(); }
+  else if (d.foegun) foeSet('gun', d.foegun); else if (d.foecolor) foeSet('color', d.foecolor);
+  else if (d.foemany) { f.n = +d.foemany; save(); SFX.pick(); foeCard(); }
+  else if (d.act === 'foeBin') { const i = +f.pick[1], was = f.mine.splice(i, 1)[0]; f.pick = was.kind; save(); SFX.none(); foeCard(`${t('foeGone')} <button class="pill" type="button" data-act="foeBack">${t('forge.undo')}</button>`); foeCard.was = [i, was]; }
+  else if (d.act === 'foeBack' && foeCard.was) { const [i, x] = foeCard.was; foeCard.was = null; f.mine.splice(i, 0, x); f.pick = 'm' + i; save(); foeCard(); }
+  else if (d.act === 'foeGo') { closeCard(); build(goHall); }
+});
 
 // ---------- Messages ----------
 let msgT = 0;
@@ -437,6 +484,7 @@ function useFile(n, m) {
   me = n;
   for (const k in S) delete S[k];
   Object.assign(S, DEF(), DEV, store.load(n));
+  S.foes = FOES.tidy(S.foes);
   if (!S.suits.length) { const s = AL.styleSuit('power', S.nextN++); S.suits.push(s); S.at = 0; }
   S.at = Math.min(S.at, S.suits.length - 1);
   for (const x of S.suits) { x.made = x.made || {}; for (const [k, m] of Object.entries(x.made)) if (m.custom && !(m.custom = FORGE.clean(m.custom))) { delete x.made[k]; if (k.startsWith('w-')) { if (x.weapons[k.slice(2)] === 'custom') x.weapons[k.slice(2)] = 'none'; } else if (x.dog?.[k] === 'custom') x.dog[k] = 'none'; } }
@@ -534,12 +582,14 @@ function goHall() {
   AL3D.hall.reset();
   AL3D.hall.setSuit(suit(), stats);
   H = {
-    body: AL.newBody(stats), shots: [], loose: [], robots: [AL.robot(1)], level: 1, next: 0,
+    body: AL.newBody(stats), shots: [], loose: [], robots: FOES.squad(S.foes, 1), level: 1, next: 0,
     targets: TARGET_SPOTS.map(([x, z, h, high]) => ({ x, z, h: h + (high ? 1 : 0), base: 0, face: Math.atan2(-x, -z), ang: 0, w: 0, down: false, back: 0, high: !!high })),
     tally: { targets: 0, bots: 0, blocks: 0, ducks: 0 },
     dog: { x: -1.2, y: 0, z: 7.5, yaw: Math.PI, how: 'stand', vy: 0 }, dogFlies: AL.dogFlies(suit()), barkT: 4,
     // the rubber duck, hiding on a crate in a far corner
     duck: { x: 16, y: 1.3 + .1, z: 15, r: .1, found: false, rx: 0, ry: 0, rz: 0 }, swing: -1, aimT: 0, cd: { right: 0, left: 0, mount: 0 }, shield: false, look: 0,
+    // how it held up, for the report at the end
+    regions: AL.regions(suit()), log: { where: {}, fired: 0, landed: 0, dealt: 0, took: 0 },
   };
   // what each made weapon can do, worked out once for the test
   H.made = {}; for (const h of D.HANDS) { const m = suit().weapons[h] === 'custom' && suit().made['w-' + h]; if (m) { const a = FORGE.arm(m.custom); H.made[h] = { ...a, c: m.custom, cd: a.guns.map(() => 0), every: .32 + FORGE.weigh(m.custom, m, D.mat).kg * .05 }; } }
@@ -557,7 +607,30 @@ function leaveHall() {
   S.best.bots = Math.max(S.best.bots, H.tally.bots);
   save(); H = null;
 }
-$('#labBtn').addEventListener('click', () => { leaveHall(); goLab(); });
+$('#labBtn').addEventListener('click', () => { const log = H?.log, tally = H?.tally, reg = H?.regions; leaveHall(); goLab(); if (log && (log.fired || log.took || log.dealt)) reportCard(log, tally, reg); });
+
+// ---------- The report: how it held up, and what to make better ----------
+function reportCard(log, tally, reg, down) {
+  const W = Object.keys(AL.REGION), s = suit(), most = W.filter(r => log.where[r]).sort((a, b) => log.where[b].dmg - log.where[a].dmg)[0], rate = log.fired ? log.landed / log.fired : 1, arms = D.HANDS.filter(h => s.weapons[h] === 'custom' && !FORGE.isSlab(s.made['w-' + h].custom.base));
+  const power = arms.reduce((n, h) => n + FORGE.tally(s.made['w-' + h].custom, 1).power, 0);
+  // one thing to do next, the most useful first
+  const [tip, fix] = most && reg[most].take > 1.3 ? ['tipBare', most] : log.took > 40 && !tally.blocks && stats.shield ? ['tipBlock'] : log.fired > 11 && rate < .25 ? ['tipMiss', 'weapon'] : log.took > 60 ? ['tipPart', most] : arms.length && power < 2.2 && log.dealt < 8 ? ['tipWeak', 'weapon'] : most ? ['tipPart', most] : ['tipGood'];
+  const part = fix && fix !== 'weapon' ? t('repWhere.' + fix) : '', hot = r => { const d = log.where[r]?.dmg || 0; return !d ? 'none' : d >= 40 ? 'bad' : 'some'; };
+  const mark = (r, x, y, shape) => `<g class="rep-${hot(r)}">${shape}<text x="${x}" y="${y}">${log.where[r] ? '−' + Math.round(log.where[r].dmg) : '✓'}</text></g>`;
+  const body = `<svg class="repBody" viewBox="0 0 150 190" role="img" aria-label="${W.map(r => `${t('repWhere.' + r)} ${log.where[r] ? Math.round(log.where[r].dmg) : 0}`).join(', ')}">${mark('head', 60, 27, '<rect x="42" y="6" width="36" height="34" rx="14"/>')}${mark('chest', 60, 75, '<path d="M34 46h52l4 10-6 44H36l-6-44z"/>')}${mark('arms', 16, 83, '<rect x="4" y="50" width="24" height="60" rx="8"/><rect x="92" y="50" width="24" height="60" rx="8"/>')}${mark('legs', 60, 124, '<path d="M36 106h48l2 76H64l-4-46-4 46H34z"/>')}${mark('back', 134, 83, '<rect x="121" y="58" width="26" height="42" rx="7"/>')}<text class="repName" x="134" y="114">${t('repWhere.back')}</text></svg>`;
+  openCard(`<h2 id="cardTitle">${t(down ? 'repairTitle' : 'report')}</h2><div class="report">${body}<div><p class="repTip"><b>${t(tip, { part })}</b></p>
+    <p>${log.took ? t('repTook', { n: Math.round(log.took) }) : t('repClean')}<br>${t('repBlocks', { n: tally.blocks })}</p><p>${t('repDealt', { n: log.dealt })}${log.fired ? '<br>' + t('repHits', { n: log.landed, of: log.fired }) : ''}</p>
+    <p class="note">🎯 ${tally.targets} · 🤖 ${tally.bots} · 🛡️ ${tally.blocks}<br>${t('best', { t: S.best.targets, b: S.best.bots })}</p></div></div>
+    <div class="row"><button class="btn" type="button" data-act="${down ? 'toLab' : 'close'}">${t(down ? 'repairGo' : 'close')}</button><button class="btn${fix ? '' : ' go'}" type="button" data-act="again">${t('tryAgain')}</button>${fix ? `<button class="btn go" type="button" data-fix="${fix}">${fix === 'weapon' ? t('repWeapon') : t('repFix', { part: part.toLowerCase() })}</button>` : ''}</div>`, { esc: down ? 'toLab' : 'close' });
+}
+// its button goes straight to the part to work on
+$('#card').addEventListener('click', e => {
+  const f = e.target.closest('[data-fix]')?.dataset.fix; if (!f) return; const s = suit(); closeCard(); goLab();
+  if (f !== 'weapon') return openArea(f);
+  openArea('weapons', 'w-' + (D.HANDS.find(h => s.weapons[h] === 'custom' ? !FORGE.isSlab(s.made['w-' + h].custom.base) : D.weapon(s.weapons[h]) && D.weapon(s.weapons[h]).kind !== 'shield') || 'right'));
+});
+// a hit that landed on him
+function took(r, n) { const w = H.log.where[r] = H.log.where[r] || { n: 0, dmg: 0 }; w.n++; w.dmg += n; H.log.took += n; }
 
 function hud() {
   const b = H.body;
@@ -597,12 +670,13 @@ function useWeapon(hand) {
   const from = { x: b.x + f.x * .5 - f.z * (hand === 'mount' ? .25 : .3), y: b.y + (hand === 'mount' ? 1.55 : 1.2), z: b.z + f.z * .5 + f.x * .3 };
   let aim = null, best = Infinity;
   const consider = (x, y, z) => { const dx = x - from.x, dz = z - from.z, d = Math.hypot(dx, dz); if (d < 1 || d > 30) return; if ((f.x * dx + f.z * dz) / d < .82) return; if (d < best) { best = d; aim = { x, y, z, d }; } };
-  H.robots.forEach(r => { if (!r.down) consider(r.x, 1.4, r.z); });
+  H.robots.forEach(r => { if (!FOES.hidden(r)) consider(r.x, FOES.mid(r), r.z); });
   H.targets.forEach(tg => { if (!tg.down) consider(tg.x, tg.h - .03, tg.z); });
   const sp = w.speed, g = w.grav || 0;
   let v;
   if (aim) { const tt = aim.d / sp; v = { x: (aim.x - from.x) / tt, y: (aim.y - from.y) / tt + AL.G * g * tt / 2, z: (aim.z - from.z) / tt }; }
   else v = { x: f.x * sp, y: w.lob ? sp * .45 : 0, z: f.z * sp };
+  H.log.fired++;
   H.shots.push(AL.shot(from.x, from.y, from.z, v.x, v.y, v.z, { from: 'me', dmg: w.dmg, grav: g, look: w.glow ? 'glow' : w.id === 'darts' ? 'dart' : w.lob ? 'lob' : 'me', lob: !!w.lob }));
   H.aimT = .25;
   SFX.fire();
@@ -615,7 +689,7 @@ function useMade(hand) {
   if (m.dmg && H.cd[hand] <= 0) { H.cd[hand] = m.every; swingAt({ reach: m.reach, dmg: m.dmg }, b, f, hand); }
   let heard = false, best = Infinity, aim = null; const shove = [0, 0, 0];   // the whole volley's kick, so barrels facing opposite ways cancel
   const see = (x, y, z) => { const dx = x - b.x, dz = z - b.z, d = Math.hypot(dx, dz); if (d < 1 || d > 30 || (f.x * dx + f.z * dz) / d < .82 || d >= best) return; best = d; aim = [x, y, z]; };
-  H.robots.forEach(r => { if (!r.down) see(r.x, 1.4, r.z); }); H.targets.forEach(tg => { if (!tg.down) see(tg.x, tg.h - .03, tg.z); });
+  H.robots.forEach(r => { if (!FOES.hidden(r)) see(r.x, FOES.mid(r), r.z); }); H.targets.forEach(tg => { if (!tg.down) see(tg.x, tg.h - .03, tg.z); });
   m.guns.forEach((g, i) => {
     if (m.cd[i] > 0) return;
     const G_ = g.gun; m.cd[i] = G_.every * (.9 + Math.random() * .2);
@@ -625,6 +699,7 @@ function useMade(hand) {
     if (G_.lob && ld[2] > .7) v[1] += G_.speed * .4;
     if (aim && ld[2] > .85) { const w = aim.map((k, n) => k - from[n]), tt = Math.hypot(w[0], w[2]) / G_.speed; v = [w[0] / tt, w[1] / tt + AL.G * G_.grav * tt / 2, w[2] / tt]; }
     if (from[1] < .1) from[1] = .1;
+    H.log.fired++;
     H.shots.push(AL.shot(...from, ...v, { from: 'me', dmg: G_.dmg + (g.big > 1.4 ? 1 : 0), grav: G_.grav, look: G_.look, lob: !!G_.lob, big: Math.max(.6, g.big), r: .12 * Math.max(1, g.big), life: m.guns.length > 8 ? 1.4 : 3 }));
     d.forEach((k, n) => { shove[n] += k * G_.kick * g.big * g.big; });
     if (!heard) { heard = true; SFX.fire(); }
@@ -635,24 +710,26 @@ function useMade(hand) {
 }
 function swingAt(w, b, f, hand) {
   if (hand !== 'left') H.swing = 0; SFX.swing();
-  const bots = H.robots.filter(r => !r.down);
-  AL.melee(b, w, bots.map(r => ({ x: r.x, y: 0, z: r.z, r: .6 }))).forEach(i => hitBot(bots[i], w.dmg, f));
+  const bots = H.robots.filter(r => !FOES.hidden(r));
+  AL.melee(b, w, bots.map(r => ({ x: r.x, y: r.y, z: r.z, r: r.wide }))).forEach(i => hitBot(bots[i], w.dmg, f));
   AL.melee(b, w, H.targets.map(tg => ({ x: tg.x, y: tg.h - 1.5, z: tg.z, r: .5 }))).forEach(i => hitTarget(H.targets[i]));
   if (AL.melee(b, w, [{ x: H.duck.x, y: H.duck.y - 1, z: H.duck.z, r: .3 }]).length) findDuck(f);
 }
 function hitBot(r, dmg, push) {
-  if (r.down) return;
-  const off = AL.hitRobot(r, dmg);
+  if (FOES.hidden(r)) return;
+  const got = FOES.hit(r, dmg, push), off = got.off, top = r.y + r.tall;
+  if (got.block) { SFX.block(); AL3D.hall.burst({ x: r.x + Math.sin(r.yaw) * r.wide, y: r.y + r.tall * .6, z: r.z + Math.cos(r.yaw) * r.wide }, 12); pop(t(got.broke ? 'guardGone' : 'blocked'), r.x, top + .2, r.z, 'block'); return; }
+  H.log.dealt += dmg;
   for (const part of off) {
-    const y = { head: 1.85, chest: 1.35, armL: 1.4, armR: 1.4, legL: .6, legR: .6 }[part];
+    const y = r.y + r.size * { head: 1.85, chest: 1.35, armL: 1.4, armR: 1.4, legL: .6, legR: .6 }[part];
     const o = AL.loose(r.x, y, r.z, (push?.x || 0) * 3 + (Math.random() - .5) * 3, 2 + Math.random() * 2.5, (push?.z || 0) * 3 + (Math.random() - .5) * 3, part.startsWith('leg') ? .3 : .25);
-    o.kind = part; H.loose.push(o);
+    o.kind = part; o.foe = r; H.loose.push(o);
   }
-  AL3D.hall.burst({ x: r.x, y: 1.4, z: r.z }, 20);
-  SFX.crunch(); pop(t('hit'), r.x, 2.3, r.z, 'hit');
+  AL3D.hall.burst({ x: r.x, y: FOES.mid(r), z: r.z }, 20);
+  SFX.crunch(); pop(t('hit'), r.x, top + .2, r.z, 'hit');
   if (r.down) {
     H.tally.bots++; SFX.down(); r.gone = true;
-    H.level++; H.next = 3;
+    if (!H.robots.some(q => !q.down)) { H.level++; H.next = 3; }
   }
   while (H.loose.length > 40) H.loose.shift();
 }
@@ -668,7 +745,7 @@ function gasCloud(x, z, radius, dmg, why) {
   SFX.fart();
   AL3D.hall.burst({ x, y: .6, z }, 60, 'gas');
   pop(t(why === 'idle' ? 'oops' : 'pfft'), x, 2.4, z, 'gas');
-  H.robots.forEach(rb => { if (!rb.down && Math.hypot(rb.x - x, rb.z - z) < radius) { hitBot(rb, dmg, { x: (rb.x - x) / radius, z: (rb.z - z) / radius }); pop(t('ew'), rb.x, 2.6, rb.z, 'gas'); } });
+  H.robots.forEach(rb => { if (!FOES.hidden(rb) && rb.y < 3 && Math.hypot(rb.x - x, rb.z - z) < radius) { hitBot(rb, dmg, { x: (rb.x - x) / radius, z: (rb.z - z) / radius }); pop(t('ew'), rb.x, 2.6, rb.z, 'gas'); } });
   H.targets.forEach(tg => { if (Math.hypot(tg.x - x, tg.z - z) < radius) hitTarget(tg); });
 }
 function hitTarget(tg) {
@@ -741,9 +818,9 @@ function stepHall(dt, now) {
 
   // the robots
   H.next = Math.max(0, H.next - dt);
-  H.robots = H.robots.filter(r => !r.gone || H.next > 0 || false);
-  if (!H.robots.some(r => !r.down) && H.next <= 0) H.robots = [AL.robot(Math.min(6, H.level), (Math.random() - .5) * 6, -16)];
-  for (const rb of H.robots) { const s = AL.stepRobot(rb, b, dt, WORLD); if (s) H.shots.push(s); }
+  H.robots = H.robots.filter(r => !r.gone || H.next > 0 || H.robots.some(q => !q.down));
+  if (!H.robots.some(r => !r.down) && H.next <= 0) H.robots = FOES.squad(S.foes, H.level);
+  for (const rb of H.robots) { const o = FOES.step(rb, b, dt, WORLD); H.shots.push(...o.shots); for (const f of o.fx) foeSound(f, rb); if (o.bump) bumped(o.bump); }
 
   // shots
   for (const s of H.shots) {
@@ -751,18 +828,19 @@ function stepHall(dt, now) {
     if (s.dead && s.lob && s.floor) {
       // a grenade bursts where it lands
       AL3D.hall.burst({ x: s.x, y: .2, z: s.z }, 40, 'smoke'); AL3D.hall.burst({ x: s.x, y: .2, z: s.z }, 30); SFX.thud();
-      H.robots.forEach(rb => { if (Math.hypot(rb.x - s.x, rb.z - s.z) < 2.4) hitBot(rb, s.dmg, null); });
+      H.robots.forEach(rb => { if (rb.y < 2 && Math.hypot(rb.x - s.x, rb.z - s.z) < 2.4) hitBot(rb, s.dmg, null); });
       H.targets.forEach(tg => { if (Math.hypot(tg.x - s.x, tg.z - s.z) < 2.4) hitTarget(tg); });
     }
     if (s.dead) continue;
     if (s.from === 'me') {
-      for (const rb of H.robots) if (!rb.down && AL.touches(s, rb.x, 0, rb.z, .55, 2.1)) { s.dead = true; hitBot(rb, s.dmg, { x: s.vx / 30, z: s.vz / 30 }); break; }
-      if (!s.dead) for (const tg of H.targets) if (!tg.down && Math.hypot(s.x - tg.x, s.y - (tg.h - .03), s.z - tg.z) < .55) { s.dead = true; hitTarget(tg); break; }
+      for (const rb of H.robots) if (FOES.touches(rb, s)) { s.dead = true; if (!s.bounced) H.log.landed++; hitBot(rb, s.dmg, { x: s.vx / 30, z: s.vz / 30 }); break; }
+      if (!s.dead) for (const tg of H.targets) if (!tg.down && Math.hypot(s.x - tg.x, s.y - (tg.h - .03), s.z - tg.z) < .55) { s.dead = true; if (!s.bounced) H.log.landed++; hitTarget(tg); break; }
       if (!s.dead && Math.hypot(s.x - H.duck.x, s.y - H.duck.y, s.z - H.duck.z) < .4) { s.dead = true; findDuck({ x: s.vx / 30, z: s.vz / 30 }); }
     } else if (AL.touches(s, b.x, b.y, b.z, .45, 1.85)) {
-      const res = AL.hitSuit(b, stats, s, H.shield);
+      const r = AL.whereHit(b, s, { x: s.vx, z: s.vz }), was = b.hp, whole = s.dmg; s.dmg *= H.regions[r].take;
+      const res = AL.hitSuit(b, stats, s, H.shield); if (res === 'block') s.dmg = whole; else took(r, was - b.hp);
       if (res === 'block') { H.tally.blocks++; SFX.block(); pop(t('blocked'), b.x, b.y + 2, b.z, 'block'); AL3D.hall.burst({ x: s.x, y: s.y, z: s.z }, 16); }
-      else { SFX.hit(); AL3D.hall.shake(.12); pop('-' + AL.HIT * s.dmg, b.x, b.y + 2, b.z, 'ouch'); }
+      else { SFX.hit(); AL3D.hall.shake(.12); pop('-' + Math.round(AL.HIT * s.dmg), b.x, b.y + 2, b.z, 'ouch'); }
     }
   }
   H.shots = H.shots.filter(s => !s.dead);
@@ -781,6 +859,20 @@ function stepHall(dt, now) {
   if (b.hp <= 0) return repair();
   hud();
   AL3D.hall.frame(dt, { body: b, shield: H.shield, swing: H.swing, aim: H.aimT > 0 ? 1 : 0, robots: H.robots, targets: H.targets, shots: H.shots, loose: H.loose, look: H.look || ((keys('q') ? -1 : 0) + (keys('e') ? 1 : 0)), dog: H.dog, duck: H.duck, bored: H.bored }, now);
+}
+// a bad guy ran into him: a shield up toward it takes the blow
+function bumped(q) {
+  const b = H.body, f = AL.facing(b.yaw);
+  if (H.shield && !q.up && f.x * -q.x + f.z * -q.z > .4) { H.tally.blocks++; SFX.block(); pop(t('blocked'), b.x, b.y + 2, b.z, 'block'); return; }
+  const r = q.up ? 'legs' : AL.whereHit(b, { x: b.x, y: b.y + 1.2, z: b.z }, q), n = AL.HIT * q.dmg * H.regions[r].take, was = b.hp;
+  b.hp = Math.max(0, b.hp - n); took(r, was - b.hp); b.vx += q.x * 5; b.vz += q.z * 5; if (q.up) { b.vy = q.up; b.ground = false; }
+  SFX.hit(); AL3D.hall.shake(.25); pop('-' + Math.round(n), b.x, b.y + 2, b.z, 'ouch');
+}
+// what each one sounds like, and the dust it kicks up
+function foeSound(f, r) {
+  const at = { x: r.x, y: .1, z: r.z };
+  if (f === 'dig') { SFX.dig(); AL3D.hall.burst(at, 30, 'smoke'); } else if (f === 'rumble') { SFX.rumble(); AL3D.hall.shake(.12); } else if (f === 'burst') { SFX.thud(); AL3D.hall.burst(at, 50, 'smoke'); AL3D.hall.burst(at, 30); }
+  else if (f === 'screech') SFX.screech(); else if (f === 'wind') SFX.wind(); else if (f === 'fade') SFX.fade(); else if (f === 'eyes') SFX.eyes();
 }
 // The corgi keeps beside the suit, a little behind on its right. With
 // jets it flies up alongside; without, it waits underneath and barks.
@@ -803,9 +895,8 @@ function stepDog(dt) {
   }
 }
 function repair() {
-  const tally = { ...H.tally };
-  leaveHall();
-  openCard(`<h2 id="cardTitle">${t('repairTitle')}</h2><p>${t('repairText')}</p><p class="note">🎯 ${tally.targets} · 🤖 ${tally.bots} · 🛡️ ${tally.blocks}</p><p class="note">${t('best', { t: S.best.targets, b: S.best.bots })}</p><div class="row"><button class="btn" type="button" data-act="again">${t('tryAgain')}</button><button class="btn go" type="button" data-act="toLab">${t('repairGo')}</button></div>`, { esc: 'toLab' });
+  const { log, tally, regions } = H;
+  leaveHall(); reportCard(log, { ...tally }, regions, true);
   mode = 'lab'; AL3D.mode = 'lab';
 }
 

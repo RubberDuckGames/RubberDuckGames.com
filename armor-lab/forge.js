@@ -343,6 +343,13 @@ const FORGE = (() => {
     if (isTube(c.base)) length = c.base.h * 2;
     return { guns, reach: dmg ? .7 + reach : 0, dmg, shield: isSlab(c.base) ? 6 + weigh(c, { mat: 'steel' }, () => ({ kg: 1, armor: 1 })).armor * .3 : 0, length };
   }
+  // a weapon in numbers, for the creator: power (damage a second, everything
+  // it has going at once), rate (shots or swings a second), reach (metres),
+  // kick (one volley's), kg
+  function tally(c, kg) {
+    const a = arm(c), every = .32 + kg * .05, hard = g => g.gun.dmg + (!g.gun.gas && g.big > 1.4 ? 1 : 0);
+    return { power: a.guns.reduce((n, g) => n + hard(g) / g.gun.every, 0) + (a.dmg ? a.dmg / every : 0), rate: a.guns.length ? a.guns.reduce((n, g) => n + 1 / g.gun.every, 0) : a.dmg ? 1 / every : 0, reach: a.reach, kick: Math.hypot(...[0, 1, 2].map(i => a.guns.reduce((n, g) => n + g.dir[i] * g.gun.kick * g.big * g.big, 0))), shield: a.shield, kg, guns: a.guns.length };
+  }
   const gunCount = c => c.parts.reduce((n, p) => n + (KIT[p.k]?.gun ? p.both ? 2 : 1 : 0), 0);
 
   // A loaded one is checked, so a damaged save can't stop the game.
@@ -463,6 +470,6 @@ const FORGE = (() => {
   // which ready-made one stands in for a version 1 helmet when he opens it
   const FROM_OLD = { greathelm: 'knight', visorhelm: 'knight', tinhat: 'field', domehelm: 'scout', facehelm: 'ace', visorpod: 'ace', boxhelm: 'box', bikehelm: 'scout', none: 'blank' };
 
-  return { isTube, isSlab, stand, arm, free, gunCount, MAX_GUNS, nom, fix, mean, gap, point, fromPoint, kitsFor, kindOf, SETS, abs, half, pair, kit, DEG, R0, NA, NE, NECK, MAX_PARTS, KIT, KIT_AT, PRESETS, FROM_OLD, clamp, norm, dot, dirOf, aeOf, frame, toDir, toLocal, radius, sculpt, smooth, area, outline, fromStroke, addPart, isDrawn, weigh, clean, preset };
+  return { isTube, isSlab, stand, arm, free, gunCount, MAX_GUNS, tally, nom, fix, mean, gap, point, fromPoint, kitsFor, kindOf, SETS, abs, half, pair, kit, DEG, R0, NA, NE, NECK, MAX_PARTS, KIT, KIT_AT, PRESETS, FROM_OLD, clamp, norm, dot, dirOf, aeOf, frame, toDir, toLocal, radius, sculpt, smooth, area, outline, fromStroke, addPart, isDrawn, weigh, clean, preset };
 })();
 if (typeof module === 'object') module.exports = FORGE;

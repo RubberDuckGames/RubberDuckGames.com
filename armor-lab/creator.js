@@ -122,12 +122,27 @@ const CREATOR = (() => {
 
   // ---------- The panel ----------
   const btn = (attr, icon, word, { cls = '', on: lit, off } = {}) => `<button class="tool ${cls}" type="button" ${attr} aria-label="${esc(word)}" title="${esc(word)}"${lit === undefined ? '' : ` aria-pressed="${!!lit}"`}${off ? ' disabled' : ''}>${icon}</button>`;
+  // ---------- What it adds up to ----------
+  // This part in numbers, and how that's changed since it was opened (Randi:
+  // "how to make them better?"): a longer bar is more, and the arrow says
+  // which way his last changes took it.
+  let began = null;
+  function numbers() {
+    const w = F.weigh(c, pc, D.mat); if (!arms()) return { armor: w.armor, kg: w.kg };
+    const s = F.tally(c, w.kg); if (s.shield) return { armor: s.shield, kg: w.kg }; const o = { power: s.power, rate: s.rate }; if (s.reach) o.reach = s.reach; if (s.kick > .5) o.kick = s.kick; o.kg = w.kg; return o;
+  }
+  const FULL = { power: 24, rate: 24, reach: 4, kick: 80, kg: 12 }, PICT = { armor: 'armor', kg: 'kg', power: 'power', rate: 'fast', reach: 'wide', kick: 'push' };
+  function statRows() {
+    const n = numbers(); began = began || n;
+    return `<div class="pstats">${Object.entries(n).map(([k, v]) => { const full = k === 'armor' ? (arms() ? 20 : 45) : FULL[k], r = x => k === 'reach' || k === 'kg' || x < 10 ? x.toFixed(1) : String(Math.round(x)), d = +r(v) - +r(began[k] ?? v), word = t('stat.' + k), says = d ? t(d > 0 ? 'statMore' : 'statLess', { n: r(Math.abs(d)) }) : ''; return `<div class="bar2" title="${esc(word)}"><span class="bl">${ICON(PICT[k])}<span class="sr">${esc(word)}</span></span><span class="bt"><i data-w="${Math.round(Math.min(1, v / full) * 100)}"></i></span><span class="bv">${esc(t('statPer.' + k, { n: r(v) }))}${d ? ` <b class="${d > 0 ? 'up' : 'dn'}" aria-label="${esc(says)}" title="${esc(says)}">${d > 0 ? '▲' : '▼'}${r(Math.abs(d))}</b>` : ''}</span></div>`; }).join('')}</div>`;
+  }
+  const drawStats = () => { const el = $('#fPanel .pstats'); if (el) { el.outerHTML = statRows(); widths(); } }, widths = () => $('#fPanel').querySelectorAll('[data-w]').forEach(i => { i.style.width = i.dataset.w + '%'; });
   function render() {
     if (!on) return;
     $('#fTools').innerHTML = TOOLS.map(k => btn(`data-tool="${k}"`, ICON(k), t('forge.' + k), { on: k === tool })).join('');
     $('#fTop').innerHTML = btn('data-do="undo"', ICON('undo'), t('forge.undo'), { off: !past.length }) + btn('data-do="redo"', ICON('redo'), t('forge.redo'), { off: !next.length }) + btn('data-do="both"', ICON(both ? 'both' : 'one'), t('forge.both'), { on: both });
     // the other pieces of this part of the body (an arm's three)
-    const p = part(); let h = sel === null ? host.tabs() : '';
+    const p = part(); let h = (sel === null ? host.tabs() : '') + statRows();
     if (['pull', 'push', 'smooth'].includes(tool)) h += slide('brush', 8, 45, wide);
     if (sel === null) {
       // nothing picked: somewhere to start, and pieces to add
@@ -148,7 +163,7 @@ const CREATOR = (() => {
       if (role === 'l' || role === 'g' || F.KIT[p?.k]?.draw) h += `<div class="sws">${D.LIGHTS.map(l => sw(`data-light="${l.id}"`, 'lightsw', l.c, l.id === f.light, t('lights.' + l.id))).join('')}</div>`;
     }
     const box = $('#fPanel'), was = document.activeElement, key = box.contains(was) && Object.entries(was.dataset)[0];
-    box.innerHTML = h; box.querySelectorAll('[data-c]').forEach(b => b.style.setProperty('--c', b.dataset.c));
+    box.innerHTML = h; widths(); box.querySelectorAll('[data-c]').forEach(b => b.style.setProperty('--c', b.dataset.c));
     // the button just pressed was drawn again: it keeps the focus
     if (key) box.querySelector(`[data-${key[0]}="${CSS.escape(key[1])}"]`)?.focus({ preventScroll: true });
     fill(); $('#cv').classList.toggle('drawing', drawnTools());
@@ -199,7 +214,7 @@ const CREATOR = (() => {
     if (k === 'brush') { wide = v; return; }
     if (sliding !== k) { keep(); sliding = k; }
     SLIDES[sel < 0 ? 'shell' : 'piece'].find(s => s[0] === k)[4](part(), v);
-    if (sel < 0) V().shell(false); else { V().part(sel); V().dots(); }
+    if (sel < 0) V().shell(false); else { V().part(sel); V().dots(); } drawStats();
   }
   // Arrows nudge a picked piece, Delete takes it off, Ctrl or Cmd Z undoes.
   function keyed(e) {
@@ -226,7 +241,7 @@ const CREATOR = (() => {
     // host: { power(), save(), pic(preset), kitPic(kind), tabs(), piece(id),
     // all(finish), none(), close() }
     open(id, piece, h) {
-      host = h; pid = id; pc = piece; on = true; dirty = false; past = []; next = []; sel = null; tool = 'move'; act = null; both = !['shoulders', 'upper', 'elbow', 'forearm', 'gloves', 'thigh', 'knee', 'shin', 'dboots'].includes(id);   // an arm's two sides aren't alike
+      host = h; pid = id; pc = piece; on = true; dirty = false; past = []; next = []; sel = null; tool = 'move'; act = null; began = null; both = !['shoulders', 'upper', 'elbow', 'forearm', 'gloves', 'thigh', 'knee', 'shin', 'dboots'].includes(id);   // an arm's two sides aren't alike
       c = piece.shape === 'custom' && F.clean(piece.custom) || F.preset(MAKE.opensAs(id, piece.shape, D.piece(id) && D.shape(id, piece.shape).style), id); tray = 'presets';
       wire(); stand(); V().set(c, pc, host.power(), ...show());
       $('#forge').hidden = false; render();

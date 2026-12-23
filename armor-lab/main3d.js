@@ -15,6 +15,7 @@ import { buildBuddy, buddyPose, buildDuck } from './dog3d.js';
 import { roomEnv } from './env3d.js';
 import { makeCreator } from './creator3d.js';
 import { buildPart, wornForge } from './forge3d.js';
+import { buildFoe, foeGround, poseFoe } from './foes3d.js';
 
 const T = THREE;
 const AL3D = { ok: false };
@@ -344,26 +345,14 @@ function start() {
       sc.add(g); tgtMesh.set(tg, g); return g;
     }
 
-    // ---- the practice robot: chunky, yellow and black, friendly; every
-    // part a separate piece so it can come apart
-    const botY = new T.MeshStandardMaterial({ color: 0xf0b429, metalness: .3, roughness: .45 });
-    const botK = new T.MeshStandardMaterial({ color: 0x22262d, metalness: .6, roughness: .4 });
-    const botEye = new T.MeshStandardMaterial({ color: 0x113322, emissive: 0x6dff9a, emissiveIntensity: 2 });
-    const PART_MESH = {
-      chest: () => { const g = new T.Group(); const b = new T.Mesh(new T.BoxGeometry(.75, .6, .5), botY); g.add(b); for (let i = 0; i < 3; i++) { const s = new T.Mesh(new T.BoxGeometry(.77, .07, .52), botK); s.position.y = -.2 + i * .2; g.add(s); } g.position.y = 1.35; return g; },
-      head: () => { const g = new T.Group(); const h = new T.Mesh(new T.BoxGeometry(.42, .32, .38), botY); g.add(h); const e = new T.Mesh(new T.BoxGeometry(.3, .07, .02), botEye); e.position.set(0, .02, .2); g.add(e); g.position.y = 1.85; return g; },
-      armL: () => { const g = new T.Group(); const a = new T.Mesh(new T.BoxGeometry(.18, .5, .18), botK); a.position.y = -.2; g.add(a); const n = new T.Mesh(new T.CylinderGeometry(.08, .08, .3, 12), botY); n.rotation.x = Math.PI / 2; n.position.set(0, -.45, .12); g.add(n); g.position.set(.5, 1.55, 0); return g; },
-      armR: () => { const g = PART_MESH.armL(); g.position.x = -.5; return g; },
-      legL: () => { const g = new T.Group(); const l = new T.Mesh(new T.BoxGeometry(.22, .8, .24), botK); l.position.y = -.4; g.add(l); const f = new T.Mesh(new T.BoxGeometry(.26, .12, .38), botY); f.position.set(0, -.8, .06); g.add(f); g.position.set(.2, 1.05, 0); return g; },
-      legR: () => { const g = PART_MESH.legL(); g.position.x = -.2; return g; },
-    };
-    const botMesh = new Map();
-    function robotMesh(r) {
-      let g = botMesh.get(r); if (g) return g;
-      g = new T.Group(); g.userData.parts = {};
-      for (const k of Object.keys(PART_MESH)) { const p = PART_MESH[k](); p.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.add(p); g.userData.parts[k] = p; }
-      sc.add(g); botMesh.set(r, g); return g;
+    // ---- the bad guys (foes3d.js)
+    const foeMesh = new Map();
+    function foeOf(r) {
+      let v = foeMesh.get(r); if (v) return v;
+      v = buildFoe(r); v.ground = foeGround(r.kind); sc.add(v.g); if (v.ground) sc.add(v.ground); foeMesh.set(r, v); return v;
     }
+    const dropFoe = v => { sc.remove(v.g); if (v.ground) sc.remove(v.ground); };
+    const botY = new T.MeshStandardMaterial({ color: 0xf0b429, metalness: .3, roughness: .45 });
 
     // ---- shots and loose pieces
     const shotLook = {
@@ -426,8 +415,8 @@ function start() {
         dog = buildBuddy(suit.buddy || 'corgi', suit, stats.power); if (dog) { dog.root.scale.setScalar(1.4); dogG.add(dog.root); }
       },
       reset() {
-        for (const m of [...tgtMesh.values(), ...botMesh.values(), ...shotMesh.values(), ...looseMesh.values()]) sc.remove(m);
-        tgtMesh.clear(); botMesh.clear(); shotMesh.clear(); looseMesh.clear();
+        for (const m of [...tgtMesh.values(), ...shotMesh.values(), ...looseMesh.values()]) sc.remove(m);
+        tgtMesh.clear(); for (const v of foeMesh.values()) dropFoe(v); foeMesh.clear(); shotMesh.clear(); looseMesh.clear();
         if (duckM) { sc.remove(duckM); duckM = null; }
         shake = 0; camYaw = 0; camPos.set(0, 3, 12);
       },
@@ -462,14 +451,8 @@ function start() {
           const g = targetMesh(tg);
           g.userData.pivot.rotation.x = tg.ang;
         }
-        for (const r of st.robots) {
-          const g = robotMesh(r);
-          g.visible = !r.gone;
-          g.position.set(r.x, 0, r.z); g.rotation.y = r.yaw;
-          for (const [k, p] of Object.entries(g.userData.parts)) p.visible = r.parts.includes(k);
-          // walk: a little bob
-          g.position.y = r.down ? 0 : Math.abs(Math.sin(r.t * 5)) * .04;
-        }
+        for (const r of st.robots) { const v = foeOf(r); poseFoe(v, r, now, v.ground); if (r.mode === 'under' && Math.random() < .3) smoke.burst({ x: r.x, y: .1, z: r.z }, 1, .5); }
+        for (const [r, v] of foeMesh) if (!st.robots.includes(r)) { dropFoe(v); foeMesh.delete(r); }
         const live = new Set();
         for (const s of st.shots) {
           live.add(s);
@@ -482,8 +465,10 @@ function start() {
         for (const o of st.loose) {
           let m = looseMesh.get(o);
           if (!m) {
-            m = o.kind && PART_MESH[o.kind] ? PART_MESH[o.kind]() : new T.Mesh(new T.BoxGeometry(.2, .2, .2), botY);
+            const from = o.foe && foeMesh.get(o.foe)?.parts[o.kind];
+            m = from ? from.clone() : new T.Mesh(new T.BoxGeometry(.2, .2, .2), botY);
             // centre the part on its own middle so it tumbles about it
+            m.visible = true; if (from) m.scale.setScalar(o.foe.size);
             const holder = new T.Group(); const box = new T.Box3().setFromObject(m), c = box.getCenter(new T.Vector3()); m.position.sub(c); holder.add(m);
             holder.traverse(x => { if (x.isMesh) x.castShadow = true; });
             m = holder; sc.add(m); looseMesh.set(o, m);
@@ -525,6 +510,8 @@ function start() {
     kitPic: k => pic('kit-' + k, () => { const c = k === 'guard' ? FORGE.preset('sword', 'w-right') : k === 'band' || k === 'skirt' ? FORGE.preset('blank', k === 'band' ? 'forearm' : 'chest') : { base: { w: .14, h: .16, d: .155, p: 2, q: 2 }, parts: [] }; return buildPart(c, { ...FORGE.addPart(k), both: false, at: k === 'guard' ? [0, 90] : k === 'skirt' ? [0, -100] : k === 'crest' ? [180, 80] : k === 'brim' ? [0, 10] : [0, k === 'fin' || k === 'ear' ? 40 : 0] }, 0, { mat: 'ceramic', paint: 'none', wear: 'shiny', light: 'cyan' }, 1).group; }),
     thumb: (pid, pc) => thumb(pid, pc, labEnv),
     // the corgi in one piece of armor, for the panel's tiles
+    // a bad guy, for the picking screen
+    foePic: d => pic('foe-' + JSON.stringify(d), () => { const v = buildFoe(d); if (v.guard) v.guard.position.x = -.5; return v.g; }),
     dogThumb: (() => { const kept = new Map(); return (kind, pid, shape, chest) => {
       const key = [kind, pid, shape, chest.mat, chest.paint, chest.wear, chest.light].join('|');
       if (!kept.has(key)) { const s = { pieces: { chest: { ...chest, shape: chest.shape === 'none' ? 'x' : chest.shape } }, dog: pid ? { [pid]: shape } : {} }; const d = buildBuddy(kind, s, 1); if (d) buddyPose(d, 'stand', 0); kept.set(key, d ? picture(d.root, labEnv, 0) : ''); }

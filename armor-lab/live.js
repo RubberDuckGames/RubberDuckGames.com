@@ -20,7 +20,9 @@ const LIVE = (() => {
   // the arena goes ahead; a change to the kit means a new date in every game.
   const URL_ = 'wss://hybjirpyeyomedhluvvl.supabase.co/realtime/v1/websocket?apikey=sb_publishable_3n3_7kk6BSLnDQ1_FLdOHA_xyXEJm8P&vsn=1.0.0';
   const JOIN = 6000, GONE = 7000;
-  const code = (n = 12) => Array.from(crypto.getRandomValues(new Uint8Array(n)), v => 'abcdefghjkmnpqrstuvwxyz23456789'[v % 31]).join('');
+  // six is short enough for a kid to type, and still one in 700 million: a
+  // room only lasts while someone's in it
+  const code = (n = 6) => Array.from(crypto.getRandomValues(new Uint8Array(n)), v => 'abcdefghjkmnpqrstuvwxyz23456789'[v % 31]).join('');
   const now = () => performance.now();
 
   // ---------- Smoothing ----------

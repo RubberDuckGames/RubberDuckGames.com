@@ -181,7 +181,7 @@ button:focus-visible,a:focus-visible,#cv:focus-visible{outline:3px solid var(--g
   .fpanel{max-height:34vh;gap:.4rem}
   .fpanel .slide{min-height:2.4rem}
   .tab{width:3.2rem;height:3.2rem}
-  .acts{grid-template-columns:repeat(4,1fr)}
+  .acts{grid-template-columns:repeat(6,1fr)}
   .zoom{bottom:auto;top:4rem;left:auto;right:.6rem}
   .ftools{left:.5rem;gap:.3rem}
   .ftools .tool,.ftop .tool{width:2.75rem;height:2.75rem}
@@ -198,9 +198,50 @@ button:focus-visible,a:focus-visible,#cv:focus-visible{outline:3px solid var(--g
   .area{aspect-ratio:auto;height:2.75rem;border-radius:.5rem}.area .ic{width:2rem;height:2rem}
   .bars{grid-template-columns:1fr;gap:.1rem}
   .shapes,.fpanel .shapes{grid-template-columns:repeat(4,1fr)}
-  .acts{grid-template-columns:repeat(4,1fr)}
+  .acts{grid-template-columns:repeat(3,1fr)}
+  .btn.act{min-height:2.6rem;padding:.25rem}
   .ftools{flex-direction:column;flex-wrap:wrap;height:13rem;align-content:flex-start}
   .ftools .tool{width:2.75rem;height:2.75rem}
   .zoom{left:auto;right:16.4rem}
   .help{right:16.4rem}
+}
+
+/* picking a bad guy: the picture, then what can be changed */
+.foes{display:grid;grid-template-columns:minmax(8rem,11rem) minmax(0,1fr);gap:.9rem;align-items:start}
+.foeBig{text-align:center;position:sticky;top:0}
+.foeBig span{display:block;background:radial-gradient(circle at 50% 40%,#1a2b40,#0b131e);border:2px solid var(--line);border-radius:.8rem;overflow:hidden}
+.foeBig img{display:block;width:100%;aspect-ratio:1;object-fit:contain;transform-origin:50% 90%}
+.foeBig>b{display:flex;align-items:center;justify-content:center;aspect-ratio:1;font-size:4rem;color:var(--glow);background:#0b131e;border:2px solid var(--line);border-radius:.8rem}
+.foeBig p{margin:.4rem 0 0;font-size:.95rem}
+.foePick{display:grid;gap:.5rem}
+.foePick .shapes{grid-template-columns:repeat(auto-fill,minmax(3.6rem,1fr))}
+.foeRow{display:flex;flex-wrap:wrap;gap:.35rem}
+.foeRow .pill[aria-pressed="true"]{border-color:var(--glow);background:var(--glow);color:#06202b}
+.foePick :disabled{opacity:.45}
+/* Fight! stays in reach however long the card is */
+.foes~.row{position:sticky;bottom:-1.3rem;z-index:1;margin:0 -.4rem;padding:.6rem .4rem 1.3rem;background:linear-gradient(transparent,#141d2b .6rem)}
+@media (max-height:30rem){.foes{grid-template-columns:8rem minmax(0,1fr)}.foeBig p{font-size:.85rem}}
+@media (max-width:30rem){.foes{grid-template-columns:1fr}.foeBig{display:grid;grid-template-columns:6.5rem 1fr;gap:.7rem;align-items:center;text-align:left;position:static}}
+
+/* the report after a fight, and a part's own numbers while making it */
+.report{display:grid;grid-template-columns:minmax(8rem,12rem) minmax(0,1fr);gap:1rem;align-items:center}
+.repBody{width:100%;height:auto}
+.repBody rect,.repBody path{stroke-width:2;stroke:var(--line);fill:#12283a}
+.repBody .rep-some rect,.repBody .rep-some path{fill:#5a4310;stroke:var(--gold)}
+.repBody .rep-bad rect,.repBody .rep-bad path{fill:#5c2018;stroke:var(--warn);stroke-width:3}
+.repBody text{fill:#fff;font:800 11px Lexend,sans-serif;text-anchor:middle}
+.repBody .rep-none text{fill:var(--ok)}
+.repBody .repName{font-size:9px;font-weight:600;fill:var(--soft)}
+.repTip{font-size:1.1rem;color:var(--glow);margin-top:0}
+.pstats{display:grid;gap:.2rem}
+.pstats .up{color:var(--ok)}.pstats .dn{color:#ffb39c}
+@media (max-width:30rem){.report{grid-template-columns:7.5rem minmax(0,1fr);gap:.7rem}}
+/* a phone on its side: everything in the lab's panel fits without scrolling,
+   and the report's picture leaves room for its buttons */
+@media (max-height:30rem) and (min-width:40rem){
+  .panel:not(.fpanel){gap:.25rem;padding:.4rem .6rem}
+  .panel .bar2{font-size:.75rem;line-height:1.15}
+  .report .repBody{max-height:9.5rem}
+  .report p{margin:.2rem 0}
+  .report~.row{margin-top:.3rem}
 }
