@@ -15,15 +15,15 @@ const CREATOR = (() => {
 
   const tube = () => F.isTube(c.base), dirAt = p => F.dirOf(p.at[0], p.at[1], c.base);
   // how far up or down a piece can go
-  const upTo = v => tube() ? F.clamp(v, -100, 100) : F.clamp(v, c.neck <= -89 ? -89 : -56, 89);
+  const slab = () => F.isSlab(c.base), upTo = v => tube() && c.base.cap ? F.clamp(v, -199, 199) : tube() || slab() ? F.clamp(v, -100, 100) : F.clamp(v, c.neck <= -89 ? -89 : -56, 89);
   // a finger covers more of an arm than of a head
-  const finger = () => wide * (tube() ? F.clamp(F.nom(c.base) / F.R0, .4, 1) : 1);
+  const finger = () => wide * (tube() ? F.clamp(F.nom(c.base) / F.R0, c.base.cap ? .2 : .4, 1) : 1), show = () => [MAKE.far(pid, c), MAKE.lie(pid, c)], arms = () => !!MAKE[pid].weapon;
 
   // ---------- Undo ----------
   // keep() before a change. A drag or a slider keeps once, at its start.
   const shot = () => JSON.stringify({ c, pc: { mat: pc.mat, paint: pc.paint, wear: pc.wear, light: pc.light } });
   function keep() { past.push(shot()); if (past.length > 50) past.shift(); next = []; dirty = true; }
-  function put(s) { const o = JSON.parse(s); c = o.c; Object.assign(pc, o.pc); sel = null; V().set(c, pc, host.power()); done(); }
+  function put(s) { const o = JSON.parse(s), other = o.c.base.form !== c.base.form; c = o.c; Object.assign(pc, o.pc); sel = null; V().set(c, pc, host.power(), ...(other ? show() : [])); done(); }
   function undo(a = past, b = next) { if (!a.length) return; b.push(shot()); put(a.pop()); SFX.none(); }
   // after a change: the suit has it and it's saved, and the panel is right
   function done() {
@@ -67,6 +67,7 @@ const CREATOR = (() => {
         // the piece keeps its place under the finger
         const e = flip(d, act.s), t = v => Math.atan2(v[0], v[2]) / F.DEG; let a, el;
         if (tube()) { a = t(act.at) + t(e) - t(act.from); el = F.aeOf([0, act.at[1] + e[1] - act.from[1], 1], c.base)[1]; a = ((a + 540) % 360) - 180; }
+        else if (slab()) { [a, el] = F.aeOf([0, 1, 2].map(i => act.at[i] + e[i] - act.from[i]), c.base); a = F.clamp(a, -100, 100); }
         else [a, el] = F.aeOf(F.norm([0, 1, 2].map(i => act.at[i] + e[i] - act.from[i])));
         p.at = [Math.round(a * 10) / 10, Math.round(upTo(el) * 10) / 10];
         // a piece near the middle snaps to it
@@ -111,7 +112,7 @@ const CREATOR = (() => {
   const drawnTools = () => ['plate', 'line', 'cut'].includes(tool);
 
   // the sliders for what's picked: [key, icon, low, high, get, set]
-  const deg = v => Math.round(v), usual = () => MAKE[pid].base || { w: .14, h: .165, d: .158 };
+  const deg = v => Math.round(v), usual = () => c.base.u ? { w: c.base.u[0], h: c.base.u[1], d: c.base.u[2] } : MAKE[pid].base || { w: .14, h: .165, d: .158 };
   const SLIDES = {
     piece: [['wide', .3, 2.6, p => p.s[0], (p, v) => { p.s[0] = v; }], ['tall', .3, 2.6, p => p.s[1], (p, v) => { p.s[1] = v; }], ['deep', 0, 1, p => F.isDrawn(p) ? Math.sqrt((p.t - .001) / .049) : (p.t - .3) / 2.2, (p, v) => { p.t = F.isDrawn(p) ? .001 + v * v * .049 : .3 + v * 2.2; }], ['turn', -180, 180, p => p.turn, (p, v) => { p.turn = deg(v); }]],
     shell: [['wide', .65, 1.5, () => c.base.w / usual().w, (_, v) => { c.base.w = usual().w * v; }], ['tall', .7, 1.35, () => c.base.h / usual().h, (_, v) => { c.base.h = usual().h * v; }], ['deep', .65, 1.5, () => c.base.d / usual().d, (_, v) => { c.base.d = usual().d * v; }], ['boxy', 0, 1, () => (Math.min(c.base.p || 2, 9) - 2) / 7, (_, v) => { c.base.p = 2 + v * 7; if (!tube()) c.base.q = c.base.p; }]],
@@ -129,8 +130,8 @@ const CREATOR = (() => {
     if (sel === null) {
       // nothing picked: somewhere to start, and pieces to add
       h += `<div class="ftabs">${btn('data-tray="presets"', ICON('presets'), t('forge.presets'), { on: tray === 'presets' })}${btn('data-tray="add"', ICON('add'), t('forge.add'), { on: tray === 'add' })}</div>`;
-      if (tray === 'presets') h += `<div class="shapes">${MAKE.IDS.map(k => tile(`data-preset="${k}"`, null, t((pid === 'helmet' ? 'presets.' : 'sets.') + k), false, 'p:' + k)).join('')}${tile('data-do="none"', '', t('shapes.none'))}</div>`;
-      else h += `<div class="shapes">${F.kitsFor(pid).map(k => tile(`data-kit="${k}"`, null, t('kit.' + k), c.parts.length >= F.MAX_PARTS, 'k:' + k)).join('')}</div>`;
+      if (tray === 'presets') h += `<div class="shapes">${MAKE.ids(pid).map(k => tile(`data-preset="${k}"`, null, t((arms() ? 'arms.' : pid === 'helmet' || pid === 'dhelm' ? 'presets.' : 'sets.') + k), false, 'p:' + k)).join('')}${tile('data-do="none"', '', t('shapes.none'))}</div>`;
+      else h += `<div class="shapes">${F.kitsFor(pid).map(k => tile(`data-kit="${k}"`, null, t('kit.' + k), c.parts.length >= F.MAX_PARTS || (F.KIT[k].gun && F.gunCount(c) >= F.MAX_GUNS), 'k:' + k)).join('')}</div>`;
     } else {
       h += SLIDES[sel < 0 ? 'shell' : 'piece'].map(([k, lo, hi, get]) => slide(k, lo, hi, get(p))).join('');
       if (p) h += `<div class="frowb">${p.k === 'plate' || p.k === 'line' ? btn('data-do="sharp"', ICON(p.sharp ? 'sharp' : 'round'), t(p.sharp ? 'forge.sharp' : 'forge.round'), { on: p.sharp }) : ''}${btn('data-do="pboth"', ICON(p.both ? 'both' : 'one'), t('forge.both'), { on: p.both })}${btn('data-do="copy"', ICON('copy'), t('forge.copy'), { off: c.parts.length >= F.MAX_PARTS })}${btn('data-do="bin"', ICON('bin'), t('forge.bin'), { cls: 'bin' })}</div>`;
@@ -161,6 +162,9 @@ const CREATOR = (() => {
   const sw = (attr, cls, col, lit, word) => `<button class="sw ${cls}" type="button" ${attr} aria-pressed="${lit}" aria-label="${esc(word)}" title="${esc(word)}"${col ? ` data-c="${col}"` : ''}></button>`;
   const slide = (k, lo, hi, v) => `<label class="slide" title="${esc(t('forge.' + k))}">${ICON(k)}<input type="range" data-slide="${k}" min="${lo}" max="${hi}" step="${(hi - lo) / 100}" value="${v}" aria-label="${esc(t('forge.' + k))}"></label>`;
 
+  // where the camera starts: a gun or a blade from the side, since end on
+  // (how adding a barrel leaves it) the next one picked can't be made out
+  function stand() { const v = V().tt; v.yaw = arms() && !slab() ? 1.05 : .55; v.pitch = MAKE[pid].neck > -20 ? .6 : arms() ? .22 : .08; }
   function setFin(key, v) {
     if (sel < 0) { change(() => { pc[key] = v; }, true); return; }
     change(p => { p.fin = { ...(p.fin || {}), [key]: v }; });
@@ -172,8 +176,8 @@ const CREATOR = (() => {
     if (d.do === 'all') { host.all(pc); SFX.done(); return; }
     if (d.tool) { tool = d.tool; if (tool !== 'move' && sel !== null) { sel = null; V().select(null); } SFX.pick(); render(); return; }
     if (d.tray) { tray = d.tray; SFX.pick(); render(); return; }
-    if (d.preset) { keep(); c = F.preset(d.preset, pid); sel = null; tool = 'move'; V().set(c, pc, host.power()); SFX.done(); done(); return; }
-    if (d.kit) { keep(); c.parts.push(F.addPart(d.kit, 'm', pid)); sel = c.parts.length - 1; tool = 'move'; V().rebuild(); V().select(sel); V().face(dirAt(part())); SFX.build(); done(); return; }
+    if (d.preset) { keep(); c = F.preset(d.preset, pid); sel = null; tool = 'move'; if (arms()) stand(); V().set(c, pc, host.power(), ...(arms() ? show() : [])); SFX.done(); done(); return; }
+    if (d.kit) { keep(); c.parts.push(F.free(c, F.addPart(d.kit, 'm', pid, c.base))); sel = c.parts.length - 1; tool = 'move'; V().rebuild(); V().select(sel); V().face(part()); SFX.build(); done(); return; }
     if (d.role) { change(q => { q.role = d.role; if (d.role === 'd' && q.k === 'plate') q.t = .001; else if (q.k === 'plate' && q.t < .002) q.t = .008; }); SFX.pick(); return; }
     for (const k of ['mat', 'paint', 'wear', 'light']) if (d[k]) { setFin(k, d[k]); SFX.pick(); return; }
     if (d.do === 'undo') return undo();
@@ -220,9 +224,9 @@ const CREATOR = (() => {
     // host: { power(), save(), pic(preset), kitPic(kind), tabs(), piece(id),
     // all(finish), none(), close() }
     open(id, piece, h) {
-      host = h; pid = id; pc = piece; on = true; dirty = false; past = []; next = []; sel = null; tool = 'move'; act = null; both = !['shoulders', 'upper', 'elbow', 'forearm', 'gloves', 'thigh', 'knee', 'shin'].includes(id);   // an arm's two sides aren't alike
-      c = piece.shape === 'custom' && F.clean(piece.custom) || F.preset(id === 'helmet' ? F.FROM_OLD[piece.shape] || 'blank' : MAKE.BY_STYLE[D.shape(id, piece.shape).style] || 'blank', id); tray = 'presets';
-      wire(); V().tt.yaw = .55; V().tt.pitch = MAKE[id].neck > -20 ? .6 : .08; V().set(c, pc, host.power(), MAKE[id].dist);
+      host = h; pid = id; pc = piece; on = true; dirty = false; past = []; next = []; sel = null; tool = 'move'; act = null; both = !['shoulders', 'upper', 'elbow', 'forearm', 'gloves', 'thigh', 'knee', 'shin', 'dboots'].includes(id);   // an arm's two sides aren't alike
+      c = piece.shape === 'custom' && F.clean(piece.custom) || F.preset(MAKE.opensAs(id, piece.shape, D.piece(id) && D.shape(id, piece.shape).style), id); tray = 'presets';
+      wire(); stand(); V().set(c, pc, host.power(), ...show());
       $('#forge').hidden = false; render();
     },
     close() { on = false; act = null; $('#forge').hidden = true; $('#cv').classList.remove('drawing'); return dirty; },

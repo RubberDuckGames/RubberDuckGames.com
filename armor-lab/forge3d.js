@@ -45,12 +45,14 @@ const DEPTH = { metal: .35, carbon: .5, leather: .9, foam: .8 };
 
 // role: m the piece's own finish, t trim (its bare metal, darker), d a dark
 // opening, g glass, l light. pc: the finish; one kept per look.
+const DART = new T.MeshStandardMaterial({ color: '#f08a1e', roughness: .8 });   // a foam dart's tip
 const mats = new Map(), RUST = new T.Color('#7d3f1e');
 export function forgeLook(pc, role, power) {
   const m = D.mat(pc.mat), paint = D.PAINTS.find(p => p.id === pc.paint) || D.PAINTS[0], light = (D.LIGHTS.find(l => l.id === pc.light) || D.LIGHTS[0]).c;
   const lit = role === 'l' || role === 'g', key = [role, pc.mat, pc.paint, pc.wear, lit ? light + Math.round(power * 10) : ''].join('|');
   if (mats.has(key)) return mats.get(key);
   let mat;
+  if (role === 'o') return DART;
   if (role === 'l') mat = new T.MeshStandardMaterial({ color: new T.Color(light).multiplyScalar(.45), emissive: light, emissiveIntensity: .15 + 2.4 * power, roughness: .35 });
   else if (role === 'g') mat = new T.MeshStandardMaterial({ color: new T.Color(light).lerp(new T.Color('#05070c'), .72), emissive: light, emissiveIntensity: .05 + .1 * power, roughness: .06, metalness: .95 });
   else if (role === 'd') mat = new T.MeshStandardMaterial({ color: '#0b0c0f', roughness: .85, metalness: .1 });
@@ -89,7 +91,35 @@ const scl = (d, r) => [d[0] * r, d[1] * r, d[2] * r];
 
 // The shell, and a rolled edge round each opening. fine: 1 in the creator;
 // less on the suit, or while a finger is pushing (drawn again every frame).
+// a shield: its outline (square to round by p, drawn in to a point below by
+// cut) filled with rings from the middle, a rolled edge, and a flat back
+function slabEdge(b, i, n) {
+  const t = i / n * Math.PI * 2, C = Math.cos(t), S = Math.sin(t), q = 2 / (b.p || 2), y = Math.sign(S) * Math.pow(Math.abs(S), q);
+  let x = Math.sign(C) * Math.pow(Math.abs(C), q); if (b.cut && y < .1) x *= 1 - b.cut * Math.pow((.1 - y) / 1.1, 1.7);
+  return [x * b.w, y * b.h];
+}
+function slabGeo(c, fine) {
+  const b = c.base, n = Math.round(112 * fine / 4) * 4, V = Math.round(34 * fine), t = tris(), back = tris(), rim = tris(), E = Array.from({ length: n }, (_, i) => slabEdge(b, i, n)), rows = [];
+  for (let j = 0; j <= V; j++) { const k = j / V; rows.push(E.map(([x, y]) => { const X = x * k, Y = y * k; return t.add(F.point(c, [X / F.R0, Y / F.R0, 1]), [X * 10, Y * 10]); })); }
+  for (let j = 0; j < V; j++) for (let i = 0; i < n; i++) { const m = (i + 1) % n; t.face(rows[j][i], rows[j + 1][i], rows[j + 1][m]); t.face(rows[j][i], rows[j + 1][m], rows[j][m]); }
+  // the back follows the front, so a domed shield is hollow behind
+  const o = back.add([0, 0, F.point(c, [0, 0, 1])[2] - b.d], [0, 0], .6), mid = E.map(([x, y]) => { const v = F.point(c, [x * .5 / F.R0, y * .5 / F.R0, 1]); return back.add([v[0], v[1], v[2] - b.d], [x * 5, y * 5], .6); }), out = E.map(([x, y]) => { const v = F.point(c, [x / F.R0, y / F.R0, 1]); return back.add([v[0], v[1], v[2] - b.d], [x * 10, y * 10], .6); });
+  for (let i = 0; i < n; i++) { const m = (i + 1) % n; back.face(o, mid[m], mid[i]); back.face(mid[i], out[m], out[i]); back.face(mid[i], mid[m], out[m]); }
+  const loop = (k, h) => E.map(([x, y]) => { const l = Math.hypot(x, y) || 1, v = F.point(c, [x / F.R0, y / F.R0, 1]); return [v[0] + x / l * k, v[1] + y / l * k, v[2] + h]; }), u = v => E.map((_, i) => [i / n * 14, v]), L = [loop(-.012, .001), loop(-.004, .006), loop(.004, .002), loop(.005, -b.d * .6), loop(-.002, -b.d - .003), loop(-.012, -b.d)];
+  for (let i = 0; i < 5; i++) rim.band(L[i + 1], L[i], u(i * .1 + .1), u(i * .1), i === 1 ? 1.3 : 1, i === 1 ? 1.3 : 1);
+  return { shell: t.geo(), rim: rim.geo(), back: back.geo() };
+}
+// a closed tube: the sides, and both ends
+function capGeo(c, fine) {
+  const b = c.base, NU = Math.round(96 * fine / 4) * 4, ups = [...Array.from({ length: 6 }, (_, i) => -200 + i * 19.6), ...Array.from({ length: Math.max(4, Math.round(30 * fine)) + 1 }, (_, i, a) => -99.99 + 199.98 * i / Math.max(4, Math.round(30 * fine))), ...Array.from({ length: 6 }, (_, i) => 102 + i * 19.6)], g = [tris(), tris(), tris()], R = F.nom(b);
+  // three strips, so the edge of each end is crisp
+  const put = (T_, list) => { const rows = list.map(e => Array.from({ length: NU + 1 }, (_, i) => { const a = i / NU * 360 - 180; return T_.add(F.point(c, F.dirOf(a, e, b)), Math.abs(e) >= 100 ? [Math.sin(a * F.DEG) * R * (2 - Math.abs(e) / 100) * 10, Math.cos(a * F.DEG) * R * (2 - Math.abs(e) / 100) * 10] : [a * F.DEG * R * 10, e / 100 * b.h * 10], Math.abs(Math.abs(e) - 100) < 1 ? 1.25 : 1); })); for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < NU; i++) { const A = rows[j][i], B = rows[j][i + 1], P = rows[j + 1][i], Q = rows[j + 1][i + 1]; T_.face(A, B, Q); T_.face(A, Q, P); } };
+  put(g[0], [...ups.filter(e => e < -100), -100.001]); put(g[1], ups.filter(e => Math.abs(e) < 100)); put(g[2], [100.001, ...ups.filter(e => e > 100), 199.9]);
+  return { shell: g[1].geo(), ends: [g[0].geo(), g[2].geo()] };
+}
 function shellGeo(c, neck, fine) {
+  if (F.isSlab(c.base)) return slabGeo(c, fine);
+  if (c.base.cap) return capGeo(c, fine);
   const tube = F.isTube(c.base), NU = Math.round(128 * fine / 4) * 4, NV = Math.round((tube ? 56 : 72) * fine), t = tris(), rows = [], lo = tube ? -100 : neck;
   const R = F.nom(c.base), closed = !tube && neck <= -89;
   for (let j = 0; j <= NV; j++) {
@@ -206,6 +236,19 @@ const KITS = {
   hose: () => [['t', mv(Cyl(.0125, .0125, .012), 0, 0, .006, UP)], ['m', taper([[0, 0, .004], [.004, -.004, .024], [.03, -.012, .032], [.06, -.01, .016], [.072, 0, -.012]], .008, .008, 26)], ['t', mv(Cyl(.0125, .0125, .01), .068, -.001, -.003, UP)]],
   antenna: () => [['m', mv(Cyl(.008, .01, .014), 0, 0, .007, UP)], ['t', taper([[0, 0, .01], [0, .02, .02], [-.004, .13, .012]], .0028, .0012)], ['l', mv(new T.SphereGeometry(.0045, 12, 8), -.004, .132, .012)]],
   ear: () => [['m', mv(cut([[-.034, 0], [.034, 0], [.012, .066], [0, .078], [-.012, .062]], .012, .005), 0, 0, -.004, UP)], ['t', mv(cut([[-.018, .006], [.018, .006], [.004, .052], [-.004, .052]], .004, .002), 0, .009, 0, UP)]],
+  barrel: () => [['t', mv(Cyl(.014, .016, .02), 0, 0, .01, UP)], ['m', mv(new T.LatheGeometry([[.0105, .015], [.0105, .06], [.0125, .062], [.0125, .07], [.0105, .072], [.0105, .124], [.015, .127], [.015, .148], [.0135, .15], [.0085, .15], [.0085, .12]].map(p => new T.Vector2(...p)), 22), 0, 0, 0, UP)], ['d', mv(new T.CircleGeometry(.0085, 16), 0, 0, .135)], ...[0, 1, 2, 3].map(i => ['d', mv(new T.BoxGeometry(.0035, .0035, .012), Math.sin(i * 1.571) * .0142, Math.cos(i * 1.571) * .0142, .137)])],
+  laser: () => [['t', mv(Cyl(.018, .021, .018), 0, 0, .009, UP)], ['m', mv(Cyl(.012, .015, .06), 0, 0, .045, UP)], ...[.03, .046, .062].map(z => ['l', mv(new T.TorusGeometry(.0155, .0026, 8, 24), 0, 0, z)]), ['m', mv(Cyl(.02, .013, .03, 8), 0, 0, .09, UP)], ['t', mv(new T.TorusGeometry(.0185, .003, 8, 8), 0, 0, .106)], ['l', mv(new T.SphereGeometry(.013, 16, 10), 0, 0, .104)], ...[0, 1, 2].map(i => ['t', mv(new T.BoxGeometry(.004, .006, .05), Math.sin(i * 2.094) * .021, Math.cos(i * 2.094) * .021, .092, 0, 0, -i * 2.094)])],
+  dart: () => [['m', mv(Cyl(.013, .014, .06), 0, 0, .03, UP)], ['d', mv(new T.CircleGeometry(.0095, 18), 0, 0, .0605)], ['o', mv(new T.CapsuleGeometry(.0065, .03, 4, 10), 0, 0, .062, UP)]],
+  mortar: () => [['t', mv(Cyl(.036, .04, .02), 0, 0, .01, UP)], ['m', mv(new T.LatheGeometry([[.03, .015], [.032, .08], [.038, .09], [.038, .118], [.034, .124], [.026, .124], [.026, .06]].map(p => new T.Vector2(...p)), 28), 0, 0, 0, UP)], ['d', mv(new T.CircleGeometry(.026, 24), 0, 0, .09)], ['t', mv(new T.TorusGeometry(.033, .003, 8, 28), 0, 0, .05)]],
+  toot: () => [['t', mv(Cyl(.014, .018, .02), 0, 0, .01, UP)], ['m', mv(new T.LatheGeometry([[.01, .012], [.011, .05], [.016, .075], [.03, .1], [.052, .122], [.05, .124], [.028, .103], [.012, .075]].map(p => new T.Vector2(...p)), 32), 0, 0, 0, UP)], ['t', mv(new T.TorusGeometry(.051, .003, 8, 32), 0, 0, .123)], ['d', mv(new T.CircleGeometry(.013, 20), 0, 0, .078)]],
+  sword: () => { const e = [[-.027, 0], [.027, 0], [.025, .5], [.017, .62], [0, .7], [-.017, .62], [-.025, .5]]; return [['m', mv(cut(e, .003, .0075), 0, 0, 0, UP)], ['t', mv(cut([[-.006, .02], [.006, .02], [.004, .5], [0, .54], [-.004, .5]], .0135, .0012), 0, 0, 0, UP)]]; },
+  axe: () => [['t', mv(Cyl(.024, .024, .07, 8), 0, 0, -.006)], ['m', mv(cut([[.012, .03], [.05, .035], [.1, .085], [.14, .1], [.155, .05], [.158, 0], [.155, -.05], [.14, -.1], [.1, -.085], [.05, -.035], [.012, -.03]], .006, .008), 0, 0, 0, 0, -UP)], ['t', mv(cut([[.05, .02], [.1, .05], [.1, -.05], [.05, -.02]], .02, .002), 0, 0, 0, 0, -UP)]],
+  hammer: () => [['t', mv(Cyl(.03, .03, .06, 8), 0, 0, -.004)], ['m', slab(.09, .09, .1, .014).translate(0, 0, .022)], ['t', slab(.102, .102, .02, .012).translate(0, 0, .105)], ['t', slab(.1, .1, .012, .012).translate(0, 0, .03)]],
+  point: () => [['t', mv(Cyl(.013, .016, .05), 0, 0, .02, UP)], ['m', mv(cut([[-.008, .035], [-.032, .08], [-.024, .11], [0, .2], [.024, .11], [.032, .08], [.008, .035]], .003, .006), 0, 0, 0, UP)]],
+  grip: () => { const g = mv(cut([[-.018, 0], [.02, 0], [.012, .04], [.016, .085], [-.012, .094], [-.022, .05]], .02, .006), 0, 0, 0, UP, 0, UP); return [['m', g], ['t', mv(new T.TorusGeometry(.02, .003, 8, 20, 3.3), 0, .042, .004, 0, UP, 0)]]; },
+  stock: () => [['m', mv(cut([[-.014, 0], [.02, 0], [.018, .06], [.04, .12], [.042, .19], [-.028, .19], [-.022, .1]], .024, .006), 0, 0, 0, UP, 0, UP)], ['t', slab(.035, .078, .012, .006).translate(0, -.008, .186)]],
+  scope: () => [['t', mv(new T.BoxGeometry(.014, .05, .018), 0, 0, .008)], ['m', mv(Cyl(.015, .015, .09), 0, 0, .03)], ['m', mv(Cyl(.021, .016, .025), 0, .052, .03)], ['m', mv(Cyl(.016, .019, .02), 0, -.05, .03)], ['g', mv(new T.SphereGeometry(.0185, 18, 8, 0, 6.3, 0, UP).scale(1, .35, 1), 0, .064, .03)], ['t', mv(Cyl(.007, .007, .014), 0, .005, .046, UP)]],
+  drum: () => [['m', mv(Cyl(.042, .042, .034, 30), 0, 0, .04, 0, 0, UP)], ['t', mv(new T.TorusGeometry(.036, .003, 8, 30), .0175, 0, .04, 0, UP)], ['t', mv(new T.TorusGeometry(.036, .003, 8, 30), -.0175, 0, .04, 0, UP)], ['d', mv(Cyl(.012, .012, .038, 16), 0, 0, .04, 0, 0, UP)], ['t', slab(.034, .034, .014)]],
   core: () => [['t', mv(Cyl(.046, .05, .012, 6), 0, 0, .006, UP)], ['m', mv(new T.TorusGeometry(.036, .006, 10, 6), 0, 0, .013)], ['l', mv(Cyl(.03, .033, .012, 6), 0, 0, .009, UP)], ...[0, 1, 2].map(i => ['t', mv(new T.BoxGeometry(.06, .003, .003), 0, 0, .0155, 0, 0, i * 1.047 + .52)])],
   jet: () => [['t', mv(Cyl(.02, .024, .014), 0, 0, .007, UP)], ['m', mv(new T.LatheGeometry([[.014, .01], [.016, .022], [.024, .036], [.03, .054], [.027, .054], [.02, .034], [.012, .022]].map(p => new T.Vector2(...p)), 26), 0, 0, 0, UP)], ['d', mv(new T.CircleGeometry(.02, 20), 0, 0, .03)], ['l', mv(new T.TorusGeometry(.0245, .0022, 8, 26), 0, 0, .046)]],
   wing: () => [['t', mv(Cyl(.018, .022, .02), 0, 0, .01, UP)], ['m', taper([[0, 0, .01], [.05, .09, .05], [.16, .19, .06], [.36, .2, .05]], .012, .004)], ...[[.05, .07, -.12, .3], [.12, .15, -.16, .36], [.21, .185, -.13, .33], [.3, .195, -.08, .26]].map(([x, y, dx, l], i) => ['m', mv(cut([[0, 0], [.055, .004], [.03 - dx * .2, -l * .8], [-.012 - dx * .2, -l]], .003, .0012), x, y, .054 - i * .002)]), ...[[.09, .11, .22], [.17, .17, .22], [.26, .19, .18]].map(([x, y, l]) => ['t', mv(cut([[0, 0], [.05, .003], [.036, -l]], .002, .001), x, y, .05)])],
@@ -260,7 +303,13 @@ function skirtGeo(c, p) {
   }
   return [['t', out.t.geo()], ['m', out.m.geo()]];
 }
-const WRAP = { crest: crestGeo, brim: brimGeo, band: bandGeo, skirt: skirtGeo };
+const WOOD = new Set();   // parts of an add-on that are wrapped in leather whatever its finish
+// a sword's crossguard, from either side of the handle
+function guardGeo(c, p) {
+  const y = p.at[1] / 100 * c.base.h, w = .1 * p.s[0], g = [['m', taper([[-w, y + .016, 0], [-w * .5, y, 0], [0, y - .002, 0], [w * .5, y, 0], [w, y + .016, 0]], .011 * p.t, .011 * p.t)], ...[-1, 1].map(s => ['t', shade(new T.SphereGeometry(.015 * p.t, 16, 10).translate(s * w, y + .016, 0))]), ['t', shade(new T.BoxGeometry(.045 * p.t, .024, .04 * p.t).translate(0, y, 0))]];
+  return g;
+}
+const WRAP = { guard: guardGeo, crest: crestGeo, brim: brimGeo, band: bandGeo, skirt: skirtGeo };
 
 // ---------- The whole part ----------
 // buildForge(custom, pc, power, glow): a group; every piece's meshes carry
@@ -268,7 +317,7 @@ const WRAP = { crest: crestGeo, brim: brimGeo, band: bandGeo, skirt: skirtGeo };
 const NECKS = c => c.neck ?? F.NECK;
 export function buildShell(c, pc, power, fine = 1) {
   const g = new T.Group(), s = shellGeo(c, NECKS(c), fine), sp = { ...pc, ...(c.fin || {}) };
-  for (const [geo, role] of [[s.shell, 'm'], [s.rim, 't']]) { if (!geo) continue; const m = new T.Mesh(geo, forgeLook(sp, role, power)); m.userData.part = -1; m.userData.own = true; g.add(m); }
+  for (const [geo, role] of [[s.shell, 'm'], [s.rim, 't'], [s.back, 't'], ...(s.ends || []).map(q => [q, 'm'])]) { if (!geo) continue; const m = new T.Mesh(geo, forgeLook(sp, role, power)); m.userData.part = -1; m.userData.own = true; g.add(m); }
   return g;
 }
 export function buildPart(c, p, i, pc, power, glow, fine = 1) {
@@ -280,12 +329,10 @@ export function buildPart(c, p, i, pc, power, glow, fine = 1) {
     else if (p.k === 'line') put(h, lineGeo(c, p, side < 0, fine), p.role, true);
     else if (WRAP[p.k]) for (const [role, geo] of WRAP[p.k](c, p)) { const m = put(h, geo, role === 'm' ? p.role : role, true); if (p.k === 'crest' && role === 't') m.material = forgeLook(pc, 't', power); }
     else {
-      const f = F.frame(p, c.base), k = new T.Group(), P = (x, y, h = 0) => { const q = F.toDir(f, x, y), v = F.point(c, side < 0 ? [-q[0], q[1], q[2]] : q, h); return new T.Vector3(side < 0 ? -v[0] : v[0], v[1], v[2]); };
-      // stands on the shell as it leans there, not straight out from the middle
-      const e = .05, X = P(e, 0).sub(P(-e, 0)).normalize(), Y = P(0, e).sub(P(0, -e)), Z = X.clone().cross(Y).normalize(), at = P(0, 0); Y.copy(Z).cross(X).normalize(); at.addScaledVector(Z, p.lift);
+      const q = F.stand(c, p, side), k = new T.Group(), [X, Y, Z, at] = [q.X, q.Y, q.Z, q.at].map(v => new T.Vector3(...v));
       k.matrixAutoUpdate = false; k.matrix.makeBasis(X.multiplyScalar(p.s[0]), Y.multiplyScalar(p.s[1]), Z.multiplyScalar(p.t)).setPosition(at);
       h.add(k);
-      for (const [role, geo] of kitGeo(p.k)) { put(k, geo, role === 'm' ? p.role : role, false); }
+      for (const [role, geo] of kitGeo(p.k)) { if (WOOD.has(geo)) { const m = put(k, geo, 'm', false); m.material = forgeLook({ mat: 'leather', paint: 'none', wear: pc.wear }, 'm', power); continue; } put(k, geo, role === 'm' ? p.role : role, false); }
     }
     const K = F.KIT[p.k];
     if (glow && p.k !== 'line' && (p.role === 'l' || K?.draw || K?.lit)) {
@@ -323,12 +370,12 @@ function melt(root) {
 }
 const kept = new WeakMap();
 // One made part for the suit: { group, lights, jets }, a fresh copy each time.
-export function wornForge(c, pc, power, glow) {
-  const key = [c.rev || 0, c.parts.length, pc.mat, pc.paint, pc.wear, pc.light, Math.round(power * 10)].join('|');
+export function wornForge(c, pc, power, glow, fine) {
+  const key = [c.rev || 0, c.parts.length, pc.mat, pc.paint, pc.wear, pc.light, Math.round(power * 10), fine].join('|');
   let k = kept.get(c);
   if (!k || k.key !== key) {
     if (k) k.mesh.children.forEach(m => m.geometry.dispose());
-    const b = buildForge(c, pc, power, glow, F.nom(c.base) > .12 ? .5 : .32),   // an arm is a few dozen pixels wide out there
+    const b = buildForge(c, pc, power, glow, fine || (F.nom(c.base) > .12 ? .5 : .32)),   // an arm is a few dozen pixels wide out there
       sprites = [...b.lights.map(s => [s, 0]), ...b.jets.map(s => [s, 1])];
     b.group.updateMatrixWorld(true);
     k = { key, mesh: melt(b.group), glows: sprites.map(([s, jet]) => ({ s, jet, at: s.getWorldPosition(new T.Vector3()) })) };

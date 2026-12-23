@@ -488,6 +488,21 @@ export function buildSuit(suit, opt = {}) {
       }, p.area, opt.labels ? opt.labels[p.id] : p.id);
     }
   }
+  // Made weapons (the weapon bench). Each hangs in a holder that keeps it
+  // level whatever the arm does (steady, below).
+  const heldUp = [];
+  for (const h of D.HANDS) {
+    const pc = suit.weapons[h] === 'custom' && suit.made?.['w-' + h]; if (!pc) continue;
+    const c = pc.custom, tube = FORGE.isTube(c.base), slab = FORGE.isSlab(c.base), a = FORGE.arm(c), blade = a.dmg > 0 && !a.guns.length;
+    put('w-' + h, 0, h === 'mount' ? 'armR' : HAND_BONE[h], g => {
+      const f = wornForge(c, pc, power, glow), lv = new T.Group(), M = MAKE['w-' + h];
+      lv.position.set(M.pos[0] * (h === 'left' ? 1 : -1), M.pos[1], M.pos[2]); f.group.rotation.set(...MAKE.lie('w-' + h, c));
+      // held by the grip, not the middle; a shield stands off the hand
+      if (h !== 'mount' && tube) f.group.position.set(0, blade ? 0 : .055, c.base.h > .1 ? c.base.h * .5 : 0);
+      if (slab) f.group.position.z = .05; if (!tube && !slab) f.group.position.z = .04;
+      lv.add(f.group); g.add(lv); lights.push(...f.lights); jets.push(...f.jets); heldUp.push({ lv, hand: h, slab, blade });
+    }, 'weapons', opt.labels ? opt.labels['w-' + h] : 'w-' + h);
+  }
   for (const h of D.HANDS) {
     const wid = suit.weapons[h], w = D.weapon(wid); if (!w || !W[wid]) continue;
     const pc = { ...chestPc, shape: 'x', light: chestPc.light };
@@ -508,7 +523,22 @@ export function buildSuit(suit, opt = {}) {
       W[wid](ctx);
     }, 'weapons', opt.labels ? opt.labels['w-' + h] : wid);
   }
-  return { root: R.root, rig: R, parts, lights, jets };
+  return { root: R.root, rig: R, parts, lights, jets, held: heldUp };
+}
+// Weapons stay level and pointing ahead: arms swing as he walks and lift to
+// aim, and version 1's weapons went with them, up into the air. A blade
+// rests tilted up and comes down with a swing (0 to 1, or -1); a shield
+// faces out at his side and turns to the front as it's raised.
+const _p = new T.Quaternion(), _r = new T.Quaternion(), _e = new T.Euler(), _w = new T.Quaternion();
+export function steady(m, { swing = -1, shield = 0 } = {}) {
+  if (!m.held.length) return;
+  m.root.updateMatrixWorld(true); m.root.getWorldQuaternion(_r);
+  for (const { lv, hand, slab, blade } of m.held) {
+    let x = 0, y = 0;
+    if (slab) y = hand === 'left' ? 1.57 * (1 - shield) : -1.57;
+    if (blade) x = hand === 'right' && swing >= 0 ? swing < .3 ? -1 - swing * 3 : -1.9 + Math.min(1, (swing - .3) / .35) * 2.5 : -.75;
+    lv.parent.getWorldQuaternion(_p).invert(); _w.setFromEuler(_e.set(x, y, 0)); lv.quaternion.copy(_p).multiply(_r).multiply(_w);
+  }
 }
 function boneFor(pid, side) {
   const s = side > 0 ? 'L' : 'R';

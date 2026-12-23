@@ -21,6 +21,20 @@ const MAKE = (() => {
     boots: { pos: [0, -.045, .045], dist: .8, neck: -90, base: { w: .06, h: .06, d: .138, p: 2.7, q: 3.4, min: .03, size: .5, bumps: [[180, 58, .02, 34]] } },
     back: { pos: [0, .3, -.185], rot: [0, 3.1416, 0], dist: 1.2, neck: -90, fuel: true, base: { w: .125, h: .165, d: .062, p: 4, q: 4.5, min: .03, size: 1 } },
   };
+  // ---------- The weapon bench and the buddy ----------
+  // A weapon's shell comes with the ready-made one, not the hand it's in. A
+  // tube lies along the way he faces, its a 0 on top; a shield faces out.
+  const FORWARD = [-1.5708, 0, 3.1416], W = { weapon: true, pos: [0, -.06, 0], dist: 1.15 };
+  Object.assign(MAKE, { 'w-right': { ...W }, 'w-left': { ...W }, 'w-mount': { ...W, pos: [.02, .13, 0] } });
+  // The buddy wears the suit's own pieces, scaled (fit) to a corgi, then to
+  // whichever buddy it is.
+  Object.assign(MAKE, {
+    dhelm: { pos: [0, .012, 0], fit: .74, dist: 1.15, like: 'helmet' },
+    dvest: { pos: [0, .005, -.01], rot: FORWARD, fit: 1.36, dist: .95, like: 'thigh', base: { form: 'tube', w: .09, d: .086, h: .118, min: .03, size: .7, prof: [[-100, .9, .92], [40, 1.02, 1.02], [100, .96, .96]] } },
+    dboots: { pos: [0, 0, 0], fit: .5, dist: .9, like: 'shin' },
+    dback: { pos: [0, .115, -.05], rot: FORWARD, fit: .62, dist: 1.2, neck: -90, fuel: true, like: 'back' },
+  });
+  for (const k of ['dboots', 'dback']) MAKE[k].base = MAKE[MAKE[k].like].base;
   const IDS = ['scout', 'hoplite', 'knight', 'dragon', 'ace', 'field', 'box', 'blank'];
   const copy = o => JSON.parse(JSON.stringify(o));
   const { abs, half, pair } = F, LEATHER = { mat: 'leather', paint: 'none' }, RED = { mat: 'leather', paint: 'red' };
@@ -137,7 +151,35 @@ const MAKE = (() => {
     box: () => [half([[0, 48], [38, 48], [38, -48], [0, -48]], { t: .008 })], blank: () => [],
   };
 
-  const KIND = { chest, shoulders: dome, elbow: dome, knee: dome, upper: limb, forearm: limb, thigh: limb, shin: limb, gloves: hand, boots: boot, back };
+  // ---------- Ready-made weapons ----------
+  // Made of the same things he can add, so any of them comes apart.
+  const body = (w, d, h, o = {}) => ({ form: 'tube', cap: true, w, d, h, p: 4, min: .008, size: .5, ...o }), handle = (h, o = {}) => body(.015, .015, h, { p: 2, size: .2, ...o }), WOOD = { mat: 'leather', paint: 'none' };
+  const arms = {
+    pistol: () => ({ base: body(.026, .036, .1), parts: [kit('barrel', 0, 184, { t: .7 }), kit('grip', 180, -55, { fin: WOOD }), abs([[-60, 70], [60, 70], [70, -60], [-70, -60]], { t: .005, role: 't' }, body(.026, .036, .1)), kit('scope', 0, 0, { s: [.6, .5], t: .6, lift: .004 })] }),
+    rifle: () => { const b = body(.026, .04, .2); return { base: b, parts: [kit('barrel', 0, 182, { t: 1.7, s: [.9, .9] }), kit('stock', 0, -192, { fin: WOOD }), kit('grip', 180, -45, { fin: WOOD }), kit('drum', 180, 20, { s: [.8, .8], t: .8 }), kit('scope', 0, 10, { s: [.8, .9], t: .9 }), abs([[60, 80], [120, 80], [120, -20], [60, -40]], { t: .005, role: 't', both: true }, b), kit('vent', 90, 55, { both: true, s: [.45, .7], t: .4, role: 'd', lift: .005 })] }; },
+    blaster: () => { const b = body(.03, .042, .13, { p: 3 }); return { base: b, parts: [kit('laser', 0, 186, { t: 1.1 }), kit('grip', 180, -50), abs([[40, 86], [140, 86], [140, 0], [90, -30], [40, -10]], { t: .008, both: true }, b), abs([[86, 60], [86, -10]], { k: 'line', role: 'l', t: .002, lift: .009, both: true }, b), kit('fin', 0, 30, { s: [.5, .5], t: .8 }), kit('lamp', 0, -40, { s: [.4, .4], t: .5 })] }; },
+    ball: () => ({ base: { w: .085, h: .085, d: .085, p: 2, q: 2, min: .02, size: .8 }, neck: -90, parts: [...[[0, 0], [60, 0], [120, 0], [180, 0], [30, 42], [90, 42], [150, 42], [30, -42], [90, -42], [150, -42], [0, 90], [0, -90]].map(([a, e]) => kit('barrel', a, e, { both: a > 0 && a < 180 && Math.abs(e) < 90, s: [.8, .8], t: .55 })), ...[21, -21].map(e => abs(Array.from({ length: 19 }, (_, i) => [-179.9 + i * 19.98, e]), { k: 'line', at: [0, 90], t: .003, role: 't', sharp: false }))] }),
+    gatling: () => { const b = body(.045, .045, .13, { p: 2, size: .9 }); return { base: b, parts: [...Array.from({ length: 6 }, (_, i) => kit('barrel', i * 60, 142, { t: 1.5, s: [.62, .62] })), kit('grip', 180, -50), kit('drum', 90, -10, { s: [1.1, 1.1] }), hoop(80, {}, b), hoop(20, {}, b), hoop(-80, {}, b)] }; },
+    mortar: () => { const b = body(.045, .045, .1, { p: 2, size: .8 }); return { base: b, parts: [kit('mortar', 0, 198, { t: 1.3, s: [1.2, 1.2] }), kit('grip', 180, -40), kit('drum', 180, 40), hoop(85, {}, b), hoop(-85, {}, b)] }; },
+    horn: () => { const b = body(.045, .045, .09, { p: 2, size: .6 }); return { base: b, parts: [kit('toot', 0, 198, { s: [1.3, 1.3], t: 1.2, fin: { mat: 'bronze', paint: 'green' } }), kit('grip', 180, -40), kit('hose', 90, 0, { both: true }), hoop(80, {}, b)] }; },
+    sword: () => ({ base: handle(.075), parts: [kit('sword', 0, 198), kit('guard', 0, 92), kit('pod', 0, -198, { s: [.55, .55], t: .9 }), kit('band', 0, 30, { fin: WOOD, s: [1, 3.4], t: .5 })] }),
+    axe: () => ({ base: handle(.3, { size: .5 }), fin: WOOD, parts: [kit('axe', 0, 86, { fin: { mat: 'steel' } }), kit('spike', 180, 86, { fin: { mat: 'steel' }, s: [1.2, 1.2] }), kit('point', 0, 198, { fin: { mat: 'steel' }, s: [.7, .7], t: .5 }), kit('band', 0, -78, { s: [1, 6], t: .5, fin: { mat: 'steel' } })] }),
+    spear: () => ({ base: handle(.75, { w: .012, d: .012, size: .5 }), fin: WOOD, parts: [kit('point', 0, 198, { fin: { mat: 'steel' }, t: 1.3, s: [1.2, 1.2] }), kit('band', 0, 92, { fin: { mat: 'leather', paint: 'red' }, s: [1, 6], t: .8 }), kit('band', 0, 0, { fin: { mat: 'leather', paint: 'red' }, s: [1, 12], t: .5 })] }),
+    hammer: () => ({ base: handle(.3, { size: .5 }), fin: WOOD, parts: [kit('hammer', 0, 86, { fin: { mat: 'iron' } }), kit('hammer', 180, 86, { fin: { mat: 'iron' } }), kit('band', 0, -78, { s: [1, 6], t: .5, fin: { mat: 'steel' } })] }),
+    round: () => { const b = { form: 'slab', w: .25, h: .25, d: .012, dome: .05, p: 2, size: 1.6 }, ring = (r, o) => abs(Array.from({ length: 25 }, (_, i) => [Math.sin(i / 24 * 6.2832) * r, Math.cos(i / 24 * 6.2832) * r]), { k: 'line', at: [0, 0], sharp: false, role: 't', t: .005, ...o }, b); return { base: b, parts: [ring(92, { t: .007 }), ring(62), abs(Array.from({ length: 12 }, (_, i) => [Math.sin(i / 12 * 6.2832) * 28, Math.cos(i / 12 * 6.2832) * 28]), { t: .02, sharp: false, at: [0, 0] }, b), ...Array.from({ length: 12 }, (_, i) => kit('rivet', Math.sin(i / 12 * 6.2832) * 78, Math.cos(i / 12 * 6.2832) * 78, { s: [1.5, 1.5], t: 1.4 }))] }; },
+    kite: () => { const b = { form: 'slab', w: .19, h: .33, d: .012, dome: .035, p: 3, cut: .95, size: 1.6 }; return { base: b, parts: [abs([[-9, 74], [9, 74], [6, -70], [-6, -70]], { t: .008, role: 't' }, b), abs([[-78, 34], [78, 34], [76, 22], [-76, 22]], { t: .008, role: 't' }, b), pair([[18, 78], [80, 74], [80, 42], [18, 42]], { t: .005 }, b), pair([[16, 14], [72, 14], [50, -30], [14, -58]], { t: .005 }, b), ...riv([[76, 80], [40, 82], [72, 10], [10, 82]], 0, { both: true, s: [1.3, 1.3], t: 1.2 })] }; },
+    tower: () => { const b = { form: 'slab', w: .22, h: .36, d: .014, dome: .03, p: 9, size: 2.2 }; return { base: b, parts: [half([[0, 84], [70, 84], [70, 54], [0, 54]], { t: .004, role: 'g' }, b), half([[0, 40], [78, 40], [78, -84], [0, -84]], { t: .008 }, b), half([[0, 28], [58, 28], [58, 14], [0, 14]], { t: .005, lift: .008, role: 't' }, b), half([[0, -58], [58, -58], [58, -72], [0, -72]], { t: .005, lift: .008, role: 't' }, b), ...riv([[88, 88], [88, 0], [88, -88]], 0, { both: true, s: [1.4, 1.4] })] }; },
+    plain: () => ({ base: body(.03, .04, .14), parts: [] }), plainball: () => ({ base: { w: .085, h: .085, d: .085, p: 2, q: 2, min: .02, size: .8 }, neck: -90, parts: [] }), plainshield: () => ({ base: { form: 'slab', w: .22, h: .26, d: .012, dome: .04, p: 3, size: 1.6 }, parts: [] }),
+  };
+  const GUNS = ['pistol', 'rifle', 'blaster', 'ball', 'gatling', 'mortar', 'horn'], BLADES = ['sword', 'axe', 'spear', 'hammer'], SHIELDS = ['round', 'kite', 'tower'];
+  MAKE['w-right'].ids = [...GUNS, ...BLADES, 'plain', 'plainball', 'plainshield']; MAKE['w-left'].ids = [...SHIELDS, 'pistol', 'blaster', 'ball', ...BLADES.slice(0, 2), 'plainshield', 'plain', 'plainball']; MAKE['w-mount'].ids = ['gatling', 'blaster', 'mortar', 'horn', 'ball', 'rifle', 'pistol', 'plain', 'plainball'];
+  for (const h of ['w-right', 'w-left', 'w-mount']) F.SETS[h] = id => { const c = arms[id](); c.base.u = [c.base.w, c.base.h, c.base.d]; return c; };   // u: its usual size, for the sliders
+  // a version 1 weapon opens as its nearest
+  const OLD_ARMS = { sword: 'sword', axe: 'axe', spear: 'spear', kite: 'kite', round: 'round', rifle: 'rifle', grenade: 'mortar', shovel: 'axe', riot: 'tower', blaster: 'blaster', longblaster: 'blaster', energy: 'round', darts: 'gatling', cannon: 'mortar', toot: 'horn', armshield: 'tower', none: 'plain' };
+  const OLD_BUDDY = { dknight: 'knight', dsteel: 'field', ddome: 'scout', dpower: 'ace', dplate: 'knight', dflak: 'field', dtrooper: 'scout', dcore: 'ace', dfoam: 'box', dpaws: 'knight', djets: 'ace', dcape: 'knight', djetpack: 'ace', dwings: 'dragon', dradio: 'field' };
+
+  const KIND = { dvest: limb, dboots: limb, dback: back, chest, shoulders: dome, elbow: dome, knee: dome, upper: limb, forearm: limb, thigh: limb, shin: limb, gloves: hand, boots: boot, back };
+  F.SETS.dhelm = id => F.PRESETS[id]();
   for (const pid of Object.keys(KIND)) F.SETS[pid] = id => {
     const M = MAKE[pid], base = copy(M.base);
     if (id === 'box') { base.p = 9; if (base.q) base.q = 8; }
@@ -149,6 +191,15 @@ const MAKE = (() => {
   };
   // which ready-made one stands in for a version 1 shape, by its style
   const BY_STYLE = { knight: 'knight', soldier: 'field', trooper: 'scout', power: 'ace', foam: 'box' };
-  return Object.assign(MAKE, { IDS, BY_STYLE, has: pid => !!MAKE[pid]?.pos });
+  // which way a made part lies: a weapon's depends on its shell
+  const lie = (pid, c) => MAKE[pid].weapon ? F.isTube(c.base) ? FORWARD : F.isSlab(c.base) ? [0, 0, 0] : [0, 0, 0] : MAKE[pid].rot || [0, 0, 0];
+  const far = (pid, c) => !MAKE[pid].weapon ? MAKE[pid].dist : F.isTube(c.base) ? F.clamp(c.base.h * 4.4, .85, 2.6) : F.isSlab(c.base) ? 1.5 : 1;
+  // what an old, listed shape opens as in the creator
+  const opensAs = (pid, shape, style) => MAKE[pid].weapon ? shape === 'none' && pid === 'w-left' ? 'plainshield' : OLD_ARMS[shape] || 'plain' : pid === 'helmet' ? F.FROM_OLD[shape] || 'blank' : OLD_BUDDY[shape] || BY_STYLE[style] || 'blank';
+  // a weapon's place in the body's own space (x his left, y up, z ahead),
+  // from its own; and where each hand holds it
+  const ahead = (c, v) => F.isTube(c.base) ? [-v[0], v[2], v[1]] : v;
+  const HOLD = { right: [-.34, 1.12, .4], left: [.34, 1.12, .4], mount: [-.24, 1.6, .05] };
+  return Object.assign(MAKE, { IDS, opensAs, ahead, HOLD, lie, far, ids: pid => MAKE[pid].ids || IDS, BY_STYLE, has: pid => !!MAKE[pid]?.pos });
 })();
 if (typeof module === 'object') module.exports = MAKE;

@@ -10,11 +10,11 @@
 // for it (envMap), so steel, gold and titanium look like what they are.
 import * as THREE from 'three';
 import M3D from '../shared/model3d.js';
-import { buildSuit, pose, arms, thumb, setGlow, picture, dispose } from './suit3d.js';
+import { buildSuit, pose, arms, steady, thumb, setGlow, picture, dispose } from './suit3d.js';
 import { buildBuddy, buddyPose, buildDuck } from './dog3d.js';
 import { roomEnv } from './env3d.js';
 import { makeCreator } from './creator3d.js';
-import { buildPart } from './forge3d.js';
+import { buildPart, wornForge } from './forge3d.js';
 
 const T = THREE;
 const AL3D = { ok: false };
@@ -196,7 +196,7 @@ function start() {
       setSuit(suit, stats, blue, labels) {
         if (model) { holder.remove(model.root); dispose(model.root); }
         model = buildSuit(suit, { stats, blueprint: blue, labels });
-        pose(model.rig, 'stand');
+        pose(model.rig, 'stand'); steady(model);
         model.root.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
         holder.add(model.root);
         M3D.explode(model.root, explodeK);
@@ -406,6 +406,7 @@ function start() {
           const name = b.ground ? (Math.hypot(b.vx, b.vz) > .4 ? 'walk' : 'stand') : b.jets || b.gliding ? 'fly' : 'jump';
           pose(model.rig, name, b.t, Math.min(1, Math.hypot(b.vx, b.vz) / 3));
           arms(model.rig, { shield: st.shield ? 1 : 0, swing: st.swing, aim: st.aim });
+          steady(model, { swing: st.swing, shield: st.shield ? 1 : 0 });
           suitG.position.set(b.x, b.y, b.z);
           suitG.rotation.set(0, b.yaw, 0);
           if (st.bored && b.ground) suitG.rotation.z = Math.sin(now / 260) * .05 * st.bored;
@@ -446,7 +447,7 @@ function start() {
           live.add(s);
           let m = shotMesh.get(s);
           if (!m) { const [geo, mat] = shotLook[s.look || (s.from === 'bot' ? 'bot' : 'me')]; m = new T.Mesh(geo, mat); sc.add(m); shotMesh.set(s, m); }
-          m.position.set(s.x, s.y, s.z);
+          m.position.set(s.x, s.y, s.z); m.scale.setScalar(s.big || 1);
           const v = new T.Vector3(s.vx, s.vy, s.vz); if (v.lengthSq() > .01) m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), v.normalize());
         }
         for (const [s, m] of shotMesh) if (!live.has(s)) { sc.remove(m); shotMesh.delete(s); }
@@ -490,8 +491,10 @@ function start() {
 
   Object.assign(AL3D, {
     ok: true, mode: 'lab', lab, hall, creator, canvas: cv,
+    // a made weapon or buddy piece by itself, the way it's held
+    madePic: (pid, pc, key) => pic(`made-${pid}|${key}|${pc.mat}|${pc.paint}|${pc.wear}|${pc.light}`, () => { const f = wornForge(pc.custom, pc, 1), g = new T.Group(); f.group.rotation.set(...MAKE.lie(pid, pc.custom)); g.add(f.group); g.rotation.y = MAKE[pid].weapon && !FORGE.isSlab(pc.custom.base) ? 1.15 : 0; return g; }),
     presetPic: (pid, id, pc) => thumb(pid, { ...pc, shape: 'custom', rev: 'p-' + id, custom: FORGE.preset(id, pid) }, labEnv),
-    kitPic: k => pic('kit-' + k, () => { const c = k === 'band' || k === 'skirt' ? FORGE.preset('blank', k === 'band' ? 'forearm' : 'chest') : { base: { w: .14, h: .16, d: .155, p: 2, q: 2 }, parts: [] }; return buildPart(c, { ...FORGE.addPart(k), both: false, at: k === 'skirt' ? [0, -100] : k === 'crest' ? [180, 80] : k === 'brim' ? [0, 10] : [0, k === 'fin' || k === 'ear' ? 40 : 0] }, 0, { mat: 'ceramic', paint: 'none', wear: 'shiny', light: 'cyan' }, 1).group; }),
+    kitPic: k => pic('kit-' + k, () => { const c = k === 'guard' ? FORGE.preset('sword', 'w-right') : k === 'band' || k === 'skirt' ? FORGE.preset('blank', k === 'band' ? 'forearm' : 'chest') : { base: { w: .14, h: .16, d: .155, p: 2, q: 2 }, parts: [] }; return buildPart(c, { ...FORGE.addPart(k), both: false, at: k === 'guard' ? [0, 90] : k === 'skirt' ? [0, -100] : k === 'crest' ? [180, 80] : k === 'brim' ? [0, 10] : [0, k === 'fin' || k === 'ear' ? 40 : 0] }, 0, { mat: 'ceramic', paint: 'none', wear: 'shiny', light: 'cyan' }, 1).group; }),
     thumb: (pid, pc) => thumb(pid, pc, labEnv),
     // the corgi in one piece of armor, for the panel's tiles
     dogThumb: (() => { const kept = new Map(); return (kind, pid, shape, chest) => {

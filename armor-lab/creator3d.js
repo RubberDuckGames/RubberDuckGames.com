@@ -22,7 +22,9 @@ export function makeCreator(renderer, cv, env, size, enabled) {
   const ring = new T.Mesh(new T.TorusGeometry(.24, .003, 8, 90), new T.MeshBasicMaterial({ color: 0x4fe3ff })); ring.rotation.x = Math.PI / 2; ring.position.y = -.24; sc.add(ring);
   const disc = new T.Mesh(new T.CircleGeometry(.24, 60), new T.MeshBasicMaterial({ color: 0x4fe3ff, transparent: true, opacity: .06, depthWrite: false, side: T.DoubleSide })); disc.rotation.x = -Math.PI / 2; disc.position.y = -.24; sc.add(disc);
 
-  const root = new T.Group(); sc.add(root);
+  // the stage lies the way the part does on him: a gun along, not on end
+  const stage = new T.Group(); sc.add(stage);
+  const root = new T.Group(); stage.add(root);
   let c = null, pc = null, power = 1, shell = null, parts = [], sel = null, view = 1.15;
   const PICKED = new T.MeshBasicMaterial({ color: 0x4fe3ff, transparent: true, opacity: .28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: T.DoubleSide });
   const drop = o => { if (o) { root.remove(o); dispose(o); } };
@@ -35,18 +37,18 @@ export function makeCreator(renderer, cv, env, size, enabled) {
   function all() { drawShell(); parts.forEach(drop); parts = []; c.parts.forEach((_, i) => part(i)); dots(); }
 
   // ---------- The dots that shape a drawn piece ----------
-  const dotG = new T.Group(); sc.add(dotG);
+  const dotG = new T.Group(); stage.add(dotG);
   const dotTex = (() => { const k = document.createElement('canvas'); k.width = k.height = 64; const g = k.getContext('2d'); g.fillStyle = '#04121a'; g.beginPath(); g.arc(32, 32, 30, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(32, 32, 22, 0, 7); g.fill(); return new T.CanvasTexture(k); })();
   function dots() {
     dotG.clear(); const p = c && c.parts[sel]; if (!p || !F.isDrawn(p)) return;
     const f = F.frame(p, c.base);
-    p.pts.forEach((q, i) => { const d = F.toDir(f, q[0] * p.s[0], q[1] * p.s[1]), s = new T.Sprite(new T.SpriteMaterial({ map: dotTex, depthTest: false, transparent: true, sizeAttenuation: false })); s.scale.setScalar(.026); s.position.set(...F.point(c, d, p.lift + p.t)); s.userData.out = new T.Vector3(d[0], F.isTube(c.base) ? 0 : d[1], d[2]); s.renderOrder = 9; s.userData.i = i; dotG.add(s); });
+    p.pts.forEach((q, i) => { const d = F.toDir(f, q[0] * p.s[0], q[1] * p.s[1]), s = new T.Sprite(new T.SpriteMaterial({ map: dotTex, depthTest: false, transparent: true, sizeAttenuation: false })); s.scale.setScalar(.026); s.position.set(...F.point(c, d, p.lift + p.t)); s.userData.out = new T.Vector3(...F.stand(c, { ...p, at: F.aeOf(d, c.base) }).Z); s.renderOrder = 9; s.userData.i = i; dotG.add(s); });
   }
-  const v = new T.Vector3(), flat = o => { v.copy(o.position).project(cam); const { W, H } = size(); return { x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H }; };
+  const v = new T.Vector3(), v2 = new T.Vector3(), flat = o => { o.getWorldPosition(v).project(cam); const { W, H } = size(); return { x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H }; };
   // the dot under a finger, on the near side only
   function dotAt(x, y, reach) {
     let best = null, far = reach;
-    for (const s of dotG.children) { if (v.copy(cam.position).sub(s.position).dot(s.userData.out) < 0) continue; const p = flat(s), k = Math.hypot(p.x - x, p.y - y); if (k < far) { far = k; best = s.userData.i; } }
+    for (const s of dotG.children) { if (v.copy(cam.position).sub(s.getWorldPosition(v2)).dot(v2.copy(s.userData.out).applyQuaternion(stage.quaternion)) < 0) continue; const p = flat(s), k = Math.hypot(p.x - x, p.y - y); if (k < far) { far = k; best = s.userData.i; } }
     return best;
   }
 
@@ -56,27 +58,27 @@ export function makeCreator(renderer, cv, env, size, enabled) {
   function at(x, y) {
     aim(x, y); const h = ray.intersectObject(root, true).find(k => k.object.userData.part !== undefined);
     if (!h) return null;
-    const q = F.fromPoint(c, h.point.toArray());
+    const q = F.fromPoint(c, stage.worldToLocal(h.point.clone()).toArray());
     return { part: h.object.userData.part, dir: q.dir, lift: Math.max(0, q.out - F.radius(c, q.dir)) };
   }
   // the same, but through whatever stands on the shell, for dragging along it
-  function onShell(x, y) { aim(x, y); const h = shell && ray.intersectObject(shell, true)[0]; return h ? F.fromPoint(c, h.point.toArray()).dir : null; }
+  function onShell(x, y) { aim(x, y); const h = shell && ray.intersectObject(shell, true)[0]; return h ? F.fromPoint(c, stage.worldToLocal(h.point.clone()).toArray()).dir : null; }
 
   // ---------- The finger's own marks ----------
   let ink = null;
   const INK = new T.LineBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true });
   const INK2 = new T.LineBasicMaterial({ color: 0x4fe3ff, depthTest: false, transparent: true, opacity: .6 });
   function draw(list, both) {
-    if (ink) { sc.remove(ink); ink.children.forEach(l => l.geometry.dispose()); ink = null; }
+    if (ink) { stage.remove(ink); ink.children.forEach(l => l.geometry.dispose()); ink = null; }
     if (!list || list.length < 2) return;
     ink = new T.Group(); ink.renderOrder = 8;
     for (const s of both ? [1, -1] : [1]) { const g = new T.BufferGeometry().setFromPoints(list.map(q => { const m = F.point(c, q.dir, q.lift + .004); return new T.Vector3(m[0] * s, m[1], m[2]); })); ink.add(new T.Line(g, s > 0 ? INK : INK2)); }
-    sc.add(ink);
+    stage.add(ink);
   }
-  const brush = new T.Mesh(new T.TorusGeometry(1, .02, 6, 60), new T.MeshBasicMaterial({ color: 0x4fe3ff, transparent: true, opacity: .8, depthTest: false })); brush.visible = false; brush.renderOrder = 9; sc.add(brush);
+  const brush = new T.Mesh(new T.TorusGeometry(1, .02, 6, 60), new T.MeshBasicMaterial({ color: 0x4fe3ff, transparent: true, opacity: .8, depthTest: false })); brush.visible = false; brush.renderOrder = 9; stage.add(brush);
   function ringAt(hit, wide) {
     brush.visible = !!hit; if (!hit) return;
-    const d = hit.dir, tube = F.isTube(c.base); brush.position.set(...F.point(c, d, .004)); brush.lookAt(brush.position.x + d[0], brush.position.y + (tube ? 0 : d[1]), brush.position.z + d[2]); brush.scale.setScalar((tube ? F.R0 : F.radius(c, d)) * wide * F.DEG * .8);
+    const q = F.stand(c, { at: F.aeOf(hit.dir, c.base), lift: .004 }), round = !F.isTube(c.base) && !F.isSlab(c.base); brush.position.set(...q.at); brush.quaternion.setFromUnitVectors(v2.set(0, 0, 1), v.set(...q.Z)); brush.scale.setScalar((round ? F.radius(c, hit.dir) : F.R0) * wide * F.DEG * .8);
   }
 
   const tool = { down: () => false, move() { }, up() { }, cancel() { } };
@@ -93,10 +95,12 @@ export function makeCreator(renderer, cv, env, size, enabled) {
     sc, cam, tt, tool, at, onShell, dotAt, draw, ring: ringAt,
     // open a part: custom, its finish and the suit's power; far: how far
     // off it's looked at, so a hand fills the screen as well as a chest does
-    set(custom, finish, pw, far) {
-      c = custom; pc = finish; power = pw; sel = null;
+    set(custom, finish, pw, far, lie) {
+      c = custom; pc = finish; power = pw; sel = null; camTo = null; if (lie) { stage.rotation.set(...lie); stage.updateMatrixWorld(true); }
       if (far) { view = far; tt.limits(far * .33, far * 2); tt.dist = far; ring.scale.setScalar(far / 1.15); ring.position.y = disc.position.y = -.24 * far / 1.15; disc.scale.setScalar(far / 1.15); key.position.set(.5, .8, .9).multiplyScalar(far); const k = key.shadow.camera, w = .3 * far; k.left = k.bottom = -w; k.right = k.top = w; k.far = 3 * far; k.updateProjectionMatrix(); }
       all();
+      // a sword is mostly blade, so it's looked at round its own middle
+      zero.set(0, .005, 0); if (far && lie && lie[0]) { const b = new T.Box3().setFromObject(root), z = b.getCenter(v); zero.set(0, 0, z.z); view = Math.max(far * .7, b.getSize(v2).length() * 2.1); tt.limits(view * .25, view * 2); tt.dist = view; }
     },
     rebuild: all, part, dots,
     // the shell moved: everything on it moves too. quick: just the shell,
@@ -104,7 +108,7 @@ export function makeCreator(renderer, cv, env, size, enabled) {
     shell(quick) { drawShell(quick ? .56 : 1); if (!quick) { parts.forEach((_, i) => part(i)); dots(); } },
     select(i) { sel = i; parts.forEach((_, k) => part(k)); if (i === -1) { drawShell(); mark(shell); } else drawShell(); dots(); },
     // turn to face a direction
-    face(d) { const [a, el] = F.aeOf(d, c.base), e = F.isTube(c.base) ? 5 : el; let k = a * F.DEG - tt.yaw; k = Math.atan2(Math.sin(k), Math.cos(k)); camTo = { yaw: tt.yaw + k, pitch: Math.max(-.6, Math.min(1, e * F.DEG * .7)) }; },
+    face(p) { v.set(...F.stand(c, p).Z).applyQuaternion(stage.quaternion); let k = Math.atan2(v.x, v.z) + (Math.abs(v.y) > .9 || !stage.rotation.x ? 0 : .5) - tt.yaw; k = Math.atan2(Math.sin(k), Math.cos(k)); camTo = { yaw: tt.yaw + (Math.abs(v.y) > .9 ? 0 : k), pitch: Math.max(-.6, Math.min(1, Math.asin(Math.max(-1, Math.min(1, v.y))) * .7)) }; },
     get far() { return view; },
     frame(dt) {
       const { W, H } = size(); cam.aspect = W / H; cam.updateProjectionMatrix();

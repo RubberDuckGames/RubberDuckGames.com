@@ -25,7 +25,7 @@ const AL = (() => {
   function newSuit(n = 1) {
     const pieces = {};
     D.PIECES.forEach(p => { pieces[p.id] = PIECE_DEF(); });
-    return { n, pieces, weapons: { right: 'none', left: 'none', mount: 'none' }, built: {}, buddy: 'corgi', dog: { dhelm: 'none', dvest: 'none', dboots: 'none', dback: 'none' } };
+    return { n, pieces, weapons: { right: 'none', left: 'none', mount: 'none' }, built: {}, made: {}, buddy: 'corgi', dog: { dhelm: 'none', dvest: 'none', dboots: 'none', dback: 'none' } };
   }
   function styleSuit(style, n = 1) {
     const s = newSuit(n), st = D.STYLES[style];
@@ -38,11 +38,15 @@ const AL = (() => {
       // an emblem in the suit's own paint would vanish into it
       if (p.id === 'emblem') s.pieces.emblem.paint = st.paint === 'none' ? 'red' : 'white';
     }
-    // made parts all over, so every one can be opened and changed
-    for (const p of D.PIECES) if (st.set && M.has(p.id)) { s.pieces[p.id].shape = 'custom'; s.pieces[p.id].custom = F.preset(st.set, p.id); if (st.soft?.includes(p.id)) s.pieces[p.id].mat = 'leather'; }   // cloth and hide, not plate
-    if (st.set) s.pieces.crest.shape = s.pieces.belt.shape = 'none';
     s.weapons = { right: 'none', left: 'none', mount: 'none', ...st.weapons };
     s.dog = { ...s.dog, ...(st.dog || {}) };
+    // made parts all over, so every one can be opened and changed
+    for (const p of D.PIECES) if (st.set && M.has(p.id)) { s.pieces[p.id].shape = 'custom'; s.pieces[p.id].custom = F.preset(st.set, p.id); if (st.soft?.includes(p.id)) s.pieces[p.id].mat = 'leather'; }   // cloth and hide, not plate
+    // and made weapons, and the buddy in the same set
+    const fin = o => ({ shape: 'custom', mat: st.mat === 'foam' ? 'foam' : st.mat, paint: st.paint, wear: 'shiny', light: st.light, ...o });
+    if (st.arms) for (const h in st.arms) { s.weapons[h] = 'custom'; s.made['w-' + h] = fin({ custom: F.preset(st.arms[h], 'w-' + h) }); }
+    if (st.set) for (const p of D.DOG) { s.dog[p.id] = 'custom'; s.made[p.id] = fin({ custom: F.preset(st.set, p.id) }); }
+    if (st.set) s.pieces.crest.shape = s.pieces.belt.shape = 'none';
     return s;
   }
   const canAdd = suits => suits.length < 6;
@@ -59,9 +63,11 @@ const AL = (() => {
       pc.paint = p.id === 'emblem' ? k.emblemPaint : k.paint;
       pc.light = k.light;
     }
+    for (const m of Object.values(suit.made || {})) { m.paint = k.paint; m.light = k.light; }
     return suit;
   }
-  const dogFlies = suit => suit.buddy !== 'none' && !!suit.dog && Object.values(suit.dog).some(v => D.DOG_FLIES.includes(v));
+  // the buddy flies with any jet or wing on it
+  const dogFlies = suit => suit.buddy !== 'none' && !!suit.dog && Object.entries(suit.dog).some(([k, v]) => { if (v !== 'custom') return D.DOG_FLIES.includes(v); const m = suit.made?.[k]; if (!m) return false; const w = F.weigh(m.custom, m, D.mat); return w.thrust > 0 || w.glide; });
 
   // What the whole suit adds up to.
   function stats(suit) {
@@ -83,6 +89,13 @@ const AL = (() => {
     }
     let shield = 0;
     for (const h of D.HANDS) {
+      const made = suit.weapons?.[h] === 'custom' && suit.made?.['w-' + h];
+      if (made) {
+        const w = F.weigh(made.custom, made, D.mat), a = F.arm(made.custom);
+        kg += w.kg; draw += w.draw; supply += w.supply; thrust += w.thrust; if (w.glide) glide = true;
+        if (h === 'left' && a.shield) shield = a.shield;
+        continue;
+      }
       const w = D.weapon(suit.weapons?.[h]); if (!w) continue;
       kg += w.kg; draw += w.draw || 0;
       if (w.kind === 'shield' && h === 'left') shield = w.armor;
@@ -256,6 +269,18 @@ const AL = (() => {
     return off;
   }
 
+  // A gun's kick shoves him the other way: dir is where it fired (in the
+  // hall), push how hard in newton seconds. Heavier suits move less, feet on
+  // the floor grip some, and firing straight down lifts him.
+  // KICK: at its real size (1) a mortar moved him 3 cm, which nobody would
+  // see; at 6 it's a step back, and a mortar pointed at the floor is a hop.
+  const KICK = 6;
+  function kick(b, st, dir, push) {
+    const v = push * KICK / st.kg, grip = b.ground ? .8 : 1.6;
+    b.vx -= dir[0] * v * grip; b.vz -= dir[2] * v * grip;
+    const up = -dir[1] * v * 1.6; if (up > 0 && (up > 1 || !b.ground)) { b.vy = Math.min(7, b.vy + up); b.ground = false; }
+  }
+
   // A swing: which of targets ({ x, y, z, r }) are in reach, in front.
   function melee(b, w, targets) {
     const f = facing(b.yaw), out = [];
@@ -267,6 +292,6 @@ const AL = (() => {
     return out;
   }
 
-  return { G, BODY, HIT, ROBOT_PARTS, newSuit, styleSuit, canAdd, skin, dogFlies, stats, newBody, stepBody, loose, stepLoose, shot, stepShot, touches, hitSuit, robot, stepRobot, hitRobot, melee, facing };
+  return { G, BODY, HIT, ROBOT_PARTS, newSuit, styleSuit, canAdd, skin, dogFlies, stats, newBody, stepBody, loose, stepLoose, shot, stepShot, touches, hitSuit, robot, stepRobot, hitRobot, melee, kick, facing };
 })();
 if (typeof module === 'object') module.exports = AL;

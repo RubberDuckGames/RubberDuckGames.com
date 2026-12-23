@@ -86,6 +86,10 @@ const ALBOOK = (() => {
       g.fillStyle = NAVY; g.beginPath(); g.moveTo(67, 100); g.quadraticCurveTo(62, 26, 100, 25); g.quadraticCurveTo(133, 26, 133, 46); g.quadraticCurveTo(x + 6 * o, 62, 133, 80); g.lineTo(130, 100); g.fill(); g.strokeStyle = 'rgba(0,0,0,.5)'; g.stroke();
       plate(g, 88, 62, 30, 12, '#0b1220', false, 5); const cx = 133 + 14 * o; g.strokeStyle = CY; g.lineWidth = 2; g.beginPath(); g.ellipse(cx, 62, 4, 14, 0, 0, 7); g.stroke();
       const s = k < 1.5 ? 1 : -1; g.beginPath(); g.moveTo(cx + 14 - 8 * s, 62); g.lineTo(cx + 14 + 8 * s, 62); g.moveTo(cx + 14 + 3 * s, 57); g.lineTo(cx + 14 + 8 * s, 62); g.lineTo(cx + 14 + 3 * s, 67); g.stroke(); hand(g, cx, 66); } },
+    // Weapons: a ball grows barrels, then fires every way at once
+    { loop: 3.6, draw(g, k) { bg(g); const n = Math.min(8, Math.floor(k / .22)), out = k > 2.1 ? (k - 2.1) * 70 : -1;
+      for (let i = 0; i < n; i++) { const a = i * Math.PI / 4, c = Math.cos(a), s = Math.sin(a); g.strokeStyle = STEEL; g.lineWidth = 6; g.beginPath(); g.moveTo(100 + c * 16, 60 + s * 16); g.lineTo(100 + c * 34, 60 + s * 34); g.stroke(); g.strokeStyle = '#5d636c'; g.lineWidth = 8; g.beginPath(); g.moveTo(100 + c * 31, 60 + s * 31); g.lineTo(100 + c * 35, 60 + s * 35); g.stroke(); if (out >= 0) { g.fillStyle = '#ffd34a'; g.beginPath(); g.arc(100 + c * (38 + out), 60 + s * (38 + out), 3, 0, 7); g.fill(); } }
+      g.fillStyle = NAVY; g.beginPath(); g.arc(100, 60, 20, 0, 7); g.fill(); g.strokeStyle = STEEL; g.lineWidth = 2; g.stroke(); } },
     // Build: the chest is a blueprint until the arm has fitted it
     { loop: 3.6, draw(g, k) { bg(g); stand(g, 90, 104); const done = k > 2.4; suit(g, 90, 100, 1.4, { plates: NAVY, wire: new Set(done ? [] : ['chest']) });
       const reach = ease((k - .4) / 1), back = ease((k - 2.6) / .8), tx = 90 + 14 * (1 - reach) + 60 * back, ty = 47 - 30 * (1 - reach) - 30 * back;

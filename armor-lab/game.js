@@ -67,7 +67,17 @@ const cardOpen = () => CARD.isOpen() || RDG.menuOpen();
 // ---------- The suit and its blueprints ----------
 // A piece's shape and metal are fabricated: change either and it's a
 // blueprint again until Build. Paint, finish and lights go on at once.
-const sig = pid => pid.startsWith('w-') ? suit().weapons[pid.slice(2)] : `${suit().pieces[pid].shape}|${suit().pieces[pid].mat}${suit().pieces[pid].shape === 'custom' ? '|' + (suit().pieces[pid].custom?.rev || 0) : ''}`;
+// Weapons and the buddy's armor, made ones, are kept in suit.made; the old
+// fields say 'custom' for them. slot is a piece's finish and design,
+// whatever it belongs to; settle puts what the creator did back.
+function slot(pid) {
+  const s = suit(); if (s.pieces[pid]) return s.pieces[pid];
+  const now = pid.startsWith('w-') ? s.weapons[pid.slice(2)] : s.dog[pid], c = s.pieces.chest; s.made = s.made || {};
+  if (!s.made[pid]) s.made[pid] = { mat: c.mat, paint: c.paint, wear: c.wear, light: c.light };
+  s.made[pid].shape = now; return s.made[pid];
+}
+function settle(pid) { const s = suit(), m = s.made?.[pid]; if (!m || s.pieces[pid] || (m.shape !== 'custom' && m.shape !== 'none')) return; if (pid.startsWith('w-')) s.weapons[pid.slice(2)] = m.shape; else s.dog[pid] = m.shape; }
+const sig = pid => pid.startsWith('w-') ? suit().weapons[pid.slice(2)] + '|' + (suit().made?.[pid]?.custom?.rev || 0) : `${suit().pieces[pid].shape}|${suit().pieces[pid].mat}${suit().pieces[pid].shape === 'custom' ? '|' + (suit().pieces[pid].custom?.rev || 0) : ''}`;
 const isDog = pid => D.DOG.some(p => p.id === pid);
 const isOn = pid => pid === 'who' ? suit().buddy !== 'none' : isDog(pid) ? suit().dog[pid] !== 'none' : pid.startsWith('w-') ? suit().weapons[pid.slice(2)] !== 'none' : suit().pieces[pid].shape !== 'none';
 const ALL_IDS = () => [...D.PIECES.map(p => p.id), ...D.HANDS.map(h => 'w-' + h)];
@@ -141,6 +151,7 @@ function tabRow() {
 function tabPic(id) {
   const s = suit(); let src = '', on = isOn(id);
   if (id === 'who') src = AL3D.dogThumb(s.buddy === 'none' ? 'corgi' : s.buddy, null, 'none', PLAIN);
+  else if ((isDog(id) || id.startsWith('w-')) && on && slot(id).shape === 'custom') src = AL3D.madePic(id, slot(id), withRev(slot(id)).rev);
   else if (isDog(id)) src = AL3D.dogThumb(s.buddy, id, on ? s.dog[id] : D.DOG.find(p => p.id === id).shapes[1], s.pieces.chest);
   else if (id.startsWith('w-')) { const h = id.slice(2); src = thumbOf(id, { ...s.pieces.chest, shape: on ? s.weapons[h] : D.WEAPONS.find(w => w.hands.includes(h)).id }); }
   else { const pc = s.pieces[id]; src = thumbOf(id, on ? withRev(pc) : { ...PLAIN, shape: D.piece(id).shapes[1].id }); }
@@ -211,15 +222,15 @@ $('#backBtn').addEventListener('click', () => { if (!busy) wholeSuit(); });
 // belts, emblems) keep their list of shapes. Its tabs go between them.
 const touched = new Set();   // pieces changed since he left the whole suit
 function openCreator() {
-  const pid = piece, pc = suit().pieces[pid];
+  const pid = piece, pc = slot(pid), fin = () => ({ mat: pc.mat, paint: pc.paint, wear: pc.wear, light: pc.light });
   if (CREATOR.isOpen()) shutCreator();
   mode = 'creator'; AL3D.mode = 'creator'; $('#panel').hidden = true; $('#suitBtn').hidden = true; $('#backBtn').hidden = false; $('#zoom').hidden = false; labelsEl.hidden = true;
   CREATOR.open(pid, pc, {
     power: () => { const st = AL.stats(suit()); return st.supply ? Math.max(.35, st.power) : .35; },   // enough to see the lights by
-    save, close: wholeSuit, tabs: () => { const h = tabRow(); return h ? `<div class="tabs" role="tablist">${h}</div>` : ''; }, piece: goPiece,
-    pic: k => AL3D.presetPic(pid, k, { mat: pc.mat, paint: pc.paint, wear: pc.wear, light: pc.light }), kitPic: AL3D.kitPic,
-    none: () => { pc.shape = 'none'; touched.add(pid); wholeSuit(); },
-    all: f => { for (const p of D.PIECES) { const x = suit().pieces[p.id]; if (x.shape === 'none' || p.id === 'body' || p.id === 'hood') continue; Object.assign(x, { mat: f.mat, paint: p.id === 'emblem' ? x.paint : f.paint, wear: f.wear, light: f.light }); touched.add(p.id); } save(); },
+    save: () => { settle(pid); save(); }, close: wholeSuit, tabs: () => { const h = tabRow(); return h ? `<div class="tabs" role="tablist">${h}</div>` : ''; }, piece: goPiece,
+    pic: k => D.piece(pid) ? AL3D.presetPic(pid, k, fin()) : AL3D.madePic(pid, { ...fin(), custom: FORGE.preset(k, pid) }, 'p-' + k), kitPic: AL3D.kitPic,
+    none: () => { pc.shape = 'none'; settle(pid); touched.add(pid); if (isDog(pid)) goPiece('who'); else wholeSuit(); },
+    all: f => { for (const p of D.PIECES) { const x = suit().pieces[p.id]; if (x.shape === 'none' || p.id === 'body' || p.id === 'hood') continue; Object.assign(x, { mat: f.mat, paint: p.id === 'emblem' ? x.paint : f.paint, wear: f.wear, light: f.light }); touched.add(p.id); } for (const m of Object.values(suit().made || {})) Object.assign(m, { mat: f.mat, paint: f.paint, wear: f.wear, light: f.light }); save(); },
   });
 }
 function shutCreator() {
@@ -403,6 +414,7 @@ function useFile(n, m) {
   Object.assign(S, DEF(), DEV, store.load(n));
   if (!S.suits.length) { const s = AL.styleSuit('power', S.nextN++); S.suits.push(s); S.at = 0; }
   S.at = Math.min(S.at, S.suits.length - 1);
+  for (const x of S.suits) { x.made = x.made || {}; for (const [k, m] of Object.entries(x.made)) if (m.custom && !(m.custom = FORGE.clean(m.custom))) { delete x.made[k]; if (k.startsWith('w-')) { if (x.weapons[k.slice(2)] === 'custom') x.weapons[k.slice(2)] = 'none'; } else if (x.dog?.[k] === 'custom') x.dog[k] = 'none'; } }
   for (const x of S.suits) for (const pc of Object.values(x.pieces)) if (pc.shape === 'custom' && !(pc.custom = FORGE.clean(pc.custom))) pc.shape = 'none';
   for (const x of S.suits) { x.dog = { dhelm: 'none', dvest: 'none', dboots: 'none', dback: 'none', ...(x.dog || {}) }; x.buddy = x.buddy || 'corgi'; }
   SaveFiles.badge($('#whoBtn'), n, m);
@@ -501,9 +513,12 @@ function goHall() {
     tally: { targets: 0, bots: 0, blocks: 0, ducks: 0 },
     dog: { x: -1.2, y: 0, z: 7.5, yaw: Math.PI, how: 'stand', vy: 0 }, dogFlies: AL.dogFlies(suit()), barkT: 4,
     // the rubber duck, hiding on a crate in a far corner
-    duck: { x: 16, y: 1.3 + .1, z: 15, r: .1, found: false, rx: 0, ry: 0, rz: 0 }, swing: -1, aimT: 0, cd: { right: 0, mount: 0 }, shield: false, look: 0,
+    duck: { x: 16, y: 1.3 + .1, z: 15, r: .1, found: false, rx: 0, ry: 0, rz: 0 }, swing: -1, aimT: 0, cd: { right: 0, left: 0, mount: 0 }, shield: false, look: 0,
   };
-  const r = suit().weapons.right, w = D.weapon(r) || D.weapon(suit().weapons.mount);
+  // what each made weapon can do, worked out once for the test
+  H.made = {}; for (const h of D.HANDS) { const m = suit().weapons[h] === 'custom' && suit().made['w-' + h]; if (m) { const a = FORGE.arm(m.custom); H.made[h] = { ...a, c: m.custom, cd: a.guns.map(() => 0), every: .32 + FORGE.weigh(m.custom, m, D.mat).kg * .05 }; } }
+  const all = Object.values(H.made), guns = all.flatMap(a => a.guns), r = suit().weapons.right;
+  const w = D.weapon(r) || D.weapon(suit().weapons.mount) || (guns.length ? guns.every(g => g.gun.gas) ? { kind: 'gas' } : { kind: 'shot' } : null);
   btns.label('a', stats.canFly ? t('btnFly') : t('btnJump'));
   btns.label('b', !w ? t('btnSwing') : w.kind === 'gas' ? t('btnFart') : w.kind === 'melee' ? t('btnSwing') : w.lob ? t('btnThrow') : t('btnFire'));
   btns.label('x', stats.shield ? t('btnShield') : '');
@@ -541,17 +556,14 @@ function pop(text, x, y, z, cls = '') {
 // right hand the mount fires, and with nothing at all it's a punch.
 const PUNCH = { id: 'punch', kind: 'melee', reach: 1.2, dmg: 1, every: .4 };
 function useWeapon(hand) {
-  const s = suit(), w = D.weapon(s.weapons[hand]) || (hand === 'right' && !D.weapon(s.weapons.mount) ? PUNCH : null);
+  if (H.made[hand]) return useMade(hand);
+  const s = suit(), w = D.weapon(s.weapons[hand]) || (hand === 'right' && !D.weapon(s.weapons.mount) && !Object.values(H.made).some(a => a.guns.length || a.dmg) ? PUNCH : null);
   if (!w || w.kind === 'shield' || H.cd[hand] > 0) return;
   H.cd[hand] = w.every || .5;
   const b = H.body, f = AL.facing(b.yaw);
   if (w.kind === 'gas') { gasCloud(b.x + f.x * w.range, b.z + f.z * w.range, w.radius, w.dmg); return; }
   if (w.kind === 'melee') {
-    H.swing = 0; SFX.swing();
-    const bots = H.robots.filter(r => !r.down);
-    AL.melee(b, w, bots.map(r => ({ x: r.x, y: 0, z: r.z, r: .6 }))).forEach(i => hitBot(bots[i], w.dmg, f));
-    AL.melee(b, w, H.targets.map(tg => ({ x: tg.x, y: tg.h - 1.5, z: tg.z, r: .5 }))).forEach(i => hitTarget(H.targets[i]));
-    if (AL.melee(b, w, [{ x: H.duck.x, y: H.duck.y - 1, z: H.duck.z, r: .3 }]).length) findDuck(f);
+    swingAt(w, b, f, hand);
     return;
   }
   // a shot: helped toward the nearest robot or target in front, so a young
@@ -568,6 +580,39 @@ function useWeapon(hand) {
   H.shots.push(AL.shot(from.x, from.y, from.z, v.x, v.y, v.z, { from: 'me', dmg: w.dmg, grav: g, look: w.glow ? 'glow' : w.id === 'darts' ? 'dart' : w.lob ? 'lob' : 'me', lob: !!w.lob }));
   H.aimT = .25;
   SFX.fire();
+}
+// A made weapon: every barrel fires the way it points, each at its own pace,
+// and kicks him the other way. Only the ones pointing ahead are helped onto
+// a target. A weapon with a blade swings as well.
+function useMade(hand) {
+  const m = H.made[hand], b = H.body, f = AL.facing(b.yaw), S_ = Math.sin(b.yaw), C_ = Math.cos(b.yaw), turn = v => [v[0] * C_ + v[2] * S_, v[1], v[2] * C_ - v[0] * S_];
+  if (m.dmg && H.cd[hand] <= 0) { H.cd[hand] = m.every; swingAt({ reach: m.reach, dmg: m.dmg }, b, f, hand); }
+  let heard = false, best = Infinity, aim = null; const shove = [0, 0, 0];   // the whole volley's kick, so barrels facing opposite ways cancel
+  const see = (x, y, z) => { const dx = x - b.x, dz = z - b.z, d = Math.hypot(dx, dz); if (d < 1 || d > 30 || (f.x * dx + f.z * dz) / d < .82 || d >= best) return; best = d; aim = [x, y, z]; };
+  H.robots.forEach(r => { if (!r.down) see(r.x, 1.4, r.z); }); H.targets.forEach(tg => { if (!tg.down) see(tg.x, tg.h - .03, tg.z); });
+  m.guns.forEach((g, i) => {
+    if (m.cd[i] > 0) return;
+    const G_ = g.gun; m.cd[i] = G_.every * (.9 + Math.random() * .2);
+    const l = MAKE.ahead(m.c, g.at), o = MAKE.HOLD[hand], p = turn([o[0] + l[0], o[1] + l[1], o[2] + l[2]]), from = [b.x + p[0], b.y + p[1], b.z + p[2]], ld = MAKE.ahead(m.c, g.dir); let d = turn(ld);
+    if (G_.gas) { gasCloud(from[0] + d[0] * G_.range, from[2] + d[2] * G_.range, G_.radius * Math.min(1.6, g.big), G_.dmg); d.forEach((k, n) => { shove[n] += k * G_.kick * g.big; }); return; }
+    let v = d.map(k => k * G_.speed);
+    if (G_.lob && ld[2] > .7) v[1] += G_.speed * .4;
+    if (aim && ld[2] > .85) { const w = aim.map((k, n) => k - from[n]), tt = Math.hypot(w[0], w[2]) / G_.speed; v = [w[0] / tt, w[1] / tt + AL.G * G_.grav * tt / 2, w[2] / tt]; }
+    if (from[1] < .1) from[1] = .1;
+    H.shots.push(AL.shot(...from, ...v, { from: 'me', dmg: G_.dmg + (g.big > 1.4 ? 1 : 0), grav: G_.grav, look: G_.look, lob: !!G_.lob, big: Math.max(.6, g.big), r: .12 * Math.max(1, g.big), life: m.guns.length > 8 ? 1.4 : 3 }));
+    d.forEach((k, n) => { shove[n] += k * G_.kick * g.big * g.big; });
+    if (!heard) { heard = true; SFX.fire(); }
+  });
+  if (shove.some(k => k)) AL.kick(b, stats, shove, 1);
+  while (H.shots.length > 150) H.shots.splice(H.shots.findIndex(s => s.from === 'me'), 1);
+  if (heard) H.aimT = .25;
+}
+function swingAt(w, b, f, hand) {
+  if (hand !== 'left') H.swing = 0; SFX.swing();
+  const bots = H.robots.filter(r => !r.down);
+  AL.melee(b, w, bots.map(r => ({ x: r.x, y: 0, z: r.z, r: .6 }))).forEach(i => hitBot(bots[i], w.dmg, f));
+  AL.melee(b, w, H.targets.map(tg => ({ x: tg.x, y: tg.h - 1.5, z: tg.z, r: .5 }))).forEach(i => hitTarget(H.targets[i]));
+  if (AL.melee(b, w, [{ x: H.duck.x, y: H.duck.y - 1, z: H.duck.z, r: .3 }]).length) findDuck(f);
 }
 function hitBot(r, dmg, push) {
   if (r.down) return;
@@ -662,8 +707,9 @@ function stepHall(dt, now) {
   if (ev.includes('jump')) SFX.jump();
   if (ev.includes('thud')) { SFX.thud(); AL3D.hall.shake(.25); pop(t('thud'), b.x, b.y + .3, b.z, 'thud'); AL3D.hall.burst({ x: b.x, y: .05, z: b.z }, 24, 'smoke'); }
   H.shield = keys('c') && stats.shield > 0;
-  if (keys('x') && !H.shield) { useWeapon('right'); useWeapon('mount'); }
-  for (const h of ['right', 'mount']) H.cd[h] = Math.max(0, H.cd[h] - dt);
+  if (keys('x') && !H.shield) { useWeapon('right'); useWeapon('mount'); if (H.made.left) useMade('left'); }
+  for (const h of D.HANDS) H.cd[h] = Math.max(0, H.cd[h] - dt);
+  for (const m of Object.values(H.made)) m.cd = m.cd.map(k => Math.max(0, k - dt));
   if (H.swing >= 0) { H.swing += dt / .35; if (H.swing >= 1) H.swing = -1; }
   H.aimT = Math.max(0, H.aimT - dt);
 

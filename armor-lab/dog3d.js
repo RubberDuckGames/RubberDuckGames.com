@@ -8,6 +8,7 @@
 // the hall. All drawn here, fresh, from simple solids; each faces +z.
 import * as THREE from 'three';
 import { look, G, glow, outline } from './suit3d.js';
+import { wornForge } from './forge3d.js';
 
 const T = THREE;
 const D = AL_DATA;
@@ -124,6 +125,16 @@ export function buildBuddy(kind, suit, power = 1) {
   // the helmet and the body armor are made for the corgi and scaled to fit
   const hg = new T.Group(); hg.scale.setScalar(R.hs); R.head.add(hg);
   const bg = new T.Group(); bg.scale.set(R.bs[0], R.bs[0], R.bs[1]); R.body.add(bg);
+  // Made pieces (round 4): the suit's own sets, scaled to the buddy, and
+  // coarser, being half the size: at the suit's detail the dragon corgi was
+  // 100,000 triangles by itself.
+  const worn = (pid, parent, fix) => {
+    const q = dg[pid] === 'custom' && suit.made?.[pid]; if (!q) return;
+    const f = wornForge(q.custom, q, power, glow, pid === 'dboots' ? .16 : .26), P = MAKE[pid], h = new T.Group(); h.position.set(...P.pos); h.scale.setScalar(P.fit); f.group.rotation.set(...(P.rot || [0, 0, 0])); h.add(f.group); parent.add(h); fix?.(h); lights.push(...f.lights); jets.push(...f.jets);
+  };
+  worn('dhelm', hg); worn('dvest', bg, h => { if (kind === 'duck') h.scale.multiply(new T.Vector3(.95, .9, .76)); });   // a duck is an egg: a full-length tube stood off it like a barrel
+  worn('dback', bg);
+  for (const l of R.legs) worn('dboots', l, h => { const len = l.userData.len, w = l.userData.r / .032 * .5; h.position.y = -len * .55; h.scale.set(w, Math.min(.5, len * .42 / .155), w); });
   switch (dg.dhelm) {
     case 'dknight': mesh(hg, G.cyl(.1, .1, .14, 18), m('m'), [0, .02, .01]); mesh(hg, G.box(.12, .012, .02), m('d'), [0, .03, .105]); break;
     case 'dsteel': mesh(hg, G.ball(.105, 18, 10, 0, Math.PI / 2), m('m'), [0, .03, 0], 0, [1, .8, 1.05]); mesh(hg, G.cyl(.14, .14, .01, 20), m('m'), [0, .03, 0]); break;
