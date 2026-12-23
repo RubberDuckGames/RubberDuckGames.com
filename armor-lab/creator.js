@@ -21,7 +21,7 @@ const CREATOR = (() => {
 
   // ---------- Undo ----------
   // keep() before a change. A drag or a slider keeps once, at its start.
-  const shot = () => JSON.stringify({ c, pc: { mat: pc.mat, paint: pc.paint, wear: pc.wear, light: pc.light } });
+  const shot = () => JSON.stringify({ c, pc: { mat: pc.mat, paint: pc.paint, wear: pc.wear, light: pc.light, beat: pc.beat } });
   function keep() { past.push(shot()); if (past.length > 50) past.shift(); next = []; dirty = true; }
   function put(s) { const o = JSON.parse(s), other = o.c.base.form !== c.base.form; c = o.c; Object.assign(pc, o.pc); sel = null; V().set(c, pc, host.power(), ...(other ? show() : [])); done(); }
   function undo(a = past, b = next) { if (!a.length) return; b.push(shot()); put(a.pop()); SFX.none(); }
@@ -155,12 +155,15 @@ const CREATOR = (() => {
       // its finish: what it's made of (metal, glass, glow, an opening), then
       // the metal or the light
       const f = p ? { ...pc, ...(p.fin || {}) } : pc, role = p ? p.role : 'm';
+      // its light and how it glows: first for a part that is one, else last
+      let glows = ''; if (role === 'l' || role === 'g' || F.KIT[p?.k]?.draw) glows = `<div class="sws">${D.LIGHTS.map(l => sw(`data-light="${l.id}"`, 'lightsw', l.c, l.id === f.light, t('lights.' + l.id))).join('')}</div>${role !== 'g' || F.KIT[p?.k]?.draw ? beatRow(f.beat, (D.LIGHTS.find(l => l.id === f.light) || D.LIGHTS[0]).c) : ''}`;
+      const first = role === 'l' || F.KIT[p?.k]?.draw; if (first) h += glows;
       if (p) h += `<div class="sws">${[['m', 'metal', '#b9c0c8'], ['t', 'metal', '#5d636c'], ['g', 'glass', ''], ['l', 'lightsw', ''], ['d', 'hole', '#0b0c0f']].map(([r, cls, col]) => sw(`data-role="${r}"`, cls, col || (D.LIGHTS.find(l => l.id === f.light) || D.LIGHTS[0]).c, r === role, t('roles.' + r))).join('')}</div>`;
       if (role === 'm' || role === 't') h += `<div class="sws">${D.MATS.map(m => sw(`data-mat="${m.id}"`, 'metal', m.look.c, m.id === f.mat, t('mats.' + m.id))).join('')}</div>`;
       if (role === 'm') h += `<div class="sws">${D.PAINTS.map(m => sw(`data-paint="${m.id}"`, 'paint', m.c, m.id === f.paint, t('paints.' + m.id))).join('')}</div>`;
       if (role === 'm' || role === 't') h += `<div class="sws">${D.WEARS.map(w => sw(`data-wear="${w}"`, 'wear-' + w, '', w === f.wear, t('wears.' + w))).join('')}</div>`;
+      if (!first) h += glows;
       if (!p) h += `<div class="frowb">${btn('data-do="all"', ICON('suit'), t('allPieces'))}</div>`;
-      if (role === 'l' || role === 'g' || F.KIT[p?.k]?.draw) h += `<div class="sws">${D.LIGHTS.map(l => sw(`data-light="${l.id}"`, 'lightsw', l.c, l.id === f.light, t('lights.' + l.id))).join('')}</div>`;
     }
     const box = $('#fPanel'), was = document.activeElement, key = box.contains(was) && Object.entries(was.dataset)[0];
     box.innerHTML = h; widths(); box.querySelectorAll('[data-c]').forEach(b => b.style.setProperty('--c', b.dataset.c));
@@ -196,7 +199,7 @@ const CREATOR = (() => {
     if (d.preset) { keep(); c = F.preset(d.preset, pid); sel = null; tool = 'move'; if (arms()) stand(); V().set(c, pc, host.power(), ...(arms() ? show() : [])); V().room(MAKE.far(pid, c)); SFX.done(); done(); return; }
     if (d.kit) { keep(); c.parts.push(F.free(c, F.addPart(d.kit, 'm', pid, c.base))); sel = c.parts.length - 1; tool = 'move'; V().rebuild(); V().select(sel); if (d.kit === 'aero') stand(); else V().face(part()); V().room(MAKE.far(pid, c)); SFX.build(); done(); return; }
     if (d.role) { change(q => { q.role = d.role; if (d.role === 'd' && q.k === 'plate') q.t = .001; else if (q.k === 'plate' && q.t < .002) q.t = .008; }); SFX.pick(); return; }
-    for (const k of ['mat', 'paint', 'wear', 'light']) if (d[k]) { setFin(k, d[k]); SFX.pick(); return; }
+    for (const k of ['mat', 'paint', 'wear', 'light', 'beat']) if (d[k]) { setFin(k, d[k]); SFX.pick(); return; }
     if (d.do === 'undo') return undo();
     if (d.do === 'redo') return undo(next, past);
     if (d.do === 'both') { both = !both; SFX.pick(); render(); return; }

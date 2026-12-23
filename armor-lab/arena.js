@@ -24,6 +24,7 @@ const A = {
 const w_ = (k, o = {}) => (k.split('.').reduce((q, p) => q?.[p], A) ?? k).replace(/\{(\w+)\}/g, (_, n) => o[n]);
 const HURT = 1.5;           // times what a practice robot's hit takes: at 3 a trooper's blaster ended a round in three seconds
 const HELP = 2.5, NEAR = 1.9, UP = .6, MEND = .4;   // against the zombies: seconds beside a friend to get them up, how close, the armor they get back, and what a rest mends
+const flash = (kind, id) => { if (AL3D.hall.flare(kind, id) && !id) tone(kind === 'hit' ? 523 : kind === 'block' ? 1046 : 784, kind === 'hit' ? .28 : .14, 'sine', 0, .03, kind === 'hit' ? 262 : 1568); };
 const REPAIR = 3;           // seconds on his back before he's up again
 const q = new URLSearchParams(location.search);
 let joined = q.has('arena');   // came to someone else's
@@ -106,7 +107,7 @@ function enter(suit) {
   for (const h of D.HANDS) { const m = suit.weapons[h] === 'custom' && suit.made['w-' + h]; if (m) { const a = FORGE.arm(m.custom); H.made[h] = { ...a, c: m.custom, cd: a.guns.map(() => 0), every: .32 + FORGE.weigh(m.custom, m, D.mat).kg * .05 }; H.cd[h] = 0; } }
   const g = Object.values(H.made).flatMap(m => m.guns);
   btns.label('a', w_(stats.canFly ? 'fly' : 'jump')); btns.label('b', w_(!g.length ? 'swing' : g.every(x => x.gun.gas) ? 'fart' : 'fire')); btns.label('x', stats.shield ? w_('shield') : '');
-  btns.el.hidden = false; $('#hud').hidden = $('#net').hidden = $('#linkBtn').hidden = false; $('#pad').hidden = !matchMedia('(pointer: coarse)').matches;
+  AL3D.hall.powerUp(); btns.el.hidden = false; $('#hud').hidden = $('#net').hidden = $('#linkBtn').hidden = false; $('#pad').hidden = !matchMedia('(pointer: coarse)').matches;
   const hello = { v: 2, suit, opener: !joined };
   NET = LIVE.open({ room, hello, max: MATCH.MOST, server: q.has('server'), on: {
     state(s) { netState = s; if (s === 'full') CARD.open(`<h2 id="cardTitle">${w_('title')}</h2><p>${w_('full')}</p><div class="row"><button class="btn go" type="button" data-act="new">${w_('newOne')}</button></div>`, { esc: false }); },
@@ -153,8 +154,8 @@ function readNews(id, d, t) {
   if (!Array.isArray(d.a)) return; const mate = MATCH.mates(G, ME(), id);
   for (const a of d.a.slice(0, 40)) {
     if (!nums(a, 1) || f.done.has(a[0])) continue; f.done.add(a[0]); if (f.done.size > 400) f.done = new Set([...f.done].slice(-200));
-    if (a[1] === 's' && Array.isArray(a[2])) for (const s of a[2].slice(0, 24)) { if (!nums(s, 11)) continue; f.aim = .25; H.shots.push(AL.shot(...s.slice(0, 6), { from: id, dmg: Math.min(3, Math.max(1, s[6])), grav: s[7], look: LOOKS[s[8]] || 'me', lob: s[8] === 3, big: Math.min(2.5, s[9]), r: .12 * Math.max(1, Math.min(2.5, s[9])), life: Math.min(4, s[10]) })); }
-    else if (a[1] === 'w' && nums(a.slice(2), 2)) { f.swing = 0; SFX.swing(); if (!mate && !H.down && AL.melee(f.body, { reach: Math.min(4, a[2]) }, [{ x: H.body.x, y: H.body.y, z: H.body.z, r: .6 }]).length && clear(f.body)) ouch(Math.min(3, a[3]), f.body, id); }
+    if (a[1] === 's' && Array.isArray(a[2])) for (const s of (flash('fire', id), a[2].slice(0, 24))) { if (!nums(s, 11)) continue; f.aim = .25; H.shots.push(AL.shot(...s.slice(0, 6), { from: id, dmg: Math.min(3, Math.max(1, s[6])), grav: s[7], look: LOOKS[s[8]] || 'me', lob: s[8] === 3, big: Math.min(2.5, s[9]), r: .12 * Math.max(1, Math.min(2.5, s[9])), life: Math.min(4, s[10]) })); }
+    else if (a[1] === 'w' && nums(a.slice(2), 2)) { f.swing = 0; SFX.swing(); flash('fire', id); if (!mate && !H.down && AL.melee(f.body, { reach: Math.min(4, a[2]) }, [{ x: H.body.x, y: H.body.y, z: H.body.z, r: .6 }]).length && clear(f.body)) ouch(Math.min(3, a[3]), f.body, id); }
     else if (a[1] === 'g' && nums(a.slice(2), 4)) { cloud(a[2], a[3]); if (!mate && !H.down && Math.hypot(H.body.x - a[2], H.body.z - a[3]) < Math.min(4, a[4]) && H.body.y < 2.5) ouch(Math.min(3, a[5]), null, id); }
     else if (a[1] === 'k') { const by = typeof a[2] === 'string' ? a[2] : ''; if (H.z) msg(w_('help', { s: nameOf(id) }), 5000); H.kos.push({ who: id, by }); SFX.down(); if (by === ME()) { SFX.score(); msg(w_('knocked', { a: nameOf(by), b: nameOf(id) })); } pop(w_('got'), f.body.x, f.body.y + 2.2, f.body.z, 'hit'); }
     // the zombies: a hit for the host to count, a blow for whoever it's for, and what they're up to
@@ -179,8 +180,8 @@ function blamed(id) { H.by = id; H.byT = 8; }
 // hit by a blade, a bomb or a cloud: a shield up toward a blade stops it
 function ouch(dmg, from, id) {
   const b = H.body, f = AL.facing(b.yaw);
-  if (from && H.shield) { const dx = from.x - b.x, dz = from.z - b.z, l = Math.hypot(dx, dz) || 1; if ((f.x * dx + f.z * dz) / l > .4) { SFX.block(); pop(w_('blocked'), b.x, b.y + 2, b.z, 'block'); return; } }
-  blamed(id); b.hp = Math.max(0, b.hp - AL.HIT * dmg * HURT); SFX.hit(); AL3D.hall.shake(.12); pop('-' + AL.HIT * dmg * HURT, b.x, b.y + 2, b.z, 'ouch');
+  if (from && H.shield) { const dx = from.x - b.x, dz = from.z - b.z, l = Math.hypot(dx, dz) || 1; if ((f.x * dx + f.z * dz) / l > .4) { SFX.block(); flash('block'); pop(w_('blocked'), b.x, b.y + 2, b.z, 'block'); return; } }
+  blamed(id); b.hp = Math.max(0, b.hp - AL.HIT * dmg * HURT); SFX.hit(); flash('hit'); AL3D.hall.shake(.12); pop('-' + AL.HIT * dmg * HURT, b.x, b.y + 2, b.z, 'ouch');
 }
 // ---------- The zombies (horde.js) ----------
 // The host runs them and counts the hits. A hit is reported to him, a blow is
@@ -198,8 +199,8 @@ function strike(r, dmg, way) {
 const swatZ = (x, z, rad, dmg) => { if (H.z) for (const r of H.z.list) { const d = Math.hypot(r.x - x, r.z - z); if (d < rad) strike(r, dmg, { x: (r.x - x) / (d || 1), z: (r.z - z) / (d || 1) }); } };
 function blow(q) {
   const b = H.body, f = AL.facing(b.yaw); if (H.down) return;
-  if (H.shield && !q.up && f.x * -q.x + f.z * -q.z > .4) { SFX.block(); pop(w_('blocked'), b.x, b.y + 2, b.z, 'block'); return; }
-  const n = AL.HIT * q.dmg; b.hp = Math.max(0, b.hp - n); b.vx += q.x * 5; b.vz += q.z * 5; if (q.up) { b.vy = q.up; b.ground = false; } SFX.hit(); AL3D.hall.shake(.25); pop('-' + Math.round(n), b.x, b.y + 2, b.z, 'ouch');
+  if (H.shield && !q.up && f.x * -q.x + f.z * -q.z > .4) { SFX.block(); flash('block'); pop(w_('blocked'), b.x, b.y + 2, b.z, 'block'); return; }
+  const n = AL.HIT * q.dmg; b.hp = Math.max(0, b.hp - n); b.vx += q.x * 5; b.vz += q.z * 5; if (q.up) { b.vy = q.up; b.ground = false; } SFX.hit(); flash('hit'); AL3D.hall.shake(.25); pop('-' + Math.round(n), b.x, b.y + 2, b.z, 'ouch');
 }
 function hordeFx(f, x, z) {
   const at = { x, y: .1, z }, d = Math.hypot(H.body.x - x, H.body.z - z);
@@ -218,10 +219,10 @@ function runHorde(all, dt) {
 }
 function fire(hand) {
   const m = H.made[hand]; if (!m) return; const b = H.body;
-  if (m.dmg && H.cd[hand] <= 0) { H.cd[hand] = m.every; if (hand !== 'left') H.swing = 0; SFX.swing(); did('w', r2(m.reach), m.dmg); if (H.z) AL.melee(b, m, H.z.list.map(r => ({ x: r.x, y: r.y, z: r.z, r: r.wide }))).forEach(i => strike(H.z.list[i], m.dmg, AL.facing(b.yaw))); }
+  if (m.dmg && H.cd[hand] <= 0) { H.cd[hand] = m.every; if (hand !== 'left') H.swing = 0; SFX.swing(); did('w', r2(m.reach), m.dmg); flash('fire'); if (H.z) AL.melee(b, m, H.z.list.map(r => ({ x: r.x, y: r.y, z: r.z, r: r.wide }))).forEach(i => strike(H.z.list[i], m.dmg, AL.facing(b.yaw))); }
   const v = AL.volley(m, hand, b, H.stats, AL.aimAt(b, H.z ? H.z.list.filter(r => !HORDE.hidden(r)).map(r => ({ x: r.x, y: HORDE.mid(r), z: r.z })) : [...foes.values()].filter(o => o.seen && !o.body.down && !MATCH.mates(G, ME(), o.id)).map(o => ({ x: o.body.x, y: o.body.y + 1.2, z: o.body.z })), WORLD.boxes));
   for (const g of v.gas) { cloud(g.x, g.z); did('g', r2(g.x), r2(g.z), r2(g.r), g.dmg); swatZ(g.x, g.z, g.r, g.dmg); }
-  if (v.shots.length) { sendShots(v.shots); H.shots.push(...v.shots); SFX.fire(); H.aimT = .25; }
+  if (v.shots.length) { sendShots(v.shots); H.shots.push(...v.shots); SFX.fire(); flash('fire'); H.aimT = .25; }
 }
 
 // ---------- Controls: the standard ----------
@@ -246,7 +247,7 @@ function step(dt, now) {
   for (const o of foes.values()) {
     const s = o.track.at(now); if (!s) continue; const B = o.body;
     Object.assign(B, { x: s[0], y: Math.max(0, s[1]), z: s[2], yaw: s[3], vx: s[4], vy: s[5], vz: s[6], ground: !!(s[7] & 1), jets: s[7] & 2 ? 1 : 0, gliding: !!(s[7] & 4), down: !!(s[7] & 16), hp: s[8] }); B.t += dt;
-    o.shield = !!(s[7] & 8); o.hp = s[8]; if (s[7] & 32) o.aim = .1; o.aim = Math.max(0, o.aim - dt); if (o.swing >= 0 && (o.swing += dt / .35) >= 1) o.swing = -1; AL.follow(o.dog, B, o.flies, dt, WORLD);
+    o.shield = !!(s[7] & 8); if (s[8] < o.hp - 1 && o.seen) flash('hit', o.id); o.hp = s[8]; if (s[7] & 32) o.aim = .1; o.aim = Math.max(0, o.aim - dt); if (o.swing >= 0 && (o.swing += dt / .35) >= 1) o.swing = -1; AL.follow(o.dog, B, o.flies, dt, WORLD);
   }
   for (const s of H.shots) {
     AL.stepShot(s, dt, WORLD); const mine = s.from === 'me', mate = !mine && MATCH.mates(G, ME(), s.from);
@@ -255,8 +256,8 @@ function step(dt, now) {
     if (mine) { for (const o of foes.values()) if (o.seen && !o.body.down && !MATCH.mates(G, ME(), o.id) && AL.touches(s, o.body.x, o.body.y, o.body.z, .45, 1.85)) { s.dead = true; AL3D.hall.burst({ x: s.x, y: s.y, z: s.z }, 12); break; } }
     else if (!mate && !H.down && AL.touches(s, b.x, b.y, b.z, .45, 1.85)) {
       const d = s.dmg; s.dmg *= HURT;
-      if (AL.hitSuit(b, H.stats, s, H.shield) === 'block') { s.dmg = d; SFX.block(); pop(w_('blocked'), b.x, b.y + 2, b.z, 'block'); AL3D.hall.burst({ x: s.x, y: s.y, z: s.z }, 16); sendShots([{ ...s, life: 3 }]); }
-      else { blamed(s.from); SFX.hit(); AL3D.hall.shake(.12); pop('-' + AL.HIT * d * HURT, b.x, b.y + 2, b.z, 'ouch'); }
+      if (AL.hitSuit(b, H.stats, s, H.shield) === 'block') { s.dmg = d; SFX.block(); flash('block'); pop(w_('blocked'), b.x, b.y + 2, b.z, 'block'); AL3D.hall.burst({ x: s.x, y: s.y, z: s.z }, 16); sendShots([{ ...s, life: 3 }]); }
+      else { blamed(s.from); SFX.hit(); flash('hit'); AL3D.hall.shake(.12); pop('-' + AL.HIT * d * HURT, b.x, b.y + 2, b.z, 'ouch'); }
     } else if (!mine) for (const o of foes.values()) if (o.id !== s.from && o.seen && !o.body.down && !MATCH.mates(G, s.from, o.id) && AL.touches(s, o.body.x, o.body.y, o.body.z, .45, 1.85)) { s.dead = true; break; }
   }
   H.shots = H.shots.filter(s => !s.dead); if (H.shots.length > 240) H.shots.splice(0, H.shots.length - 240);
@@ -291,7 +292,7 @@ function hud(now) {
   n.innerHTML = `<b>${w_(['smooth', 'okay', 'choppy'][rate(p)])}</b>${wide ? `\n${w_(p.way)}\n${p.delay === null ? '' : w_('delay', { n: p.delay }) + '\n'}${w_('hz', { n: p.hz })}\n${w_('wait', { n: p.wait ?? 0 })}` : ''}`; n.title = w_('netTip');
 }
 let last = performance.now();
-function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now; if (!H || !NET || AL3D.lost) return; try { step(dt, performance.now()); NET.send(makeNews); hud(now); } catch (e) { console.error(e); } }
+function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now; if (!H || !NET || AL3D.lost) return; try { step(AL3D.hall.ready() ? dt : 0, performance.now()); NET.send(makeNews); hud(now); } catch (e) { console.error(e); } }
 let started = false;
-const go = () => { if (started) return; started = true; if (!window.AL3D?.ok) { CARD.open(`<h2 id="cardTitle">${w_('title')}</h2><p>${w_('noGL')}</p><div class="row"><a class="btn go" href="../">${w_('ok')}</a></div>`, { esc: false }); return; } AL3D.mode = 'title'; requestAnimationFrame(frame); startCard(); };
+const go = () => { if (started) return; started = true; if (!window.AL3D?.ok) { CARD.open(`<h2 id="cardTitle">${w_('title')}</h2><p>${w_('noGL')}</p><div class="row"><a class="btn go" href="../">${w_('ok')}</a></div>`, { esc: false }); return; } AL3D.mode = 'title'; AL3D.warmed = () => { if (!H) AL3D.hall.ahead(RULES.course); }; requestAnimationFrame(frame); startCard(); };
 addEventListener('al3d', go); if (window.AL3D) go(); setTimeout(go, 5000);

@@ -78,6 +78,7 @@ const AL_DATA = (() => {
     { id: 'grey', c: '#6e737b' }, { id: 'tan', c: '#b89a6a' }, { id: 'corgi', c: '#d98a3a' }, { id: 'duck', c: '#f5cc2a' },
   ];
   const WEARS = ['shiny', 'worn', 'rusty'];
+  const BEATS = ['steady', 'pulse', 'blink', 'chase'];   // how a light glows (glow.js)
   const LIGHTS = [{ id: 'cyan', c: '#4fe3ff' }, { id: 'white', c: '#f4f8ff' }, { id: 'red', c: '#ff4040' }, { id: 'amber', c: '#ffb02e' },
     { id: 'green', c: '#55ff7a' }, { id: 'blue', c: '#4f7dff' }, { id: 'purple', c: '#c46bff' }];
 
@@ -142,6 +143,6 @@ const AL_DATA = (() => {
   const shape = (pid, sid) => (piece(pid)?.shapes || []).find(s => s.id === sid) || NONE;
   const mat = id => MATS.find(m => m.id === id) || MATS[0];
   const weapon = id => WEAPONS.find(w => w.id === id) || null;
-  return { BUDDIES: ['corgi', 'cat', 'dino', 'duck'], DOG, DOG_FLIES, SKINS, AREAS, PIECES, MATS, PAINTS, WEARS, LIGHTS, WEAPONS, HANDS, STYLES, piece, shape, mat, weapon };
+  return { BUDDIES: ['corgi', 'cat', 'dino', 'duck'], DOG, DOG_FLIES, SKINS, AREAS, PIECES, MATS, PAINTS, WEARS, LIGHTS, BEATS, WEAPONS, HANDS, STYLES, piece, shape, mat, weapon };
 })();
 if (typeof module === 'object') module.exports = AL_DATA;

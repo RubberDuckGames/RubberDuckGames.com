@@ -5,6 +5,7 @@
 // drag or draw on it and shape the elements, zoom in and out".
 import * as THREE from 'three';
 import M3D from '../shared/model3d.js';
+import { loose } from './lights3d.js';
 import { buildShell, buildPart, dispose } from './forge3d.js';
 
 const T = THREE, F = FORGE;
@@ -118,7 +119,7 @@ export function makeCreator(renderer, cv, env, size, enabled) {
       if (camTo) { const k = 1 - Math.exp(-7 * dt); tt.yaw += (camTo.yaw - tt.yaw) * k; tt.pitch += (camTo.pitch - tt.pitch) * k; if (Math.abs(camTo.yaw - tt.yaw) < .005) camTo = null; }
       tt.update(dt); const d = tt.dist; tt.dist = d * (W < H ? Math.min(1.7, H / W * .72) : 1); tt.place(cam, zero); tt.dist = d; inset();
       rigL.rotation.y = tt.yaw; ring.rotation.z += dt * .3;
-      renderer.render(sc, cam);
+      loose(performance.now()); renderer.render(sc, cam);
     },
   };
   return api;

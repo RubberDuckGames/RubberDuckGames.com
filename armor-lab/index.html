@@ -19,25 +19,26 @@
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;800&family=Press+Start+2P&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../shared/base.css">
-<link rel="stylesheet" href="game.css?v=20261223j">
+<link rel="stylesheet" href="game.css?v=20261223k">
 <script src="../shared/no-menu.js"></script>
 <script src="../shared/menu.js"></script>
 <script src="../shared/kit.js?v=20261223"></script>
 <!-- three.js 0.187.0, saved in shared/three, the same as Frost Runes: model3d.js imports the bare name "three", which only an import map resolves (the one inline exception, decided 9 Dec) -->
 <!-- Every file of this game carries a date, the modules through the map too: browsers keep a file for 10 minutes, and a new game.js with yesterday's 3D wouldn't start (the kit's lesson, 12 Dec). Change them all together: sed -i '' 's/v=[0-9]*[a-z]"/v=<new date>a"/g' armor-lab/index.html -->
 <script type="importmap">{ "imports": { "three": "../shared/three/three.module.js", "three/addons/": "../shared/three/addons/",
-  "../shared/model3d.js": "../shared/model3d.js?v=20261223j",
-  "./main3d.js": "./main3d.js?v=20261223j",
-  "./suit3d.js": "./suit3d.js?v=20261223j",
-  "./forge3d.js": "./forge3d.js?v=20261223j",
-  "./creator3d.js": "./creator3d.js?v=20261223j",
-  "./dog3d.js": "./dog3d.js?v=20261223j",
-  "./foes3d.js": "./foes3d.js?v=20261223j",
-  "./metal3d.js": "./metal3d.js?v=20261223j",
-  "./courses3d.js": "./courses3d.js?v=20261223j",
-  "./stuff3d.js": "./stuff3d.js?v=20261223j",
-  "./zombies3d.js": "./zombies3d.js?v=20261223j",
-  "./env3d.js": "./env3d.js?v=20261223j" } }</script>
+  "../shared/model3d.js": "../shared/model3d.js?v=20261223k",
+  "./main3d.js": "./main3d.js?v=20261223k",
+  "./suit3d.js": "./suit3d.js?v=20261223k",
+  "./lights3d.js": "./lights3d.js?v=20261223k",
+  "./forge3d.js": "./forge3d.js?v=20261223k",
+  "./creator3d.js": "./creator3d.js?v=20261223k",
+  "./dog3d.js": "./dog3d.js?v=20261223k",
+  "./foes3d.js": "./foes3d.js?v=20261223k",
+  "./metal3d.js": "./metal3d.js?v=20261223k",
+  "./courses3d.js": "./courses3d.js?v=20261223k",
+  "./stuff3d.js": "./stuff3d.js?v=20261223k",
+  "./zombies3d.js": "./zombies3d.js?v=20261223k",
+  "./env3d.js": "./env3d.js?v=20261223k" } }</script>
 </head>
 <body>
 <div class="bar">
@@ -83,19 +84,20 @@
 <p class="msg" id="msg" role="status" hidden></p>
 <div class="cover" id="cover" hidden><div class="card" id="card" role="dialog" aria-modal="true" aria-labelledby="cardTitle"></div></div>
 <script src="../shared/files.js"></script>
-<script src="data.js?v=20261223j"></script>
-<script src="forge.js?v=20261223j"></script>
-<script src="sets.js?v=20261223j"></script>
-<script src="courses.js?v=20261223j"></script>
-<script src="rules.js?v=20261223j"></script>
-<script src="foes.js?v=20261223j"></script>
-<script src="horde.js?v=20261223j"></script>
-<script src="strings.js?v=20261223j"></script>
-<script src="icons.js?v=20261223j"></script>
-<script src="book.js?v=20261223j"></script>
-<script src="creator.js?v=20261223j"></script>
-<script src="send.js?v=20261223j"></script>
-<script src="game.js?v=20261223j"></script>
-<script type="module" src="main3d.js?v=20261223j"></script>
+<script src="data.js?v=20261223k"></script>
+<script src="glow.js?v=20261223k"></script>
+<script src="forge.js?v=20261223k"></script>
+<script src="sets.js?v=20261223k"></script>
+<script src="courses.js?v=20261223k"></script>
+<script src="rules.js?v=20261223k"></script>
+<script src="foes.js?v=20261223k"></script>
+<script src="horde.js?v=20261223k"></script>
+<script src="strings.js?v=20261223k"></script>
+<script src="icons.js?v=20261223k"></script>
+<script src="book.js?v=20261223k"></script>
+<script src="creator.js?v=20261223k"></script>
+<script src="send.js?v=20261223k"></script>
+<script src="game.js?v=20261223k"></script>
+<script type="module" src="main3d.js?v=20261223k"></script>
 </body>
 </html>

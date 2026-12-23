@@ -246,7 +246,7 @@ const FORGE = (() => {
   // kg and armor are for one in steel; draw: power, if it lights up.
   const KIT = {
     vent: { kg: .1, armor: 1 }, fin: { kg: .15, armor: 1 }, horn: { kg: .3, armor: 1 }, spike: { kg: .08, armor: .5 },
-    crest: { kg: .4, armor: 1, solo: true }, brim: { kg: .5, armor: 3, solo: true }, lamp: { kg: .15, armor: 0, draw: 1 }, eye: { kg: .1, armor: 0, draw: 1 },
+    crest: { kg: .4, armor: 1, solo: true }, brim: { kg: .5, armor: 3, solo: true }, lamp: { kg: .15, armor: 0, draw: 1 }, eye: { kg: .1, armor: 0, draw: 1 }, strip: { kg: .05, armor: 0, draw: 1 }, halo: { kg: .06, armor: 0, draw: 1 }, bars: { kg: .08, armor: 0, draw: 1 }, dots: { kg: .06, armor: 0, draw: 1 },
     pod: { kg: .3, armor: 2 }, rivet: { kg: .01, armor: .1 }, strap: { kg: .08, armor: .2 }, hose: { kg: .15, armor: 0 }, antenna: { kg: .05, armor: 0 },
     ear: { kg: .1, armor: 0 }, bill: { kg: .15, armor: 1, solo: true },
     // what makes a suit go: a core makes power, a jet pushes (newtons), a
@@ -282,12 +282,14 @@ const FORGE = (() => {
   // off the helmet a part starts where it can be seen: up front on the
   // chest and pack, on the outside of an arm or leg, and smaller there
   const ELSE_AT = { h: null, c: [38, 30], b: [35, 10], l: [60, 20], s: [30, 25] }, SPECIAL = { core: [0, 30], band: [0, -20], skirt: [0, -100], cape: [0, 60], wing: [40, 30], jet: [35, -45], aero: [90, 25], tail: [180, -55], prop: [0, 35], engine: [60, -20] };
+  // (the light parts are thin, and sank out of sight under a chest's plates)
+  const LIGHTS_ON = ['strip', 'halo', 'bars', 'dots'];
   function addPart(k, role = 'm', pid = 'helmet', base = null) {
     // on a weapon: guns and blades on the front end, the rest on top or under
     if (kindOf(pid) === 'w') { const at = base && isSlab(base) ? [0, 20] : base && !isTube(base) ? [20, 10] : ({ grip: [180, -30], drum: [180, 20], stock: [0, -196], scope: [0, 0], guard: [0, 60] }[k] || (KIT[k].gun || KIT[k].hits && k !== 'axe' && k !== 'hammer' ? [0, 196] : [90, 40])).slice(); return { k, at, turn: 0, s: [1, 1], t: 1, lift: 0, role, both: false }; }
     // a pack's front is his back, so its tail goes on the front; on the head a propeller goes on top
     const w = kindOf(pid), at = (w === 'h' && KIT_AT[k] || (k === 'tail' && w === 'b' && [0, -55]) || (k === 'prop' && w === 'h' && [0, 88]) || SPECIAL[k] || ELSE_AT[w] || [40, 20]).slice(), n = w === 'l' || w === 's' ? .7 : 1;
-    return { k, at, turn: 0, s: [n, n], t: n, lift: 0, role, both: !KIT[k].solo && at[0] !== 0 && (w === 'h' || w === 'c' || w === 'b') };
+    return { k, at, turn: 0, s: [n, n], t: n, lift: LIGHTS_ON.includes(k) && w !== 'h' ? .014 : 0, role, both: !KIT[k].solo && at[0] !== 0 && (w === 'h' || w === 'c' || w === 'b') };
   }
   // Somewhere free for a new part, so five barrels in a row are five
   // barrels: its usual place, then round the end of a gun and along its

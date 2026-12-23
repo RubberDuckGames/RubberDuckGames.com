@@ -8,6 +8,7 @@
 // the hall. All drawn here, fresh, from simple solids; each faces +z.
 import * as THREE from 'three';
 import { look, G, glow, outline } from './suit3d.js';
+import { wire } from './lights3d.js';
 import { wornForge } from './forge3d.js';
 
 const T = THREE;
@@ -116,12 +117,12 @@ const BUDDY = {
 export function buildBuddy(kind, suit, power = 1) {
   if (!BUDDY[kind]) return null;
   const R = BUDDY[kind]();
-  const chest = suit.pieces.chest, pc = chest.shape !== 'none' ? chest : { mat: 'steel', paint: 'none', wear: 'shiny', light: chest.light || 'cyan' };
+  const chest = suit.pieces.chest, pc = chest.shape !== 'none' ? chest : { mat: 'steel', paint: 'none', wear: 'shiny', light: chest.light || 'cyan', beat: chest.beat };
   const m = role => look(pc, role, power);
   const lc = (D.LIGHTS.find(l => l.id === pc.light) || D.LIGHTS[0]).c;
   const jets = [], lights = [];
   const dg = suit.dog || {};
-  const lit = (parent, pos, size, jet) => { const s = glow(lc, size); s.position.set(...pos); parent.add(s); (jet ? jets : lights).push(s); };
+  const lit = (parent, pos, size, jet) => { const s = glow(lc, size, pc.beat); s.position.set(...pos); parent.add(s); (jet ? jets : lights).push(s); };
   // the helmet and the body armor are made for the corgi and scaled to fit
   const hg = new T.Group(); hg.scale.setScalar(R.hs); R.head.add(hg);
   const bg = new T.Group(); bg.scale.set(R.bs[0], R.bs[0], R.bs[1]); R.body.add(bg);
@@ -160,7 +161,7 @@ export function buildBuddy(kind, suit, power = 1) {
     case 'dradio': mesh(bg, G.plate(.12, .1, .1, .02), m('m'), [0, .15, -.06]); mesh(bg, G.cyl(.003, .004, .2), m('d'), [.04, .27, -.08]); break;
   }
   R.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  return Object.assign(R, { kind, jets, lights });
+  return Object.assign(R, { kind, jets, lights, power, L: wire(R.root, lights, .8) });
 }
 
 // sit, stand, run, fly. t: seconds

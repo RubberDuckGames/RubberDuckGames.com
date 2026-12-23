@@ -56,7 +56,7 @@ const AL = (() => {
   function cleanSuit(raw) {
     if (!raw || typeof raw !== 'object' || !raw.pieces || typeof raw.pieces !== 'object') return null;
     const s = newSuit(1), ids = l => l.map(x => x.id), has = (list, v, or) => list.includes(v) ? v : or, num = v => typeof v === 'number' && isFinite(v), own = (o, k) => o && typeof o === 'object' && Object.hasOwn(o, k) ? o[k] : undefined;
-    const fin = x => ({ mat: has(ids(D.MATS), x?.mat, 'steel'), paint: has(ids(D.PAINTS), x?.paint, 'none'), wear: has(D.WEARS, x?.wear, 'shiny'), light: has(ids(D.LIGHTS), x?.light, 'cyan') });
+    const fin = x => ({ mat: has(ids(D.MATS), x?.mat, 'steel'), paint: has(ids(D.PAINTS), x?.paint, 'none'), wear: has(D.WEARS, x?.wear, 'shiny'), light: has(ids(D.LIGHTS), x?.light, 'cyan'), ...(D.BEATS.indexOf(x?.beat) > 0 ? { beat: x.beat } : {}) });   // (no beat is steady)
     const part = c => {
       try { c = F.clean(c && JSON.parse(JSON.stringify(c))); } catch (e) { return null; } if (!c) return null;
       for (const k of ['w', 'h', 'd']) c.base[k] = clamp(c.base[k], .004, 1); if (c.neck !== undefined && !num(c.neck)) delete c.neck;

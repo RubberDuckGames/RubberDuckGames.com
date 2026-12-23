@@ -4,6 +4,7 @@
 // face, a dark seam round it where it meets the shell, and brushed metal,
 // carbon weave, leather grain or foam pores in its skin, all made in code.
 import * as THREE from 'three';
+import { lit as shine } from './lights3d.js';
 
 const T = THREE, F = FORGE, D = AL_DATA;
 
@@ -49,7 +50,7 @@ const DART = new T.MeshStandardMaterial({ color: '#f08a1e', roughness: .8 });   
 const mats = new Map(), RUST = new T.Color('#7d3f1e');
 export function forgeLook(pc, role, power) {
   const m = D.mat(pc.mat), paint = D.PAINTS.find(p => p.id === pc.paint) || D.PAINTS[0], light = (D.LIGHTS.find(l => l.id === pc.light) || D.LIGHTS[0]).c;
-  const lit = role === 'l' || role === 'g', key = [role, pc.mat, pc.paint, pc.wear, lit ? light + Math.round(power * 10) : ''].join('|');
+  const lit = role === 'l' || role === 'g', key = [role, pc.mat, pc.paint, pc.wear, lit ? light + Math.round(power * 10) + (role === 'l' && pc.beat || '') : ''].join('|');
   if (mats.has(key)) return mats.get(key);
   let mat;
   if (role === 'o') return DART;
@@ -65,7 +66,7 @@ export function forgeLook(pc, role, power) {
     const deep = DEPTH[kind] * (pc.wear === 'shiny' ? 1 : 2);
     mat = new T.MeshStandardMaterial({ color: c, metalness: metal, roughness: Math.min(1, rough * 1.15), normalMap: s.normal, normalScale: new T.Vector2(deep, deep), roughnessMap: s.rough, vertexColors: true, side: T.DoubleSide });
   }
-  mats.set(key, mat); return mat;
+  if (lit) { shine(mat, role === 'l' ? pc.beat : 'steady'); mat.userData.glass = role === 'g'; } mats.set(key, mat); return mat;
 }
 
 // ---------- Building meshes ----------
@@ -229,6 +230,11 @@ const KITS = {
   horn: () => [['t', mv(new T.TorusGeometry(.021, .005, 10, 28), 0, 0, .004)], ['m', taper([[0, 0, -.004], [.006, .004, .03], [.03, .03, .062], [.04, .078, .078], [.026, .13, .072]], .02, .0015, 11)]],
   spike: () => [['t', mv(Cyl(.013, .015, .006), 0, 0, .003, UP)], ['m', mv(new T.ConeGeometry(.0105, .05, 20), 0, 0, .03, UP)]],
   lamp: () => [['m', mv(Cyl(.021, .024, .016), 0, 0, .008, UP)], ['t', mv(new T.TorusGeometry(.019, .0035, 10, 30), 0, 0, .016)], ['l', mv(new T.SphereGeometry(.017, 20, 10, 0, 6.3, 0, UP), 0, 0, .012, UP)]],
+  // lights to put on (23 Dec): a strip, a ring, three bars, a row of dots
+  strip: () => [['d', slab(.014, .12, .006, .006)], ['l', mv(slab(.006, .108, .005, .003), 0, 0, .005)]],
+  halo: () => [['d', new T.TorusGeometry(.032, .0055, 10, 40)], ['l', mv(new T.TorusGeometry(.032, .0036, 10, 40), 0, 0, .004)]],
+  bars: () => [['d', slab(.07, .058, .005, .008)], ...[-1, 0, 1].map(i => ['l', mv(slab(.054, .008, .005, .003), 0, i * .016, .005)])],
+  dots: () => [['d', slab(.016, .12, .005, .007)], ...[-2, -1, 0, 1, 2].map(i => ['l', mv(new T.SphereGeometry(.0056, 14, 8, 0, 6.3, 0, UP), 0, i * .0225, .003, UP)])],
   eye: () => [['d', slab(.056, .024, .004, .01)], ['l', mv(cut([[-.022, -.004], [.02, -.007], [.024, .006], [-.004, .006]], .004, .001), 0, 0, .004)]],
   pod: () => [['m', mv(Cyl(.034, .038, .014, 36), 0, 0, .007, UP)], ['t', mv(new T.TorusGeometry(.031, .004, 10, 36), 0, 0, .014)], ['d', mv(Cyl(.024, .024, .004, 30), 0, 0, .014, UP)], ...[0, 1, 2, 3, 4, 5].map(i => ['t', mv(new T.BoxGeometry(.004, .017, .004), Math.sin(i * 1.047) * .0135, Math.cos(i * 1.047) * .0135, .017, 0, 0, -i * 1.047)]), ['m', mv(Cyl(.007, .008, .008), 0, 0, .017, UP)]],
   rivet: () => [['m', mv(new T.SphereGeometry(.0052, 14, 8, 0, 6.3, 0, UP).scale(1, .7, 1), 0, 0, 0, UP)]],
@@ -341,7 +347,7 @@ export function buildPart(c, p, i, pc, power, glow, fine = 1) {
     }
     const K = F.KIT[p.k];
     if (glow && p.k !== 'line' && (p.role === 'l' || K?.draw || K?.lit)) {
-      const lc = (D.LIGHTS.find(l => l.id === fin.light) || D.LIGHTS[0]).c, d = F.frame(p, c.base).c, v = F.point(c, side < 0 ? [-d[0], d[1], d[2]] : d, p.lift + (K?.jet ? .06 * p.t : .02)), w = K?.glowAt && F.stand(c, p, side), s = glow(lc, K?.lit ? .2 : K?.jet ? .09 * p.s[0] : Math.min(.1, F.nom(c.base) * .6)); s.position.set(side < 0 ? -v[0] : v[0], v[1], v[2]); if (w) s.position.set(...[0, 1, 2].map(i => (w.at[i] + w.X[i] * K.glowAt[0] * p.s[0] + w.Y[i] * K.glowAt[1] * p.s[1] + w.Z[i] * K.glowAt[2] * p.t) * (i || side > 0 ? 1 : -1))); s.material.opacity = Math.min(1, .1 + power * .6); h.add(s); (K?.jet ? jets : lights).push(s);
+      const lc = (D.LIGHTS.find(l => l.id === fin.light) || D.LIGHTS[0]).c, d = F.frame(p, c.base).c, v = F.point(c, side < 0 ? [-d[0], d[1], d[2]] : d, p.lift + (K?.jet ? .06 * p.t : .02)), w = K?.glowAt && F.stand(c, p, side), s = glow(lc, K?.lit ? .2 : K?.jet ? .09 * p.s[0] : Math.min(.1, F.nom(c.base) * .6), fin.beat); s.position.set(side < 0 ? -v[0] : v[0], v[1], v[2]); if (w) s.position.set(...[0, 1, 2].map(i => (w.at[i] + w.X[i] * K.glowAt[0] * p.s[0] + w.Y[i] * K.glowAt[1] * p.s[1] + w.Z[i] * K.glowAt[2] * p.t) * (i || side > 0 ? 1 : -1))); s.material.opacity = Math.min(1, .1 + power * .6); h.add(s); (K?.jet ? jets : lights).push(s);
     }
   }
   return { group: g, lights, jets, spins };
@@ -376,7 +382,7 @@ function melt(root) {
 const kept = new WeakMap();
 // One made part for the suit: { group, lights, jets }, a fresh copy each time.
 export function wornForge(c, pc, power, glow, fine) {
-  const key = [c.rev || 0, c.parts.length, pc.mat, pc.paint, pc.wear, pc.light, Math.round(power * 10), fine].join('|');
+  const key = [c.rev || 0, c.parts.length, pc.mat, pc.paint, pc.wear, pc.light, pc.beat || '', Math.round(power * 10), fine].join('|');
   let k = kept.get(c);
   if (!k || k.key !== key) {
     if (k) k.mesh.children.forEach(m => m.geometry.dispose());
@@ -393,4 +399,6 @@ export function wornForge(c, pc, power, glow, fine) {
   for (const { s, jet, at } of k.glows) { const q = s.clone(); q.material = s.material.clone(); q.position.copy(at); group.add(q); (jet ? jets : lights).push(q); }
   return { group, lights, jets, spins };
 }
-export const dispose = o => o.traverse(m => { if (m.userData.own) m.geometry.dispose(); });
+// each metal's grain, to be made ahead
+export const grains = () => [...new Set(['metal', ...Object.values(KIND)])].map(k => () => { skin(k); });
+export const dispose = o => o.traverse(m => { if (m.userData.own) m.geometry.dispose(); if (m.material?.userData?.mine) m.material.dispose(); });

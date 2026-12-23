@@ -54,10 +54,15 @@ const SFX = {
   fade: () => tone(700, .5, 'sine', 0, .05, 90), eyes: () => { tone(140, .5, 'sine', 0, .07, 260); tone(147, .5, 'sine', .05, .06, 275); },
   // zombies: a low moan that wavers, quieter from further off
   groan: d => { const f = 85 + Math.random() * 50, v = .07 / (1 + d * .12); tone(f, .35, 'sawtooth', 0, v, f * 1.25); tone(f * 1.25, .6, 'sawtooth', .32, v, f * .7); }, wave: () => { tone(110, .5, 'sawtooth', 0, .06, 116); tone(82, .9, 'sawtooth', .45, .07, 78); },
+  // the lights have a note of their own, by their colour, and it's quiet
+  light: kind => { const n = lightNote(); if (kind === 'hit') tone(n, .28, 'sine', 0, .04, n * .5); else if (kind === 'block') { tone(n * 2, .16, 'sine', 0, .035); tone(n * 3, .22, 'sine', .05, .03); } else tone(n * 1.5, .12, 'sine', 0, .025, n * 2.5); },
+  powerUp: at => at.forEach(h => tone(lightNote() * (1 + h), .16, 'sine', h / 1.12 * GLOW.UP, .035)),
   squeak: () => { tone(1200, .12, 'sine', 0, .06, 2200); tone(2000, .1, 'sine', .12, .05, 1300); },
   down: () => [784, 659, 523, 392].forEach((f, i) => tone(f, .14, 'square', i * .1)),
 };
 
+const lightNote = () => [523, 587, 659, 698, 784, 880, 988][Math.max(0, D.LIGHTS.findIndex(l => l.id === suit().pieces.chest.light))];
+const flash = kind => { if (AL3D.hall.flare(kind)) SFX.light(kind); };
 // each buddy has its own sound
 const buddySound = () => (({ corgi: SFX.woof, cat: SFX.meow, dino: SFX.roar, duck: SFX.squeak })[suit().buddy] || SFX.pick)();
 
@@ -77,7 +82,7 @@ const cardOpen = () => CARD.isOpen() || RDG.menuOpen();
 function slot(pid) {
   const s = suit(); if (s.pieces[pid]) return s.pieces[pid];
   const now = pid.startsWith('w-') ? s.weapons[pid.slice(2)] : s.dog[pid], c = s.pieces.chest; s.made = s.made || {};
-  if (!s.made[pid]) s.made[pid] = { mat: c.mat, paint: c.paint, wear: c.wear, light: c.light };
+  if (!s.made[pid]) s.made[pid] = { mat: c.mat, paint: c.paint, wear: c.wear, light: c.light, beat: c.beat };
   s.made[pid].shape = now; return s.made[pid];
 }
 function settle(pid) { const s = suit(), m = s.made?.[pid]; if (!m || s.pieces[pid] || (m.shape !== 'custom' && m.shape !== 'none')) return; if (pid.startsWith('w-')) s.weapons[pid.slice(2)] = m.shape; else s.dog[pid] = m.shape; }
@@ -100,6 +105,8 @@ function changed(rebuild = true) {
 // ---------- The panel ----------
 const PIC = { corgi: null, head: ['helmet', 'greathelm'], chest: ['chest', 'breastplate'], shoulders: ['shoulders', 'pauldron'], arms: ['forearm', 'vambrace'], hands: ['gloves', 'gauntlet'], legs: ['shin', 'greave'], feet: ['boots', 'sabaton'], back: ['back', 'jetpack'], weapons: ['w-right', 'sword'] };
 const STYLE_MARK = { hoplite: '🏛️', dragon: '🐲', knight: '⚔️', soldier: '🪖', trooper: '🚀', power: '⚡', foam: '📦' };
+// how a light glows: steady, pulse, blink or chase, each button doing it
+const beatRow = (now, c, all = '') => `<div class="frow"><div class="sws" role="group" aria-label="${t('rowBeat')}">${D.BEATS.map(k => `<button class="sw beat beat-${k}" type="button" data-beat="${k}" data-c="${c}" aria-pressed="${k === (now || 'steady')}" aria-label="${t('beats.' + k)}" title="${t('beats.' + k)}">${ICON('beat-' + k)}</button>`).join('')}${all}</div></div>`;
 const PLAIN = { shape: 'none', mat: 'steel', paint: 'none', wear: 'shiny', light: 'cyan' };
 const thumbOf = (pid, pc) => window.AL3D?.ok ? AL3D.thumb(pid, pc) : '';
 const AREAS = [...D.AREAS, 'corgi'];
@@ -142,7 +149,7 @@ function renderPanel() {
     f += row('mat', 'rowMetal', D.MATS, pc.mat, 'metal', t('mats.' + pc.mat), true);
     f += row('paint', 'rowPaint', D.PAINTS, pc.paint, 'paint', t('paints.' + pc.paint), true);
     f += `<div class="frow"><div class="sws" role="group" aria-label="${t('rowWear')}">${D.WEARS.map(w => `<button class="sw wear-${w}" type="button" data-wear="${w}" aria-pressed="${w === pc.wear}" aria-label="${t('wears.' + w)}" title="${t('wears.' + w)}"></button>`).join('')}</div></div>`;
-    if (sh.lights || (now === 'custom' && FORGE.weigh(pc.custom, pc, D.mat).draw)) f += row('light', 'rowLight', D.LIGHTS, pc.light, 'lightsw', t('lights.' + pc.light), true);
+    if (sh.lights || (now === 'custom' && FORGE.weigh(pc.custom, pc, D.mat).draw)) f += row('light', 'rowLight', D.LIGHTS, pc.light, 'lightsw', t('lights.' + pc.light), true) + beatRow(pc.beat, D.LIGHTS.find(l => l.id === pc.light).c, `<button class="all" type="button" data-all="beat" aria-label="${t('allPieces')}" title="${t('allPieces')}">${ICON('suit')}</button>`);
   }
   $('#finish').innerHTML = f;
   $('#finish').querySelectorAll('[data-c]').forEach(b => { b.style.setProperty('--c', b.dataset.c); });
@@ -226,7 +233,7 @@ $('#backBtn').addEventListener('click', () => { if (!busy) wholeSuit(); });
 // belts, emblems) keep their list of shapes. Its tabs go between them.
 const touched = new Set();   // pieces changed since he left the whole suit
 function openCreator() {
-  const pid = piece, pc = slot(pid), fin = () => ({ mat: pc.mat, paint: pc.paint, wear: pc.wear, light: pc.light });
+  const pid = piece, pc = slot(pid), fin = () => ({ mat: pc.mat, paint: pc.paint, wear: pc.wear, light: pc.light, beat: pc.beat });
   if (CREATOR.isOpen()) shutCreator();
   mode = 'creator'; AL3D.mode = 'creator'; $('#panel').hidden = true; $('#suitBtn').hidden = true; $('#backBtn').hidden = false; $('#zoom').hidden = false; labelsEl.hidden = true;
   CREATOR.open(pid, pc, {
@@ -234,7 +241,7 @@ function openCreator() {
     save: () => { settle(pid); save(); }, close: wholeSuit, tabs: () => { const h = tabRow(); return h ? `<div class="tabs" role="tablist">${h}</div>` : ''; }, piece: goPiece,
     pic: k => D.piece(pid) ? AL3D.presetPic(pid, k, fin()) : AL3D.madePic(pid, { ...fin(), custom: FORGE.preset(k, pid) }, 'p-' + k), kitPic: AL3D.kitPic,
     none: () => { pc.shape = 'none'; settle(pid); touched.add(pid); if (isDog(pid)) goPiece('who'); else wholeSuit(); },
-    all: f => { for (const p of D.PIECES) { const x = suit().pieces[p.id]; if (x.shape === 'none' || p.id === 'body' || p.id === 'hood') continue; Object.assign(x, { mat: f.mat, paint: p.id === 'emblem' ? x.paint : f.paint, wear: f.wear, light: f.light }); touched.add(p.id); } for (const m of Object.values(suit().made || {})) Object.assign(m, { mat: f.mat, paint: f.paint, wear: f.wear, light: f.light }); save(); },
+    all: f => { for (const p of D.PIECES) { const x = suit().pieces[p.id]; if (x.shape === 'none' || p.id === 'body' || p.id === 'hood') continue; Object.assign(x, { mat: f.mat, paint: p.id === 'emblem' ? x.paint : f.paint, wear: f.wear, light: f.light, beat: f.beat || 'steady' }); touched.add(p.id); } for (const m of Object.values(suit().made || {})) Object.assign(m, { mat: f.mat, paint: f.paint, wear: f.wear, light: f.light, beat: f.beat || 'steady' }); save(); },
   });
 }
 function shutCreator() {
@@ -260,7 +267,7 @@ function closeCreator() {
 // a new piece takes the finish of the chest, or its style's own
 function freshFinish(pid, shapeId) {
   const s = suit(), st = D.STYLES[D.shape(pid, shapeId).style], chest = s.pieces.chest;
-  if (chest.shape !== 'none' && pid !== 'body' && pid !== 'hood') return { mat: chest.mat, paint: chest.paint, wear: chest.wear, light: chest.light };
+  if (chest.shape !== 'none' && pid !== 'body' && pid !== 'hood') return { mat: chest.mat, paint: chest.paint, wear: chest.wear, light: chest.light, beat: chest.beat };
   if (st) return { mat: pid === 'body' || pid === 'hood' ? 'leather' : st.mat, paint: st.paint, wear: 'shiny', light: st.light };
   return {};
 }
@@ -280,11 +287,11 @@ $('#panel').addEventListener('click', e => {
     changed(); return;
   }
   const pc = s.pieces[piece];
-  for (const k of ['mat', 'paint', 'wear', 'light']) if (d[k]) { pc[k] = d[k]; SFX.pick(); changed(); return; }
+  for (const k of ['mat', 'paint', 'wear', 'light', 'beat']) if (d[k]) { pc[k] = d[k]; SFX.pick(); changed(); return; }
   if (d.all) {
     // the same metal, paint or light on every piece that has one; the under
     // layer keeps its cloth (it isn't plate)
-    for (const p of D.PIECES) { const x = s.pieces[p.id]; if (x.shape === 'none') continue; if (d.all === 'mat' && (p.id === 'body' || p.id === 'hood')) continue; if (d.all === 'light' && x.shape !== 'custom' && !D.shape(p.id, x.shape).lights) continue; x[d.all] = pc[d.all]; }
+    for (const p of D.PIECES) { const x = s.pieces[p.id]; if (x.shape === 'none') continue; if (d.all === 'mat' && (p.id === 'body' || p.id === 'hood')) continue; if ((d.all === 'light' || d.all === 'beat') && x.shape !== 'custom' && !D.shape(p.id, x.shape).lights) continue; x[d.all] = pc[d.all] || 'steady'; }
     SFX.done(); changed(); return;
   }
   if (d.act === 'style') return styleCard();
@@ -309,7 +316,7 @@ function build(then, ids) {
   msg(t('building'));
   const next = () => {
     const id = q.shift();
-    if (!id) { busy = false; $('#panel').classList.remove('busy'); hideMsg(); SFX.done(); changed(); if (then) then(); return; }
+    if (!id) { busy = false; $('#panel').classList.remove('busy'); hideMsg(); SFX.done(); changed(); if (then) then(); else SFX.powerUp(AL3D.lab.powerUp()); return; }
     SFX.build();
     AL3D.lab.fit(id, () => { suit().built[id] = sig(id); changed(); next(); });
   };
@@ -471,7 +478,7 @@ $('#card').addEventListener('click', e => {
   const b = e.target.closest('button'), d = b?.dataset; if (!d || b.disabled) return; const f = S.foes;
   if (d.foe) { f.pick = d.foe; save(); SFX.pick(); foeCard(); }
   else if (d.foegun) foeSet('gun', d.foegun); else if (d.foecolor) foeSet('color', d.foecolor);
-  else if (d.course) { S.course = d.course; save(); SFX.pick(); foeCard(); }
+  else if (d.course) { S.course = d.course; save(); AL3D.hall.ahead(S.course); SFX.pick(); foeCard(); }
   else if (d.foemany) { f.n = +d.foemany; save(); SFX.pick(); foeCard(); }
   else if (d.act === 'foeBin') { const i = +f.pick[1], was = f.mine.splice(i, 1)[0]; f.pick = was.kind; save(); SFX.none(); foeCard(`${t('foeGone')} <button class="pill" type="button" data-act="foeBack">${t('forge.undo')}</button>`); foeCard.was = [i, was]; }
   else if (d.act === 'foeBack' && foeCard.was) { const [i, x] = foeCard.was; foeCard.was = null; f.mine.splice(i, 0, x); f.pick = 'm' + i; save(); foeCard(); }
@@ -612,6 +619,7 @@ function goHall() {
   btns.label('a', stats.canFly ? t('btnFly') : t('btnJump'));
   btns.label('b', !w ? t('btnSwing') : w.kind === 'gas' ? t('btnFart') : w.kind === 'melee' ? t('btnSwing') : w.lob ? t('btnThrow') : t('btnFire'));
   btns.label('x', stats.shield ? t('btnShield') : '');
+  SFX.powerUp(AL3D.hall.powerUp()); setTimeout(() => { if (mode === 'hall' && !AL3D.hall.ready()) say(t('opening'), 1800); }, 350);
   $('#labBtn').textContent = '🔧 ' + t('toLab');
   hud();
 }
@@ -695,7 +703,7 @@ function useWeapon(hand) {
   H.log.fired++;
   H.shots.push(AL.shot(from.x, from.y, from.z, v.x, v.y, v.z, { from: 'me', dmg: w.dmg, grav: g, look: w.glow ? 'glow' : w.id === 'darts' ? 'dart' : w.lob ? 'lob' : 'me', lob: !!w.lob }));
   H.aimT = .25;
-  SFX.fire();
+  SFX.fire(); flash('fire');
 }
 // A made weapon: every barrel fires the way it points, each at its own pace,
 // and kicks him the other way. Only the ones pointing ahead are helped onto
@@ -705,11 +713,11 @@ function useMade(hand) {
   if (m.dmg && H.cd[hand] <= 0) { H.cd[hand] = m.every; swingAt({ reach: m.reach, dmg: m.dmg }, b, f, hand); }
   const v = AL.volley(m, hand, b, stats, AL.aimAt(b, [...H.robots.filter(r => !hid(r)).map(r => ({ x: r.x, y: midOf(r), z: r.z })), ...H.targets.filter(tg => !tg.down).map(tg => ({ x: tg.x, y: tg.h - .03, z: tg.z }))], WORLD.boxes));
   for (const g of v.gas) gasCloud(g.x, g.z, g.r, g.dmg);
-  if (v.shots.length) { H.shots.push(...v.shots); H.log.fired += v.shots.length; SFX.fire(); H.aimT = .25; }
+  if (v.shots.length) { H.shots.push(...v.shots); H.log.fired += v.shots.length; SFX.fire(); flash('fire'); H.aimT = .25; }
   while (H.shots.length > 150) H.shots.splice(H.shots.findIndex(s => s.from === 'me'), 1);
 }
 function swingAt(w, b, f, hand) {
-  if (hand !== 'left') H.swing = 0; SFX.swing();
+  if (hand !== 'left') H.swing = 0; SFX.swing(); flash('fire');
   const bots = H.robots.filter(r => !hid(r));
   AL.melee(b, w, bots.map(r => ({ x: r.x, y: r.y, z: r.z, r: r.wide }))).forEach(i => hitBot(bots[i], w.dmg, f));
   AL.melee(b, w, H.targets.map(tg => ({ x: tg.x, y: tg.h - 1.5, z: tg.z, r: .5 }))).forEach(i => hitTarget(H.targets[i]));
@@ -860,8 +868,8 @@ function stepHall(dt, now) {
     } else if (AL.touches(s, b.x, b.y, b.z, .45, 1.85)) {
       const r = AL.whereHit(b, s, { x: s.vx, z: s.vz }), was = b.hp, whole = s.dmg; s.dmg *= H.regions[r].take;
       const res = AL.hitSuit(b, stats, s, H.shield); if (res === 'block') s.dmg = whole; else took(r, was - b.hp);
-      if (res === 'block') { H.tally.blocks++; SFX.block(); pop(t('blocked'), b.x, b.y + 2, b.z, 'block'); AL3D.hall.burst({ x: s.x, y: s.y, z: s.z }, 16); }
-      else { SFX.hit(); AL3D.hall.shake(.12); pop('-' + Math.round(AL.HIT * s.dmg), b.x, b.y + 2, b.z, 'ouch'); }
+      if (res === 'block') { H.tally.blocks++; SFX.block(); flash('block'); pop(t('blocked'), b.x, b.y + 2, b.z, 'block'); AL3D.hall.burst({ x: s.x, y: s.y, z: s.z }, 16); }
+      else { SFX.hit(); flash('hit'); AL3D.hall.shake(.12); pop('-' + Math.round(AL.HIT * s.dmg), b.x, b.y + 2, b.z, 'ouch'); }
     }
   }
   H.shots = H.shots.filter(s => !s.dead);
@@ -884,10 +892,10 @@ function stepHall(dt, now) {
 // a bad guy ran into him: a shield up toward it takes the blow
 function bumped(q) {
   const b = H.body, f = AL.facing(b.yaw);
-  if (H.shield && !q.up && f.x * -q.x + f.z * -q.z > .4) { H.tally.blocks++; SFX.block(); pop(t('blocked'), b.x, b.y + 2, b.z, 'block'); return; }
+  if (H.shield && !q.up && f.x * -q.x + f.z * -q.z > .4) { H.tally.blocks++; SFX.block(); flash('block'); pop(t('blocked'), b.x, b.y + 2, b.z, 'block'); return; }
   const r = q.up ? 'legs' : AL.whereHit(b, { x: b.x, y: b.y + 1.2, z: b.z }, q), n = AL.HIT * q.dmg * H.regions[r].take, was = b.hp;
   b.hp = Math.max(0, b.hp - n); took(r, was - b.hp); b.vx += q.x * 5; b.vz += q.z * 5; if (q.up) { b.vy = q.up; b.ground = false; }
-  SFX.hit(); AL3D.hall.shake(.25); pop('-' + Math.round(n), b.x, b.y + 2, b.z, 'ouch');
+  SFX.hit(); flash('hit'); AL3D.hall.shake(.25); pop('-' + Math.round(n), b.x, b.y + 2, b.z, 'ouch');
 }
 // what each one sounds like, and the dust it kicks up
 function foeSound(f, r) {
@@ -919,7 +927,7 @@ function frame(now) {
   if (!window.AL3D?.ok || AL3D.lost) return;
   idleFart(dt);
   try {
-    if (mode === 'hall' && H) { if (!cardOpen()) stepHall(dt, now); else AL3D.hall.frame(0, { body: H.body, shield: false, swing: -1, aim: 0, robots: H.robots, targets: H.targets, shots: H.shots, loose: H.loose, look: 0, dog: H.dog, duck: H.duck, bored: H.bored }, now); }
+    if (mode === 'hall' && H) { if (!cardOpen()) stepHall(AL3D.hall.ready() ? dt : 0, now); else AL3D.hall.frame(0, { body: H.body, shield: false, swing: -1, aim: 0, robots: H.robots, targets: H.targets, shots: H.shots, loose: H.loose, look: 0, dog: H.dog, duck: H.duck, bored: H.bored }, now); }
     else if (mode === 'creator') { if (!cardOpen()) CREATOR.step(dt); AL3D.creator.frame(dt); }
     else { AL3D.lab.frame(dt, now); drawLabels(); }
   } catch (e) { console.error(e); }
@@ -933,6 +941,7 @@ function ready() {
     openCard(`<h2 id="cardTitle">${t('noGLTitle')}</h2><p>${t('noGL')}</p><div class="row"><a class="btn go" href="../">${t('ok')}</a></div>`, { esc: false });
     return;
   }
+  AL3D.warmed = () => { if (mode !== 'hall') AL3D.hall.ahead(COURSES.IDS.includes(S.course) ? S.course : 'hall'); };
   AL3D.onTap = (x, y) => { if (mode !== 'lab' || busy || cardOpen()) return; const id = AL3D.lab.pick(x, y); if (id) { SFX.pick(); selectPiece(id); } };
   AL3D.busy = () => busy || cardOpen();
   const base = 4.2;

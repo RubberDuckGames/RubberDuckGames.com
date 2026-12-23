@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import M3D from '../shared/model3d.js';
 import { wornForge, dispose } from './forge3d.js';
+import { LOOSE, lit as shine, tick, wire } from './lights3d.js';
 
 // data.js is a classic script; its const is in the page's global scope, which modules can read
 const D = AL_DATA;
@@ -25,7 +26,7 @@ const RUST = col('#7d3f1e');
 function look(pc, role, power) {
   const m = D.mat(pc.mat), paint = D.PAINTS.find(p => p.id === pc.paint) || D.PAINTS[0];
   const light = (D.LIGHTS.find(l => l.id === pc.light) || D.LIGHTS[0]).c;
-  const key = [role, pc.mat, pc.paint, pc.wear, role === 'l' || role === 'g' ? light + Math.round(power * 10) : ''].join('|');
+  const key = [role, pc.mat, pc.paint, pc.wear, role === 'l' || role === 'g' ? light + Math.round(power * 10) + (role === 'l' && pc.beat || '') : ''].join('|');
   if (mats.has(key)) return mats.get(key);
   let mat;
   if (role === 'l') {
@@ -45,6 +46,7 @@ function look(pc, role, power) {
     if (pc.wear === 'rusty') { c.lerp(RUST, .5); metal *= .45; rough = .85; }
     mat = new T.MeshStandardMaterial({ color: c, metalness: metal, roughness: rough, side: T.DoubleSide });
   }
+  if (role === 'l' || role === 'g') { shine(mat, role === 'l' ? pc.beat : 'steady'); mat.userData.glass = role === 'g'; }
   mats.set(key, mat);
   return mat;
 }
@@ -60,7 +62,7 @@ const FIXED = {
 
 // a soft round glow for every light, drawn on top of the bloom we don't have
 let glowTex = null;
-function glow(c, size) {
+function glow(c, size, beat) {
   if (!glowTex) {
     const cv = document.createElement('canvas'); cv.width = cv.height = 64;
     const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -69,7 +71,7 @@ function glow(c, size) {
     glowTex = new T.CanvasTexture(cv);
   }
   const s = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: col(c), blending: T.AdditiveBlending, transparent: true, depthWrite: false }));
-  s.scale.setScalar(size); s.userData.noPick = true; s.userData.glow = size;
+  s.scale.setScalar(size); s.userData.noPick = true; s.userData.glow = size; s.userData.beat = beat || 'steady';
   return s;
 }
 
@@ -482,7 +484,7 @@ export function buildSuit(suit, opt = {}) {
           // scl has to be 1 if it isn't given: without it the under layer's
           // sleeves and trouser legs had no size, and never showed in version 1
           addTo(bone, s, geo, role, pos = [0, 0, 0], rot = 0, scl = 1) { meshOn(g, R, bone + (s > 0 ? 'L' : 'R'), 0, geo, look(pc, role, lit), pos, rot, scl); },
-          glow(bone, pos, size, kind) { const lc = (D.LIGHTS.find(l => l.id === pc.light) || D.LIGHTS[0]).c; const s = glow(lc, size); placeOn(g, R, bone, side, s, pos); s.material.opacity = Math.min(1, .15 + power); (kind === 'jet' || kind === 'palm' ? jets : lights).push(s); },
+          glow(bone, pos, size, kind) { const lc = (D.LIGHTS.find(l => l.id === pc.light) || D.LIGHTS[0]).c; const s = glow(lc, size, pc.beat); placeOn(g, R, bone, side, s, pos); s.material.opacity = Math.min(1, .15 + power); (kind === 'jet' || kind === 'palm' ? jets : lights).push(s); },
         };
         SH[pc.shape](ctx);
       }, p.area, opt.labels ? opt.labels[p.id] : p.id);
@@ -505,7 +507,7 @@ export function buildSuit(suit, opt = {}) {
   }
   for (const h of D.HANDS) {
     const wid = suit.weapons[h], w = D.weapon(wid); if (!w || !W[wid]) continue;
-    const pc = { ...chestPc, shape: 'x', light: chestPc.light };
+    const pc = { ...chestPc, shape: 'x' };
     put('w-' + h, 0, HAND_BONE[h], g => {
       const ctx = {
         suit,
@@ -523,7 +525,8 @@ export function buildSuit(suit, opt = {}) {
       W[wid](ctx);
     }, 'weapons', opt.labels ? opt.labels['w-' + h] : wid);
   }
-  return { root: R.root, rig: R, parts, lights, jets, spins, held: heldUp };
+  // (a picture of one piece has no wearer, and its lights just stay on)
+  return { root: R.root, rig: R, parts, lights, jets, spins, held: heldUp, L: opt.mannequin === false ? null : wire(R.root, lights) };
 }
 // Weapons stay level and pointing ahead: arms swing as he walks and lift to
 // aim, and version 1's weapons went with them, up into the air. A blade
@@ -606,7 +609,7 @@ export function arms(R, { shield = 0, swing = -1, aim = 0 } = {}) {
 let tr = null, tscene = null, tcam = null;
 const thumbs = new Map();
 export function thumb(pid, pc, env) {
-  const key = [pid, pc.shape, pc.mat, pc.paint, pc.wear, pc.light, pc.rev || ''].join('|');
+  const key = [pid, pc.shape, pc.mat, pc.paint, pc.wear, pc.light, pc.beat || '', pc.rev || ''].join('|');
   if (thumbs.has(key)) return thumbs.get(key);
   const isW = pid.startsWith('w-');
   const s = { pieces: {}, weapons: { right: 'none', left: 'none', mount: 'none' }, n: 0 };
@@ -643,7 +646,7 @@ export function picture(root, env, side = 1, size = 96) {
     if (side) tcam.position.set(c.x + d * .45, c.y + d * .25, c.z + d * .86);
     else tcam.position.set(c.x + d * .92, c.y + d * .3, c.z + d * .25);
     tcam.lookAt(c);
-    tr.render(tscene, tcam);
+    const live = LOOSE.uLive.value; LOOSE.uLive.value = 0; tr.render(tscene, tcam); LOOSE.uLive.value = live;
     url = tr.domElement.toDataURL();
   }
   tscene.remove(root); dispose(root);
@@ -651,8 +654,9 @@ export function picture(root, env, side = 1, size = 96) {
 }
 
 // the light pieces' glow follows the suit's power, and jets flare when firing
-export function setGlow(m, power, jets) {
-  for (const s of m.lights) s.material.opacity = Math.min(1, .1 + power * .9);
+// (lights3d.js does the rest). y: where its feet are
+export function setGlow(m, power, jets, now = 0, y = 0) {
+  if (m.L) tick(m.L, m.lights, y, power, now);
   for (const s of m.jets) { const f = jets ? 2.6 + Math.random() * .8 : 1; s.scale.setScalar(s.userData.glow * f); s.material.opacity = jets ? 1 : Math.min(1, .1 + power * .9); }
 }
 export { SH, W, look, G, glow, outline, dispose };

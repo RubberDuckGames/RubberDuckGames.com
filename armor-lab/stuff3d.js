@@ -67,6 +67,11 @@ const MAKE_ = {
   card: () => { const g = draw((g, n) => { g.fillStyle = '#b18a5c'; g.fillRect(0, 0, n, n); for (let i = 0; i < n; i += 5) { g.fillStyle = `rgba(80,50,20,${.03 + rnd() * .05})`; g.fillRect(i, 0, 2, n); } g.fillStyle = 'rgba(214,190,140,.75)'; g.fillRect(0, n * .455, n, n * .09); g.fillStyle = 'rgba(90,60,30,.55)'; g.fillRect(0, n * .498, n, 2); }); return fromDrawn(g, 1.2, .9, (u, v, o) => { const k = .84 + fbm(u, v, 4, 3, 140) * .3; o[1] *= k; o[2] *= k; o[3] *= k; }); },
 };
 const kept = new Map(); export const stuff = k => { if (!kept.has(k)) kept.set(k, MAKE_[k]()); return kept.get(k); };
+// Made ahead, one at a time with a breath between: all at once, the first time
+// into a place stood still for a second here and for four on a busy laptop.
+// Slower while he's playing (playing() says), when each is a small hitch, but
+// the host can change the course at any moment. more: other things to make
+export function warm(playing, more, then) { const left = [...Object.keys(MAKE_).map(k => () => { if (kept.has(k)) return true; stuff(k); }), ...more], next = () => { while (left.length && left[0]() === true) left.shift(); left.shift(); if (!left.length) return then?.(); setTimeout(next, playing() ? 900 : 160); }; setTimeout(next, 1200); }
 
 // slow light and dark, for everything
 const drift = (() => { let t; return () => { if (t) return t; const n = 128, d = new Uint8Array(n * n * 4); for (let y = 0, i = 0; y < n; y++) for (let x = 0; x < n; x++, i += 4) { d[i] = fbm(x / n, y / n, 4, 4, 150) * 255; d[i + 1] = fbm(x / n, y / n, 7, 4, 155) * 255; d[i + 2] = fbm(x / n, y / n, 16, 3, 160) * 255; d[i + 3] = 255; } return t = tex(d, n); }; })();
