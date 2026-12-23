@@ -17,6 +17,8 @@
 // A page with no .bar (Treasure Trail) keeps the plain question.
 (() => {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // the game's book, if it gave Menu one (RDG.howto); Treasure Trail has no kit
+  const howto = () => typeof RDG !== 'undefined' && RDG.howto && RDG.howto();
   const ASK = 'Go to the start of this game? What you\'re playing now stops. Your saved games stay.';
   const add = () => {
     const home = document.querySelector('#backLink, a.homelink, a.pill[href="../"]');
@@ -77,7 +79,7 @@
     // for their own button
     const b = (act, label, go) => `<button type="button" class="btn${go ? ' go' : ''}" data-rdgm="${act}">${esc(label)}</button>`;
     function list(focus = 'keep') {
-      const who = has('whoBtn'), help = has('helpBtn'), sound = has('soundBtn');
+      const who = has('whoBtn'), help = howto() || has('helpBtn'), sound = has('soundBtn');
       // "File 1: Ducky"; a file nobody named is "File 1", not "File 1: File 1"
       const file = who ? (who.getAttribute('aria-label') || '').replace(/\.\s*Change file\s*$/, '').replace(/^(File \d+): \1$/, '$1') : '';
       dlg.innerHTML = (file ? `<p class="menuFile">${esc(file)}</p>` : '') + '<div class="menuDlgList">' +
@@ -112,7 +114,7 @@
       else if (act === 'start') ask();
       else if (act === 'go') location.href = location.pathname;
       else if (act === 'sound') { has('soundBtn').click(); list('sound'); }
-      else if (act === 'help') { shut(); has('helpBtn').click(); }
+      else if (act === 'help') { shut(); if (howto()) howto()(); else has('helpBtn').click(); }
       else if (act === 'file') { shut(); has('whoBtn').click(); }
     });
     // The games listen for keys on the whole page (Space is a bark, a horn or

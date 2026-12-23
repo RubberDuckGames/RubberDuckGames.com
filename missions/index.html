@@ -22,7 +22,7 @@
 <link rel="stylesheet" href="game.css">
 <script src="../shared/no-menu.js"></script>
 <script src="../shared/menu.js"></script>
-<script src="../shared/kit.js?v=20261221"></script>
+<script src="../shared/kit.js?v=20261223"></script>
 </head>
 <body>
 <canvas id="cv" aria-label="The mission map"></canvas>
@@ -32,7 +32,13 @@
   <span class="grow"></span>
   <span class="pill dir" id="dir" aria-live="polite" hidden></span>
   <button class="pill retreat" id="bRetreat" hidden>Retreat</button>
+  <button class="pill" id="helpBtn" type="button" hidden aria-expanded="false" aria-controls="help">?</button>
 </div>
+<aside class="help" id="help" hidden>
+  <div class="helpTop"><h2 id="helpTitle"></h2><button class="pill" id="helpClose" type="button">✕</button></div>
+  <button class="btn" id="helpBook" type="button"></button>
+  <ul id="helpList"></ul>
+</aside>
 <div class="hud" id="hud" hidden>
   <span class="pill" id="hHp"></span>
   <span class="pill" id="hAmmo"></span>
@@ -48,5 +54,6 @@
 
 <script src="../shared/files.js"></script>
 <script src="game.js"></script>
+<script src="book.js"></script>
 </body>
 </html>

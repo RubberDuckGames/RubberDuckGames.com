@@ -31,6 +31,7 @@ canvas{display:block;image-rendering:pixelated;background:#b5cc6a;touch-action:n
    left up on the ranch; it opens by itself only the first time on a device */
 .help{position:absolute;left:.5rem;right:.5rem;top:3.6rem;z-index:6;background:var(--panel);border:3px solid var(--ink);padding:.6rem .9rem;box-shadow:.3rem .3rem 0 rgba(0,0,0,.3);max-height:calc(100% - 4.4rem);overflow:auto}
 .helpTop{display:flex;gap:.75rem;align-items:flex-start}
+.help #helpBook{margin:0 0 .5rem}
 .help .goal{margin:0 0 .4rem;font-weight:800;flex:1}
 .help ul{margin:.2rem 0;padding-left:1.1rem}
 .help li{margin:.15rem 0}

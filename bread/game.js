@@ -3564,11 +3564,14 @@ function finishWorld() {
   const leave = () => { if (gone) return; gone = true; endLeave = null; $('#cover').hidden = true; mapAt = W.stop; atStop(first ? `Try on the ${costume} at home!` : ''); };
 }
 let endLeave = null;
-$('#cover').addEventListener('pointerdown', () => endLeave && endLeave());
+$('#cover').addEventListener('pointerdown', () => endLeave && !bookUp() && endLeave());   // not while How to play is open over the tally (from Menu)
 
 // ---------- Input ----------
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
+  // How to play (book.js) can open over any screen from Menu, and it turns
+  // its pages with the arrows: without this the map's car drove under it
+  if (bookUp()) return;
   if (endLeave && !$('#cover').hidden) { e.preventDefault(); endLeave(); return; }
   if (screen === 'press') { if (!e.metaKey && !e.ctrlKey && k !== 'tab') { e.preventDefault(); pressStart(); } return; }
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k) && screen !== 'title') e.preventDefault();
@@ -3615,7 +3618,9 @@ function showTitle() {
     useFile(n, m);
     $('#cover').hidden = true; resize();
     goHome(S.pond.beat ? `Hi, ${m.name}!` : 'This is Bread! Pat her, then go for a ride.');
+    howtoFirst();
   } });
+  titleBook();
 }
 $('#whoBtn').onclick = showTitle;
 // Decided 28 Oct: the game opens like a console game. A title screen with the
@@ -3646,7 +3651,7 @@ function drawPress(t) {
   if (flash ? Math.floor(t / 80) % 2 : Math.floor(t / 520) % 2 === 0) text('PRESS START', W / 2, 100, flash ? COL.r : LINE);
   text('RUBBER DUCK GAMES', W / 2, H - 4, '#3f8a5c');
 }
-document.addEventListener('pointerdown', e => { if (screen === 'press' && !e.target.closest('a')) pressStart(); });
+document.addEventListener('pointerdown', e => { if (screen === 'press' && !e.target.closest('a, .card')) pressStart(); });
 $('#startBtn').onclick = pressStart;
 showPress();
 
@@ -3658,7 +3663,7 @@ function loop(t) {
   if (screen === 'press') drawPress(t);
   else if (screen === 'title' || screen === 'home') drawHome(t);
   else if (screen === 'map') {
-    if (!RDG.menuOpen()) stepMapCar(dt);
+    if (!RDG.menuOpen() && $('#cover').hidden) stepMapCar(dt);
     drawMap(t);
   }
   else if (screen === 'drive') {

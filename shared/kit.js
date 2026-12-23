@@ -11,6 +11,7 @@
 //   const img = RDG.sprite(ROWS, COLORS, { flip: true }); // pixel art from rows of letters
 //   RDG.text(ctx, '$250', x, y, '#fff');                // the 3 x 5 pixel font
 //   RDG.book({ pages }).show(el, 0);                     // How to play, a picture book
+//   RDG.howto(() => openBook('help'));                   // Menu's How to play opens it
 //   const card = RDG.card(); card.open(html);            // a card over the game
 //   RDG.zoom({ get, set, buttons: ['#zoomIn', '#zoomOut'], on: '#cv' }); // zoom in and out
 const RDG = (() => {
@@ -391,8 +392,26 @@ const RDG = (() => {
   // With reduced motion the scenes play at a third of the speed.
   //   labels: the words, from the game's own strings
   //   onClose(): Close, Done or Escape
+  //   scale: the canvas is w x h times this; draw() still works in w x h
+  // Since 23 Dec (Randi: "i want all games how-to's to be more like the armor
+  // lab how to"), a page shows how to do it, not only what happens: a small
+  // copy of the real screen and a hand that taps, holds and drags the real
+  // buttons. The standard is shared/DESIGN-howto.md. A page gives `way`, the
+  // hand's path, and the kit draws the hand over the scene:
+  //   way: [[seconds, x, y, down], ...] in order; it glides from one to the
+  //        next and presses (a ring) while down is set
+  //        (x, y) is the fingertip, in the page's own units; the hand hangs
+  //        down and right of it. A tap is two entries at one spot, a hold is
+  //        down on both ends, a drag is down while x, y change. End where it
+  //        began, or the hand jumps when the loop starts again.
+  // draw(g, k, now, h) gets h = { x, y, down, since }, where the hand is, so a
+  // scene lights the button under it from the hand, not from its own copy of
+  // the times (in Armor Lab's, changing a way meant changing both).
+  // RDG.book.at(way, k) works the same out anywhere; RDG.book.hand(g, way, k) draws it;
+  // RDG.book.pad(g, o) draws the stick and the round A, B and X buttons the
+  // way RDG.buttons shows them, for games that are steered.
   function book(opt = {}) {
-    const o = { w: 160, h: 96, pages: [], onClose: () => {}, ...opt };
+    const o = { w: 160, h: 96, scale: 1, pages: [], onClose: () => {}, ...opt };
     const L = { title: 'How to play', page: 'Page {n} of {of}', next: 'Next', back: 'Back', done: 'Done', close: 'Close', ...(opt.labels || {}) };
     const slow = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 / 3 : 1;
     let at = 0, t0 = 0, host = null, can = null, raf = 0;
@@ -400,9 +419,11 @@ const RDG = (() => {
     function paint(now) {
       if (!can || !can.isConnected) { raf = 0; return; }
       raf = requestAnimationFrame(paint);
-      const pg = o.pages[at], g = can.getContext('2d');
-      g.imageSmoothingEnabled = false; g.clearRect(0, 0, o.w, o.h);
-      try { pg.draw(g, ((now - t0) / 1000 * slow) % (pg.loop || 4), now); } catch (e) { console.error(e); }
+      const pg = o.pages[at], g = can.getContext('2d'), k = ((now - t0) / 1000 * slow) % (pg.loop || 4);
+      g.imageSmoothingEnabled = false; g.clearRect(0, 0, can.width, can.height);
+      g.save(); g.scale(o.scale, o.scale);
+      try { pg.draw(g, k, now, pg.way ? handAt(pg.way, k) : null); if (pg.way) hand(g, pg.way, k); } catch (e) { console.error(e); }
+      g.restore();
     }
     function show(el, i = 0) {
       host = el || host; at = Math.max(0, Math.min(o.pages.length - 1, i)); t0 = performance.now();
@@ -411,7 +432,7 @@ const RDG = (() => {
       host.classList.add('book');
       host.innerHTML = `<h2 id="cardTitle">${esc(L.title)}</h2>
         <p class="book-step">${esc(L.page.replace('{n}', at + 1).replace('{of}', o.pages.length))} · ${esc(pg.title)}</p>
-        <canvas class="book-pic" width="${o.w}" height="${o.h}" aria-hidden="true"></canvas>
+        <canvas class="book-pic" width="${o.w * o.scale}" height="${o.h * o.scale}" aria-hidden="true"></canvas>
         <p class="book-text">${esc(pg.text)}</p>
         <div class="book-dots" aria-hidden="true">${o.pages.map((_, j) => `<i class="${j === at ? 'on' : ''}"></i>`).join('')}</div>
         <div class="row">${b('close', L.close)}${at ? b('back', L.back) : ''}${b('next', last ? L.done : L.next, true)}</div>`;
@@ -435,6 +456,59 @@ const RDG = (() => {
     }
     return { show, get page() { return at; }, get count() { return o.pages.length; } };
   }
+  // The hand, moved here from Armor Lab's book.js (23 Dec), where it was
+  // drawn first. Sized for a page of about 200 x 120; it is about 30 tall.
+  const ease = q => q < 0 ? 0 : q > 1 ? 1 : q * q * (3 - 2 * q);
+  function handAt(way, k) {
+    let a = way[0], b = way[0];
+    for (const w of way) { if (w[0] <= k) a = w; b = w; if (w[0] > k) break; }
+    if (b[0] <= k) b = a;
+    const q = b === a ? 1 : ease((k - a[0]) / (b[0] - a[0]));
+    return { x: a[1] + (b[1] - a[1]) * q, y: a[2] + (b[2] - a[2]) * q, down: !!a[3], since: k - a[0] };
+  }
+  function hand(g, way, k) {
+    const { x, y, down, since } = handAt(way, k);
+    if (down) { const r = 5 + (since * 14) % 7; g.strokeStyle = `rgba(255,255,255,${1 - (r - 5) / 8})`; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); }
+    g.save(); g.translate(x, y + (down ? 0 : 3)); g.rotate(-.35); g.fillStyle = '#e8c9a8'; g.strokeStyle = '#3d2a1c'; g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(-3, 2); g.arc(0, 2, 3, Math.PI, 0); g.lineTo(3, 11); g.lineTo(11, 13); g.quadraticCurveTo(14, 14, 13, 18); g.lineTo(11, 27); g.lineTo(-1, 27); g.quadraticCurveTo(-8, 20, -9, 15); g.quadraticCurveTo(-8, 12, -3, 16); g.closePath(); g.fill(); g.stroke();
+    g.beginPath(); for (const n of [6.3, 9.6]) { g.moveTo(n, 13); g.lineTo(n - .6, 18); } g.stroke(); g.restore();
+    return down;
+  }
+  // The touch controls, small, as RDG.buttons and the stick lay them out on a
+  // phone: the stick bottom left, A right, B below, X above (base.css .rdg-a,
+  // .rdg-b, .rdg-x, read here as the box's 10.5 units). Colours come from the
+  // game's --btn-a, --btn-b and --btn-x like the real ones.
+  //   stick: [x, y] its middle; push: [dx, dy] from -1 to 1, where the knob is
+  //   btns: [x, y] the top left of the buttons' box; size: the box (default 60; at 44 "Bark" no longer fit its button)
+  //   a, b, x: the words on them (a button with no word isn't drawn)
+  //   press: 'a', 'b' or 'x', drawn pushed in
+  function pad(g, p = {}) {
+    const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+    if (p.stick) {
+      const [sx, sy] = p.stick, [dx, dy] = p.push || [0, 0], r = (p.size || 60) * .3;
+      g.fillStyle = 'rgba(255,255,255,.18)'; g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 1.5;
+      g.beginPath(); g.arc(sx, sy, r, 0, 7); g.fill(); g.stroke();
+      g.fillStyle = '#e8eef2'; g.beginPath(); g.arc(sx + dx * r * .55, sy + dy * r * .55, r * .48, 0, 7); g.fill();
+    }
+    if (!p.btns) return;
+    const [bx, by] = p.btns, u = (p.size || 60) / 10.5;
+    const spots = { a: [8, 5.5, 2.5, '--btn-a', '#2f7d4f'], b: [4.05, 8.25, 2.25, '--btn-b', '#b3402e'], x: [4.55, 1.75, 1.75, '--btn-x', '#3b5fa8'] };
+    for (const k of ['x', 'b', 'a']) {
+      const word = p[k]; if (!word) continue;
+      const [cx, cy, r, v, def] = spots[k], on = p.press === k, X = bx + cx * u, Y = by + cy * u + (on ? u * .2 : 0);
+      if (!on) { g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.arc(X, Y + u * .3, r * u, 0, 7); g.fill(); }
+      g.fillStyle = css(v) || def; g.beginPath(); g.arc(X, Y, r * u, 0, 7); g.fill();
+      g.strokeStyle = on ? '#fff' : 'rgba(0,0,0,.45)'; g.lineWidth = on ? 2 : 1.2; g.stroke();
+      g.fillStyle = '#fff'; g.font = `700 ${Math.max(5, u * .85)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(word, X, Y + .5);
+    }
+  }
+  book.at = handAt; book.hand = hand; book.pad = pad;
+
+  // Menu's How to play (shared/menu.js) opens the book itself when a game
+  // gives it the way: RDG.howto(() => openBook('help')). Before, it pressed
+  // the game's ? and the player still had to find How to play in the list.
+  let howtoFn = null;
+  const howto = fn => { if (fn) howtoFn = fn; return howtoFn; };
 
   // ---------- Cards ----------
   // One card for every game (#68, 18 Dec). A review of all 18 games found 17
@@ -575,5 +649,5 @@ const RDG = (() => {
     return { step, update, pinching: () => !!p };
   }
 
-  return { sound, stick, noZoom, pad, buttons, sprite, tile, text, textWidth, rpc, played, book, card, menuOpen, zoom };
+  return { sound, stick, noZoom, pad, buttons, sprite, tile, text, textWidth, rpc, played, book, howto, card, menuOpen, zoom };
 })();

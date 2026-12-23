@@ -72,3 +72,17 @@ canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-acti
    on the right, B below it, X above it. Their box lets a finger through. */
 .ctrl>.rdg-btns{pointer-events:none}
 .rdg-btn{font-family:"Press Start 2P",monospace;font-size:.55rem;line-height:1.5}
+/* the ? help (23 Dec): How to play first, then the keys; it floats under the bar */
+.help{position:fixed;z-index:8;left:50%;transform:translateX(-50%);top:3.6rem;width:min(30rem,calc(100% - 1.8rem));box-sizing:border-box;background:var(--panel);border:3px solid var(--ink);padding:.7rem 1rem;box-shadow:.3rem .3rem 0 rgba(0,0,0,.35);max-height:calc(100% - 4.4rem);overflow:auto}
+.help[hidden]{display:none}
+.helpTop{display:flex;gap:.75rem;align-items:center;justify-content:space-between}
+.help h2{margin:0;font-family:"Press Start 2P",monospace;font-size:.9rem;line-height:1.5}
+.help .btn{margin:.6rem 0 .2rem}
+.help ul{margin:.4rem 0 0;padding-left:1.1rem;font-size:1rem}
+.help li{margin:.2rem 0}
+.pill#helpBtn{cursor:pointer}
+html.help-open .ctrl{visibility:hidden}
+/* the picture book uses the game's card; Close and Back look like the plain buttons */
+.card.bookCard{max-width:36rem}
+.book .btn:not(.go){background:#e7e1cf;color:var(--ink);box-shadow:.25rem .25rem 0 var(--line)}
+.book .book-step{font-size:.85rem}

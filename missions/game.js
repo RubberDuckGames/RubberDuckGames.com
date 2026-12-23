@@ -245,6 +245,21 @@ const STR = {
   tryAgain: 'Try again',
   toHq: 'Back to HQ',
   boom: 'BOOM',
+  // How to play (book.js) and the ? help, 23 Dec
+  howTo: 'How to play',
+  welcome: 'Want to see how it works?',
+  welcomeGo: 'Start playing',
+  helpTitle: 'Help',
+  closeHelp: 'Close help',
+  help: [
+    'Walk: the stick, the arrow keys or WASD.',
+    'Use (A): Space or E. It shows when something is in reach.',
+    'Fire (B): hold X.',
+    'C4 or Strike (X): C.',
+    'Reload: R, or a shoulder button on a controller.',
+    'Retreat, on the hold the trench mission: Q, or a trigger.',
+    'Menu: Start on a controller. Help: H.',
+  ],
 };
 const t = (k, v = {}) => STR[k].replace(/\{(\w+)\}/g, (_, n) => v[n]);
 // What enemies say, picked at random. Cartoony, no real people.
@@ -756,6 +771,10 @@ function useFile(n, m) {
   SaveFiles.badge(whoBtn, n, m); whoBtn.hidden = true;
 }
 const save = () => { if (me) SaveFiles.save(KEY, me, S); };
+// what belongs to the device, not a file: the welcome card has been shown
+const DEV_KEY = KEY + '-device';
+const DEV = (() => { try { return Object.assign({ seenHelp: false }, JSON.parse(localStorage.getItem(DEV_KEY)) || {}); } catch (e) { return { seenHelp: false }; } })();
+const saveDev = () => { try { localStorage.setItem(DEV_KEY, JSON.stringify(DEV)); } catch (e) { /* private mode: it asks again next time */ } };
 let pick = { gun: 'rifle', boom: 'c4' };
 // 17 Nov, his rules: any barracks can be the target; the bunker takes the
 // nuke, which that mission gives you; never the same mission 3 times running.
@@ -857,6 +876,9 @@ addEventListener('keydown', e => {
   }
   if (RDG.menuOpen()) return;
   const k = e.key.toLowerCase();
+  // the ? help stops the game; Escape or H puts it away
+  if (!helpEl.hidden) { if ((k === 'escape' || k === 'h') && !e.repeat) toggleHelp(false); return; }
+  if (k === 'h' && !e.repeat && !helpBtn.hidden) { toggleHelp(true); return; }
   if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
   keys.add(k);
   if ((k === ' ' || k === 'e' || k === 'enter') && !e.repeat) use();
@@ -1742,7 +1764,7 @@ function hideCard() { cover.hidden = true; ctrlEl.classList.add('live'); cv.focu
 const btn = (id, label, plain) => `<button class="btn${plain ? ' plain' : ''}" id="${id}">${label}</button>`;
 const on = (id, fn) => document.getElementById(id).addEventListener('click', fn);
 const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-function showHud(v) { hudEl.hidden = !v; dirEl.hidden = !v; if (!v) document.getElementById('bRetreat').hidden = true; if (v) hud(); }
+function showHud(v) { helpBtn.hidden = !v; if (!v) toggleHelp(false); hudEl.hidden = !v; dirEl.hidden = !v; if (!v) document.getElementById('bRetreat').hidden = true; if (v) hud(); }
 function copterEta() {
   const c = G.copter;
   return Math.max(1, Math.ceil((c.mode === 'away' ? c.back : 0) + (c.mode === 'leaving' ? TUNE.copterBack : 0) + dist(c.mode === 'away' ? { x: -14, y: 13 } : c, LZ) / STATS.copter.speed));
@@ -1784,7 +1806,8 @@ function hud() {
 function titleCard() {
   phase = 'title'; G = null; L = MAPL; showHud(false);
   const touch = matchMedia('(pointer:coarse)').matches;
-  showCard(`<h1 id="cardTitle">${t('title')}</h1><p class="soft" style="text-align:center">${t('titleSub')}</p><p class="keys">${touch ? t('keysTouch') : t('keysDesk')}</p><div class="row">${btn('go', t('start'))}</div>`);
+  showCard(`<h1 id="cardTitle">${t('title')}</h1><p class="soft" style="text-align:center">${t('titleSub')}</p><p class="keys">${touch ? t('keysTouch') : t('keysDesk')}</p><div class="row">${btn('titleBook', t('howTo'), true)}${btn('go', t('start'))}</div>`);
+  on('titleBook', () => openBook('title'));
   on('go', fileCard);
 }
 // Pick a file comes after the title card and before headquarters, every time
@@ -1798,6 +1821,21 @@ function fileCard() {
   const f = card.querySelector('.file'); if (f) f.focus();
 }
 const whoBtn = document.getElementById('whoBtn');
+// The ? help (23 Dec): How to play at the top, then the keys and controller
+// buttons, which had only been a line on the title card and the wall.
+const helpBtn = document.getElementById('helpBtn'), helpEl = document.getElementById('help');
+function toggleHelp(open = helpEl.hidden) {
+  if (open && !cover.hidden) return;
+  helpEl.hidden = !open; helpBtn.setAttribute('aria-expanded', open);
+  document.documentElement.classList.toggle('help-open', open);
+  if (open) { letGo(); document.getElementById('helpList').innerHTML = STR.help.map(l => `<li>${l}</li>`).join(''); document.getElementById('helpClose').focus(); }
+}
+helpBtn.addEventListener('click', () => toggleHelp());
+document.getElementById('helpClose').addEventListener('click', () => toggleHelp(false));
+document.getElementById('helpClose').setAttribute('aria-label', t('closeHelp'));
+document.getElementById('helpTitle').textContent = t('helpTitle');
+document.getElementById('helpBook').textContent = t('howTo');
+document.getElementById('helpBook').addEventListener('click', () => openBook('help'));
 whoBtn.addEventListener('click', () => { if (G && G.kind === 'hq' && phase === 'hq' && cover.hidden) fileCard(); });
 function newHq() {
   L = HQL;
@@ -1806,7 +1844,14 @@ function newHq() {
     player: { x: HQ_START.x, y: HQ_START.y, a: -Math.PI / 2, side: 'NA', hp: STATS.troop.NA.hp, speed: STATS.troop.NA.speed, gun, ammo: gun.mag, cool: 0, reload: 0 },
     copter: { x: HQ_PAD.x, y: HQ_PAD.y, a: -Math.PI / 2, alt: 0, rotor: .6 } };
 }
-function enterHq() { newHq(); phase = 'hq'; hideCard(); showHud(true); whoBtn.hidden = false; }
+function enterHq() { newHq(); phase = 'hq'; hideCard(); showHud(true); whoBtn.hidden = false; if (!DEV.seenHelp) { DEV.seenHelp = true; saveDev(); welcomeCard(); } }
+// The first time on a device, once a file is picked: the book or straight in
+// (shared/DESIGN-howto.md). It's the device's, not the file's, so a second
+// kid on the same tablet isn't asked again.
+function welcomeCard() {
+  showCard(`<h2 id="cardTitle">${t('title')}</h2><p>${t('welcome')}</p><div class="row">${btn('wGo', t('welcomeGo'), true)}${btn('wBook', t('howTo'))}</div>`);
+  on('wGo', hideCard); on('wBook', () => openBook('welcome'));
+}
 // picked up from the desk at headquarters
 function folderCard() {
   G.folder = true;
@@ -1983,7 +2028,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   try {
-    if (G && cover.hidden && !RDG.menuOpen()) step(dt);
+    if (G && cover.hidden && helpEl.hidden && !RDG.menuOpen()) step(dt);
     showBtns();
     if (G && (phase === 'flyin' || phase === 'flyout')) hud();
     draw(now);

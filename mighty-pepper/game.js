@@ -139,6 +139,26 @@ const STR = {
   dinner: 'Dinner!',
   ladies: 'Pepper! Cats first.',
   waited: 'Good pup. Cats first.',
+  // How to play, the picture book (book.js, 23 Dec). Each line names the
+  // button by the word on it.
+  welcome: 'New on the ranch? Want to see how it works?',
+  welcomeGo: 'Start playing', welcomeBook: 'How to play',
+  book: {
+    open: 'How to play',
+    labels: { title: 'How to play', page: 'Page {n} of {of}', next: 'Next', back: 'Back', done: 'Done', close: 'Close' },
+    pages: {
+      walk: { title: 'Walk', text: 'Push the stick to walk.' },
+      board: { title: 'Wanted board', text: 'Tap Read at the Wanted board. Then tap Take the job.' },
+      bark: { title: 'Bark', text: 'Tap Bark. The squirrel runs off.' },
+      fill: { title: 'Fill', text: 'Stand by a hole. Tap Fill.' },
+      stay: { title: 'Stay', text: 'See a !? Hold Stay and let it go by.' },
+      dinner: { title: 'Cats first', text: 'Dinner! Hold Stay till the cats eat. Then go to your bowl.' },
+      biscuit: { title: 'Watch Biscuit', text: 'Hold Stay near Biscuit. Watch her hunt.' },
+      sneak: { title: 'Sneak', text: 'Hold Stay and push the stick to sneak. Tap Pounce.' },
+      mice: { title: 'Barn mice', text: 'Walk at the mice. Herd them to Biscuit in the long grass.' },
+      izzy: { title: 'Izzy', text: 'At sunset, sit by Izzy. Hold Stay to wake her.' },
+    },
+  },
 };
 const t = (k, v = {}) => { let s = k.split('.').reduce((o, p) => o[p], STR); if (Array.isArray(s)) s = s[Math.floor(Math.random() * s.length)]; return s.replace(/\{(\w+)\}/g, (_, n) => v[n]); };
 
@@ -1687,6 +1707,8 @@ $('#card').addEventListener('click', e => {
   else if (a === 'job') takeJob(b.dataset.job);
   else if (a === 'again') { S.done = {}; S.job = null; save(); spawn(); boardCard(); }
   else if (a === 'close') closeCard();
+  else if (a === 'book') openBook('welcome');
+  else if (a === 'titleBook') openBook('title');
 });
 // Pick a file is the first card, before the title card's Play and Start over
 // (which now act on the open file only). Menu reloads the page, so it comes
@@ -1715,7 +1737,7 @@ $('#whoBtn').addEventListener('click', pickCard);
 // and nothing in Pepper's mouth
 function freshDay() { P.carry = null; spawn(); startDawn(); phase = 'day'; rabbitsLeft = 0; queue.length = 0; }
 function titleCard() {
-  openCard(`<h2 id="cardTitle">${t('title')}</h2><img class="bigpic" src="${picSrc(PEPPER.a)}" alt=""><p>${t('intro')}</p><div class="row">${S.started ? `<button class="btn" data-act="over">${t('startOver')}</button>` : ''}<button class="btn go" data-act="play">${t('play')}</button></div>`);
+  openCard(`<h2 id="cardTitle">${t('title')}</h2><img class="bigpic" src="${picSrc(PEPPER.a)}" alt=""><p>${t('intro')}</p><div class="row">${S.started ? `<button class="btn" data-act="over">${t('startOver')}</button>` : ''}<button class="btn" data-act="titleBook">${t('book.open')}</button><button class="btn go" data-act="play">${t('play')}</button></div>`);
 }
 function boardCard() {
   const pics = { squirrels: picSrc(SQUIRREL.a), woodpecker: picSrc(BIRD.a), lizards: picSrc(LIZ, LOU), mice: picSrc(MOUSE) };
@@ -1778,8 +1800,33 @@ function startPlay() {
   $('#helpBtn').hidden = false; $('#ctrl').hidden = false; $('#zoom').hidden = false; zoomer.update();
   tumbles = []; tumbleT = 6;
   showRespect(); showJob(); resize();
-  if (!S.seenHelp) { S.seenHelp = true; save(); toggleHelp(true); }
+  // the first time on a device, a card offers the picture book (the How to
+  // play standard, 23 Dec). Until then the ? rules list opened by itself and
+  // lay over the ranch on a phone.
+  if (!S.seenHelp) { S.seenHelp = true; save(); welcomeCard(); }
 }
+function welcomeCard() {
+  openCard(`<h2 id="cardTitle">${t('title')}</h2><img class="bigpic" src="${picSrc(PEPPER.a)}" alt=""><p>${t('welcome')}</p><div class="row"><button class="btn" type="button" data-act="close">${t('welcomeGo')}</button><button class="btn go" type="button" data-act="book">${t('welcomeBook')}</button></div>`);
+}
+// How to play (book.js). Built the first time it opens, since book.js loads
+// after this file. Closing goes back where it came from: the title card, or
+// the ranch. Menu's How to play can open it before a file is picked too, and
+// then it goes back to Pick a file.
+let book = null, bookFrom = 'help';
+function openBook(from) {
+  bookFrom = from;
+  if (!$('#help').hidden) toggleHelp(false);
+  if (!book) book = RDG.book({ w: 200, h: 120, scale: 2, pages: PEPBOOK.pages(), labels: STR.book.labels, onClose: closeBook });
+  openCard('<div id="book"></div>'); book.show($('#book'), 0);
+}
+function closeBook() {
+  if (bookFrom === 'title' || (mode !== 'play' && me)) titleCard();
+  else if (mode !== 'play') pickCard();
+  else closeCard();
+}
+RDG.howto(() => openBook('help'));
+$('#helpBook').textContent = t('book.open');
+$('#helpBook').addEventListener('click', () => openBook('help'));
 function step(dt, now) {
   if (scene === 'night') {
     if (mode === 'play') { stepPepper(dt, now); stepNight(dt, now); }

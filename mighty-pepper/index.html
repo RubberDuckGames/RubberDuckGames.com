@@ -22,7 +22,7 @@
 <link rel="stylesheet" href="game.css">
 <script src="../shared/no-menu.js"></script>
 <script src="../shared/menu.js"></script>
-<script src="../shared/kit.js?v=20261221"></script>
+<script src="../shared/kit.js?v=20261223"></script>
 </head>
 <body>
 <div class="bar">
@@ -38,6 +38,7 @@
   <div class="stagebox" id="box">
     <canvas id="cv" data-s-label="ranch"></canvas>
     <aside class="help" id="help" hidden>
+      <button class="btn" id="helpBook" type="button"></button>
       <div class="helpTop"><p class="goal" id="goalNow"></p><button class="pill" id="helpClose" type="button" data-s-label="closeHelp">✕</button></div>
       <ul id="helpList"></ul>
       <p class="stashH" data-s="stash"></p>
@@ -57,5 +58,6 @@
 
 <script src="../shared/files.js"></script>
 <script src="game.js"></script>
+<script src="book.js"></script>
 </body>
 </html>
