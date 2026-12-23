@@ -35,6 +35,8 @@ h1{font-size:2.6rem;margin:.5rem 0 0;line-height:1.2}
 .game.mf .screen img{transform:scale(1.18)}
 .game.ant{--lit:#e8c07a;--bezel:#3a2414}
 .game.ant .info p{color:#f3e2cf}
+.game.armor{--lit:#4fe3ff;--bezel:#0c1828}
+.game.armor .info p{color:#e8f6ff}
 .game.room{--lit:#e8c45a;--bezel:#2a1a10}
 .game.room .info p{color:#f3e2cf}
 .game.bp{--lit:#7fb8f0;--bezel:#14243a}

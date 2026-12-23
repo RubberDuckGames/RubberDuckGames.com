@@ -1,0 +1,260 @@
+// Armor Lab rules (22 Dec): what a suit adds up to, how it moves, and what
+// flies about the test hall. No drawing and no page here, so it runs under
+// node too (tests/armor-lab/). Metres, seconds, kilograms, newtons.
+//
+// The realism Randi asked for ("like the movies have the hero building and
+// designing his armor") lives in stats(): every plate weighs something, the
+// jets have to beat the whole suit's weight to lift it, and lights, jets and
+// weapons share the power the chest core makes. A heavy suit hops and falls
+// back; trimming plates or adding jets is how a second and third suit come
+// about.
+const AL = (() => {
+  const D = typeof AL_DATA !== 'undefined' ? AL_DATA : require('./data.js');
+  const G = 9.8;
+  const BODY = 35;          // kg: the wearer, before any armor
+  const STEP = 1 / 120;     // physics steps this long
+  const MAXDT = 1 / 20;     // a frame never moves things more than this
+  const HIT = 8;            // armor points one robot shot takes
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // ---------- Suits ----------
+  const PIECE_DEF = () => ({ shape: 'none', mat: 'steel', paint: 'none', wear: 'shiny', light: 'cyan' });
+  function newSuit(n = 1) {
+    const pieces = {};
+    D.PIECES.forEach(p => { pieces[p.id] = PIECE_DEF(); });
+    return { n, pieces, weapons: { right: 'none', left: 'none', mount: 'none' }, built: {}, buddy: 'corgi', dog: { dhelm: 'none', dvest: 'none', dboots: 'none', dback: 'none' } };
+  }
+  function styleSuit(style, n = 1) {
+    const s = newSuit(n), st = D.STYLES[style];
+    for (const p of D.PIECES) {
+      const id = st.shapes[p.id];
+      s.pieces[p.id] = { shape: id || 'none', mat: p.id === 'body' ? (style === 'knight' ? 'iron' : 'leather') : st.mat, paint: p.id === 'body' ? 'none' : st.paint, wear: 'shiny', light: st.light };
+      // under layers are cloth, padding or mail, not the suit's plate metal
+      if (p.id === 'body' && (id === 'fatigues' || id === 'bodysuit' || id === 'flightsuit' || id === 'gambeson')) s.pieces.body.paint = { knight: 'tan', soldier: 'olive', trooper: 'black', power: 'black' }[style] || 'none';
+      if (p.id === 'body' && id === 'chainmail') s.pieces.body.mat = 'steel';
+      // an emblem in the suit's own paint would vanish into it
+      if (p.id === 'emblem') s.pieces.emblem.paint = st.paint === 'none' ? 'red' : 'white';
+    }
+    s.weapons = { right: 'none', left: 'none', mount: 'none', ...st.weapons };
+    s.dog = { ...s.dog, ...(st.dog || {}) };
+    return s;
+  }
+  const canAdd = suits => suits.length < 6;
+  // A skin repaints every piece that's on and adds its own few; nothing he
+  // picked is taken off, except a back piece is only added where there's
+  // none.
+  function skin(suit, id) {
+    const k = D.SKINS[id];
+    for (const p of D.PIECES) {
+      const pc = suit.pieces[p.id];
+      if (k.add[p.id]) pc.shape = k.add[p.id];
+      if (p.id === 'back' && k.backIfNone && pc.shape === 'none') pc.shape = k.backIfNone;
+      if (pc.shape === 'none') continue;
+      pc.paint = p.id === 'emblem' ? k.emblemPaint : k.paint;
+      pc.light = k.light;
+    }
+    return suit;
+  }
+  const dogFlies = suit => suit.buddy !== 'none' && !!suit.dog && Object.values(suit.dog).some(v => D.DOG_FLIES.includes(v));
+
+  // What the whole suit adds up to.
+  function stats(suit) {
+    let kg = BODY, armor = 0, thrust = 0, supply = 0, draw = 0, glide = false, lights = 0;
+    for (const p of D.PIECES) {
+      const pc = suit.pieces[p.id]; if (!pc) continue;
+      const sh = D.shape(p.id, pc.shape); if (sh.id === 'none') continue;
+      const m = D.mat(pc.mat), k = p.side ? 2 : 1;
+      kg += sh.kg * m.kg * k; armor += sh.armor * m.armor * k;
+      thrust += (sh.thrust || 0) * k; supply += (sh.supply || 0) * k; draw += (sh.draw || 0) * k;
+      if (sh.glide) glide = true;
+      if (sh.lights) lights += k;
+    }
+    let shield = 0;
+    for (const h of D.HANDS) {
+      const w = D.weapon(suit.weapons?.[h]); if (!w) continue;
+      kg += w.kg; draw += w.draw || 0;
+      if (w.kind === 'shield' && h === 'left') shield = w.armor;
+    }
+    // Short of power, everything runs at the share there is: jets push
+    // less and lights dim. A suit that draws nothing runs at full.
+    const power = draw > 0 ? Math.min(1, supply / draw) : 1;
+    const weight = kg * G, push = thrust * power;
+    const lift = push / weight;
+    return {
+      kg, armor, thrust, push, supply, draw, power, lift, glide, shield, lights,
+      canFly: lift > 1, hp: 40 + armor,
+      speed: 4.6 * clamp(1.25 - kg / 120, .35, 1),
+      jumpV: clamp(7 - kg / 25, 2.5, 6),
+    };
+  }
+
+  // ---------- The suit in the test hall ----------
+  // b: { x, y, z, vx, vy, vz, yaw, ground, hp, t }
+  // input: { mx, mz } where to go (-1..1, on the ground plane), jump (held),
+  // jumpHit (pressed this frame). world: { size, top }.
+  function newBody(st) { return { x: 0, y: 0, z: 6, vx: 0, vy: 0, vz: 0, yaw: Math.PI, ground: true, hp: st.hp, t: 0, jets: 0, wob: 0, gliding: false }; }
+  function stepBody(b, input, st, dt, world) {
+    const ev = [];
+    dt = Math.min(dt, MAXDT);
+    let left = dt;
+    while (left > 1e-9) {
+      const h = Math.min(STEP, left); left -= h; b.t += h;
+      const fly = input.jump && st.thrust > 0;
+      // walking turns the suit to face where it goes
+      const want = Math.hypot(input.mx, input.mz);
+      if (want > .1) { const ty = Math.atan2(input.mx, input.mz); let d = ty - b.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); b.yaw += d * Math.min(1, h * 10); }
+      const k = b.ground ? 12 : fly ? 3 : 1.5;
+      b.vx += (input.mx * st.speed - b.vx) * Math.min(1, h * k);
+      b.vz += (input.mz * st.speed - b.vz) * Math.min(1, h * k);
+      if (b.ground && input.jumpHit) { b.vy = st.jumpV; b.ground = false; input.jumpHit = false; ev.push('jump'); }
+      // the jets: thrust over mass, against gravity
+      let ay = -G;
+      b.jets = fly ? 1 : 0;
+      if (fly) {
+        ay += st.push / st.kg;
+        // the jets climb no faster than the lift allows: a suit that only
+        // just lifts creeps up, a light one shoots up. Without a top speed
+        // the power suit (lift 2.5) hit the ceiling in under two seconds.
+        const climb = 1.5 + 2.5 * clamp(st.lift - 1, 0, 1);
+        if (b.vy >= climb) ay = Math.min(ay, (climb - b.vy) / h);
+      } else if (!b.ground && st.canFly && st.push > 0) {
+        // let go in the air, a suit that can fly sinks gently on its jets
+        // instead of dropping like a stone (a hover, so it can be steered)
+        const want = -1.6;
+        ay = clamp((want - b.vy) * 3, -G, st.push / st.kg - G);
+        b.jets = ay > -G + .5 ? .5 : 0;
+      }
+      b.gliding = !b.ground && input.jump && st.glide && b.vy < 0;
+      if (b.gliding) ay += Math.min(G * .85, -b.vy * 4);
+      if (!b.ground || ay > 0) { b.vy += ay * h; b.ground = false; }
+      if (!b.ground) b.vy *= Math.exp(-.35 * h);   // air drag
+      // a suit that only just lifts fights its own weight: it wobbles
+      b.wob = fly && !b.ground ? clamp(1.4 - st.lift, 0, .4) : 0;
+      b.x += b.vx * h; b.y += b.vy * h; b.z += b.vz * h;
+      if (b.y <= 0) {
+        if (!b.ground && b.vy < -9) ev.push('thud');
+        else if (!b.ground && b.vy < -1) ev.push('land');
+        b.y = 0; b.vy = 0; b.ground = true;
+      }
+      if (world.top && b.y > world.top) { b.y = world.top; b.vy = Math.min(0, b.vy); }
+      const s = world.size;
+      if (Math.abs(b.x) > s) { b.x = clamp(b.x, -s, s); b.vx = 0; }
+      if (Math.abs(b.z) > s) { b.z = clamp(b.z, -s, s); b.vz = 0; }
+    }
+    return ev;
+  }
+
+  // ---------- Loose things ----------
+  // A knocked-off robot piece or a falling target: a ball of radius r that
+  // tumbles. It bumps the floor and the walls only; nothing stacks (Randi
+  // picked our own simple physics over a library, 22 Dec).
+  function loose(x, y, z, vx, vy, vz, r = .25) {
+    return { x, y, z, vx, vy, vz, r, rx: 0, ry: 0, rz: 0, wx: (Math.random() - .5) * 12, wy: (Math.random() - .5) * 8, wz: (Math.random() - .5) * 12, still: 0 };
+  }
+  function stepLoose(o, dt, world) {
+    dt = Math.min(dt, MAXDT);
+    let left = dt;
+    while (left > 1e-9) {
+      const h = Math.min(STEP, left); left -= h;
+      if (o.still > .5) return;
+      o.vy -= G * h;
+      o.x += o.vx * h; o.y += o.vy * h; o.z += o.vz * h;
+      o.rx += o.wx * h; o.ry += o.wy * h; o.rz += o.wz * h;
+      if (o.y <= o.r) {
+        o.y = o.r;
+        if (o.vy < 0) o.vy = -o.vy * .35;
+        if (o.vy < .6) o.vy = 0;
+        o.vx *= Math.exp(-6 * h); o.vz *= Math.exp(-6 * h);
+        o.wx *= Math.exp(-5 * h); o.wy *= Math.exp(-5 * h); o.wz *= Math.exp(-5 * h);
+      }
+      const s = world.size;
+      if (Math.abs(o.x) > s) { o.x = clamp(o.x, -s, s); o.vx = -o.vx * .5; }
+      if (Math.abs(o.z) > s) { o.z = clamp(o.z, -s, s); o.vz = -o.vz * .5; }
+      const moving = Math.hypot(o.vx, o.vy, o.vz) > .08 || o.y > o.r + .001;
+      o.still = moving ? 0 : o.still + h;
+      if (!moving && o.still > .5) { o.vx = o.vy = o.vz = 0; o.wx = o.wy = o.wz = 0; }
+    }
+  }
+
+  // ---------- Shots ----------
+  // { x, y, z, vx, vy, vz, grav, from: 'me' | 'bot', dmg, life, r }
+  function shot(x, y, z, vx, vy, vz, o = {}) { return { x, y, z, vx, vy, vz, grav: 0, from: 'me', dmg: 1, life: 4, r: .12, ...o }; }
+  function stepShot(s, dt, world) {
+    dt = Math.min(dt, MAXDT);
+    s.vy -= G * s.grav * dt;
+    s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
+    s.life -= dt;
+    if (s.y <= 0) { s.y = 0; s.dead = true; s.floor = true; }
+    if (Math.abs(s.x) > world.size + 1 || Math.abs(s.z) > world.size + 1 || s.life <= 0) s.dead = true;
+  }
+  // a shot inside the suit's body (a capsule 1.8 m tall), or a robot's
+  const touches = (s, x, y, z, r = .45, tall = 1.8) => s.y >= y - .1 && s.y <= y + tall && Math.hypot(s.x - x, s.z - z) <= r + s.r;
+  const facing = yaw => ({ x: Math.sin(yaw), z: Math.cos(yaw) });
+
+  // A shot reaching the suit. With the shield up and the shot coming from
+  // in front, it bounces back where it came from and is the suit's now (the
+  // middle kid tester's side of it: good defense wins too). Otherwise armor
+  // takes the hit.
+  function hitSuit(b, st, s, shieldUp) {
+    const f = facing(b.yaw), l = Math.hypot(s.vx, s.vz) || 1;
+    const front = (f.x * -s.vx + f.z * -s.vz) / l > .4;
+    if (shieldUp && st.shield > 0 && front) {
+      s.vx = -s.vx * .9; s.vz = -s.vz * .9; s.vy = Math.abs(s.vy) * .3 + .5;
+      s.from = 'me'; s.life = 3; s.bounced = true;
+      return 'block';
+    }
+    b.hp = Math.max(0, b.hp - HIT * s.dmg);
+    s.dead = true;
+    return 'hit';
+  }
+
+  // ---------- The practice robot ----------
+  // It loses a piece a hit: its arms first, so knocking them off stops it
+  // shooting; then its head, legs and body, and it falls apart.
+  const ROBOT_PARTS = ['armL', 'armR', 'head', 'legL', 'legR', 'chest'];
+  function robot(level = 1, x = 0, z = -9) {
+    return { x, y: 0, z, yaw: 0, level, parts: ROBOT_PARTS.slice(), down: false, cd: 2, t: 0,
+      speed: .8 + .25 * level, every: Math.max(.8, 2.6 - .3 * level), shotSpeed: 8 + 1.5 * level };
+  }
+  function stepRobot(r, b, dt, world) {
+    if (r.down) return null;
+    dt = Math.min(dt, MAXDT); r.t += dt;
+    const dx = b.x - r.x, dz = b.z - r.z, d = Math.hypot(dx, dz) || 1;
+    r.yaw = Math.atan2(dx, dz);
+    const legs = r.parts.includes('legL') || r.parts.includes('legR');
+    if (legs) {
+      const toward = d > 9 ? 1 : d < 5 ? -1 : 0, side = Math.sin(r.t * .7) * .6;
+      r.x += (dx / d * toward + dz / d * side) * r.speed * dt;
+      r.z += (dz / d * toward - dx / d * side) * r.speed * dt;
+      const s = world.size - .5;
+      r.x = clamp(r.x, -s, s); r.z = clamp(r.z, -s, s);
+    }
+    r.cd -= dt;
+    if (r.cd > 0 || !(r.parts.includes('armL') || r.parts.includes('armR'))) return null;
+    r.cd = r.every;
+    // aimed at the middle of the suit, lobbed a little to make the arc
+    const sp = r.shotSpeed, tt = d / sp, ty = b.y + 1.1 - 1.4, g = .15;
+    return shot(r.x + dx / d * .6, 1.4, r.z + dz / d * .6, dx / d * sp, ty / tt + G * g * tt / 2, dz / d * sp, { from: 'bot', grav: g, r: .16, life: 5 });
+  }
+  function hitRobot(r, dmg = 1) {
+    if (r.down) return [];
+    const off = r.parts.splice(0, Math.max(1, dmg));
+    if (!r.parts.length) r.down = true;
+    return off;
+  }
+
+  // A swing: which of targets ({ x, y, z, r }) are in reach, in front.
+  function melee(b, w, targets) {
+    const f = facing(b.yaw), out = [];
+    targets.forEach((t, i) => {
+      const dx = t.x - b.x, dz = t.z - b.z, d = Math.hypot(dx, dz);
+      if (d > w.reach + (t.r || 0) || Math.abs((t.y || 0) - b.y) > 2.2) return;
+      if (d < .3 || (f.x * dx + f.z * dz) / d > .3) out.push(i);
+    });
+    return out;
+  }
+
+  return { G, BODY, HIT, ROBOT_PARTS, newSuit, styleSuit, canAdd, skin, dogFlies, stats, newBody, stepBody, loose, stepLoose, shot, stepShot, touches, hitSuit, robot, stepRobot, hitRobot, melee, facing };
+})();
+if (typeof module === 'object') module.exports = AL;

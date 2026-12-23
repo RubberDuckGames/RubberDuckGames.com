@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Armor Lab · Rubber Duck Games</title>
+<meta name="description" content="Design your own suit of armor in a glowing 3D lab: knights, soldiers, troopers and flying power suits. Build it, then test it.">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;800&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="game.css">
+<script src="../shared/no-menu.js"></script>
+<script src="../shared/menu.js"></script>
+<script src="../shared/kit.js?v=20261221"></script>
+<!-- three.js 0.187.0, saved in shared/three, the same as Frost Runes: model3d.js imports the bare name "three", which only an import map resolves (the one inline exception, decided 9 Dec) -->
+<script type="importmap">{ "imports": { "three": "../shared/three/three.module.js", "three/addons/": "../shared/three/addons/" } }</script>
+</head>
+<body>
+<div class="bar">
+  <a class="pill" href="../">← All games</a>
+  <span class="grow"></span>
+  <button class="pill" id="whoBtn" type="button" hidden></button>
+  <button class="pill" id="suitBtn" type="button" hidden></button>
+  <button class="pill" id="labBtn" type="button" hidden></button>
+  <button class="pill" id="helpBtn" type="button" hidden aria-expanded="false" aria-controls="help">?</button>
+  <button class="pill" id="soundBtn" type="button">🔔</button>
+</div>
+<div class="stage" id="stage"></div>
+<div class="labels" id="labels" hidden></div>
+<div class="zoom under-card" id="zoom" hidden><button class="pill" id="zoomIn" type="button">+</button><button class="pill" id="zoomOut" type="button">−</button></div>
+<div class="hud" id="hud" hidden>
+  <div class="meter" id="hpM"><span class="lbl" id="hpL"></span><span class="track"><i id="hpF"></i></span></div>
+  <div class="meter" id="pwM"><span class="lbl" id="pwL"></span><span class="track"><i id="pwF"></i></span></div>
+  <div class="meter" id="lfM"><span class="lbl" id="lfL"></span><span class="track"><i id="lfF"></i></span></div>
+  <p class="tally" id="tally"></p>
+</div>
+<p class="pop" id="pop" aria-hidden="true" hidden></p>
+<div class="pad under-card" id="pad" hidden><i class="knob" id="knob"></i></div>
+<aside class="help" id="help" hidden>
+  <div class="helpTop"><h2 id="helpTitle"></h2><button class="pill" id="helpClose" type="button">✕</button></div>
+  <button class="btn" id="helpBook" type="button"></button>
+  <ul id="helpList"></ul>
+</aside>
+<div class="panel under-card" id="panel" hidden>
+  <div class="areas" id="areas" role="toolbar"></div>
+  <div class="tabs" id="tabs" role="tablist"></div>
+  <p class="pick" id="pickName"></p>
+  <div class="shapes" id="shapes"></div>
+  <div class="finish" id="finish"></div>
+  <div class="bars" id="bars"></div>
+  <div class="acts" id="acts"></div>
+</div>
+<p class="msg" id="msg" role="status" hidden></p>
+<div class="cover" id="cover" hidden><div class="card" id="card" role="dialog" aria-modal="true" aria-labelledby="cardTitle"></div></div>
+<script src="../shared/files.js"></script>
+<script src="data.js"></script>
+<script src="rules.js"></script>
+<script src="strings.js"></script>
+<script src="book.js"></script>
+<script src="game.js"></script>
+<script type="module" src="main3d.js"></script>
+</body>
+</html>

@@ -1,0 +1,487 @@
+// Armor Lab in 3D (22 Dec): one renderer, two places. The lab is a dark
+// workshop with the suit on a glowing stand, a hologram table and a robot
+// arm that fits each piece; the test hall is a big lit room with targets
+// and a practice robot. game.js runs everything else and calls in here
+// through window.AL3D, the way Frost Runes' game.js calls its 3D modules.
+//
+// Look (Randi, 22 Dec): smooth, lit and glowing, not the pixel look of the
+// other games. There's no bloom add-on in shared/three, so lights glow with
+// soft additive sprites (suit3d.js) and the metal reflects a room made here
+// for it (envMap), so steel, gold and titanium look like what they are.
+import * as THREE from 'three';
+import M3D from '../shared/model3d.js';
+import { buildSuit, pose, arms, thumb, setGlow, picture } from './suit3d.js';
+import { buildBuddy, buddyPose, buildDuck } from './dog3d.js';
+
+const T = THREE;
+const AL3D = { ok: false };
+window.AL3D = AL3D;
+
+let renderer = null;
+try {
+  if (document.createElement('canvas').getContext('webgl2')) {
+    renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  }
+} catch (e) { renderer = null; }
+if (renderer) start();
+dispatchEvent(new Event('al3d'));
+
+function start() {
+  const stage = document.getElementById('stage');
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  renderer.outputColorSpace = T.SRGBColorSpace;
+  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+  const cv = renderer.domElement; cv.id = 'cv'; cv.tabIndex = 0; stage.append(cv);
+
+  // ---------- The room the metal reflects ----------
+  // A dark sphere with a few bright panels, blurred into a light probe.
+  const pm = new T.PMREMGenerator(renderer);
+  function envFrom(top, bottom, panels) {
+    const sc = new T.Scene();
+    const g = new T.SphereGeometry(20, 32, 16), cols = [];
+    const ct = new T.Color(top), cb = new T.Color(bottom);
+    for (let i = 0; i < g.attributes.position.count; i++) { const y = g.attributes.position.getY(i) / 20; const c = cb.clone().lerp(ct, (y + 1) / 2); cols.push(c.r, c.g, c.b); }
+    g.setAttribute('color', new T.Float32BufferAttribute(cols, 3));
+    sc.add(new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide })));
+    for (const [x, y, z, w, h, c, k] of panels) {
+      const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side: T.DoubleSide }));
+      m.position.set(x, y, z); m.lookAt(0, 0, 0); sc.add(m);
+    }
+    const rt = pm.fromScene(sc, .035);
+    return rt.texture;
+  }
+  const labEnv = envFrom('#1b2436', '#05070c', [[0, 14, 0, 12, 4, '#ffffff', 3], [-14, 4, 6, 4, 8, '#9fd8ff', 2], [14, 5, -4, 4, 10, '#ffffff', 2.2], [0, 3, -15, 16, 2, '#4fe3ff', 1.6], [6, -6, 12, 6, 2, '#ffb36b', .8]]);
+  const hallEnv = envFrom('#5a6778', '#1a1d24', [[0, 16, 0, 20, 8, '#ffffff', 3.2], [-15, 6, 0, 3, 12, '#dfefff', 2], [15, 6, 0, 3, 12, '#dfefff', 2], [0, 6, 15, 12, 3, '#ffe2b0', 1.4]]);
+  AL3D.env = labEnv;
+
+  // sparks: one pool of glowing dots, shared by both places
+  const sparkTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, '#fff'); gr.addColorStop(.4, 'rgba(255,220,140,.8)'); gr.addColorStop(1, 'rgba(255,160,60,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return new T.CanvasTexture(c); })();
+  function sparkSystem(scene, max = 160, color = 0xffd08a, size = .06) {
+    const pos = new Float32Array(max * 3), geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+    const pts = new T.Points(geo, new T.PointsMaterial({ size, map: sparkTex, color, transparent: true, depthWrite: false, blending: T.AdditiveBlending, sizeAttenuation: true }));
+    pts.frustumCulled = false; scene.add(pts);
+    const list = [];
+    return {
+      burst(p, n = 18, speed = 2.2, up = 1) {
+        for (let i = 0; i < n && list.length < max; i++) list.push({ x: p.x, y: p.y, z: p.z, vx: (Math.random() - .5) * speed, vy: Math.random() * speed * up, vz: (Math.random() - .5) * speed, life: .4 + Math.random() * .5 });
+      },
+      step(dt) {
+        for (let i = list.length - 1; i >= 0; i--) { const s = list[i]; s.vy -= 6 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; s.life -= dt; if (s.y < 0) { s.y = 0; s.vy *= -.3; } if (s.life <= 0) list.splice(i, 1); }
+        for (let i = 0; i < max; i++) { const s = list[i]; pos[i * 3] = s ? s.x : 0; pos[i * 3 + 1] = s ? s.y : -99; pos[i * 3 + 2] = s ? s.z : 0; }
+        geo.attributes.position.needsUpdate = true;
+      },
+    };
+  }
+
+  let W = 1, H = 1;
+  function resize() {
+    W = innerWidth; H = innerHeight;
+    renderer.setSize(W, H);
+    for (const c of [lab.cam, hall.cam]) { c.aspect = W / H; c.updateProjectionMatrix(); }
+  }
+
+  // =================== The lab ===================
+  const lab = (() => {
+    const sc = new T.Scene();
+    sc.background = new T.Color('#060a12'); sc.fog = new T.Fog('#060a12', 9, 22);
+    sc.environment = labEnv;
+    const cam = new T.PerspectiveCamera(32, 1, .05, 60);
+    sc.add(new T.HemisphereLight(0x9fb8d8, 0x0a0d14, .55));
+    const key = new T.SpotLight(0xffffff, 60, 14, .55, .5, 1.4); key.position.set(2.5, 5.5, 4.5); key.target.position.set(0, 1, 0);
+    key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -.0004; sc.add(key, key.target);
+    const rim = new T.DirectionalLight(0x4fe3ff, 1.6); rim.position.set(-3, 3, -4); sc.add(rim);
+    const fill = new T.DirectionalLight(0xffc89a, .5); fill.position.set(-4, 2, 3); sc.add(fill);
+    const under = new T.PointLight(0x4fe3ff, 4, 3.5, 2); under.position.set(0, .3, 0); sc.add(under);
+
+    // the floor: dark and matte, with a faint grid. A shiny one reflected the
+    // lit panels of the room the metal reflects, and glowed pale blue all over
+    const floor = new T.Mesh(new T.CircleGeometry(14, 64), new T.MeshLambertMaterial({ color: 0x0d121b }));
+    floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor);
+    const grid = new T.GridHelper(24, 48, 0x1d4f66, 0x10263a); grid.position.y = .002; grid.material.transparent = true; grid.material.opacity = .45; sc.add(grid);
+
+    // the stand: a round base with a glowing ring and a hologram band
+    const standY = .14;
+    const base = new T.Mesh(new T.CylinderGeometry(.72, .8, standY, 48), new T.MeshStandardMaterial({ color: 0x1a2130, metalness: .9, roughness: .3 }));
+    base.position.y = standY / 2; base.receiveShadow = true; base.castShadow = true; sc.add(base);
+    const ringMat = new T.MeshStandardMaterial({ color: 0x0a3340, emissive: 0x4fe3ff, emissiveIntensity: 2.2 });
+    const ring = new T.Mesh(new T.TorusGeometry(.73, .012, 8, 80), ringMat); ring.rotation.x = Math.PI / 2; ring.position.y = standY; sc.add(ring);
+    const disc = new T.Mesh(new T.CircleGeometry(.66, 48), new T.MeshBasicMaterial({ color: 0x4fe3ff, transparent: true, opacity: .12, blending: T.AdditiveBlending, depthWrite: false }));
+    disc.rotation.x = -Math.PI / 2; disc.position.y = standY + .003; sc.add(disc);
+    const band = new T.Mesh(new T.CylinderGeometry(.75, .75, 2.1, 64, 1, true), new T.MeshBasicMaterial({ color: 0x4fe3ff, transparent: true, opacity: .05, side: T.DoubleSide, blending: T.AdditiveBlending, depthWrite: false }));
+    band.position.y = standY + 1.05; sc.add(band);
+    const ticks = new T.Group();
+    for (let i = 0; i < 36; i++) { const m = new T.Mesh(new T.BoxGeometry(.006, i % 6 ? .03 : .07, .002), new T.MeshBasicMaterial({ color: 0x4fe3ff, transparent: true, opacity: .7 })); const a = i / 36 * Math.PI * 2; m.position.set(Math.sin(a) * .9, 0, Math.cos(a) * .9); m.rotation.y = a; ticks.add(m); }
+    ticks.position.y = .5; sc.add(ticks);
+
+    // the back of the workshop: benches with glowing strips, a hologram table
+    const dark = new T.MeshStandardMaterial({ color: 0x141a24, metalness: .5, roughness: .6 });
+    const strip = c => new T.MeshBasicMaterial({ color: c });
+    for (const [x, z, r] of [[-3.6, -3.2, .5], [3.6, -3.2, -.5], [0, -4.6, 0]]) {
+      const bench = new T.Group();
+      const top = new T.Mesh(new T.BoxGeometry(2.4, .08, .9), dark); top.position.y = .95; bench.add(top);
+      for (const sx of [-1.1, 1.1]) { const leg = new T.Mesh(new T.BoxGeometry(.08, .95, .8), dark); leg.position.set(sx, .47, 0); bench.add(leg); }
+      const s = new T.Mesh(new T.BoxGeometry(2.4, .015, .015), strip(0x4fe3ff)); s.position.set(0, .9, .46); bench.add(s);
+      const shelf = new T.Mesh(new T.BoxGeometry(2.4, 1.6, .1), dark); shelf.position.set(0, 1.9, -.4); bench.add(shelf);
+      for (let i = 0; i < 4; i++) { const sc2 = new T.Mesh(new T.PlaneGeometry(.42, .3), new T.MeshBasicMaterial({ color: [0x123a52, 0x0f2f44, 0x1a4a3a, 0x3a2a12][i], transparent: true, opacity: .9 })); sc2.position.set(-.85 + i * .56, 1.95, -.34); bench.add(sc2); }
+      bench.position.set(x, 0, z); bench.rotation.y = r; sc.add(bench);
+    }
+    const holo = new T.Group();
+    const htable = new T.Mesh(new T.CylinderGeometry(.5, .55, .9, 32), dark); htable.position.y = .45; holo.add(htable);
+    const hdisc = new T.Mesh(new T.CircleGeometry(.45, 32), new T.MeshBasicMaterial({ color: 0x4fe3ff, transparent: true, opacity: .35, blending: T.AdditiveBlending })); hdisc.rotation.x = -Math.PI / 2; hdisc.position.y = .91; holo.add(hdisc);
+    const hmodel = new T.Mesh(new T.IcosahedronGeometry(.22, 1), new T.MeshBasicMaterial({ color: 0x4fe3ff, wireframe: true, transparent: true, opacity: .7 })); hmodel.position.y = 1.3; holo.add(hmodel);
+    holo.position.set(2.6, 0, .6); sc.add(holo);
+
+    // the robot arm, hanging from the ceiling, that fits each piece
+    const armMat = new T.MeshStandardMaterial({ color: 0xd9a63a, metalness: .6, roughness: .35 });
+    const jointMat = new T.MeshStandardMaterial({ color: 0x20262f, metalness: .8, roughness: .3 });
+    const armRoot = new T.Group(); armRoot.position.set(1.4, 3.4, .4); sc.add(armRoot);
+    const mount = new T.Mesh(new T.CylinderGeometry(.18, .22, .14, 24), jointMat); armRoot.add(mount);
+    const seg = (len) => { const g = new T.Group(); const m = new T.Mesh(new T.BoxGeometry(.09, len, .09), armMat); m.position.y = -len / 2; m.castShadow = true; g.add(m); const j = new T.Mesh(new T.SphereGeometry(.07, 16, 12), jointMat); g.add(j); g.userData.len = len; return g; };
+    const upperArm = seg(1.1), lowerArm = seg(1.0); armRoot.add(upperArm); lowerArm.position.y = -1.1; upperArm.add(lowerArm);
+    const tip = new T.Group(); tip.position.y = -1.0; lowerArm.add(tip);
+    const torch = new T.Mesh(new T.ConeGeometry(.035, .12, 12), jointMat); torch.rotation.x = Math.PI; torch.position.y = -.05; tip.add(torch);
+    const torchGlow = new T.PointLight(0xffc070, 0, 1.6, 2); torchGlow.position.y = -.1; tip.add(torchGlow);
+    let armAim = new T.Vector3(1.2, 2.4, .8), armGoal = armAim.clone();
+    // two joints: turn the shoulder toward the goal, bend the elbow to reach
+    function reach(dt) {
+      armAim.lerp(armGoal, 1 - Math.exp(-6 * dt));
+      // measured from the mount, not in the arm's own turned frame: the
+      // first draft used worldToLocal, which includes the turn it was
+      // setting, fed back on itself and went to NaN
+      const local = armAim.clone().sub(armRoot.position);
+      const d = Math.max(.2, Math.min(local.length(), 2.05)), a = 1.1, b = 1.0;
+      armRoot.rotation.y = Math.atan2(local.x, local.z);
+      // in the arm's plane: angles from straight down, toward the goal
+      const down = Math.atan2(Math.hypot(local.x, local.z), -local.y);
+      const A = Math.acos(Math.max(-1, Math.min(1, (a * a + d * d - b * b) / (2 * a * d))));
+      const C = Math.acos(Math.max(-1, Math.min(1, (a * a + b * b - d * d) / (2 * a * b))));
+      upperArm.rotation.x = -(down + A);
+      lowerArm.rotation.x = Math.PI - C;
+    }
+
+    const sparks = sparkSystem(sc);
+    const gas = sparkSystem(sc, 120, 0x8fe04a, .14);
+    const holder = new T.Group(); holder.position.y = standY; sc.add(holder);
+    // the lab corgi, sitting by the stand, and the rubber duck on the table
+    const dogSpot = new T.Group(); dogSpot.position.set(-1.05, 0, .65); dogSpot.rotation.y = .7; sc.add(dogSpot);
+    // its own soft light, or a black cat vanishes into the dark floor
+    const dogLamp = new T.SpotLight(0xffe2c0, 8, 4, .5, .6, 1.5); dogLamp.position.set(-1.05, 2.4, 1.4); dogLamp.target = dogSpot; sc.add(dogLamp);
+    let dog = null, dogHop = 0;
+    const duck = buildDuck(1.3); duck.position.set(2.85, .91, .85); duck.rotation.y = -2.2; sc.add(duck);
+    let duckHop = 0;
+    const hits = (obj, x, y) => { const r = new T.Raycaster(); r.setFromCamera(new T.Vector2(x / W * 2 - 1, -(y / H) * 2 + 1), cam); return r.intersectObject(obj, true).length > 0; };
+    let model = null, explodeK = 0, explodeTo = 0, target = new T.Vector3(0, 1.05, 0), targetTo = target.clone();
+    const tt = M3D.turntable(cv, { yaw: .5, pitch: .12, dist: 4.2, min: 1.6, max: 8, enabled: () => AL3D.mode === 'lab' && !AL3D.busy?.(), onTap: (x, y) => AL3D.onTap?.(x, y) });
+    let job = null;   // a piece being fitted: { id, t, done }
+    let floatT = 0;
+
+    function offset() {
+      const p = document.getElementById('panel'), r = p && !p.hidden ? p.getBoundingClientRect() : null;
+      const x = r && r.left > W * .45 ? (W - r.left) / 2 : 0, y = r && r.top > H * .3 && r.width > W * .8 ? (H - r.top) / 2 : 0;
+      if (x || y) cam.setViewOffset(W, H, x, y, W, H); else cam.clearViewOffset();
+    }
+    return {
+      sc, cam, tt,
+      setSuit(suit, stats, blue, labels) {
+        if (model) holder.remove(model.root);
+        model = buildSuit(suit, { stats, blueprint: blue, labels });
+        pose(model.rig, 'stand');
+        model.root.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
+        holder.add(model.root);
+        M3D.explode(model.root, explodeK);
+        setGlow(model, stats.power, false);
+        if (dog) dogSpot.remove(dog.root);
+        dog = buildBuddy(suit.buddy || 'corgi', suit, stats.power); if (dog) dogSpot.add(dog.root);
+        ringMat.emissiveIntensity = .6 + 1.8 * stats.power;
+      },
+      explode(on) { explodeTo = on ? 1 : 0; },
+      exploded: () => explodeTo > .5,
+      // where the camera looks: a height on the suit, or the buddy beside it
+      look(y, buddy) { targetTo.set(buddy ? dogSpot.position.x * .7 : 0, y, buddy ? dogSpot.position.z * .7 : 0); },
+      // fit one piece: the arm swings to it, sparks fly, then done()
+      fit(id, done) {
+        if (!model) return done();
+        let at = null;
+        model.root.updateMatrixWorld(true);
+        const box = new T.Box3();
+        model.root.traverse(o => { if (o.userData.m3d && o.userData.m3d.id.split(':')[0] === id) box.expandByObject(o); });
+        at = box.isEmpty() ? new T.Vector3(0, 1.2, 0) : box.getCenter(new T.Vector3());
+        // reach from the front, a little out from the piece
+        const out = at.clone(); out.z += .28; out.y += .05;
+        armGoal.copy(out);
+        job = { id, t: 0, at, done };
+      },
+      frame(dt, now) {
+        tt.update(dt);
+        target.lerp(targetTo, 1 - Math.exp(-4 * dt));
+        // apart, the suit needs more room: the camera backs off with it
+        const d0 = tt.dist; tt.dist = d0 * (1 + .55 * explodeK) * (W < H ? Math.min(1.9, H / W * .85) : 1);   // upright, a narrow screen needs more room across
+        tt.place(cam, target); tt.dist = d0;
+        offset();
+        explodeK += (explodeTo - explodeK) * Math.min(1, dt * 5);
+        if (Math.abs(explodeTo - explodeK) < .002) explodeK = explodeTo;
+        if (model) M3D.explode(model.root, explodeK);
+        floatT += dt;
+        ticks.rotation.y += dt * .25; hmodel.rotation.y += dt * .6; hmodel.rotation.x += dt * .2;
+        band.material.opacity = .035 + .02 * Math.sin(now / 600);
+        if (job) {
+          job.t += dt;
+          if (job.t > .32) { sparks.burst(job.at, 3, 1.6, .6); torchGlow.intensity = 3 + Math.random() * 4; }
+          if (job.t > .7) { const d = job.done; torchGlow.intensity = 0; job = null; armGoal.set(1.2, 2.4, .8); d(); }
+        }
+        reach(dt);
+        if (dog) { buddyPose(dog, dogHop > 0 ? 'stand' : 'sit', now / 1000); dogHop = Math.max(0, dogHop - dt); dog.root.position.y = Math.sin(Math.min(1, dogHop / .5) * Math.PI) * .12; }
+        duckHop = Math.max(0, duckHop - dt); duck.position.y = .91 + Math.sin(Math.min(1, duckHop / .4) * Math.PI) * .08; duck.rotation.z = Math.sin(duckHop * 30) * .15 * (duckHop > 0);
+        sparks.step(dt); gas.step(dt);
+        renderer.render(sc, cam);
+      },
+      // keep the suit in the middle of what the panel leaves: beside it on a
+      // wide screen, above it on a phone held upright
+      inset: { x: 0, y: 0 },
+      labels() {
+        if (!model || explodeK < .6) return [];
+        const seen = new Set();
+        return M3D.labels(model.root, cam, W, H).filter(l => { if (seen.has(l.id)) return false; seen.add(l.id); return true; });
+      },
+      pick(x, y) {
+        if (dog && hits(dog.root, x, y)) { dogHop = .5; return 'dog'; }
+        if (hits(duck, x, y)) { duckHop = .4; return 'duck'; }
+        return model ? M3D.pick(model.root, cam, x, y, W, H) : null;
+      },
+      dogHop() { dogHop = .5; },
+      // the suit farts: a green puff out of the back of it
+      puff() { gas.burst(new T.Vector3(0, standY + .95, -.22), 70, 1.2, .3); },
+      // bored: shifting from foot to foot, k 0..1
+      bored(k) { holder.rotation.z = Math.sin(performance.now() / 260) * .05 * k; },
+      // a small picture of the suit for the rack
+      snapshot() {
+        const was = { yaw: tt.yaw, pitch: tt.pitch, dist: tt.dist }, k = explodeK;
+        tt.yaw = .45; tt.pitch = .1; tt.dist = 4.4; explodeK = 0; if (model) M3D.explode(model.root, 0);
+        tt.place(cam, new T.Vector3(0, 1.05, 0)); renderer.render(sc, cam);
+        const c = document.createElement('canvas'); c.width = 120; c.height = 150;
+        const g = c.getContext('2d'), sw = cv.width, sh = cv.height, w = Math.min(sw, sh * .8), h = w * 1.25;
+        g.drawImage(cv, (sw - w) / 2, (sh - h) / 2, w, h, 0, 0, 120, 150);
+        Object.assign(tt, was); explodeK = k;
+        return c.toDataURL('image/jpeg', .7);
+      },
+    };
+  })();
+
+  // =================== The test hall ===================
+  const hall = (() => {
+    const sc = new T.Scene();
+    sc.background = new T.Color('#2a313c'); sc.fog = new T.Fog('#2a313c', 26, 60);
+    sc.environment = hallEnv;
+    const cam = new T.PerspectiveCamera(55, 1, .05, 120);
+    sc.add(new T.HemisphereLight(0xdfe9ff, 0x2a2f38, 1.1));
+    const sun = new T.DirectionalLight(0xffffff, 2.2); sun.position.set(6, 16, 8);
+    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 50 }); sun.shadow.bias = -.0005;
+    sc.add(sun);
+    const S = 18, TOP = 14;
+    // floor: big tiles with painted lines
+    const tile = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#4a515c'; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#3a4049'; g.lineWidth = 4; g.strokeRect(0, 0, 256, 256); g.strokeStyle = '#59616d'; g.lineWidth = 2; g.strokeRect(10, 10, 236, 236); const tx = new T.CanvasTexture(c); tx.wrapS = tx.wrapT = T.RepeatWrapping; tx.repeat.set(18, 18); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 4; return tx; })();
+    const floor = new T.Mesh(new T.PlaneGeometry(S * 2, S * 2), new T.MeshStandardMaterial({ map: tile, metalness: .2, roughness: .7 }));
+    floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor);
+    const lineM = new T.MeshBasicMaterial({ color: 0xf0c419 });
+    for (const [x, z, w, d] of [[0, 0, .15, S * 2 - 2], [0, 0, S * 2 - 2, .15]]) { const l = new T.Mesh(new T.PlaneGeometry(w, d), lineM); l.rotation.x = -Math.PI / 2; l.position.set(x, .005, z); sc.add(l); }
+    const ringL = new T.Mesh(new T.RingGeometry(2.6, 2.8, 64), lineM); ringL.rotation.x = -Math.PI / 2; ringL.position.y = .006; sc.add(ringL);
+    // walls with lit panels, and a door the robots come out of
+    const wallM = new T.MeshStandardMaterial({ color: 0x59626e, metalness: .3, roughness: .6 });
+    const panelM = new T.MeshBasicMaterial({ color: 0xcfe6ff });
+    for (let i = 0; i < 4; i++) {
+      const w = new T.Mesh(new T.BoxGeometry(S * 2, TOP, .4), wallM), a = i * Math.PI / 2;
+      w.position.set(Math.sin(a) * (S + .2), TOP / 2, Math.cos(a) * (S + .2)); w.rotation.y = a; w.receiveShadow = true; sc.add(w);
+      for (let j = -3; j <= 3; j++) { const p = new T.Mesh(new T.PlaneGeometry(2.4, .25), panelM); p.position.set(Math.sin(a) * S + Math.cos(a) * j * 4.6, TOP - 1.2, Math.cos(a) * S - Math.sin(a) * j * 4.6); p.rotation.y = a + Math.PI; sc.add(p); }
+      for (let j = -2; j <= 2; j++) { const c = new T.Mesh(new T.BoxGeometry(.7, TOP, .7), wallM); c.position.set(Math.sin(a) * (S - .2) + Math.cos(a) * j * 7.5, TOP / 2, Math.cos(a) * (S - .2) - Math.sin(a) * j * 7.5); sc.add(c); }
+    }
+    const door = new T.Mesh(new T.PlaneGeometry(3.4, 4), new T.MeshStandardMaterial({ color: 0x20252c, emissive: 0xf0c419, emissiveIntensity: .15 })); door.position.set(0, 2, -S + .02); sc.add(door);
+    const doorLight = new T.Mesh(new T.BoxGeometry(3.6, .15, .1), new T.MeshBasicMaterial({ color: 0xf0c419 })); doorLight.position.set(0, 4.1, -S + .1); sc.add(doorLight);
+    // towers for the high targets, and crates against the walls
+    const towerM = new T.MeshStandardMaterial({ color: 0x3e4651, metalness: .5, roughness: .5 });
+    const crateM = new T.MeshStandardMaterial({ color: 0x8a6a3a, roughness: .8 });
+    for (const [x, z] of [[-14, -6], [14, -10], [-9, 13]]) { const tw = new T.Mesh(new T.BoxGeometry(1.4, 1, 1.4), towerM); tw.position.set(x, .5, z); tw.castShadow = tw.receiveShadow = true; sc.add(tw); }
+    for (const [x, z, s] of [[-16, 16, 1.2], [-14.6, 16.3, 1], [16, 15, 1.3], [16.2, -16, 1], [15, -16.2, 1.2], [-16, -15, 1.1]]) { const c = new T.Mesh(new T.BoxGeometry(s, s, s), crateM); c.position.set(x, s / 2, z); c.castShadow = c.receiveShadow = true; sc.add(c); }
+
+    const sparks = sparkSystem(sc, 300);
+    const smoke = sparkSystem(sc, 200, 0x8fd8ff);
+    const gas = sparkSystem(sc, 300, 0x8fe04a, .45);
+    let model = null, dog = null, duckM = null;
+    const suitG = new T.Group(); sc.add(suitG);
+    const dogG = new T.Group(); sc.add(dogG);
+    const shadowDisc = new T.Mesh(new T.CircleGeometry(.5, 24), new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .35, depthWrite: false }));
+    shadowDisc.rotation.x = -Math.PI / 2; shadowDisc.position.y = .01; sc.add(shadowDisc);
+
+    // ---- targets: a red and white disc on a post; high ones on the towers
+    const tgtGeo = new T.CylinderGeometry(.42, .42, .06, 32);
+    const tgtTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); for (let i = 5; i > 0; i--) { g.fillStyle = i % 2 ? '#d33a2c' : '#f6f1e6'; g.beginPath(); g.arc(64, 64, i * 12.5, 0, Math.PI * 2); g.fill(); } const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; return tx; })();
+    const tgtMats = [new T.MeshStandardMaterial({ color: 0xdddddd }), new T.MeshStandardMaterial({ map: tgtTex, roughness: .6 }), new T.MeshStandardMaterial({ map: tgtTex, roughness: .6 })];
+    const postM = new T.MeshStandardMaterial({ color: 0x2b3038, metalness: .6, roughness: .4 });
+    const tgtMesh = new Map();
+    function targetMesh(tg) {
+      let g = tgtMesh.get(tg); if (g) return g;
+      g = new T.Group();
+      const post = new T.Mesh(new T.CylinderGeometry(.05, .07, tg.h - .4, 10), postM); post.position.y = (tg.h - .4) / 2; g.add(post);
+      const pivot = new T.Group(); pivot.position.y = tg.h - .45; g.add(pivot);
+      const board = new T.Mesh(tgtGeo, tgtMats); board.rotation.x = Math.PI / 2; board.position.y = .42; board.castShadow = true; pivot.add(board);
+      g.userData.pivot = pivot;
+      g.position.set(tg.x, tg.base || 0, tg.z); g.rotation.y = tg.face || 0;
+      sc.add(g); tgtMesh.set(tg, g); return g;
+    }
+
+    // ---- the practice robot: chunky, yellow and black, friendly; every
+    // part a separate piece so it can come apart
+    const botY = new T.MeshStandardMaterial({ color: 0xf0b429, metalness: .3, roughness: .45 });
+    const botK = new T.MeshStandardMaterial({ color: 0x22262d, metalness: .6, roughness: .4 });
+    const botEye = new T.MeshStandardMaterial({ color: 0x113322, emissive: 0x6dff9a, emissiveIntensity: 2 });
+    const PART_MESH = {
+      chest: () => { const g = new T.Group(); const b = new T.Mesh(new T.BoxGeometry(.75, .6, .5), botY); g.add(b); for (let i = 0; i < 3; i++) { const s = new T.Mesh(new T.BoxGeometry(.77, .07, .52), botK); s.position.y = -.2 + i * .2; g.add(s); } g.position.y = 1.35; return g; },
+      head: () => { const g = new T.Group(); const h = new T.Mesh(new T.BoxGeometry(.42, .32, .38), botY); g.add(h); const e = new T.Mesh(new T.BoxGeometry(.3, .07, .02), botEye); e.position.set(0, .02, .2); g.add(e); g.position.y = 1.85; return g; },
+      armL: () => { const g = new T.Group(); const a = new T.Mesh(new T.BoxGeometry(.18, .5, .18), botK); a.position.y = -.2; g.add(a); const n = new T.Mesh(new T.CylinderGeometry(.08, .08, .3, 12), botY); n.rotation.x = Math.PI / 2; n.position.set(0, -.45, .12); g.add(n); g.position.set(.5, 1.55, 0); return g; },
+      armR: () => { const g = PART_MESH.armL(); g.position.x = -.5; return g; },
+      legL: () => { const g = new T.Group(); const l = new T.Mesh(new T.BoxGeometry(.22, .8, .24), botK); l.position.y = -.4; g.add(l); const f = new T.Mesh(new T.BoxGeometry(.26, .12, .38), botY); f.position.set(0, -.8, .06); g.add(f); g.position.set(.2, 1.05, 0); return g; },
+      legR: () => { const g = PART_MESH.legL(); g.position.x = -.2; return g; },
+    };
+    const botMesh = new Map();
+    function robotMesh(r) {
+      let g = botMesh.get(r); if (g) return g;
+      g = new T.Group(); g.userData.parts = {};
+      for (const k of Object.keys(PART_MESH)) { const p = PART_MESH[k](); p.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.add(p); g.userData.parts[k] = p; }
+      sc.add(g); botMesh.set(r, g); return g;
+    }
+
+    // ---- shots and loose pieces
+    const shotLook = {
+      bot: [new T.SphereGeometry(.11, 12, 8), new T.MeshStandardMaterial({ color: 0xff8a2a, emissive: 0xff6a00, emissiveIntensity: .4, roughness: .7 })],
+      me: [new T.CapsuleGeometry(.04, .22, 4, 8), new T.MeshStandardMaterial({ color: 0xfff1a8, emissive: 0xffd34a, emissiveIntensity: 1.5 })],
+      glow: [new T.CapsuleGeometry(.05, .35, 4, 8), new T.MeshStandardMaterial({ color: 0x9fd8ff, emissive: 0x4fb8ff, emissiveIntensity: 3 })],
+      dart: [new T.CapsuleGeometry(.035, .16, 4, 8), new T.MeshStandardMaterial({ color: 0x2f7dd1, roughness: .6 })],
+      lob: [new T.SphereGeometry(.09, 12, 8), new T.MeshStandardMaterial({ color: 0x3d4a2e, roughness: .6 })],
+    };
+    const shotMesh = new Map();
+    const looseMesh = new Map();
+
+    // the camera sits behind the suit: at yaw camYaw from it, camYaw being the
+    // suit's own turn plus a half turn (the suit starts facing -z, so 0)
+    let camYaw = 0, camPos = new T.Vector3(0, 3, 12), shake = 0;
+    return {
+      sc, cam,
+      setSuit(suit, stats) {
+        if (model) suitG.remove(model.root);
+        model = buildSuit(suit, { stats });
+        model.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
+        suitG.add(model.root);
+        model.stats = stats;
+        if (dog) dogG.remove(dog.root);
+        dog = buildBuddy(suit.buddy || 'corgi', suit, stats.power); if (dog) { dog.root.scale.setScalar(1.4); dogG.add(dog.root); }
+      },
+      reset() {
+        for (const m of [...tgtMesh.values(), ...botMesh.values(), ...shotMesh.values(), ...looseMesh.values()]) sc.remove(m);
+        tgtMesh.clear(); botMesh.clear(); shotMesh.clear(); looseMesh.clear();
+        if (duckM) { sc.remove(duckM); duckM = null; }
+        camYaw = 0; camPos.set(0, 3, 12); shake = 0;
+      },
+      shake(k) { shake = Math.max(shake, k); },
+      burst(p, n, kind) { if (kind === 'gas') { gas.burst(p, n, 3.2, .35); return; } (kind === 'smoke' ? smoke : sparks).burst(p, n, kind === 'smoke' ? 1 : 3); },
+      camYaw: () => camYaw,
+      // st: everything the game knows this frame
+      frame(dt, st, now) {
+        const b = st.body;
+        if (model) {
+          const name = b.ground ? (Math.hypot(b.vx, b.vz) > .4 ? 'walk' : 'stand') : b.jets || b.gliding ? 'fly' : 'jump';
+          pose(model.rig, name, b.t, Math.min(1, Math.hypot(b.vx, b.vz) / 3));
+          arms(model.rig, { shield: st.shield ? 1 : 0, swing: st.swing, aim: st.aim });
+          suitG.position.set(b.x, b.y, b.z);
+          suitG.rotation.set(0, b.yaw, 0);
+          if (st.bored && b.ground) suitG.rotation.z = Math.sin(now / 260) * .05 * st.bored;
+          // flying leans into the way it goes; a weak lift wobbles
+          if (!b.ground && b.jets) {
+            const sp = Math.hypot(b.vx, b.vz);
+            suitG.rotation.x = Math.min(.7, sp * .08);
+            suitG.rotation.z = Math.sin(now / 70) * b.wob * .6;
+          }
+          setGlow(model, model.stats.power, !!b.jets);
+          if (b.jets) for (const s of model.jets) { const p = s.getWorldPosition(new T.Vector3()); smoke.burst(p, 1, .6, -1); }
+        }
+        if (dog && st.dog) {
+          const d = st.dog; dogG.position.set(d.x, d.y, d.z); dogG.rotation.y = d.yaw;
+          buddyPose(dog, d.how, now / 1000);
+          for (const s of dog.jets) { s.material.opacity = d.how === 'fly' ? 1 : .2; s.scale.setScalar(s.userData.glow * (d.how === 'fly' ? 2 + Math.random() : 1)); }
+        }
+        if (st.duck) {
+          if (!duckM) { duckM = buildDuck(2.2); sc.add(duckM); }
+          duckM.position.set(st.duck.x, st.duck.y - (st.duck.r || 0), st.duck.z); duckM.rotation.set(st.duck.rx || 0, (st.duck.ry || 0) + 2.3, st.duck.rz || 0);
+        }
+        shadowDisc.position.set(b.x, .01, b.z); shadowDisc.scale.setScalar(Math.max(.3, 1 - b.y * .06)); shadowDisc.material.opacity = .35 * Math.max(.1, 1 - b.y * .08);
+
+        for (const tg of st.targets) {
+          const g = targetMesh(tg);
+          g.userData.pivot.rotation.x = tg.ang;
+        }
+        for (const r of st.robots) {
+          const g = robotMesh(r);
+          g.visible = !r.gone;
+          g.position.set(r.x, 0, r.z); g.rotation.y = r.yaw;
+          for (const [k, p] of Object.entries(g.userData.parts)) p.visible = r.parts.includes(k);
+          // walk: a little bob
+          g.position.y = r.down ? 0 : Math.abs(Math.sin(r.t * 5)) * .04;
+        }
+        const live = new Set();
+        for (const s of st.shots) {
+          live.add(s);
+          let m = shotMesh.get(s);
+          if (!m) { const [geo, mat] = shotLook[s.look || (s.from === 'bot' ? 'bot' : 'me')]; m = new T.Mesh(geo, mat); sc.add(m); shotMesh.set(s, m); }
+          m.position.set(s.x, s.y, s.z);
+          const v = new T.Vector3(s.vx, s.vy, s.vz); if (v.lengthSq() > .01) m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), v.normalize());
+        }
+        for (const [s, m] of shotMesh) if (!live.has(s)) { sc.remove(m); shotMesh.delete(s); }
+        for (const o of st.loose) {
+          let m = looseMesh.get(o);
+          if (!m) {
+            m = o.kind && PART_MESH[o.kind] ? PART_MESH[o.kind]() : new T.Mesh(new T.BoxGeometry(.2, .2, .2), botY);
+            // centre the part on its own middle so it tumbles about it
+            const holder = new T.Group(); const box = new T.Box3().setFromObject(m), c = box.getCenter(new T.Vector3()); m.position.sub(c); holder.add(m);
+            holder.traverse(x => { if (x.isMesh) x.castShadow = true; });
+            m = holder; sc.add(m); looseMesh.set(o, m);
+          }
+          m.position.set(o.x, o.y, o.z); m.rotation.set(o.rx, o.ry, o.rz);
+        }
+        for (const [o, m] of looseMesh) if (!st.loose.includes(o)) { sc.remove(m); looseMesh.delete(o); }
+
+        // the camera, behind and above, catching up with the suit's turn
+        let d = b.yaw + Math.PI - camYaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+        if (Math.hypot(b.vx, b.vz) > .5 || st.turnCam) camYaw += d * Math.min(1, dt * 2.2);
+        camYaw += st.look * dt * 2.4;
+        const narrow = W < H ? 1.35 : 1, back = (4.6 + Math.min(3, b.y * .15)) * narrow, up = (2.1 + b.y * .25) * narrow;
+        const want = new T.Vector3(b.x + Math.sin(camYaw) * back, Math.max(.8, b.y + up), b.z + Math.cos(camYaw) * back);
+        want.x = Math.max(-S + .6, Math.min(S - .6, want.x)); want.z = Math.max(-S + .6, Math.min(S - .6, want.z)); want.y = Math.min(TOP - .5, want.y);
+        camPos.lerp(want, 1 - Math.exp(-6 * dt));
+        cam.position.copy(camPos);
+        if (shake > 0) { cam.position.x += (Math.random() - .5) * shake; cam.position.y += (Math.random() - .5) * shake; shake = Math.max(0, shake - dt * 1.5); }
+        cam.lookAt(b.x, b.y + 1.25, b.z);
+        sparks.step(dt); smoke.step(dt); gas.step(dt);
+        renderer.render(sc, cam);
+      },
+      // where a point on the floor plan is on the screen, for the hit words
+      screen(x, y, z) { const v = new T.Vector3(x, y, z).project(cam); return { x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H, on: v.z < 1 }; },
+    };
+  })();
+
+  Object.assign(AL3D, {
+    ok: true, mode: 'lab', lab, hall, canvas: cv,
+    thumb: (pid, pc) => thumb(pid, pc, labEnv),
+    // the corgi in one piece of armor, for the panel's tiles
+    dogThumb: (() => { const kept = new Map(); return (kind, pid, shape, chest) => {
+      const key = [kind, pid, shape, chest.mat, chest.paint, chest.wear, chest.light].join('|');
+      if (!kept.has(key)) { const s = { pieces: { chest: { ...chest, shape: chest.shape === 'none' ? 'x' : chest.shape } }, dog: pid ? { [pid]: shape } : {} }; const d = buildBuddy(kind, s, 1); if (d) buddyPose(d, 'stand', 0); kept.set(key, d ? picture(d.root, labEnv, 0) : ''); }
+      return kept.get(key);
+    }; })(),
+    resize,
+    lost: false,
+  });
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); AL3D.lost = true; });
+  cv.addEventListener('webglcontextrestored', () => { AL3D.lost = false; });
+  addEventListener('resize', resize); resize();
+}
