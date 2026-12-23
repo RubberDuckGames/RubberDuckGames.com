@@ -439,12 +439,19 @@ $('#suitBtn').addEventListener('click', () => { if (!busy && mode === 'lab') rac
 // Changing a ready-made one makes a copy of his own, so there's no saving to
 // remember and the ready-made ones are always there. foes.js has the rules.
 const foeName = at => at[0] === 'm' && at !== 'mix' ? t('foeMine', { n: +at[1] + 1 }) : t('foeNames.' + at);
+// The pictures are drawn one after another once the card is up: all at once
+// the first time held a phone still for a second or more.
+const foePics = new Map(), foePicOf = d => { const k = JSON.stringify(d); return foePics.has(k) ? `src="${foePics.get(k)}"` : `data-draw="${esc(k)}"`; };
+function drawFoes() {
+  const i = $('#card [data-draw]'); if (!i || !cardOpen()) return; const k = i.dataset.draw, d = JSON.parse(k); if (!foePics.has(k)) foePics.set(k, d ? AL3D.foePic(d) : AL3D.hordePic());
+  for (const o of document.querySelectorAll('#card [data-draw]')) if (o.dataset.draw === k) { o.src = foePics.get(k); o.removeAttribute('data-draw'); } clearTimeout(drawFoes.t); drawFoes.t = setTimeout(drawFoes, 16);
+}
 function foeCard(note = '') {
   const f = S.foes, d = FOES.design(f), own = f.pick !== 'mix' && f.pick[0] === 'm', full = !own && f.mine.length >= FOES.MINE, off = full ? ' disabled' : '', horde = f.pick === 'horde';
-  const pic = x => AL3D.foePic({ ...x, size: 1, speed: 1 }), tile = (at, x) => `<button class="shape" type="button" data-foe="${at}" aria-pressed="${at === f.pick}" aria-label="${esc(foeName(at))}" title="${esc(foeName(at))}">${x ? `<img src="${pic(x)}" alt="">` : '<b aria-hidden="true">?</b>'}</button>`;
+  const pic = x => foePicOf({ ...x, size: 1, speed: 1 }), tile = (at, x) => `<button class="shape" type="button" data-foe="${at}" aria-pressed="${at === f.pick}" aria-label="${esc(foeName(at))}" title="${esc(foeName(at))}">${x ? `<img ${pic(x)} alt="">` : '<b aria-hidden="true">?</b>'}</button>`;
   const slide = (k, icon, [lo, hi], step) => `<label class="slide" title="${t('foe' + k)}">${ICON(icon)}<input type="range" data-foeset="${k.toLowerCase()}" min="${lo}" max="${hi}" step="${step}" value="${d[k.toLowerCase()]}" aria-label="${t('foe' + k)}"${off}></label>`;
-  openCard(`<h2 id="cardTitle">${t('foes')}</h2><div class="foes"><div class="foeBig">${d ? `<span><img src="${pic(d)}" alt="" data-size="${d.size}"></span>` : horde ? `<span><img src="${AL3D.hordePic()}" alt="" data-size="1.7"></span>` : '<b aria-hidden="true">?</b>'}<p><b>${esc(foeName(f.pick))}</b><br>${t('foeTips.' + (d ? d.kind : f.pick))}</p></div>
-    <div class="foePick"><div class="shapes">${FOES.IDS.map(k => tile(k, FOES.plain(k))).join('')}${tile('mix')}<button class="shape" type="button" data-foe="horde" aria-pressed="${horde}" aria-label="${t('foeNames.horde')}" title="${t('foeNames.horde')}"><img src="${AL3D.hordePic()}" alt=""></button>${f.mine.map((x, i) => tile('m' + i, x)).join('')}</div>
+  openCard(`<h2 id="cardTitle">${t('foes')}</h2><div class="foes"><div class="foeBig">${d ? `<span><img ${pic(d)} alt="" data-size="${d.size}"></span>` : horde ? `<span><img ${foePicOf(null)} alt="" data-size="1.7"></span>` : '<b aria-hidden="true">?</b>'}<p><b>${esc(foeName(f.pick))}</b><br>${t('foeTips.' + (d ? d.kind : f.pick))}</p></div>
+    <div class="foePick"><div class="shapes">${FOES.IDS.map(k => tile(k, FOES.plain(k))).join('')}${tile('mix')}<button class="shape" type="button" data-foe="horde" aria-pressed="${horde}" aria-label="${t('foeNames.horde')}" title="${t('foeNames.horde')}"><img ${foePicOf(null)} alt=""></button>${f.mine.map((x, i) => tile('m' + i, x)).join('')}</div>
     ${d ? `${full ? `<p class="note">${t('foeFull')}</p>` : ''}${slide('Size', 'wide', FOES.RANGE.size, .05)}${slide('Speed', 'fast', FOES.RANGE.speed, .05)}${slide('Armor', 'armor', FOES.RANGE.armor, 1)}
     <div class="frow"><p>${t('foeGun')}</p><div class="foeRow">${FOES.GUNS.map(k => `<button class="pill" type="button" data-foegun="${k}" aria-pressed="${k === d.gun}"${off}>${t('foeGuns.' + k)}</button>`).join('')}</div></div>
     <div class="frow"><p>${t('foeColor')}</p><div class="sws">${FOES.PAINTS.map(k => `<button class="sw" type="button" data-foecolor="${k}" style="--c:${D.PAINTS.find(p => p.id === k).c}" aria-pressed="${k === d.color}" aria-label="${t('paints.' + k)}" title="${t('paints.' + k)}"${off}></button>`).join('')}</div></div>` : ''}
@@ -452,7 +459,7 @@ function foeCard(note = '') {
     ${horde ? '' : `<div class="frow"><p>${t('foeMany')}</p><div class="foeRow">${Array.from({ length: FOES.MOST }, (_, i) => `<button class="pill" type="button" data-foemany="${i + 1}" aria-pressed="${f.n === i + 1}">${i + 1}</button>`).join('')}</div></div>`}</div></div>
     <p class="note" role="status">${note}</p>
     <div class="row">${own ? `<button class="btn" type="button" data-act="foeBin">${t('rackDelete')}</button>` : ''}<button class="btn" type="button" data-act="close">${t('close')}</button><button class="btn go" type="button" data-act="foeGo">${t('foeGo')}</button></div>`, { keep: true });
-  const big = $('.foeBig img'); if (big) big.style.transform = `scale(${.55 + .45 * big.dataset.size / FOES.RANGE.size[1]})`;   // so Size shows
+  clearTimeout(drawFoes.t); drawFoes.t = setTimeout(drawFoes, 30); const big = $('.foeBig img'); if (big) big.style.transform = `scale(${.55 + .45 * big.dataset.size / FOES.RANGE.size[1]})`;   // so Size shows
 }
 function foeSet(k, v) {
   const f = S.foes, own = f.pick[0] === 'm' && f.pick !== 'mix'; let note = '';

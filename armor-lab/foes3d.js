@@ -1,64 +1,125 @@
-// Armor Lab's bad guys in 3D (23 Dec; the rules are foes.js). Six robots
-// from the same family as the first yellow one: chunky, glowing eyes, every
-// part a piece of its own under the same six names, so any of them comes
-// apart the way the first did.
+// Armor Lab's bad guys in 3D (23 Dec; the rules are foes.js). Six robots,
+// every part a piece of its own under the same six names, so any of them
+// comes apart the way the first did.
+//
+// The first six were blocks with glowing eyes. Next to the zombies they
+// looked like toys, so Randi picked "Realistic bad guys": now they're
+// machines (metal3d.js has the plates and pistons), with knees and elbows
+// that bend, feet that stay flat, and a gun arm that comes up to aim. Each
+// limb is made once for each colour and shared.
 import * as T from 'three';
+import { bag, metal } from './metal3d.js';
 
-const D = AL_DATA, dark = new T.MeshStandardMaterial({ color: 0x22262d, metalness: .6, roughness: .4 }), steel = new T.MeshStandardMaterial({ color: 0x9aa3ae, metalness: .9, roughness: .3 });
+const D = AL_DATA, Q = Math.PI / 2, TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 const EYE = { walker: 0x6dff9a, flyer: 0xffd34a, tank: 0xff6a3a, runner: 0x4fe3ff, digger: 0xffb02e, shadow: 0xff3b5c };
-const bx = (w, h, d, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); return o; };
-const cy = (a, b, h, m, x = 0, y = 0, z = 0, rx = 0, rz = 0, n = 18) => { const o = new T.Mesh(new T.CylinderGeometry(a, b, h, n), m); o.position.set(x, y, z); o.rotation.set(rx, 0, rz); return o; };
-const grp = (at, ...l) => { const g = new T.Group(); g.add(...l); g.position.set(...at); return g; };
-const Q = Math.PI / 2;
+// a plate seen from the side, [forward, up], w wide
+const side = (b, m, pts, w, at, bev, tilt = 0) => b.slab(m, pts.map(([z, y]) => [-z, y]).reverse(), w, at, [0, Q, tilt], bev);
+const ring = (b, m, R, r, h, at, rot) => b.turn(m, [[r, -h / 2], [R - .008, -h / 2], [R, -h / 2 + .008], [R, h / 2 - .008], [R - .008, h / 2], [r, h / 2], [r, -h / 2]], at, rot, 32);
+const barrel = (b, r, l, at, rot) => b.turn('k', [[0, 0], [r * 1.5, 0], [r * 1.5, l * .3], [r * 1.05, l * .34], [r * 1.05, l * .8], [r * 1.4, l * .82], [r * 1.4, l], [r * .75, l], [r * .75, l * .9], [0, l * .9]], at, rot, 18);
+const foot = (b, k = 1, m = 'c') => { side(b, 'k', [[-.09 * k, -.12], [.17 * k, -.12], [.18 * k, -.085], [.06 * k, -.03], [-.08 * k, -.03]], .13 * k, [0, 0, 0]); side(b, m, [[-.02 * k, -.045], [.1 * k, -.07], [.15 * k, -.085], [.13 * k, -.055], [.03 * k, .005], [-.03 * k, .01]], .145 * k, [0, .008, 0]); for (const x of [-.045, .045]) side(b, 's', [[.1 * k, -.12], [.215 * k, -.12], [.205 * k, -.095], [.12 * k, -.07]], .05 * k, [x * k, 0, 0]); b.box('r', .12 * k, .02, .24 * k, [0, -.122, .04 * k], [0, 0, 0], .01, .004); b.joint(.036 * k, .11 * k, [0, 0, 0]); };
+const drill = (b, R, L, at, rot) => { b.surf('s', (u, v) => { const f = (u + v * 4.5) % 1, r = R * Math.pow(1 - v, .85) * (.8 + .26 * (f < .82 ? f / .82 : (1 - f) / .18)), a = u * TAU; return [Math.sin(a) * r, v * L, Math.cos(a) * r]; }, 40, 46, at, rot); b.cyl('k', R * 1.04, .05, at, rot); };
 
-// each kind's six parts. c its colour, k the dark parts, e the eyes
+// each robot's limbs. A limb is { at, make, eyes, f: what hangs off its end }.
+// c is his colour, k dark metal, s bright steel, r rubber, u copper, v cloth
 const MADE = {
-  walker: (c, k, e) => ({
-    chest: grp([0, 1.35, 0], bx(.75, .6, .5, c), ...[0, 1, 2].map(i => bx(.77, .07, .52, k, 0, -.2 + i * .2))), head: grp([0, 1.85, 0], bx(.42, .32, .38, c), bx(.3, .07, .02, e, 0, .02, .2)),
-    arm: s => grp([.5 * s, 1.55, 0], bx(.18, .5, .18, k, 0, -.2), cy(.08, .08, .3, c, 0, -.45, .12, Q)), leg: s => grp([.2 * s, 1.05, 0], bx(.22, .8, .24, k, 0, -.4), bx(.26, .12, .38, c, 0, -.8, .06)),
-  }),
-  // a drone: wings where the legs would be, two spinning blades, a beak
-  flyer: (c, k, e) => ({
-    chest: grp([0, .75, 0], cy(.3, .18, .5, c, 0, 0, 0, 0, 0, 8), cy(.31, .31, .08, k, 0, .1, 0, 0, 0, 8), cy(.1, .16, .16, e, 0, -.32, 0)), head: grp([0, 1.13, .08], bx(.34, .24, .34, c), cy(.0, .09, .22, k, 0, -.04, .27, Q, 0, 4), bx(.09, .07, .02, e, .1, .04, .18), bx(.09, .07, .02, e, -.1, .04, .18)),
-    arm: s => grp([.3 * s, .7, .12], cy(.06, .06, .42, k, 0, -.12, .12, Q)),
-    leg: s => { const w = grp([.3 * s, .95, -.05], bx(.6, .05, .3, c, .34 * s, .04, 0, 0, 0, .18 * s), bx(.2, .04, .2, k, .7 * s, .12, 0, 0, 0, .3 * s)), r = grp([.62 * s, .22, 0], bx(.62, .015, .06, steel), bx(.06, .015, .62, steel)); w.add(cy(.03, .03, .12, k, .62 * s, .16, 0), r); w.userData.spin = r; return w; },
-  }),
-  tank: (c, k, e) => ({
-    chest: grp([0, 1.3, 0], bx(1.05, .8, .7, c), bx(1.1, .12, .74, k, 0, -.3), bx(.5, .3, .06, k, 0, .1, .36), ...[-1, 1].map(s => bx(.3, .22, .5, c, .5 * s, .45, 0, 0, 0, -.25 * s))), head: grp([0, 1.9, .05], cy(.26, .32, .28, c, 0, 0, 0, 0, 0, 10), bx(.36, .06, .04, e, 0, .02, .29)),
-    arm: s => grp([.66 * s, 1.5, 0], bx(.26, .55, .28, k, 0, -.2), s > 0 ? cy(.13, .16, .5, steel, 0, -.45, .2, Q) : bx(.3, .26, .34, c, 0, -.5, .06)), leg: s => grp([.3 * s, .92, 0], bx(.36, .6, .4, k, 0, -.3), bx(.44, .3, .62, c, 0, -.75, .06)),
-  }),
-  runner: (c, k, e) => ({
-    chest: grp([0, 1.15, .1], bx(.46, .5, .32, c, 0, 0, 0, .35), bx(.48, .06, .34, k, 0, .05, 0, .35)), head: grp([0, 1.52, .3], bx(.28, .2, .42, c, 0, 0, 0, .1), bx(.24, .05, .02, e, 0, .02, .215), bx(.03, .22, .3, k, 0, .16, -.1, -.3)),
-    arm: s => grp([.32 * s, 1.32, .12], bx(.1, .42, .1, k, 0, -.16, 0, -.4), cy(.0, .05, .4, steel, 0, -.36, .24, 1.9, 0, 5)), leg: s => grp([.16 * s, .92, 0], bx(.14, .48, .16, c, 0, -.2, .06, -.45), bx(.1, .5, .1, k, 0, -.55, .04, .5), bx(.14, .06, .34, steel, 0, -.86, .02)),
-  }),
-  digger: (c, k, e) => { const drill = (r, l) => { const g = new T.Group(); g.add(cy(0, r, l, steel, 0, 0, 0, Q, 0, 10)); for (let i = 0; i < 4; i++) { const t = new T.Mesh(new T.TorusGeometry(r * (.95 - i * .22), r * .1, 6, 14), k); t.position.z = -l * .42 + i * l * .22; g.add(t); } return g; };
-    return {
-      chest: grp([0, 1.2, 0], cy(.42, .5, .75, c, 0, 0, 0, 0, 0, 12), cy(.51, .51, .1, k, 0, -.2, 0, 0, 0, 12), cy(.45, .45, .06, steel, 0, .3, 0, 0, 0, 12)),
-      head: (() => { const d = drill(.24, .5), g = grp([0, 1.66, 0], cy(.3, .34, .16, c, 0, 0, 0, 0, 0, 12), bx(.12, .08, .04, e, .12, 0, .31), bx(.12, .08, .04, e, -.12, 0, .31)); d.rotation.x = -Q; d.position.y = .33; g.add(d); g.userData.spin = d; g.userData.axis = 'y'; return g; })(),
-      arm: s => { const d = drill(.15, .4), g = grp([.52 * s, 1.35, 0], bx(.2, .44, .2, k, 0, -.14)); d.position.set(0, -.36, .24); g.add(d); g.userData.spin = d; g.userData.axis = 'z'; return g; }, leg: s => grp([.24 * s, .84, 0], bx(.26, .5, .28, k, 0, -.25), bx(.32, .3, .5, c, 0, -.68, .06)),
-    }; },
-  // tall and thin, a cloak and nothing much under it
-  shadow: (c, k, e) => ({
-    chest: grp([0, 1.3, 0], cy(.24, .44, .95, c, 0, -.12, 0, 0, 0, 7), ...[-1, 1].map(s => bx(.34, .1, .3, c, .27 * s, .34, 0, 0, 0, -.35 * s))), head: grp([0, 1.88, 0], cy(.06, .24, .46, c, 0, .05, -.03, 0, 0, 7), bx(.1, .035, .03, e, .075, -.03, .19, 0, 0, .35), bx(.1, .035, .03, e, -.075, -.03, .19, 0, 0, -.35)),
-    arm: s => grp([.42 * s, 1.55, 0], bx(.09, .66, .1, k, 0, -.28), ...[-1, 0, 1].map(i => cy(0, .02, .22, steel, i * .035, -.68, .03, Math.PI, 0, 5))), leg: s => grp([.13 * s, .85, 0], cy(.1, .02, .8, k, 0, -.42, 0, 0, 0, 6)),
-  }),
+  // ---- a patrol robot
+  walker: {
+    chest: { at: [0, 1.35, 0], make: b => {
+      b.shell('k', [[-.4, .15, .12], [-.3, .13, .1], [-.18, .12, .095], [-.06, .19, .14]], 2.6); b.armor('c', [[-.45, .13, .11], [-.4, .18, .14], [-.33, .19, .145], [-.3, .16, .12]], .03); b.armor('c', [[-.1, .2, .14, .005], [-.02, .26, .175, .01], [.12, .3, .195, .01], [.23, .27, .17], [.29, .16, .12]], .03);
+      b.pair('c', [[-.1, -.08], [.07, -.1], [.12, -.02], [.12, .07], [.06, .11], [-.1, .1]], .05, [.135, .11, .195], [-.1, .12, 0]); b.box('k', .2, .1, .04, [0, -.055, .175], [.1, 0, 0]); b.vents(3, .15, .026, [0, -.055, .196], [.1, 0, 0]); for (const x of [-.225, .225]) for (const y of [.03, .18]) b.bolt([x, y, .215 - Math.abs(x) * .06]);
+      b.box('k', .34, .34, .13, [0, .08, -.215]); b.vents(5, .24, .04, [0, .06, -.284]); for (const s of [-1, 1]) { b.cyl('s', .045, .3, [.12 * s, .1, -.3]); b.turn('k', [[.028, 0], [.036, 0], [.04, .1], [.026, .1], [.026, .02]], [.12 * s, .25, -.3]); b.cable(.014, [[.1 * s, -.32, .09], [.15 * s, -.22, .09], [.14 * s, -.08, .13]]); b.cable(.011, [[.13 * s, -.32, -.06], [.19 * s, -.2, -.03], [.18 * s, -.06, -.04]], 'u'); b.joint(.07, .09, [.3 * s, .2, 0]); }
+      b.turn('k', [[.13, .25], [.13, .3], [.1, .32], [.07, .32]]); b.piston([0, -.33, -.09], [0, -.04, -.15], .02);
+    }, eyes: [[.075, .014, .01, .15, .1, .226]] },
+    head: { at: [0, 1.7, 0], make: b => {
+      b.cyl('k', .055, .1, [0, 0, 0]); b.piston([.05, -.02, -.03], [.06, .08, -.05], .012).piston([-.05, -.02, -.03], [-.06, .08, -.05], .012); b.shell('c', [[.05, .085, .095, .01], [.1, .12, .13, .01], [.2, .125, .135], [.27, .105, .115, -.01], [.305, .05, .06, -.015]], 2.7);
+      b.slab('b', [[-.115, -.035], [.115, -.035], [.12, .03], [.1, .045], [-.1, .045], [-.12, .03]], .05, [0, .19, .128]); b.slab('c', [[-.135, 0], [.135, 0], [.12, .03], [-.12, .03]], .07, [0, .235, .125], [.25, 0, 0]); b.slab('k', [[-.05, -.05], [.05, -.05], [.09, .03], [-.09, .03]], .06, [0, .095, .125], [-.12, 0, 0]); b.vents(3, .07, .02, [0, .09, .158], [-.12, 0, 0]);
+      for (const s of [-1, 1]) { b.cyl('k', .05, .035, [.135 * s, .18, 0], [0, 0, Q]); b.cyl('s', .025, .05, [.14 * s, .18, 0], [0, 0, Q]); } b.rod('s', .006, [-.14, .2, -.02], [-.15, .42, -.05]); b.cyl('r', .011, .03, [-.15, .425, -.05]);
+    }, eyes: [[.05, .022, .012, .052, .195, .156], [.05, .022, .012, -.052, .195, .156]] },
+    arm: { at: [.39, 1.55, 0], make: (b, s) => {
+      b.armor('c', [[-.13, .055, .1], [-.02, .075, .115], [.07, .07, .105], [.105, .04, .07]], .025, [.03 * s, 0, 0], [0, 0, -.14 * s]); b.armor('c', [[-.2, .02, .085], [-.09, .024, .1]], .02, [.075 * s, 0, 0], [0, 0, .06 * s]); b.bolt([.115 * s, 0, .04], [0, 0, Q], .02); b.bolt([.115 * s, 0, -.04], [0, 0, Q], .02); b.shell('k', [[-.32, .045, .05], [-.2, .05, .055], [-.05, .045, .05]], 2.6); b.piston([0, -.1, .07], [0, -.29, .055], .018);
+    }, f: { at: [0, -.32, 0], make: (b, s) => {
+      b.joint(.05, .11, [0, 0, 0]); b.armor('c', [[-.27, .055, .062], [-.2, .07, .078], [-.08, .07, .075], [-.03, .05, .055]], .03); b.cable(.01, [[.055 * s, .02, -.04], [.09 * s, -.08, -.05], [.06 * s, -.18, -.05]], 'u');
+      if (s < 0) { barrel(b, .032, .22, [0, -.25, 0], [Math.PI, 0, 0]); b.box('k', .04, .12, .05, [0, -.3, -.055]); b.box('s', .012, .1, .012, [0, -.3, .06]); }
+      else { b.cyl('k', .045, .05, [0, -.29, 0]); for (const a of [0, TAU / 3, TAU * 2 / 3]) { const x = Math.sin(a), z = Math.cos(a); b.rod('k', .014, [x * .035, -.3, z * .035], [x * .065, -.37, z * .065], 8); b.rod('s', .011, [x * .065, -.37, z * .065], [x * .03, -.45, z * .03], 8); } }
+    } } },
+    leg: { at: [.125, .93, 0], make: (b, s) => { b.joint(.065, .12, [0, 0, 0]); b.armor('c', [[-.36, .06, .07], [-.24, .082, .09, .008], [-.1, .088, .095], [-.03, .07, .08]], .03); b.shell('k', [[-.42, .045, .05], [-.3, .05, .055]], 2.6); b.slab('c', [[-.05, -.1], [.05, -.1], [.06, .08], [-.06, .08]], .025, [0, -.2, .1], [-.03, 0, 0]); b.bolt([0, -.16, .114]); b.bolt([0, -.25, .118]); b.piston([0, -.12, -.09], [0, -.4, -.06], .022); },
+      f: { at: [0, -.42, 0], make: b => { b.joint(.055, .125, [0, 0, 0]); b.slab('c', [[-.045, -.06], [.045, -.06], [.058, .03], [.03, .07], [-.03, .07], [-.058, .03]], .04, [0, 0, .065]); b.armor('c', [[-.36, .048, .055], [-.24, .068, .082, -.008], [-.1, .066, .078, -.008], [-.05, .05, .06]], .03); b.slab('k', [[-.03, -.1], [.03, -.1], [.038, .1], [-.038, .1]], .025, [0, -.2, .078]); b.piston([.045, -.08, -.07], [.03, -.36, -.05], .015).piston([-.045, -.08, -.07], [-.03, -.36, -.05], .015); },
+        f: { at: [0, -.38, 0], make: b => foot(b) } } },
+  },
+  // ---- a drone: its legs are the two rotors, its arms two guns underneath
+  flyer: {
+    chest: { at: [0, .85, 0], make: b => {
+      b.shell('c', [[-.2, .1, .16, -.02], [-.14, .17, .26, -.02], [0, .22, .34, -.03], [.1, .19, .3, -.05], [.17, .09, .17, -.08]], 2.8); side(b, 'c', [[-.62, .2], [-.5, .26], [-.3, .08], [-.12, .04], [-.12, -.02], [-.4, -.02]], .035, [0, .06, 0]); for (const s of [-1, 1]) { side(b, 'k', [[-.6, .02], [-.46, .04], [-.22, .02], [-.22, -.02], [-.5, -.02]], .02, [.1 * s, 0, 0]); b.cyl('k', .055, .2, [.09 * s, .02, -.36], [Q, 0, 0]); b.cyl('u', .036, .05, [.09 * s, .02, -.47], [Q, 0, 0]); b.vents(4, .1, .03, [.11 * s, .1, .12], [-1.1, .35 * s, 0]); b.rod('k', .018, [.12 * s, -.16, .05], [.2 * s, -.34, .14]); b.rod('k', .018, [.12 * s, -.16, -.16], [.2 * s, -.34, -.22]); b.rod('s', .014, [.2 * s, -.34, -.28], [.2 * s, -.34, .24]); }
+      b.box('h', .16, .045, .1, [0, .165, -.06], [.08, 0, 0]); b.cyl('k', .07, .08, [0, -.21, 0]); b.rod('s', .005, [.05, .1, -.3], [.06, .38, -.36]);
+    }, eyes: [[.03, .02, .02, .2, .02, .1], [.03, .02, .02, -.2, .02, .1]] },
+    head: { at: [0, .82, .32], make: b => { b.joint(.05, .2, [0, 0, 0]); b.shell('c', [[-.1, .07, .08, .04], [-.04, .12, .13, .06], [.06, .12, .12, .05], [.12, .06, .07, .02]], 2.6); ring(b, 'k', .075, .052, .06, [0, 0, .175], [Q, 0, 0]); b.cyl('b', .054, .02, [0, 0, .17], [Q, 0, 0]); b.slab('k', [[-.09, 0], [.09, 0], [.03, -.07], [-.03, -.07]], .05, [0, -.06, .15], [-.5, 0, 0]); for (const s of [-1, 1]) b.cyl('b', .022, .02, [.085 * s, .055, .155], [Q, 0, 0]); }, eyes: [['ball', .04, 0, 0, .185]] },
+    arm: { at: [.16, .66, .1], make: (b, s) => { b.box('k', .07, .12, .12, [0, .03, 0]); barrel(b, .024, .36, [0, -.03, .02], [Q, 0, 0]); b.cyl('c', .045, .16, [0, -.03, -.04], [Q, 0, 0]); b.cable(.01, [[.03 * s, .08, -.02], [.06 * s, .02, -.08], [.02 * s, -.04, -.12]], 'u'); } },
+    leg: { at: [.2, .92, -.04], make: (b, s) => { b.slab('c', [[0, -.03], [.2, -.018], [.2, .018], [0, .03]].map(([x, y]) => [x * s, y]), .12, [0, .02, 0], [0, 0, .1 * s]); b.rod('s', .014, [0, -.04, .08], [.24 * s, .03, .03]); ring(b, 'c', .32, .285, .1, [.5 * s, .07, 0]); ring(b, 'k', .325, .3, .03, [.5 * s, .07, 0]); b.box('k', .57, .02, .03, [.5 * s, .04, 0]); b.box('k', .03, .02, .57, [.5 * s, .04, 0]); b.turn('k', [[.05, 0], [.05, .06], [.02, .09], [0, .09]], [.5 * s, .04, 0]); b.box('r', .05, .012, .06, [.8 * s, .125, 0]); },
+      spin: { at: [.5, .1, 0], axis: 'y', make: b => { for (let i = 0; i < 4; i++) { const a = i * Q; b.surf('k', (u, v) => { const r = .03 + v * .245, c = (.055 - v * .02) * (u - .5), y = c * (.75 - v * .45); return [Math.cos(a) * r - Math.sin(a) * c, y, Math.sin(a) * r + Math.cos(a) * c]; }, 2, 5); } b.cyl('s', .022, .03); } } },
+  },
+  // ---- a wall on legs, with a cannon for one arm
+  tank: {
+    chest: { at: [0, 1.32, 0], make: b => {
+      b.shell('k', [[-.42, .28, .22], [-.3, .24, .2], [-.18, .34, .26]], 3); b.armor('c', [[-.5, .22, .2], [-.44, .32, .25], [-.36, .32, .25], [-.32, .27, .21]], .03); b.armor('c', [[-.24, .36, .26, .02], [-.12, .47, .32, .03], [.16, .53, .35, .02], [.3, .46, .29, 0], [.38, .3, .2, -.02]], .03);
+      b.slab('c', [[-.36, -.17], [.36, -.17], [.42, -.02], [.36, .17], [-.36, .17], [-.42, -.02]], .06, [0, .08, .365], [-.08, 0, 0], .02); b.box('k', .4, .16, .05, [0, .07, .405], [-.08, 0, 0]); b.vents(4, .34, .034, [0, .07, .428], [-.08, 0, 0]); for (const x of [-.31, .31]) for (const y of [-.05, .19]) b.bolt([x, y, .4 - y * .08], undefined, .02);
+      for (let i = 0; i < 7; i++) b.slab(i % 2 ? 'b' : 'h', [[-.045, -.03], [.045, -.03], [.075, .03], [-.015, .03]], .02, [-.27 + i * .09, -.145, .375], [-.08, 0, 0], .003);
+      b.box('k', .74, .5, .2, [0, .1, -.37]); for (const s of [-1, 1]) { b.turn('k', [[.05, -.3], [.07, -.28], [.07, .22], [.05, .26], [.05, .4], [.062, .4], [.062, .46], [.04, .46], [.04, .3]], [.26 * s, .12, -.45]); b.vents(6, .16, .045, [.0, .1, -.472]); b.joint(.13, .16, [.55 * s, .2, 0]); b.cable(.024, [[.2 * s, -.36, .17], [.27 * s, -.24, .2], [.26 * s, -.12, .27]]); b.piston([.16 * s, -.38, -.18], [.24 * s, -.1, -.24], .03); }
+    }, eyes: [[.05, .02, .02, .4, .2, .33], [.05, .02, .02, -.4, .2, .33]] },
+    head: { at: [0, 1.74, .06], make: b => { b.turn('k', [[.24, -.06], [.24, 0], [.21, .03], [.12, .03]]); b.shell('c', [[-.01, .2, .2], [.06, .235, .235], [.15, .22, .22, -.01], [.22, .15, .15, -.02], [.24, .07, .07, -.02]], 2.4); b.slab('b', [[-.17, -.025], [.17, -.025], [.17, .025], [-.17, .025]], .06, [0, .1, .215]); b.slab('c', [[-.2, 0], [.2, 0], [.15, .035], [-.15, .035]], .09, [0, .132, .2], [.2, 0, 0]); b.turn('k', [[.07, 0], [.07, .02], [.05, .035], [0, .035]], [0, .265, -.03]); b.cyl('k', .03, .1, [.2, .2, 0], [Q, 0, 0]); for (const a of [-.9, 0, .9]) b.bolt([Math.sin(a) * .22, .03, Math.cos(a) * .235], [Q, 0, -a], .016); }, eyes: [[.25, .02, .014, 0, .1, .245]] },
+    arm: { at: [.68, 1.52, 0], make: (b, s) => { b.armor('c', [[-.15, .13, .19], [0, .16, .215], [.1, .15, .2], [.16, .09, .13]], .034, [.05 * s, 0, 0], [0, 0, -.12 * s]); b.armor('c', [[-.27, .03, .16], [-.12, .036, .18]], .02, [.15 * s, 0, 0], [0, 0, .08 * s]); for (const z of [-.1, 0, .1]) b.bolt([.225 * s, .0, z], [0, 0, Q], .022); b.shell('k', [[-.4, .08, .09], [-.2, .1, .11], [-.1, .09, .1]], 3); b.piston([0, -.16, -.12], [0, -.38, -.1], .03); },
+      f: { at: [0, -.4, 0], make: (b, s) => { b.joint(.1, .22, [0, 0, 0]); if (s > 0) { b.armor('c', [[-.2, .12, .13], [-.1, .14, .15], [0, .11, .12]], .03); b.turn('k', [[0, 0], [.1, 0], [.11, .06], [.09, .08], [.09, .3], [.12, .32], [.12, .42], [.1, .44], [.07, .44], [.07, .2], [0, .2]], [0, -.14, 0], [Math.PI, 0, 0], 26); for (let i = 0; i < 3; i++) ring(b, 's', .1, .08, .025, [0, -.27 - i * .06, 0]); b.box('k', .1, .2, .1, [0, -.2, -.15]); } else { b.armor('c', [[-.3, .1, .12], [-.2, .14, .15], [-.05, .12, .13]], .03); b.box('k', .17, .15, .18, [0, -.36, 0]); for (let i = 0; i < 3; i++) b.box('s', .045, .09, .07, [(i - 1) * .055, -.43, .07]); } } } },
+    leg: { at: [.25, .84, 0], make: b => { b.joint(.11, .22, [0, 0, 0]); b.armor('c', [[-.32, .13, .15], [-.2, .165, .18], [-.06, .15, .16]], .03); b.piston([.08, -.1, -.17], [.08, -.36, -.1], .032).piston([-.08, -.1, -.17], [-.08, -.36, -.1], .032); b.shell('k', [[-.38, .1, .11], [-.25, .11, .12]], 3); },
+      f: { at: [0, -.36, 0], make: b => { b.joint(.1, .24, [0, 0, 0]); b.slab('c', [[-.09, -.1], [.09, -.1], [.12, .04], [.06, .12], [-.06, .12], [-.12, .04]], .06, [0, 0, .12]); b.armor('c', [[-.32, .15, .17], [-.2, .17, .19], [-.07, .13, .15]], .03); for (const x of [-.1, .1]) b.bolt([x, -.2, .19], undefined, .018); },
+        f: { at: [0, -.33, 0], make: b => { side(b, 'k', [[-.2, -.15], [.24, -.15], [.25, -.08], [.12, .01], [-.16, .01]], .3, [0, 0, 0], .02); side(b, 'c', [[-.12, -.01], [.12, -.02], [.24, -.08], [.2, -.03], [.08, .05], [-.12, .05]], .32, [0, .01, 0], .016); b.box('r', .28, .02, .42, [0, -.152, .02], [0, 0, 0], .02, .005); for (const x of [-.1, 0, .1]) b.box('s', .07, .07, .08, [x, -.115, .25]); } } } },
+    guard: { at: [-.12, 1.12, .78], make: b => { const o = [[-.5, -.8], [.5, -.8], [.66, -.62], [.66, .6], [.48, .82], [-.48, .82], [-.66, .6], [-.66, -.62]]; b.slab('k', o, .07, [0, 0, 0], undefined, .02); b.slab('c', o.map(([x, y]) => [x * .9, y * .92]), .05, [0, 0, .05], undefined, .022); b.slab('s', [[-.66, -.07], [.66, -.07], [.66, .07], [-.66, .07]], .05, [0, -.42, .07], undefined, .012); b.slab('s', [[-.6, -.05], [.6, -.05], [.6, .05], [-.6, .05]], .05, [0, .3, .07], undefined, .012); b.box('b', .52, .14, .06, [0, .52, .06]); for (let i = 0; i < 12; i++) b.slab(i % 2 ? 'b' : 'h', [[-.045, -.05], [.045, -.05], [.095, .05], [.005, .05]], .02, [-.52 + i * .09, -.42, .1], undefined, .003); for (const x of [-.52, .52]) for (const y of [-.62, -.2, .1, .5]) b.bolt([x, y, .08], undefined, .026); b.slab('c', [[-.2, 0], [0, -.24], [.2, 0], [.13, .16], [-.13, .16]], .04, [0, -.02, .085]); for (const x of [-.2, .2]) b.rod('k', .02, [x, -.2, -.1], [x, .2, -.1]); }, eyes: [[.44, .03, .012, 0, .52, .095]] },
+  },
+  // ---- fast and light: legs like a big bird's, blades for hands
+  runner: {
+    chest: { at: [0, 1.18, .04], make: b => { b.shell('c', [[-.16, .09, .12, -.04], [-.06, .13, .17, -.02], [.1, .17, .2, .05], [.2, .13, .15, .1], [.25, .06, .08, .12]], 2.5); b.shell('k', [[-.3, .1, .1, -.06], [-.22, .08, .08, -.06], [-.12, .085, .1, -.04]], 2.5); for (let i = 0; i < 4; i++) { const y = .13 - i * .075; for (const s of [-1, 1]) b.slab('c', [[0, -.028], [.13 - i * .014, -.012], [.14 - i * .014, .02], [0, .024]].map(([x, z]) => [x * s, z]), .022, [0, y, .235 - i * .055], [.25, .45 * s, 0], .006); } for (let i = 0; i < 6; i++) side(b, 'k', [[-.05, -.03], [.03, -.03], [.01, .03], [-.09, .05]], .03, [0, .19 - i * .075, -.12 - Math.sin(i * .6) * .04]); for (const s of [-1, 1]) { b.joint(.05, .06, [.17 * s, .14, .08]); b.cable(.01, [[.07 * s, -.26, .0], [.12 * s, -.16, .02], [.1 * s, -.04, .08]], 'u'); b.turn('k', [[.02, 0], [.034, .02], [.034, .15], [.024, .16], [.024, .03]], [.08 * s, .1, -.16], [-2, 0, 0]); } }, eyes: [[.012, .12, .01, .115, .08, .2], [.012, .12, .01, -.115, .08, .2]] },
+    head: { at: [0, 1.44, .17], make: b => { b.rod('k', .035, [0, -.06, -.02], [0, .04, .03]); b.cable(.01, [[.03, -.07, -.05], [.05, 0, -.04], [.03, .05, 0]]); side(b, 'c', [[-.16, .1], [-.05, .15], [.12, .11], [.3, .03], [.29, .005], [.1, .02], [-.08, .035]], .15, [0, 0, 0], .03); side(b, 'k', [[-.06, .03], [.1, .012], [.26, -.005], [.22, -.035], [.02, -.045], [-.05, -.02]], .11, [0, 0, 0], .018); side(b, 'c', [[-.26, .24], [-.1, .16], [.06, .14], [-.02, .12], [-.14, .1]], .03, [0, 0, 0], .008); for (const s of [-1, 1]) { side(b, 'c', [[-.3, .14], [-.1, .12], [.04, .08], [-.06, .05], [-.12, .06]], .02, [.085 * s, 0, 0], .006); for (let i = 0; i < 4; i++) b.rod('s', .006, [.035 * s, .004, .14 + i * .035], [.035 * s, -.018, .145 + i * .035], 5); } }, eyes: [[.016, .022, .13, .072, .073, .1, .12, .12], [.016, .022, .13, -.072, .073, .1, .12, -.12]] },
+    arm: { at: [.23, 1.32, .12], make: (b, s) => { b.shell('c', [[-.1, .035, .05], [-.03, .055, .065], [.05, .04, .05]], 2.6, [.015 * s, 0, 0]); b.shell('k', [[-.27, .025, .03], [-.12, .03, .035], [-.03, .03, .035]], 2.4); b.piston([0, -.06, -.04], [0, -.24, -.035], .013); }, f: { at: [0, -.28, 0], make: b => { b.joint(.035, .07, [0, 0, 0]); b.shell('c', [[-.2, .028, .034], [-.1, .04, .048], [-.02, .03, .036]], 2.6); side(b, 's', [[.03, .02], [.075, -.12], [.07, -.36], [0, -.58], [.012, -.34], [0, -.1]], .016, [0, 0, 0], .007); side(b, 'k', [[-.02, -.06], [.05, -.08], [.05, -.2], [-.02, -.22]], .035, [0, 0, 0]); } } },
+    leg: { at: [.12, .9, -.02], make: b => { b.joint(.06, .09, [0, 0, 0]); b.shell('c', [[-.32, .035, .045], [-.2, .055, .075], [-.06, .07, .1], [.02, .05, .07]], 2.6); b.piston([0, -.06, -.1], [0, -.3, -.05], .018); }, f: { at: [0, -.34, 0], make: b => { b.joint(.045, .085, [0, 0, 0]); b.shell('c', [[-.3, .024, .03], [-.18, .034, .042], [-.05, .036, .046]], 2.6); b.shell('k', [[-.34, .02, .024], [-.26, .022, .026]], 2.4); b.piston([0, -.04, .05], [0, -.3, .03], .012); },
+      f: { at: [0, -.34, 0], make: b => { b.joint(.034, .07, [0, 0, 0]); b.shell('k', [[-.27, .02, .026], [-.15, .024, .03], [-.03, .026, .032]], 2.6); for (const s of [-1, 0, 1]) { b.rod('k', .017, [0, -.26, 0], [s * .045, -.285, .09], 8); b.rod('s', .013, [s * .045, -.285, .09], [s * .06, -.3, .17], 8); } b.rod('s', .012, [0, -.26, 0], [0, -.295, -.08], 8); } } } },
+  },
+  // ---- a mining robot: a drill on its head and one on each arm
+  digger: {
+    chest: { at: [0, 1.18, 0], make: b => { b.shell('c', [[-.36, .27, .25], [-.28, .38, .34], [0, .44, .39], [.22, .41, .36], [.34, .3, .27]], 2.5); for (const y of [-.2, .02, .22]) { const r = y < -.1 ? 1.0 : y < .1 ? 1.03 : .97; b.shell('k', [[-.03, .435 * r, .385 * r], [.03, .435 * r, .385 * r]], 2.5, [0, y, 0]); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; b.bolt([Math.sin(a) * .438 * r, y, Math.cos(a) * .388 * r], [Q, 0, -a], .016); } } b.box('k', .3, .16, .05, [0, .12, .385]); b.vents(3, .24, .04, [0, .12, .41]); for (let i = 0; i < 6; i++) b.slab(i % 2 ? 'b' : 'h', [[-.035, -.035], [.035, -.035], [.075, .035], [.005, .035]], .02, [-.195 + i * .07, -.09, .392], undefined, .003); for (const s of [-1, 1]) { b.cyl('k', .075, .07, [.25 * s, .3, .24], [Q - .1, 0, 0]); b.joint(.09, .12, [.42 * s, .16, 0]); b.turn('k', [[.045, -.2], [.06, -.18], [.06, .2], [.04, .22], [.04, .34], [.028, .34], [.028, .2]], [.17 * s, .1, -.4]); b.cable(.02, [[.3 * s, -.24, .22], [.42 * s, -.1, .26], [.4 * s, .1, .14]]); } }, eyes: [['disc', .06, .25, .305, .278, .25], ['disc', .06, -.25, .305, .278, .25]] },
+    head: { at: [0, 1.56, 0], make: b => { b.turn('k', [[.27, -.06], [.27, 0], [.25, .02]]); b.armor('c', [[-.02, .25, .25], [.06, .27, .27], [.14, .22, .22], [.17, .17, .17]], .03); b.slab('b', [[-.17, -.03], [.17, -.03], [.15, .035], [-.15, .035]], .06, [0, .06, .25]); b.slab('c', [[-.19, 0], [.19, 0], [.15, .035], [-.15, .035]], .09, [0, .1, .235], [.2, 0, 0]); }, eyes: [[.07, .03, .012, .075, .062, .282], [.07, .03, .012, -.075, .062, .282]], spin: { at: [0, .17, 0], axis: 'y', make: b => drill(b, .19, .42, [0, .02, 0]) } },
+    arm: { at: [.55, 1.36, 0], make: (b, s) => { b.armor('c', [[-.14, .08, .12], [-.05, .12, .145], [.06, .1, .13], [.11, .05, .07]], .03, [.02 * s, 0, 0]); b.shell('k', [[-.3, .06, .07], [-.12, .065, .075]], 2.8); b.piston([0, -.1, -.09], [0, -.28, -.07], .024); }, f: { at: [0, -.32, 0], make: b => { b.joint(.075, .15, [0, 0, 0]); b.armor('c', [[-.22, .1, .1], [-.12, .11, .11], [-.02, .08, .085]], .03); b.turn('k', [[.09, -.27], [.1, -.25], [.1, -.21], [.08, -.2]]); }, spin: { at: [0, -.25, 0], axis: 'y', make: b => drill(b, .115, .36, [0, 0, 0], [Math.PI, 0, 0]) } } },
+    leg: { at: [.2, .82, 0], make: b => { b.joint(.09, .16, [0, 0, 0]); b.armor('c', [[-.28, .09, .1], [-.18, .115, .13], [-.05, .11, .12]], .03); b.shell('k', [[-.36, .065, .075], [-.24, .075, .08]], 2.8); b.piston([0, -.1, -.12], [0, -.34, -.08], .026); }, f: { at: [0, -.36, 0], make: b => { b.joint(.075, .17, [0, 0, 0]); b.armor('c', [[-.3, .11, .12], [-.2, .12, .13], [-.07, .09, .1]], .03); b.slab('k', [[-.06, -.06], [.06, -.06], [.07, .04], [0, .09], [-.07, .04]], .04, [0, 0, .085]); }, f: { at: [0, -.33, 0], make: b => foot(b, 1.25) } } },
+  },
+  // ---- a hood, a ragged cloak, and thin black metal under it
+  shadow: {
+    chest: { at: [0, 1.36, 0], make: b => { b.shell('k', [[-.4, .07, .06], [-.2, .06, .055], [0, .12, .09], [.15, .14, .09], [.24, .05, .05]], 2.4); for (let i = 0; i < 4; i++) for (const s of [-1, 1]) b.cable(.009, [[0, .12 - i * .06, .09], [.09 * s, .11 - i * .06, .08], [.13 * s, .13 - i * .06, .01]], 's');
+      const fold = (a, v) => 1 + (Math.sin(a * 7 + 1) * .1 + Math.sin(a * 13 + 2) * .06) * v; b.surf('v', (u, v) => { const a = Q * .42 + u * (TAU - Q * .84), k = Math.pow(v, .75), hem = v > .88 ? Math.sin(a * 11) * .07 + Math.sin(a * 23 + 1) * .05 : 0, w = (.1 + .17 * Math.min(1, v * 5) + .17 * k) * fold(a, v), d = (.1 + .07 * Math.min(1, v * 5) + .24 * k) * fold(a + .3, v); return [Math.sin(a) * w, .27 - v * 1.18 + hem - (v < .2 ? 0 : 0), Math.cos(a) * d - .03]; }, 72, 22); b.surf('v', (u, v) => { const a = u * TAU, r = .1 + v * .2; return [Math.sin(a) * r * 1.12, .3 - v * v * .14 + Math.sin(a * 6) * .012 * v + (v > .9 ? Math.sin(a * 17) * .025 : 0), Math.cos(a) * r * .72]; }, 48, 6); b.cyl('s', .035, .02, [0, .19, .16], [Q, 0, 0]); } },
+    head: { at: [0, 1.68, 0], make: b => {
+      b.surf('v', (u, v) => { const a = u * TAU, c = Math.cos(a), f = Math.max(0, c), top = clamp((v - .58) / .42, 0, 1), k = Math.sqrt(1 - top * top), r = (.185 - .035 * Math.sin(Math.min(1, v / .58) * Math.PI)) * k, gape = Math.sin(clamp((v - .1) / .6, 0, 1) * Math.PI) * Math.pow(f, 3); return [Math.sin(a) * r * .84 * (1 + Math.sin(a * 5) * .025), -.07 + Math.min(v, .58) * .52 + Math.sin(top * Q) * .17, c * r * (1.02 + f * .1) - gape * .19 - top * top * .13]; }, 48, 20);
+      b.surf('v', (u, v) => { const a = -1.5 + u * 3 , up = Math.cos(a), o = .1 + v * .03; return [Math.sin(a) * (o + .008), .155 + up * (o + .035), .13 + v * .05 - (1 - up) * .04]; }, 20, 3); b.shell('k', [[.03, .045, .06, .03], [.09, .08, .085, .03], [.19, .09, .09, .025], [.26, .06, .07, .01]], 2.6); b.slab('k', [[0, -.09], [.06, .02], [.07, .1], [0, .075], [-.07, .1], [-.06, .02]], .03, [0, .13, .118], [-.08, 0, 0]); }, eyes: [[.044, .013, .01, .034, .175, .136, 0, 0, .35], [.044, .013, .01, -.034, .175, .136, 0, 0, -.35]] },
+    arm: { at: [.27, 1.55, 0], make: (b, s) => { b.surf('v', (u, v) => { const a = u * TAU, r = .06 + v * .03; return [Math.sin(a) * r * (1 + Math.sin(a * 5) * .08), .05 - v * .42 + (v > .9 ? Math.sin(a * 5 + s) * .05 : 0), Math.cos(a) * r * 1.15]; }, 26, 9); b.rod('k', .022, [0, 0, 0], [0, -.34, 0]); }, f: { at: [0, -.34, 0], make: b => { b.joint(.026, .05, [0, 0, 0]); b.rod('k', .016, [.012, 0, 0], [.01, -.3, 0]); b.rod('s', .009, [-.014, 0, 0], [-.01, -.3, 0]); b.surf('v', (u, v) => { const a = u * TAU, r = .06 + v * .035; return [Math.sin(a) * r, .03 - v * .2 + (v > .85 ? Math.sin(a * 6) * .045 : 0), Math.cos(a) * r]; }, 24, 5); b.box('k', .05, .06, .025, [0, -.32, 0]); for (let i = 0; i < 4; i++) { const x = (i - 1.5) * .02; b.rod('k', .008, [x, -.34, 0], [x * 2, -.42, .02], 6); b.turn('s', [[0, -.17], [.008, 0]], [x * 2, -.42, .02], [-.25, 0, x * 3], 6); } } } },
+    leg: { at: [.09, .92, 0], make: b => { b.joint(.035, .06, [0, 0, 0]); b.rod('k', .022, [0, 0, 0], [0, -.42, 0]); b.rod('s', .009, [0, -.03, -.03], [0, -.4, -.025]); }, f: { at: [0, -.42, 0], make: b => { b.joint(.03, .06, [0, 0, 0]); b.shell('k', [[-.4, .016, .02], [-.2, .026, .032], [-.02, .024, .03]], 2.4); }, f: { at: [0, -.42, 0], make: b => { side(b, 'k', [[-.05, -.08], [.17, -.08], [.05, -.03], [0, .03], [-.03, .02]], .05, [0, 0, 0], .01); } } } },
+  },
 };
+const kept = new Map();
+// a limb's shape, made the first time it's wanted in that colour
+function shape(key, paint, make, s) { const k = key + paint; if (!kept.has(k)) { if (kept.size > 260) kept.clear(); const b = bag(paint, key.length + s * 3); make(b, s); kept.set(k, b.done()); } return kept.get(k); }
 
-// buildFoe(design): { g, parts, guard, mats, eye, kind }. Its feet are at 0
+// buildFoe(design): { g, parts, guard, m, eye, kind }. Its feet are at 0
 // and it's built facing +z, at its own size.
 export function buildFoe(d) {
-  const paint = D.PAINTS.find(p => p.id === d.color)?.c || '#f0b429', c = new T.MeshStandardMaterial({ color: paint, metalness: .3, roughness: .45 }), k = dark.clone(), e = new T.MeshStandardMaterial({ color: 0x111111, emissive: EYE[d.kind], emissiveIntensity: 2 });
-  if (d.kind === 'shadow') { c.metalness = 0; c.roughness = 1; k.color.set(0x0a0a10); }
-  const m = MADE[d.kind](c, k, e), parts = { chest: m.chest, head: m.head, armL: m.arm(1), armR: m.arm(-1), legL: m.leg(1), legR: m.leg(-1) }, g = new T.Group(), inner = new T.Group(); g.add(inner);
-  for (const p of Object.values(parts)) inner.add(p);
-  // tougher ones wear a plate for each step of armor
-  for (let i = 1; i < (d.armor || 1); i++) parts.chest.add(bx(.3 + i * .09, .07, .06, steel, 0, .24 - i * .11, (d.kind === 'tank' ? .4 : d.kind === 'digger' ? .5 : .29) + i * .008));
-  let guard = null;
-  if (d.kind === 'tank') { guard = grp([-.12, 1.15, .78], bx(1.3, 1.6, .1, steel), bx(1.1, 1.4, .06, c, 0, 0, .05), bx(1.32, .1, .16, k, 0, .5), bx(1.32, .1, .16, k, 0, -.5), bx(.5, .1, .04, e, 0, .28, .09)); inner.add(guard); }
-  if (d.kind === 'digger' || d.kind === 'shadow') g.userData.sinks = true;
-  g.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.scale.setScalar(d.size || 1);
-  const eyes = []; g.traverse(o => { if (o.isMesh && o.material === e) eyes.push(o); });
-  return { g, inner, parts, guard, mats: [c, k], eye: e, eyes, kind: d.kind };
+  let paint = D.PAINTS.find(p => p.id === d.color)?.c || '#f0b429'; if (d.kind === 'shadow') paint = '#' + new T.Color(paint).multiplyScalar(.6).getHexString(); const m = metal(), e = new T.MeshStandardMaterial({ color: 0x111111, emissive: EYE[d.kind], emissiveIntensity: 2 }), g = new T.Group(), inner = new T.Group(), eyes = [], spins = []; g.add(inner);
+  const mesh = (key, make, s) => { const o = new T.Mesh(shape(d.kind + key + s, paint, make, s), m); o.castShadow = o.receiveShadow = true; return o; };
+  const limb = (L, key, s) => {
+    const o = new T.Group(); o.position.set(L.at[0] * s, L.at[1], L.at[2]); o.add(mesh(key, L.make, s));
+    for (const y of L.eyes || []) { const q = new T.Mesh(y[0] === 'ball' ? new T.SphereGeometry(y[1], 14, 10) : y[0] === 'disc' ? new T.CylinderGeometry(y[1], y[1], .01, 20).rotateX(Q - .1) : new T.BoxGeometry(y[0], y[1], y[2]), e); typeof y[0] === 'string' ? q.position.set(...y.slice(2, 5)) : q.position.set(y[3], y[4], y[5]); if (typeof y[0] !== 'string') q.rotation.set(y[6] || 0, y[7] || 0, y[8] || 0); eyes.push(q); o.add(q); }
+    if (L.spin) { const q = mesh(key + 's', L.spin.make, 1), at = L.spin.at; q.position.set(at[0] * s, at[1], at[2]); o.add(q); spins.push(q); }
+    if (L.f) { o.userData.f = limb({ ...L.f, at: L.f.at }, key + 'f', s); o.add(o.userData.f); } return o;
+  };
+  const M = MADE[d.kind], parts = { chest: limb(M.chest, 'c', 1), head: limb(M.head, 'h', 1), armL: limb(M.arm, 'a', 1), armR: limb(M.arm, 'a', -1), legL: limb(M.leg, 'l', 1), legR: limb(M.leg, 'l', -1) }; for (const p of Object.values(parts)) { p.userData.y = p.position.y; inner.add(p); }
+  // tougher ones wear a thick plate for each step of armor
+  const z = { walker: .245, flyer: .3, tank: .46, runner: .26, digger: .44, shadow: .17 }[d.kind]; for (let i = 1; i < (d.armor || 1); i++) parts.chest.add(mesh('p' + i, b => { const w = (d.kind === 'runner' || d.kind === 'shadow' ? .1 : .15) + i * .025; b.slab('s', [[-w, -.02], [w, -.02], [w + .02, .02], [w * .8, .035], [-w * .8, .035], [-w - .02, .02]], .035, [0, .2 - i * .085, z + i * .006], [-.06, 0, 0], .01); for (const x of [-w * .8, w * .8]) b.bolt([x, .205 - i * .085, z + i * .006 + .02], undefined, .011, 'k'); }, 1));
+  let guard = null; if (M.guard) { guard = limb(M.guard, 'g', 1); inner.add(guard); }
+  if (d.kind === 'digger' || d.kind === 'shadow') g.userData.sinks = true; g.scale.setScalar(d.size || 1); if (d.kind === 'runner') inner.scale.setScalar(1.12);
+  return { g, inner, parts, guard, m, eye: e, eyes, spins, kind: d.kind, kick: 0, cd: 0, aim: 0 };
 }
 // the ground it leaves: a mound and cracks for a digger under the floor, a
 // dark pool for a shadow
@@ -72,20 +133,31 @@ export function foeGround(kind) {
 }
 // everything about how it looks this moment
 export function poseFoe(v, r, now, ground) {
-  const t = r.t, P = v.parts, go = r.mode === 'go' || r.mode === 'away', S = r.size || 1; v.g.visible = !r.gone;
+  const t = r.t, P = v.parts, K = v.kind, go = r.mode === 'go' || r.mode === 'away', S = r.size || 1, wind = r.mode === 'wind' ? ease(r.mt / .4) : 0, leap = r.mode === 'leap'; v.g.visible = !r.gone;
   for (const k in P) P[k].visible = r.parts.includes(k); if (v.guard) v.guard.visible = r.guard > 0 && !r.down;
   v.g.position.set(r.x, r.y, r.z); v.g.rotation.set(0, r.yaw, 0); v.inner.position.set(0, 0, 0); v.inner.rotation.set(0, 0, 0);
-  const st = Math.sin(t * (v.kind === 'runner' ? 13 : 7)); if (v.kind !== 'flyer') { const w = go ? .45 : .08; P.legL.rotation.x = st * w; P.legR.rotation.x = -st * w; P.armL.rotation.x = -st * w * .5; P.armR.rotation.x = st * w * .5; if (go) v.inner.position.y = Math.abs(st) * .04; }
-  for (const p of Object.values(P)) if (p.userData.spin) { const q = p.userData.spin, a = now * .02 * (r.mode === 'wind' || r.mode === 'sink' ? 2 : 1); if (v.kind === 'flyer') q.rotation.y = a * 2; else if (p.userData.axis === 'y') { q.rotation.set(-Q, 0, a); } else q.rotation.z = a; }
-  if (v.kind === 'flyer') { v.inner.rotation.x = r.mode === 'dive' ? 1.1 : r.mode === 'wind' ? -.5 : .12; if (r.mode === 'wind') v.inner.position.x = Math.sin(now * .05) * .06; }
-  if (v.kind === 'runner') v.inner.rotation.x = r.mode === 'wind' ? -.35 : r.mode === 'leap' ? .6 : .15;
+  const set = (o, x, y = 0, z = 0, bend = null, toe = null) => { o.rotation.set(x, y, z); const f = o.userData.f; if (f && bend !== null) { f.rotation.x = bend; if (f.userData.f) f.userData.f.rotation.x = toe === null ? -(x + bend) * .9 : toe; } };
+  // it just fired: the gun kicks back
+  if (r.cd > v.cd + .1) v.kick = 1; v.cd = r.cd; v.kick *= .86; const armed = r.gun !== 'none', f = { walker: 6, tank: 4.4, runner: 12, digger: 6.4, shadow: 5 }[K] || 6, a = Math.sin(t * f), c = Math.cos(t * f), w = go ? 1 : .12, scan = Math.sin(t * .8) * .18;
+  // a step: the swinging knee bends, the foot stays flat to the floor
+  const walk = (amp, knee, sag) => { set(P.legL, -a * amp * w - sag, 0, 0, Math.max(0, c) * knee * w + sag * 2); set(P.legR, a * amp * w - sag, 0, 0, Math.max(0, -c) * knee * w + sag * 2); v.inner.position.y = (Math.abs(c) * .5 - .5) * amp * .1 * w - sag * sag * .42; v.inner.rotation.z = a * .025 * w; };
+  if (K === 'walker') { walk(.5, .8, .1); P.chest.rotation.set(.05, a * .07 * w, 0); P.head.rotation.set(.02, scan, 0); set(P.armR, armed ? -.75 + v.kick * .12 : a * .4 * w, 0, -.06, armed ? -.85 - v.kick * .35 : -.4); set(P.armL, armed ? -.35 + a * .12 * w : -a * .4 * w, 0, .1, -.75); }
+  else if (K === 'tank') { walk(.36, .55, .16); v.inner.rotation.z = a * .045 * w; P.chest.rotation.set(.04, a * .04 * w, 0); P.head.rotation.set(0, scan, 0); set(P.armL, -.62 + v.kick * .1, 0, .04, -.95 - v.kick * .3); set(P.armR, r.guard > 0 ? -.55 : a * .3 * w, 0, -.06, r.guard > 0 ? -.8 : -.5); if (v.guard) v.guard.rotation.z = a * .012 * w; }
+  else if (K === 'runner') {
+    // knees back, like a bird's: thigh forward, shin back, foot forward
+    const L = (o, a, c) => set(o, -.75 - a * .75 * w, 0, 0, 1.45 + Math.max(0, c) * .7 * w, -.72 + a * .45 * w - Math.max(0, c) * .3 * w); L(P.legL, a, c); L(P.legR, -a, -c); v.inner.position.y = -.1 + Math.abs(c) * .06 * w - wind * .16; if (leap) { L(P.legL, .9, 0); L(P.legR, .5, 0); }
+    v.inner.rotation.x = r.mode === 'wind' ? .12 : leap ? .4 : .12; P.head.rotation.set(-.1 + wind * .25, scan, 0); const up = wind * 1.5 - (leap ? 0 : 0); set(P.armL, (go ? .55 : 0) - a * .25 * w - up - (leap ? 1.3 : 0), 0, .22 + wind * .3, -1.0 + (leap ? .8 : 0)); set(P.armR, (go ? .55 : 0) + a * .25 * w - up - (leap ? 1.3 : 0), 0, -.22 - wind * .3, -1.0 + (leap ? .8 : 0));
+  } else if (K === 'digger') { walk(.45, .7, .12); P.chest.rotation.set(.05, a * .05 * w, 0); P.head.rotation.set(0, scan, 0); const dig = r.mode === 'sink' ? 1 : 0; set(P.armL, -.55 + a * .15 * w - wind - (r.mode === 'pop' ? 1.8 : 0) + dig * .5 + v.kick * .2, 0, .1, -.95 + dig * .5); set(P.armR, -.55 - a * .15 * w - wind - (r.mode === 'pop' ? 1.8 : 0) + dig * .5, 0, -.1, -.95 + dig * .5); }
+  else if (K === 'shadow') { walk(.4, .7, .05); v.inner.position.y += Math.sin(t * 1.7) * .025; P.chest.rotation.set(.08, a * .05 * w, Math.sin(t * 1.1) * .03); P.head.rotation.set(.06, scan * 1.4, Math.sin(t * .9) * .06); const up = r.mode === 'come' ? 1.3 : 0; set(P.armL, -.35 - up + Math.sin(t * 1.4) * .08, 0, .2, -.7); set(P.armR, armed ? -.95 + v.kick * .3 - up * .4 : -.35 - up, 0, -.16, armed ? -.55 : -.7); }
+  else { v.inner.rotation.x = r.mode === 'dive' ? .95 : r.mode === 'wind' ? -.45 : .12; v.inner.rotation.z = Math.sin(t * 1.3) * .08; if (r.mode === 'wind') v.inner.position.x = Math.sin(now * .05) * .06; P.head.rotation.set(-.1 - wind * .2, scan * 1.6, 0); for (const k of ['legL', 'legR']) P[k].rotation.x = Math.sin(t * 1.1) * .06; for (const k of ['armL', 'armR']) P[k].position.z = MADE.flyer.arm.at[2] - v.kick * .06; }
+  const fast = r.mode === 'wind' || r.mode === 'sink' ? 2 : 1; for (const q of v.spins) q.rotation.y = now * (K === 'flyer' ? .045 : .012) * fast;
   // a hit flashes; a warning makes the eyes blaze (a swell, not a flicker)
-  v.mats[0].emissive.setRGB(r.hurt || 0, (r.hurt || 0) * .8, (r.hurt || 0) * .6); v.eye.emissiveIntensity = ['wind', 'eyes'].includes(r.mode) ? 3 + 5 * Math.min(1, r.mt * 1.6) : 2;
-  if (v.kind === 'digger') { v.inner.position.y -= r.hide * 2.7; if (r.mode === 'pop') v.inner.position.y += Math.sin(Math.min(1, r.mt / .3) * Math.PI) * .5; }
-  if (v.kind === 'shadow') { const see = r.down ? 1 : 1 - r.hide; for (const m of v.eyes) m.scale.setScalar(r.mode === 'eyes' ? 2.1 : 1); v.eyes.forEach(m => m.scale.setScalar(r.mode === 'eyes' ? 2.1 : 1)); for (const m of v.mats) { m.transparent = true; m.opacity = see; m.depthWrite = see > .5; } v.eye.transparent = true; v.eye.opacity = r.mode === 'gone' ? 0 : r.mode === 'fade' ? Math.max(0, 1 - r.mt * 2.2) : 1; steelFade(v, see); }
+  // (not once it's down: the pieces share the metal, and stayed white)
+  const h = r.down ? 0 : r.hurt || 0; v.m.emissive.setRGB(h * .5, h * .4, h * .28); v.eye.emissiveIntensity = ['wind', 'eyes'].includes(r.mode) ? 3 + 5 * Math.min(1, r.mt * 1.6) : 2;
+  if (K === 'digger') { v.inner.position.y -= r.hide * 2.7; if (r.mode === 'pop') v.inner.position.y += Math.sin(Math.min(1, r.mt / .3) * Math.PI) * .5; }
+  if (K === 'shadow') { const see = r.down ? 1 : 1 - r.hide; v.eyes.forEach(m => m.scale.setScalar(r.mode === 'eyes' ? 2.1 : 1)); v.m.transparent = see < 1; v.m.opacity = see; v.m.depthWrite = see > .5; v.eye.transparent = true; v.eye.opacity = r.mode === 'gone' ? 0 : r.mode === 'fade' ? Math.max(0, 1 - r.mt * 2.2) : 1; if (v.see !== see > .4) { v.see = see > .4; v.g.traverse(o => { if (o.isMesh) o.castShadow = v.see; }); } }
   if (ground) {
-    ground.visible = !r.down && (v.kind === 'digger' ? r.hide > .05 : r.mode !== 'gone' && r.hide > .02); ground.position.set(r.x, 0, r.z); const f = ground.userData.flat;
-    if (v.kind === 'digger') { const shake = r.mode === 'wind' ? 1 : .35, big = r.mode === 'wind' ? .8 + Math.min(1, r.mt / .8) * .8 : .7; f.scale.setScalar(big * S); ground.userData.rocks.forEach((m, i) => { m.position.y = .03 + Math.abs(Math.sin(now * .02 + i * 1.7)) * .16 * shake; m.scale.setScalar(S); }); } else f.scale.setScalar(S * (.5 + r.hide * .5));
+    ground.visible = !r.down && (K === 'digger' ? r.hide > .05 : r.mode !== 'gone' && r.hide > .02); ground.position.set(r.x, 0, r.z); const f = ground.userData.flat;
+    if (K === 'digger') { const shake = r.mode === 'wind' ? 1 : .35, big = r.mode === 'wind' ? .8 + Math.min(1, r.mt / .8) * .8 : .7; f.scale.setScalar(big * S); ground.userData.rocks.forEach((m, i) => { m.position.y = .03 + Math.abs(Math.sin(now * .02 + i * 1.7)) * .16 * shake; m.scale.setScalar(S); }); } else f.scale.setScalar(S * (.5 + r.hide * .5));
   }
 }
-function steelFade(v, see) { v.g.traverse(o => { if (o.isMesh && (o.material === steel || o.material.userData.fade)) { if (o.material === steel) { o.material = steel.clone(); o.material.userData.fade = true; } o.material.transparent = true; o.material.opacity = see; } if (o.isMesh) o.castShadow = see > .4; }); }
