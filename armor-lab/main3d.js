@@ -43,7 +43,7 @@ function start() {
   // ---------- The room the metal reflects ----------
   // A dark sphere with a few bright panels, blurred into a light probe.
   const labEnv = roomEnv(renderer);
-  const hallEnv = roomEnv(renderer, '#5a6778', '#1a1d24', [[0, 16, 0, 20, 8, '#ffffff', 3.2], [-15, 6, 0, 3, 12, '#dfefff', 2], [15, 6, 0, 3, 12, '#dfefff', 2], [0, 6, 15, 12, 3, '#ffe2b0', 1.4]]);
+  let outEnv = null; const hallEnv = roomEnv(renderer, '#5a6778', '#1a1d24', [[0, 16, 0, 20, 8, '#ffffff', 3.2], [-15, 6, 0, 3, 12, '#dfefff', 2], [15, 6, 0, 3, 12, '#dfefff', 2], [0, 6, 15, 12, 3, '#ffe2b0', 1.4]]);
   AL3D.env = labEnv;
 
   // sparks: one pool of glowing dots, shared by both places
@@ -294,35 +294,12 @@ function start() {
     const hemi = new T.HemisphereLight(0xdfe9ff, 0x2a2f38, 1.1); sc.add(hemi);
     const sun = new T.DirectionalLight(0xffffff, 2.2); sun.position.set(6, 16, 8);
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 50 }); sun.shadow.bias = -.0005;
+    Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 50 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .02;
     sc.add(sun);
-    const S = 18, TOP = 14;
-    // the hall's own room, and the bits lying about in it: a course (courses3d.js)
-    // can bring its own, so they can be put away
-    const roomG = new T.Group(), bitsG = new T.Group(); sc.add(roomG, bitsG); let place = null, walls = [];
-    // floor: big tiles with painted lines
-    const tile = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#4a515c'; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#3a4049'; g.lineWidth = 4; g.strokeRect(0, 0, 256, 256); g.strokeStyle = '#59616d'; g.lineWidth = 2; g.strokeRect(10, 10, 236, 236); const tx = new T.CanvasTexture(c); tx.wrapS = tx.wrapT = T.RepeatWrapping; tx.repeat.set(18, 18); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 4; return tx; })();
-    const floor = new T.Mesh(new T.PlaneGeometry(S * 2, S * 2), new T.MeshStandardMaterial({ map: tile, metalness: .2, roughness: .7 }));
-    floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; roomG.add(floor);
-    const lineM = new T.MeshBasicMaterial({ color: 0xf0c419 });
-    for (const [x, z, w, d] of [[0, 0, .15, S * 2 - 2], [0, 0, S * 2 - 2, .15]]) { const l = new T.Mesh(new T.PlaneGeometry(w, d), lineM); l.rotation.x = -Math.PI / 2; l.position.set(x, .005, z); roomG.add(l); }
-    const ringL = new T.Mesh(new T.RingGeometry(2.6, 2.8, 64), lineM); ringL.rotation.x = -Math.PI / 2; ringL.position.y = .006; roomG.add(ringL);
-    // walls with lit panels, and a door the robots come out of
-    const wallM = new T.MeshStandardMaterial({ color: 0x59626e, metalness: .3, roughness: .6 });
-    const panelM = new T.MeshBasicMaterial({ color: 0xcfe6ff });
-    for (let i = 0; i < 4; i++) {
-      const w = new T.Mesh(new T.BoxGeometry(S * 2, TOP, .4), wallM), a = i * Math.PI / 2;
-      w.position.set(Math.sin(a) * (S + .2), TOP / 2, Math.cos(a) * (S + .2)); w.rotation.y = a; w.receiveShadow = true; roomG.add(w);
-      for (let j = -3; j <= 3; j++) { const p = new T.Mesh(new T.PlaneGeometry(2.4, .25), panelM); p.position.set(Math.sin(a) * S + Math.cos(a) * j * 4.6, TOP - 1.2, Math.cos(a) * S - Math.sin(a) * j * 4.6); p.rotation.y = a + Math.PI; roomG.add(p); }
-      for (let j = -2; j <= 2; j++) { const c = new T.Mesh(new T.BoxGeometry(.7, TOP, .7), wallM); c.position.set(Math.sin(a) * (S - .2) + Math.cos(a) * j * 7.5, TOP / 2, Math.cos(a) * (S - .2) - Math.sin(a) * j * 7.5); roomG.add(c); }
-    }
-    const door = new T.Mesh(new T.PlaneGeometry(3.4, 4), new T.MeshStandardMaterial({ color: 0x20252c, emissive: 0xf0c419, emissiveIntensity: .15 })); door.position.set(0, 2, -S + .02); roomG.add(door);
-    const doorLight = new T.Mesh(new T.BoxGeometry(3.6, .15, .1), new T.MeshBasicMaterial({ color: 0xf0c419 })); doorLight.position.set(0, 4.1, -S + .1); roomG.add(doorLight);
-    // towers for the high targets, and crates against the walls
-    const towerM = new T.MeshStandardMaterial({ color: 0x3e4651, metalness: .5, roughness: .5 });
-    const crateM = new T.MeshStandardMaterial({ color: 0x8a6a3a, roughness: .8 });
-    for (const [x, z] of [[-14, -6], [14, -10], [-9, 13]]) { const tw = new T.Mesh(new T.BoxGeometry(1.4, 1, 1.4), towerM); tw.position.set(x, .5, z); tw.castShadow = tw.receiveShadow = true; bitsG.add(tw); }
-    for (const [x, z, s] of [[-16, 16, 1.2], [-14.6, 16.3, 1], [16, 15, 1.3], [16.2, -16, 1], [15, -16.2, 1.2], [-16, -15, 1.1]]) { const c = new T.Mesh(new T.BoxGeometry(s, s, s), crateM); c.position.set(x, s / 2, z); c.castShadow = c.receiveShadow = true; bitsG.add(c); }
+    // a device that can't keep up gets a softer picture instead of a choppy one:
+    // under 38 a second for two seconds, and it draws fewer dots, twice at most
+    let calm = 0, sum = 0, n = 0, soft = 0; function keepUp(dt) { if (!dt) return; if (calm > 0) { calm -= dt; return; } sum += dt; if (++n < 80) return; const slow = sum / n > 1 / 38; sum = n = 0; if (slow && soft < 2) { soft++; calm = 1.5; renderer.setPixelRatio(Math.max(.8, renderer.getPixelRatio() * .72)); } }
+    const S = 18, TOP = 14; let place = null, walls = [];   // where he is (courses3d.js draws it)
 
     const sparks = sparkSystem(sc, 300);
     const smoke = sparkSystem(sc, 200, 0x8fd8ff);
@@ -452,9 +429,8 @@ function start() {
       // the course to play on (courses.js)
       // night: for the horde, moonlight and mist, so eyes and suit lights glow
       setCourse(id, night = false) {
-        const c = buildCourse(id); if (place) sc.remove(place.g); place = c; sc.add(c.g); walls = COURSES.get(id).boxes;
-        roomG.visible = c.room; bitsG.visible = id === 'hall'; const sky = night ? c.room ? '#0d1219' : '#17223a' : c.sky; sc.background = new T.Color(sky); sc.fog = night ? new T.Fog(sky, 9, 46) : new T.Fog(sky, ...c.fog);
-        hemi.intensity = night ? .55 : 1.1; hemi.color.set(night ? 0x8fa9e0 : 0xdfe9ff); sun.intensity = night ? 1.15 : 2.2; sun.color.set(night ? 0xa9c2ff : 0xffffff); sc.environmentIntensity = night ? .38 : 1;
+        const c = buildCourse(id); if (place) sc.remove(place.g); place = c; sc.add(c.g); walls = COURSES.get(id).boxes; calm = 3; sum = n = 0; const L = c.light(night);
+        sc.background = new T.Color(L.sky); sc.fog = new T.Fog(L.sky, ...L.fog); hemi.color.set(L.hemi[0]); hemi.groundColor.set(L.hemi[1]); hemi.intensity = L.hemi[2]; sun.color.set(L.sun[0]); sun.intensity = L.sun[1]; sun.position.set(...L.sun[2]); sc.environment = c.out ? outEnv ||= roomEnv(renderer, '#86aede', '#4c5636', [[9, 15, 8, 5, 5, '#fff2d6', 9], [0, 17, -4, 16, 7, '#ffffff', 1.1], [-15, 7, -8, 9, 4, '#ffffff', .9]]) : hallEnv; sc.environmentIntensity = L.env;
       },
       // behind a suit that starts somewhere else, facing another way
       behind(b) {
@@ -479,7 +455,7 @@ function start() {
         }
         const under = COURSES.floor(walls, b.x, b.z, b.y, .05); shadowDisc.position.set(b.x, under + .01, b.z); shadowDisc.scale.setScalar(Math.max(.3, 1 - (b.y - under) * .06)); shadowDisc.material.opacity = .35 * Math.max(.1, 1 - (b.y - under) * .08);
 
-        drawMarks(st, now);
+        place?.tick(now); keepUp(dt); drawMarks(st, now);
         for (const tg of st.targets) {
           const g = targetMesh(tg);
           g.userData.pivot.rotation.x = tg.ang;

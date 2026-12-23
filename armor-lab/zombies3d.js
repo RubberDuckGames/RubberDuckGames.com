@@ -78,7 +78,7 @@ export function buildZombie(r) {
 export function poseZombie(v, r, now, ground) {
   const { hips, torso, head } = v, P = v.parts, s = (r.seed % 7) / 7 - .5, t = r.t, crawl = r.kind === 'crawler' || !(r.parts.includes('legL') || r.parts.includes('legR')), run = r.kind === 'sprinter', w = r.mode === 'wind' ? ease(r.mt / (v.brute ? .8 : .4)) : 0, hit = r.mode === 'strike' ? 1 - ease(r.mt / .5) : 0, going = r.mode === 'go' ? 1 : .15;
   for (const k in P) P[k].visible = r.parts.includes(k); v.g.visible = r.parts.length > 0;
-  v.g.position.set(r.x, r.y, r.z); v.g.rotation.set(0, r.yaw, 0); v.m.emissive.setRGB((r.hurt || 0) * .5, (r.hurt || 0) * .45, (r.hurt || 0) * .3); v.e.emissiveIntensity = 2.2 + w * 4;
+  v.g.position.set(r.x, r.y, r.z); v.g.rotation.set(0, r.yaw, 0); const h = r.down ? 0 : r.hurt || 0; v.m.emissive.setRGB(h * .5, h * .45, h * .3); v.e.emissiveIntensity = 2.2 + w * 4;
   const f = run ? 9.5 : v.brute ? 3 : 3.1 * 1.35, a = Math.sin(t * f), c = Math.cos(t * f), sway = Math.sin(t * f * .5 + s * 5);
   const set = (o, x, y = 0, z = 0, bend = null) => { o.rotation.set(x, y, z); if (bend !== null && o.userData.f) o.userData.f.rotation.x = bend; };
   if (crawl) {   // on its belly, hauling itself along by its arms
