@@ -103,6 +103,16 @@ const TUNE = {
   escortAfter: 3,   // the escort mission comes once you've done this many missions (ours)
   escortSquad: 4,   // our soldiers flying in with the general (ours)
   generalHp: 200,   // the general's HP (ours; ask him)
+  // his steal-from-the-lab mission (22 Dec): 3 cases is his; the rest are ours
+  cases: 3,         // cases of supplies and tools by the lab
+  carrySlow: 0.7,   // you walk at this share of your speed carrying one
+  casePay: 2,       // $ a case, on top of his $5 once all of them are out
+  checkEvery: 12,   // seconds between supply checks once a case is gone
+  notice: 0.2, noticeEach: 0.2,  // the chance a check finds it missing: this, plus this a missing case
+  helpers: 2, helpersEach: 2, helpersPerDown: 4, helpersMax: 10,  // more guards on the alarm: 2, +2 a missing case, +1 for every 4 down
+  heliAt: 2, heliDown: 6,        // an enemy helicopter comes with 2 cases gone, or 6 of them down
+  heliOrbit: 5, heliBurst: [1, 3],  // it circles this far out and fires 1 s on, 3 s off
+  heliAim: 0.3,     // share of its shots that hit: his copter gun at full rate took 100 HP in one burst
   // 20 Nov, his ask: enemies felt dead, like robots. They have characters now
   // (`CHARACTERS`), talk, hear you, run away and give up. These are ours.
   speedVary: 0.15,  // each enemy walks up to this much faster or slower than his number
@@ -152,6 +162,18 @@ const STR = {
   saved: 'Soldiers out',
   directive_escort: 'One time only. Fly in with the general and his soldiers. Take him to the DE bunker so he can plant the blue star flag, then you have {s} seconds to get everyone back to the copter.',
   dirEscort: 'Take the general to the DE bunker',
+  directive_lab: 'Fly in. Steal {n} cases of supplies and tools from the DE lab and carry them to the copter, one at a time. Put a case down to shoot. Once one is missing they may notice, unless they put it down to their own mistake.',
+  dirLab: 'Steal the cases from the lab: {n} of {m} out',
+  dirCarry: 'Take the case to the copter',
+  dirLabDone: 'All the cases are out. Get in the copter',
+  caseKey: 'Pick up (Space)', caseTouch: 'Pick up',
+  dropKey: 'Put down (Space)', dropTouch: 'Put down',
+  stowKey: 'Load it (Space)', stowTouch: 'Load it',
+  cases: 'Cases {n}/{m}',
+  pilotLab: 'I\'ll keep her running. Bring those cases straight to me.',
+  wonLab: 'You got {n} of {m} cases out of the DE lab.',
+  casesOut: 'Cases out',
+  heliDown: 'DOWN',
   dirFlag: 'Flag\'s up! Everyone to the copter: {s}',
   pilotEscort: 'Bring the general back safe, commandos. I\'ll be right here.',
   pilotFlag: 'The flag is up! You have {s} seconds, everyone back to the copter!',
@@ -237,6 +259,9 @@ const SAY = {
   huh: ['Huh?', 'Did you hear that?', 'Who\'s there?'],
   idle: ['So bored...', 'Is it lunch yet?', 'My feet hurt.', 'Quiet night.', 'I miss my mom.', 'Nice weather.', 'Why do I always get guard duty?'],
   hot: ['Come here!', 'Charge!', 'You can\'t hide!'],
+  thief: ['He\'s stealing the supplies!', 'Thief!', 'Drop that case!'],
+  missing: ['Hey, a case is missing!', 'Who took the supplies?!', 'We\'ve been robbed!'],
+  miscount: ['Huh, must\'ve counted wrong.', 'Eh, someone moved it.', 'Paperwork mix-up, probably.'],
   scared: ['I want to go home!', 'This is bad, this is bad!', 'We\'re losing!', 'Mommy!', 'Please don\'t get me!', 'I\'m too young for this!', 'Somebody help!'],
 };
 // 20 Nov, his ask: each enemy has a character instead of all acting the same.
@@ -575,10 +600,11 @@ function drawHandsUp(g, side) {
 // His helicopter, from above: star on the nose, light-blue canopy, blue window,
 // engine pods, side guns, the long tail with two blue ovals, and the rotor.
 // The black X over his drawing is the rotor blades (decided 16 Nov).
-function drawCopter(g, rotor) {
+function drawCopter(g, rotor, side = 'NA') {
+  const team = C[side];
   rr(g, -.14, .3, .28, 1.9, .06, C.grey);
   rr(g, -.55, 2.05, 1.1, .32, .14, C.grey);
-  ell(g, -.27, 2.21, .17, .1, C.NA); ell(g, .27, 2.21, .17, .1, C.NA);
+  ell(g, -.27, 2.21, .17, .1, team); ell(g, .27, 2.21, .17, .1, team);
   rr(g, -.66, .05, .26, .8, .1, C.dark); rr(g, .4, .05, .26, .8, .1, C.dark);
   g.save(); g.translate(-.62, -.35); g.rotate(-.6); rr(g, -.06, -.3, .12, .5, .03, '#9a9a9a'); g.restore();
   g.save(); g.translate(.62, -.35); g.rotate(.6); rr(g, -.06, -.3, .12, .5, .03, '#9a9a9a'); g.restore();
@@ -586,8 +612,8 @@ function drawCopter(g, rotor) {
   g.beginPath(); g.moveTo(-.5, .6); g.lineTo(-.5, -.8); g.quadraticCurveTo(-.5, -1.3, 0, -1.3); g.quadraticCurveTo(.5, -1.3, .5, -.8); g.lineTo(.5, .6); g.closePath();
   g.fillStyle = C.grey; g.fill(); g.lineWidth = .04; g.strokeStyle = C.ink; g.stroke();
   g.beginPath(); g.moveTo(-.46, -.7); g.quadraticCurveTo(0, -1.02, .46, -.7); g.lineTo(.46, -.6); g.quadraticCurveTo(0, -.86, -.46, -.6); g.closePath(); g.fillStyle = C.sky; g.fill(); g.stroke();
-  rr(g, -.24, -.5, .48, .95, .2, C.NA);
-  ell(g, 0, -1.05, .22, .12, C.NA); star(g, 0, -1.05, .1);
+  rr(g, -.24, -.5, .48, .95, .2, team);
+  ell(g, 0, -1.05, .22, .12, team); star(g, 0, -1.05, .1);
   g.save(); g.translate(0, -.15); g.rotate(rotor); g.strokeStyle = C.ink; g.lineWidth = .09; g.lineCap = 'round';
   g.beginPath(); g.moveTo(-1.7, -1.7 * .55); g.lineTo(1.7, 1.7 * .55); g.moveTo(-1.7, 1.7 * .55); g.lineTo(1.7, -1.7 * .55); g.stroke();
   ell(g, 0, 0, .1, .1, C.dark, .03); g.restore();
@@ -658,6 +684,14 @@ function drawNest(g, u) {
   for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; g.fillStyle = i % 2 ? '#b59a63' : '#a68b55'; g.beginPath(); g.ellipse(Math.cos(a) * .55, Math.sin(a) * .55, .26, .2, a, 0, 7); g.fill(); }
   g.save(); g.rotate(u.a + Math.PI / 2); g.scale(.3, .3); drawGunIcon(g, 'minigun', u.side); g.restore();
 }
+// a case from the lab: supplies are an olive crate with a white cross, tools a grey case with a red stripe
+function drawCase(g, x, y, kind) {
+  g.save(); g.translate(x, y);
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(-.32, -.14, .7, .46);
+  if (kind === 'tools') { rr(g, -.36, -.22, .72, .44, .06, '#8a8f96', .05); g.fillStyle = '#c0392b'; g.fillRect(-.36, -.03, .72, .08); rr(g, -.12, -.32, .24, .1, .03, C.dark, .03); }
+  else { rr(g, -.36, -.22, .72, .44, .03, '#6b7a3a', .05); g.fillStyle = '#f4f1e4'; g.fillRect(-.04, -.15, .08, .3); g.fillRect(-.15, -.04, .3, .08); }
+  g.restore();
+}
 function drawBarrel(g, b) {
   ell(g, b.x, b.y, .32, .32, '#c0392b', .05); ell(g, b.x, b.y, .2, .2, '#e15b4b', .03);
   g.fillStyle = C.star; g.fillRect(b.x - .32, b.y - .05, .64, .1);
@@ -727,13 +761,15 @@ let pick = { gun: 'rifle', boom: 'c4' };
 // nuke, which that mission gives you; never the same mission 3 times running.
 let next = null;
 function chooseMission() {
-  const recent = S.recent || [], kinds = ['barracks', 'bunker', 'hold'];
+  // the lab mission opens once the escort is done (his rule, 20 Nov)
+  const recent = S.recent || [], kinds = ['barracks', 'bunker', 'hold'].concat(S.escortDone ? ['lab'] : []);
   const ok = kinds.filter(k => !(recent.length >= 2 && recent[recent.length - 1] === k && recent[recent.length - 2] === k));
   // a new kind of mission comes first, so he gets to try it
   // the escort is his one-time story mission: it comes once you've done a few, until it's done
-  const kind = !S.triedHold ? 'hold' : (S.count || 0) >= TUNE.escortAfter && !S.escortDone ? 'escort' : ok[Math.floor(Math.random() * ok.length)];
+  const kind = !S.triedHold ? 'hold' : (S.count || 0) >= TUNE.escortAfter && !S.escortDone ? 'escort' : S.escortDone && !S.triedLab ? 'lab' : ok[Math.floor(Math.random() * ok.length)];
   let target = BUILDINGS.findIndex(b => b.kind === 'bunker');
   if (kind === 'hold') target = -1;
+  if (kind === 'lab') target = BUILDINGS.findIndex(b => b.kind === 'lab');
   if (kind === 'barracks') {
     const all = BUILDINGS.map((b, i) => b.kind === 'barracks' ? i : -1).filter(i => i >= 0 && i !== S.lastTarget);
     target = all[Math.floor(Math.random() * all.length)];
@@ -793,10 +829,17 @@ function newMission() {
     copter: { x: -14, y: 13, a: 0, alt: 1, rotor: 0, mode: 'in', wait: 0, back: 0, cool: 0 },
     targetDown: false, lostWhy: null,
   };
-  G.target = G.buildings.find(b => b.target) || null;
+  // on the lab mission the lab is circled on the folder map, but it isn't something to blow up
+  G.target = next.kind === 'lab' ? null : G.buildings.find(b => b.target) || null;
+  // the cases wait in a row along the lab's south wall (`CASE_AT`)
+  G.cases = next.kind === 'lab' ? CASE_AT.slice(0, TUNE.cases).map(([x, y], i) => ({ x, y, home: { x, y }, kind: i % 2 ? 'tools' : 'supplies', state: 'there' })) : [];
+  G.stowed = 0; G.check = TUNE.checkEvery;
   if (next.kind === 'hold') G.alarm = { x: 0, y: 0, t: 99 };   // the whole base already knows
   G.copter.a = Math.atan2(LZ.y - G.copter.y, LZ.x - G.copter.x);
 }
+
+// the lab's cases, along its south wall between the wall and the road
+const CASE_AT = [[10, 23.6], [12.6, 23.6], [15.2, 23.6], [8, 23.6], [17, 23.6]];
 
 // ---- Input ----
 const keys = new Set();
@@ -835,7 +878,7 @@ const BTNS = RDG.buttons({ host: '#acts' });
 let shownBtns = '';
 function showBtns() {
   const play = phase === 'play' && G && G.kind !== 'hq';
-  const a = useNow() ? t('use') : '', b = play ? t('fire') : '', x = play && canThrow() ? t(pick.boom) : '';
+  const a = useNow() ? t('use') : '', b = play && !G.player.carry ? t('fire') : '', x = play && canThrow() ? t(pick.boom) : '';
   const k = a + '|' + b + '|' + x;
   if (k !== shownBtns) { shownBtns = k; BTNS.label('a', a); BTNS.label('b', b); BTNS.label('x', x); }
 }
@@ -947,6 +990,11 @@ const inTrench = u => u.y >= TRENCH.top && u.y < TRENCH.bottom + 1;
 function hurt(u, dmg, why, from) {
   if (u.hp <= 0) return;
   if (from && G.mission && G.mission.kind === 'hold' && inTrench(u) && !inTrench(from)) dmg *= TUNE.cover;
+  if (u.heli) {
+    u.hp -= dmg; u.flash = .12;
+    if (u.hp <= 0) { u.hp = 0; G.down++; G.extras += TUNE.bonus; G.fx.push({ x: u.x, y: u.y, r: 3, t: 0 }); G.fx.push({ x: u.x, y: u.y - 1, r: 0, t: 0, word: t('heliDown') }); shake = .6; }
+    return;
+  }
   if (u.barrel) {
     u.hp -= dmg;
     if (u.hp <= 0) { u.hp = 0; blast({ x: u.x, y: u.y, kind: 'barrel', dmg: TUNE.barrelBlast.dmg, splash: TUNE.barrelBlast.splash }); if (!G.barrelsDone && G.barrels.every(b => b.hp <= 0)) { G.barrelsDone = true; G.extras += TUNE.bonus; } }
@@ -1070,7 +1118,9 @@ function stepGuard(g, dt) {
   let p = G.player, sees = canSee(p), d = dist(g, p);
   for (const a of G.allies) if (canSee(a) && (!sees || dist(g, a) < d)) { p = a; sees = true; d = dist(g, a); }
   g.sees = sees;   // the landed copter covers you (and our soldiers) from guards who can see you
-  if (sees && g.state !== 'alert') say(g, g.trait === 'hothead' ? 'hot' : 'spot', true);
+  if (sees && g.state !== 'alert') say(g, p === G.player && G.player.carry ? 'thief' : g.trait === 'hothead' ? 'hot' : 'spot', true);
+  // spotted with a case in your hands, it's the alarm straight away (his rule)
+  if (sees && p === G.player && G.player.carry && !G.alarm && phase === 'play') soundAlarm(g);
   // 20 Nov, his ask that they react: a guard hears you close behind him,
   // says so, and turns round (then his cone sees you if you stay)
   const me = G.player;
@@ -1176,6 +1226,17 @@ function stepWaves(dt) {
   }
   G.waves++;
 }
+// a group of n DE soldiers walking in from (sx, sy), already on alert
+function spawnGroupAt([sx, sy], n, gi, heavyMid) {
+  for (let i = 0; i < n; i++) {
+    const heavy = heavyMid && i === Math.floor(n / 2), kind = heavy ? STATS.juggernaut.DE : STATS.troop.DE;
+    const gun = STATS.guns.DE[heavy ? 'minigun' : i === 3 ? 'heavy' : 'rifle'];
+    let x = sx + (i - (n - 1) / 2) * GAP, y = sy;
+    if (isSolid(x, y)) { x = sx; y = sy; }
+    G.guards.push(giveCharacter({ x, y, a: -Math.PI / 2, side: 'DE', heavy, group: gi, hp: kind.hp, max: kind.hp, hitT: 0, speed: kind.speed, detect: kind.detect, pace: STATS.troop.DE.speed,
+      gun, ammo: gun.mag, cool: 0, reload: 0, state: 'alert', react: TUNE.react, lost: 0, lastSeen: { x: sx, y: sy }, home: { x, y }, face: -Math.PI / 2, downT: 0 }));
+  }
+}
 // the retreat order, or the time running out: the copter comes for everyone
 function callRetreat(held) {
   if (G.retreat) return;
@@ -1215,6 +1276,7 @@ function talk(text) {
 }
 function soundAlarm(g) {
   G.alarm = { x: g.x, y: g.y, t: 0 };
+  labResponse();
   shake = Math.max(shake, .3);
   hud();
 }
@@ -1225,16 +1287,22 @@ function useNow() {
   if (!p || !cover.hidden) return null;
   if (phase === 'hq') { const n = nearHq(p); return n && !(n === 'copter' && !G.folder) ? { n } : null; }
   if (phase !== 'play' || G.kind === 'hq') return null;
+  // carrying a case, Use only loads it at the copter or puts it down
+  if (p.carry) return copterReady() && dist(p, LZ) < 2.6 ? { n: 'stow' } : { n: 'drop' };
+  const cs = nearCase(p); if (cs) return { n: 'case', cs };
   const pr = nearPrisoner(p); if (pr) return { n: 'prisoner', pr };
   const dr = nearDrop(p); if (dr) return { n: 'gun', dr };
   const th = nearThing(p); if (th) return { n: th === 'plant' ? 'plant' : 'hack', th };
-  if ((G.targetDown || G.nukeSet || G.retreat) && copterReady() && dist(p, LZ) < 2.6) return { n: 'copter' };
+  if ((G.targetDown || G.nukeSet || G.retreat || G.stowed > 0) && copterReady() && dist(p, LZ) < 2.6) return { n: 'copter' };
   return null;
 }
 function use() {
   const u = useNow(), p = G && G.player;
   if (!u) return;
   if (phase === 'hq') { if (u.n === 'desk') folderCard(); else if (u.n === 'rack') wallCard(); else leaveHq(); return; }
+  if (u.n === 'case') { u.cs.state = 'carried'; p.carry = u.cs; return; }
+  if (u.n === 'drop') { const c = p.carry; c.state = 'down'; c.x = p.x; c.y = p.y + .2; p.carry = null; return; }
+  if (u.n === 'stow') { stow(); return; }
   if (u.n === 'prisoner') { u.pr.prisoner = true; say(u.pr, 'follow', true); return; }
   if (u.n === 'gun') return takeGun(u.dr);
   if (u.n === 'plant') {
@@ -1247,7 +1315,7 @@ function use() {
   if (G.mission.kind !== 'escort' || G.generalOut) board();
 }
 // the explosive, the X special: not once the target is down or the copter is called
-function canThrow() { return phase === 'play' && G && G.kind !== 'hq' && cover.hidden && !(G.targetDown || G.nukeSet || G.retreat) && G.left > 0; }
+function canThrow() { return phase === 'play' && G && G.kind !== 'hq' && cover.hidden && !(G.targetDown || G.nukeSet || G.retreat) && G.left > 0 && !G.player.carry; }
 function throwBoom() {
   if (!canThrow()) return;
   const p = G.player;
@@ -1259,6 +1327,70 @@ function throwBoom() {
   const b = STATS.boom[pick.boom];
   G.left--;
   G.booms.push({ kind: pick.boom, x: to.x, y: to.y, t: b.timer, dmg: b.dmg, splash: b.splash });
+}
+// His lab mission (22 Dec): a case on the ground near you, one you can pick up
+function nearCase(p) {
+  let best = null, bd = 1.1;
+  for (const c of G.cases) if (c.state === 'there' || c.state === 'down') { const k = dist(p, c); if (k < bd) { bd = k; best = c; } }
+  return best;
+}
+function stow() {
+  const c = G.player.carry; c.state = 'out'; G.player.carry = null; G.stowed++;
+  if (G.stowed >= G.cases.length) G.targetDown = true;   // the copter, the board and the directions all work off this
+}
+const casesGone = () => G.cases.filter(c => c.state !== 'there').length;
+// Once a case is gone, every TUNE.checkEvery seconds the nearest guard on his
+// rounds checks the supplies. His rule: they may notice it's missing and sound
+// the alert, or put it down to their own mistake; the more is gone, the likelier.
+function stepSupplyCheck(dt) {
+  if (G.mission.kind !== 'lab' || G.alarm || !casesGone()) return;
+  G.check -= dt;
+  if (G.check > 0) return;
+  G.check = TUNE.checkEvery;
+  let g = null;
+  for (const m of G.guards) if (m.hp > 0 && !m.gone && !m.nest && m.state !== 'surrender' && m.state !== 'flee' && (!g || dist(m, CASE_HOME) < dist(g, CASE_HOME))) g = m;
+  if (!g) return;
+  if (Math.random() < TUNE.notice + TUNE.noticeEach * casesGone()) { say(g, 'missing', true); soundAlarm(g); }
+  else say(g, 'miscount', true);
+}
+const CASE_HOME = { x: 12.6, y: 23.6 };
+// The response to the alarm on the lab mission grows with how bad it is (his
+// rule): more guards for each missing case and every few down, and past a
+// point an enemy helicopter.
+function labResponse() {
+  if (G.mission.kind !== 'lab' || G.responded) return;
+  G.responded = true;
+  const gone = casesGone();
+  let n = Math.min(TUNE.helpersMax, TUNE.helpers + TUNE.helpersEach * gone + Math.floor(G.down / TUNE.helpersPerDown));
+  for (let w = 0; n > 0; w++) { const k = Math.min(4, n); spawnGroupAt(WAVE_FROM[w % WAVE_FROM.length], k, 200 + w, false); n -= k; }
+  if (gone >= TUNE.heliAt || G.down >= TUNE.heliDown) {
+    const h = STATS.copter;
+    G.heli = { x: W + 8, y: 9, a: Math.PI, alt: 1, rotor: 0, hp: h.hp, max: h.hp, heli: true, cool: 0, burst: 0, on: false, side: 'DE' };
+  }
+}
+// The enemy helicopter: his copter in DE red, circling you and firing in bursts.
+// It can be shot down (his copter's 580 HP).
+function stepHeli(dt) {
+  const h = G.heli;
+  if (!h) return;
+  h.rotor += dt * 26;
+  if (h.hp <= 0) { h.alt = Math.max(0, h.alt - dt * .8); h.y += dt * .5; return; }
+  if (h.flash) h.flash = Math.max(0, h.flash - dt);
+  const p = G.player, sp = STATS.copter.speed;
+  if (p.gone) { h.a = -Math.PI / 2; h.y -= sp * dt; return; }
+  const d = dist(h, p), around = Math.atan2(h.y - p.y, h.x - p.x) + .5 * dt;
+  const to = d > TUNE.heliOrbit + 1 ? p : { x: p.x + Math.cos(around) * TUNE.heliOrbit, y: p.y + Math.sin(around) * TUNE.heliOrbit };
+  const dd = dist(h, to); if (dd > .05) { const s = Math.min(dd, sp * dt); h.x += (to.x - h.x) / dd * s; h.y += (to.y - h.y) / dd * s; }
+  h.a = Math.atan2(p.y - h.y, p.x - h.x);
+  h.burst -= dt; if (h.burst <= 0) { h.on = !h.on; h.burst = TUNE.heliBurst[h.on ? 0 : 1]; }
+  const gun = STATS.copter.gun;
+  h.cool -= dt;
+  if (h.on && h.cool <= 0 && d <= gun.range && p.hp > 0) {
+    h.cool = 1 / gun.rate;
+    const hit = Math.random() < TUNE.heliAim, mx = hit ? 0 : (Math.random() - .5) * 2.4, my = hit ? 0 : (Math.random() - .5) * 2.4;
+    G.tracers.push({ x1: h.x, y1: h.y, x2: p.x + mx, y2: p.y + my, t: .07 });
+    if (hit) hurt(p, gun.dmg, 'shot');
+  }
 }
 // guns enemies drop when they go down; Use swaps yours for it
 function nearDrop(p) {
@@ -1313,7 +1445,7 @@ const outOfBooms = () => !G.targetDown && G.left <= 0 && !G.booms.length;
 function stepCopter(dt) {
   const c = G.copter, sp = STATS.copter.speed, p = G.player, need = G.targetDown || G.retreat || outOfBooms();
   // the nuke mission: the copter waits the whole time, until the last seconds
-  if ((G.mission.kind === 'bunker' || G.mission.kind === 'escort') && c.mode === 'landed') {
+  if ((G.mission.kind === 'bunker' || G.mission.kind === 'escort' || G.mission.kind === 'lab') && c.mode === 'landed') {
     if (!G.targetDown && G.left < TUNE.carry && dist(p, LZ) < 1.8) G.left = TUNE.carry;
     const clock = G.nukeSet || G.flag;
     if (clock && clock.t <= TUNE.pilotLeaves) { c.mode = 'gone'; c.a = Math.atan2(13 - LZ.y, -14 - LZ.x); talk(t('pilotLeave')); }
@@ -1367,7 +1499,8 @@ function walk(p, dt) {
   let mx = (keys.has('arrowright') || keys.has('d') ? 1 : 0) - (keys.has('arrowleft') || keys.has('a') ? 1 : 0) + stick.x;
   let my = (keys.has('arrowdown') || keys.has('s') ? 1 : 0) - (keys.has('arrowup') || keys.has('w') ? 1 : 0) + stick.y;
   const m = Math.hypot(mx, my);
-  if (m > .15) { mx /= Math.max(1, m); my /= Math.max(1, m); tryMove(p, mx * p.speed * dt, my * p.speed * dt); p.a = Math.atan2(my, mx); }
+  const sp = p.speed * (p.carry ? TUNE.carrySlow : 1);
+  if (m > .15) { mx /= Math.max(1, m); my /= Math.max(1, m); tryMove(p, mx * sp * dt, my * sp * dt); p.a = Math.atan2(my, mx); }
 }
 function leaveHq() { whoBtn.hidden = true; phase = 'hqout'; G.player.gone = true; G.copter.a = 0; hud(); }
 function stepHq(dt) {
@@ -1392,7 +1525,7 @@ function step(dt) {
   if (phase === 'flyin') {
     const d = dist(c, LZ);
     if (d > .05) { const s = Math.min(d, sp * dt); c.x += (LZ.x - c.x) / d * s; c.y += (LZ.y - c.y) / d * s; c.alt = Math.min(1, d / 4); }
-    else { c.alt = 0; c.mode = 'landed'; c.wait = TUNE.copterWait; phase = 'play'; G.t = 0; showHud(true); if (G.mission.kind === 'bunker') talk(t('pilotWait')); if (G.mission.kind === 'escort') talk(t('pilotEscort')); }
+    else { c.alt = 0; c.mode = 'landed'; c.wait = TUNE.copterWait; phase = 'play'; G.t = 0; showHud(true); if (G.mission.kind === 'bunker') talk(t('pilotWait')); if (G.mission.kind === 'escort') talk(t('pilotEscort')); if (G.mission.kind === 'lab') talk(t('pilotLab')); }
     return;
   }
   if (phase === 'flyout') {
@@ -1408,7 +1541,8 @@ function step(dt) {
   const p = G.player;
   if (p.flash) p.flash = Math.max(0, p.flash - dt);
   walk(p, dt);
-  if (keys.has('x')) shoot(p, dt, G.guards);
+  // his rule: put the case down to shoot
+  if (keys.has('x') && !p.carry) shoot(p, dt, G.heli && G.heli.hp > 0 ? G.guards.concat(G.heli) : G.guards);
   else { p.cool -= dt; if (p.reload > 0) { p.reload -= dt; if (p.reload <= 0) { p.reload = 0; p.ammo = p.gun.mag; } } }
   for (const g of G.guards) stepGuard(g, dt);
   for (const a of G.allies) stepAlly(a, dt);
@@ -1420,6 +1554,8 @@ function step(dt) {
     stepWaves(dt);
     if (!G.retreat) { G.hold -= dt; if (G.hold <= 0) { G.hold = 0; callRetreat(true); } }
   }
+  stepSupplyCheck(dt);
+  stepHeli(dt);
   tickBooms(dt);
   if (phase !== 'play') return;
   stepHack(dt);
@@ -1505,6 +1641,20 @@ function draw(now) {
   if (!G.player.gone && phase !== 'flyin') unit(g, G.player);
   for (const tr of G.tracers) { g.strokeStyle = '#fff3a0'; g.lineWidth = .06; g.beginPath(); g.moveTo(tr.x1, tr.y1); g.lineTo(tr.x2, tr.y2); g.stroke(); }
   // the copter, with its shadow on the ground
+  // the lab's cases: olive supplies and grey tools, and the one in your hands
+  for (const cs of G.cases || []) if (cs.state === 'there' || cs.state === 'down') drawCase(g, cs.x, cs.y, cs.kind);
+  if (G.player.carry && !G.player.gone) drawCase(g, G.player.x + Math.cos(G.player.a) * .45, G.player.y + Math.sin(G.player.a) * .45, G.player.carry.kind);
+  // the enemy helicopter: his copter in DE red; down, it sinks and smokes
+  if (G.heli) {
+    const h = G.heli;
+    g.save(); g.translate(h.x + .5 + h.alt * 1.2, h.y + .5 + h.alt * 1.6); g.rotate(h.a + Math.PI / 2);
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(0, .4, .7, 2, 0, 0, 7); g.fill(); g.restore();
+    g.save(); g.translate(h.x, h.y); g.rotate(h.a + Math.PI / 2); g.scale(1 + h.alt * .25, 1 + h.alt * .25);
+    if (h.hp <= 0) g.globalAlpha = Math.max(.35, h.alt);
+    drawCopter(g, h.hp > 0 ? h.rotor : .4, 'DE');
+    if (h.flash) { g.globalAlpha = .5; g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 0, .8, 0, 7); g.fill(); }
+    g.restore();
+  }
   const c = G.copter, sc = 1 + c.alt * .25;
   g.save(); g.translate(c.x + .5 + c.alt * 1.2, c.y + .5 + c.alt * 1.6); g.rotate(c.a + Math.PI / 2); g.scale(sc, sc);
   g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(0, .4, .7, 2, 0, 0, 7); g.fill(); g.restore();
@@ -1554,7 +1704,7 @@ function draw(now) {
   const p = G.player, u = useNow(), n = u && u.n, dr = u && u.dr;
   if (n) {
     const touch = matchMedia('(pointer:coarse)').matches, hs = Math.max(12, S_ * .35);
-    const w = n === 'prisoner' ? t(touch ? 'prisonerTouch' : 'prisonerKey') : n === 'gun' ? t(touch ? 'takeTouch' : 'takeKey', { gun: t(gunOf(dr.gun).kind) }) : n === 'plant' ? t(touch ? 'plantTouch' : 'plantKey') : n === 'hack' ? t(touch ? 'hackTouch' : 'hackKey') : touch ? t('useTouch') : t('useKey');
+    const w = n === 'case' ? t(touch ? 'caseTouch' : 'caseKey') : n === 'drop' ? t(touch ? 'dropTouch' : 'dropKey') : n === 'stow' ? t(touch ? 'stowTouch' : 'stowKey') : n === 'prisoner' ? t(touch ? 'prisonerTouch' : 'prisonerKey') : n === 'gun' ? t(touch ? 'takeTouch' : 'takeKey', { gun: t(gunOf(dr.gun).kind) }) : n === 'plant' ? t(touch ? 'plantTouch' : 'plantKey') : n === 'hack' ? t(touch ? 'hackTouch' : 'hackKey') : touch ? t('useTouch') : t('useKey');
     ctx.font = `${hs}px "Press Start 2P", monospace`; ctx.lineWidth = hs / 3;
     ctx.strokeText(w, sx(p.x), sy(p.y - 1)); ctx.fillStyle = '#fff'; ctx.fillText(w, sx(p.x), sy(p.y - 1));
   }
@@ -1609,6 +1759,8 @@ function hud() {
     const m = G.allies.filter(a => !a.nest).length;
     d = !G.retreat ? t('dirHold', { s: fmt(Math.ceil(G.hold)) }) : copterReady() ? t('dirAllAboard', { n: G.saved, m }) : t('dirCopterComing', { s: copterEta() });
   }
+  else if (G.mission.kind === 'lab' && !G.targetDown) d = G.player.carry ? t('dirCarry') : t('dirLab', { n: G.stowed, m: G.cases.length });
+  else if (G.mission.kind === 'lab') d = t('dirLabDone');
   else if (G.mission.kind === 'escort') {
     const m = G.allies.filter(a => !a.general).length;
     d = !G.flag ? t('dirEscort') : t('dirFlag', { s: Math.ceil(G.flag.t) }) + ' · ' + t('dirAllAboard', { n: G.saved + (G.generalOut ? 1 : 0), m: m + 1 }).split(': ')[1];
@@ -1621,7 +1773,7 @@ function hud() {
   if (dirEl.textContent !== d) dirEl.textContent = d;
   document.getElementById('hHp').textContent = t('hp', { n: Math.ceil(p.hp) });
   document.getElementById('hAmmo').textContent = p.reload > 0 ? t('reloading') : t('ammo', { n: p.ammo, m: p.gun.mag });
-  document.getElementById('hBoom').textContent = t('boomLeft', { name: t(pick.boom), n: G.left }) + (G.mission && G.mission.kind === 'bunker' ? ' · ' + t('boomLeft', { name: t('nuke'), n: G.nuke }) : '') + (G.mission && (G.mission.kind === 'hold' || G.mission.kind === 'escort') ? ' · ' + t('soldiers', { n: soldiersLeft() + G.saved + (G.generalOut ? 1 : 0) }) : '');
+  document.getElementById('hBoom').textContent = t('boomLeft', { name: t(pick.boom), n: G.left }) + (G.mission && G.mission.kind === 'bunker' ? ' · ' + t('boomLeft', { name: t('nuke'), n: G.nuke }) : '') + (G.mission && G.mission.kind === 'lab' ? ' · ' + t('cases', { n: G.stowed, m: G.cases.length }) : '') + (G.mission && (G.mission.kind === 'hold' || G.mission.kind === 'escort') ? ' · ' + t('soldiers', { n: soldiersLeft() + G.saved + (G.generalOut ? 1 : 0) }) : '');
   const al = document.getElementById('hAlarm'), on = !!(G.alarm && G.kind !== 'hq' && G.mission.kind !== 'hold');
   const rb = document.getElementById('bRetreat'), rOn = G.kind !== 'hq' && phase === 'play' && G.mission.kind === 'hold' && !G.retreat;
   if (rb.hidden === rOn) rb.hidden = !rOn;
@@ -1662,7 +1814,7 @@ function folderCard() {
   const tab = t('folderTab', { n: (S.count || 0) + 1 });
   showCard(`<h2 id="cardTitle" style="position:absolute;left:-999rem">${tab}</h2>
     <div class="paper"><canvas id="mini" width="840" height="555" role="img" aria-label="${t('mapAlt')}"></canvas></div>
-    <div class="typed"><b>${t('directiveHead')}</b>${t('directive_' + next.kind, { t: fmt(TUNE.holdTime), s: STATS.flag.timer })}<br>${t('directiveSide')}</div>
+    <div class="typed"><b>${t('directiveHead')}</b>${t('directive_' + next.kind, { t: fmt(TUNE.holdTime), s: STATS.flag.timer, n: TUNE.cases })}<br>${t('directiveSide')}</div>
     <div class="row">${btn('go', t('close'))}</div>`, 'folder', tab);
   drawMini(document.getElementById('mini'));
   on('go', hideCard);
@@ -1773,6 +1925,7 @@ function win() {
   phase = 'won'; showHud(false);
   const kind = G.mission.kind;
   if (kind === 'hold' || kind === 'escort') return winHold();
+  if (kind === 'lab') return winLab();
   const time = G.t, newBest = S.best === null || time < S.best;
   if (newBest) S.best = time;
   S.money = (S.money || 0) + STATS.money.perMission + G.extras;
@@ -1797,6 +1950,18 @@ function takeNewGuns() {
   return ks.map(k => `<p><b>${t('newGun', { gun: t(k) })}</b></p>`).join('');
 }
 const prisonerRows = () => G.prisoners ? `<span>${t('prisoners')}</span><b>${G.prisoners}</b>` : '';
+// the lab mission's end: his $5 once every case is out, and $2 a case (ours)
+function winLab() {
+  const m = G.cases.length, all = G.stowed >= m, pay = (all ? STATS.money.perMission : 0) + G.stowed * TUNE.casePay + G.extras;
+  S.money = (S.money || 0) + pay; S.triedLab = true;
+  const got = takeNewGuns();
+  S.count = (S.count || 0) + 1; S.recent = (S.recent || []).concat('lab').slice(-4);
+  save(); next = null;
+  showCard(`<h2 id="cardTitle">${t('wonTitle')}</h2><p>${t('wonLab', { n: G.stowed, m })}</p>
+    <div class="stats"><span>${t('time')}</span><b>${fmt(G.t)}</b><span>${t('casesOut')}</span><b>${G.stowed} / ${m}</b><span>${t('down')}</span><b>${G.down}</b>${prisonerRows()}<span>${t('extras')}</span><b>${t('moneyWon', { n: G.extras })}</b><span>${t('money', { n: S.money })}</span><b>${t('moneyWon', { n: pay })}</b></div>${got}
+    <div class="row">${btn('go', t('toHq'))}</div>`);
+  on('go', enterHq);
+}
 function winHold() {
   const esc = G.mission.kind === 'escort';
   const m = G.allies.filter(a => !a.nest && !a.general).length, pay = (G.held || esc ? STATS.money.perMission : 0) + G.saved * TUNE.perSoldier + G.extras;
