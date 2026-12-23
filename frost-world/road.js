@@ -99,8 +99,7 @@ VIEWS.road = (() => {
       if (rb.x <= B.upAt) { rb.coming = false; rb.layer = 'path'; rb.x = B.upAt; }
       return;
     }
-    const p = meOnLine(), ahead = Math.sign(Math.cos(rb.ang)) === Math.sign(p.x - rb.x);
-    const sees = !rb.plain && P.layer === 'path' && ahead && Math.abs(p.x - rb.x) < TUNE.beetleRange;
+    const p = meOnLine(), sees = !rb.plain && P.layer === 'path' && FW.roadSees(rb, p.x, IN.run && moving);
     const r = FW.beetleStep(rb, p, dt, { solid: () => false, sees, sunny: false, use: IN.use() });
     rb.y = PY; rb.x = Math.max(R.from + 1, Math.min(R.to - 1, rb.x));
     if (r.freed) { FW.free(S, rb.id); rb.plain = true; SFX.rare(); save(); }
@@ -152,9 +151,9 @@ VIEWS.road = (() => {
     // world's +x is on the screen's left (FW.screenRight)
     let dx = (Math.abs(d.x) > .3 ? d.x : 0) * SCREEN;
     if (!dx && !d.y && IN.point) { const sx = IN.point.x - 160; dx = Math.abs(sx) > 12 ? Math.sign(sx) * SCREEN : 0; }
-    const moved = dx ? FW.roadMove(R, P, dx, dt, S) : 0;
+    const moved = dx ? FW.roadMove(R, P, dx, dt, S, IN.run) : 0;
     if (dx) P.face = Math.sign(dx);
-    moving = moved > 0; if (moving) { walkT += dt; FW.walked(S, moved); }
+    moving = moved > 0; if (moving) { walkT += dt * FW.speed(S, IN.run); FW.walked(S, moved, IN.run); }
     // the west end of the path is the nook's east door
     if (P.layer === 'path' && P.x < R.from + .5) { go('area:base', { at: { x: 18, y: 4 } }); return; }
     if (P.layer === 'path' && P.x > R.trader - 2 && !S.mapped.journey) { FW.mapSeg(S, 'journey'); save(); }

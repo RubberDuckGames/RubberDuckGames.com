@@ -68,6 +68,7 @@ function go(where, opt = {}) {
   // the mouse is the tangle's alone: walking out with it captured left it
   // hidden in the nook, piling up a turn for the way back in (review, 9 Dec)
   if (kind !== 'tangle') IN.unlock();
+  IN.toggleRun(false);   // each new place starts at a walk
   if (kind === 'area') { VIEWS.top.enter(id, from, opt.at); mode = 'top'; }
   else if (kind === 'tangle') { if (!need3d(VIEWS.first, where, from, opt)) return; VIEWS.first.enter(opt.at); mode = 'first'; }
   else if (kind === 'road') { if (!need3d(VIEWS.road, where, from, opt)) return; VIEWS.road.enter(opt); mode = 'road'; }
@@ -91,7 +92,7 @@ function setPrompt(text) { if (text === promptNow) return; promptNow = text; $('
 const IN = (() => {
   const held = new Set(), taps = new Set();
   const stick = RDG.stick('#pad', '#knob'), lookStick = RDG.stick('#lookPad', '#lookKnob');
-  let point = null, lastA = null, lastB = null;
+  let point = null, lastA = null, lastB = null, run = false;
   // First person in 3D (2b, build 1, 9 Dec): the standard controls. W/S and
   // up/down walk, A/D sidestep, left/right turn, Page Up/Down look up and
   // down, and the mouse looks once the view has it (a click takes it, Esc
@@ -116,7 +117,8 @@ const IN = (() => {
     if ([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown'].includes(key)) e.preventDefault();
     if (!held.has(key)) taps.add(key);
     held.add(key);
-    if (key === 'i') packCard();
+    if (key === 'c' && !e.repeat) toggleRun();
+    else if (key === 'i') packCard();
     else if (key === 'm') mapCard();
     else if (key === 'h' || key === '?') toggleHelp();
     else if ('1234'.includes(key)) useQuick(+key - 1);
@@ -143,7 +145,17 @@ const IN = (() => {
   // the Menu and Select How to play (the standard); L the pack, R the map.
   // Until 19 Dec, A also swung the pick and X (E) held freed a beetle.
   const btns = RDG.buttons({ host: '#acts' });
-  RDG.pad({ standard: true, x: '', l: 'i', r: 'm', stick, look: (x, y) => { padLook = { x, y }; } });
+  // X is the game's one special: speed mode, a switch and not a hold, since
+  // in the tangle on a phone both thumbs are on the sticks (22 Dec).
+  function toggleRun(on = !run) {
+    if (on && FW.tired(S)) { SFX.no(); return msg('tooTired'); }
+    run = on; runWords();
+  }
+  function runWords() {
+    const word = t(run ? 'ctrl.walk' : 'ctrl.run');
+    btns.label('x', word); $('#runBtn').textContent = word;
+  }
+  RDG.pad({ standard: true, l: 'i', r: 'm', stick, look: (x, y) => { padLook = { x, y }; } });
   RDG.noZoom(() => mode !== 'title' && !cardOpen(), ['#pad', '#acts', '#lookPad']);
   const any = (...ks) => ks.some(x => held.has(x));
   return {
@@ -180,6 +192,7 @@ const IN = (() => {
     unlock,
     tap: key => taps.has(key),
     held: key => held.has(key),
+    get run() { return run; }, toggleRun, runWords,
     act: () => taps.has(' ') || taps.has('Enter'),
     hit: () => taps.has('x'),
     use: () => held.has(' '),
@@ -203,7 +216,8 @@ function hud() {
   const play = mode !== 'title';
   ['#dayPill', '#moneyPill', '#mapBtn', '#helpBtn', '#panel', '#sun', '#ctrl'].forEach(q => { $(q).hidden = !play; });
   $('#dayPill').textContent = t('day', { d: S.day });
-  $('#healthLbl').textContent = t('health'); $('#energyLbl').textContent = t('energy');
+  $('#healthLbl').textContent = t('health'); $('#energyLbl').textContent = t(FW.tired(S) ? 'tiredLbl' : 'energy');
+  $('#energyPill').classList.toggle('tired', FW.tired(S)); IN.runWords();
   meter('#healthPill', '#healthFill', t('health'), S.health, TUNE.healthMax);
   meter('#energyPill', '#energyFill', t('energy'), S.energy, TUNE.energyMax);
   $('#moneyPill').textContent = t('money', { m: S.money });
@@ -239,6 +253,8 @@ function eatIt(id) {
   SFX.make(); msg('ate', { what: itemName(id), n: Math.round(S.energy - before) }); save(); hud();
 }
 $('#packBtn').addEventListener('click', () => packCard());
+// back to the view after, or Space would press the button again
+$('#runBtn').addEventListener('click', () => { IN.toggleRun(); cv.focus({ preventScroll: true }); });
 $('#packPill').addEventListener('click', () => packCard());
 $('#mapBtn').addEventListener('click', () => mapCard());
 $('#soundBtn').addEventListener('click', () => { S.sound = !S.sound; save(); hud(); });
@@ -491,7 +507,9 @@ function frame(now) {
   try {
     if (!paused() && VIEWS[mode]) {
       FW.tick(S, dt, false);
+      const fresh = !FW.tired(S);
       V.step(dt);
+      if (fresh && FW.tired(S)) { IN.toggleRun(false); SFX.no(); msg('tired'); hud(); }
       if (S.health <= 0) endDay('faint');
       else if (S.t >= TUNE.morningSec) { msg('sunUp'); endDay('sun'); }
     } else if (!VIEWS[mode] || paused()) setPrompt(cardOpen() ? '' : promptNow);
@@ -553,6 +571,15 @@ function BOOK_PAGES() {
       const x = k < 1.8 ? go(30, 92, k / 1.8) : k < 2.4 ? 92 : k < 3.5 ? go(92, 120, k - 2.4) : k < 4.6 ? go(120, 92, k - 3.5) : k < 5.2 ? 92 : go(92, 70, (k - 5.2) / .8);
       const y = k < 1.8 ? 60 : k < 2.4 ? go(60, 22, (k - 1.8) / .6) : k < 4.6 ? 22 : go(22, 60, (k - 4.6) / .6);
       me(g, Math.round(x), Math.round(y), k, 'side');
+    } },
+    { loop: 6, draw: (g, k) => {   // speed mode: walking, then running, the energy going down faster
+      const run = k > 2.6, x = run ? 52 + (k - 2.6) * 34 : k * 20, e = run ? 40 - (k - 2.6) * 7 : 42 - k * .8;
+      g.fillStyle = '#2a3148'; g.fillRect(0, 0, 160, 96);
+      g.fillStyle = '#1e2030'; for (let i = 0; i < 8; i++) g.fillRect(i * 22 + 4, 14, 10, 50);
+      for (let i = 0; i < 10; i++) { g.drawImage(groundTile('m', 'frost', 10), i * 16, 64); g.drawImage(groundTile('b', 'frost', 10), i * 16, 80); }
+      me(g, x, 52, run ? k * 1.7 : k, 'side');
+      if (run) { g.fillStyle = '#cfe3ee'; for (let i = 0; i < 3; i++) g.fillRect(Math.round(x - 8 - i * 7), 55 + i * 4, 5, 1); }
+      g.fillStyle = '#0a0f18'; g.fillRect(56, 6, 46, 8); g.fillStyle = '#5f9a3a'; g.fillRect(58, 8, Math.round(e), 4);
     } },
     { loop: 6, draw: (g, k) => {   // a rune on the road, and its twin mark in the tangle with a cache under it
       g.fillStyle = '#20283a'; g.fillRect(0, 0, 160, 96);

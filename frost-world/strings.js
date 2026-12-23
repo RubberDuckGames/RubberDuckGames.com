@@ -7,7 +7,7 @@ const STR = {
   fileNew: 'New',
   fileSum: 'Day {d} · {m} coins',
   day: 'Day {d}',
-  health: 'Health', energy: 'Energy', money: '{m} coins',
+  health: 'Health', energy: 'Energy', tiredLbl: 'Tired', money: '{m} coins',
   meter: '{what} {n} of {max}',
   map: 'Map',
   pack: 'Pack',
@@ -52,7 +52,7 @@ const STR = {
   // X, not B, because on a controller B closes cards and X is Use
   // the round buttons' words (the controls standard: A gentle, B forceful);
   // a button with no word isn't shown
-  ctrl: { take: 'Take', talk: 'Talk', read: 'Read', open: 'Open', sleep: 'Sleep', free: 'Free', goIn: 'Go in', comeOut: 'Come out', hit: 'Hit', move: 'Move', look: 'Look around' },
+  ctrl: { take: 'Take', talk: 'Talk', read: 'Read', open: 'Open', sleep: 'Sleep', free: 'Free', goIn: 'Go in', comeOut: 'Come out', hit: 'Hit', run: 'Run', walk: 'Walk', move: 'Move', look: 'Look around' },
   // the map's place names, in its little pixel letters
   mapLabel: { nook: 'NOOK', tangle: 'TANGLE', clearing: 'CLEARING', trade: 'TRADE', here: 'YOU' },
   cards: {
@@ -82,6 +82,7 @@ const STR = {
       ['Wake up', 'Dawn on a frosted log. You wake in your nook.'],
       ['Into the tangle', 'Walk and look around. Look up through the gaps. Your footprints show the way you came.'],
       ['The road', 'Layers rise behind the road. Where stones lead back, Up goes in and Down comes out.'],
+      ['Run', 'Run gets you there fast, but it uses more energy, and beetles hear you coming.'],
       ['Runes', 'A rune on the road has a twin mark in the tangle. Find the mark, and something is hidden there.'],
       ['Before the sun', 'Take crystals before the sunlight reaches them. Melted, they\'re only dew.'],
       ['Make things', 'At the bench, turn what you find into tools, like a frost pick.'],
@@ -99,7 +100,8 @@ const STR = {
     'A (Space) takes, talks, reads and opens. Hold A behind a frostbit beetle to shatter its frost off. B (the X key) swings your frost pick, at the ice wall or a beetle.',
     '1 to 4 use the quick bar. I opens your pack (L on a controller), M the map (R), H How to play (Select), Start the Menu, Escape closes a card.',
     'Health: stings from frostbit beetles. At zero you wake at home and drop half of what you carried.',
-    'Energy: working costs it, walking a little. Out of energy you walk slowly and can\'t work. Eat to get it back.',
+    'C (X on a controller, or the Run button) switches between running and walking. Running uses three times the energy, and beetles see and hear you from farther off.',
+    'Energy: working costs it, walking a little. Out of energy you\'re tired: slower, no running and no work. Eat to get it back.',
     'The sun comes up over the morning. Crystals in its light melt to dew. Only the crystals and frost come back each day; everything else you do stays.',
     'The map shows the places you have found, not the way between them.',
   ],

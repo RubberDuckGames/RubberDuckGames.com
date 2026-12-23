@@ -118,8 +118,10 @@ const FW = (() => {
   // ---------- Energy and health ----------
   // Out of energy you can still walk home, slowly; you just can't work.
   function work(s) { if (s.energy < W.TUNE.workEnergy) return false; s.energy -= W.TUNE.workEnergy; return true; }
-  const walked = (s, tiles) => { s.energy = Math.max(0, s.energy - W.TUNE.walkEnergyPerTile * tiles); };
-  const speed = s => s.energy < W.TUNE.workEnergy ? W.TUNE.tiredSpeed : 1;
+  // run is speed mode (22 Dec): faster, dearer, and off when you're tired.
+  const tired = s => s.energy < W.TUNE.workEnergy;
+  const walked = (s, tiles, run) => { s.energy = Math.max(0, s.energy - W.TUNE.walkEnergyPerTile * (run ? W.TUNE.runCost : 1) * tiles); };
+  const speed = (s, run) => tired(s) ? W.TUNE.tiredSpeed : run ? W.TUNE.runSpeed : 1;
   function eat(s, id) {
     const e = W.ITEMS[id] && W.ITEMS[id].energy;
     if (!e || !remove(s, id, 1)) return false;
@@ -282,14 +284,22 @@ const FW = (() => {
   }
   // The beetle sees you inside its cone, within range, with nothing tall
   // between (it sees over the canyon).
-  function sees(a, s, b, px, py) {
+  // Running is loud: it's seen from farther off, and heard up close from any
+  // side, but never through a wall.
+  const seenAt = run => W.TUNE.beetleRange * (run ? W.TUNE.runSeen : 1);
+  function sees(a, s, b, px, py, run) {
     const T = W.TUNE, d = Math.hypot(px - b.x, py - b.y);
-    if (d > T.beetleRange) return false;
+    if (d > seenAt(run)) return false;
     let off = Math.atan2(py - b.y, px - b.x) - b.ang;
     while (off > Math.PI) off -= 2 * Math.PI; while (off < -Math.PI) off += 2 * Math.PI;
-    if (Math.abs(off) > T.beetleCone * Math.PI / 180) return false;
+    if (Math.abs(off) > T.beetleCone * Math.PI / 180 && !(run && d < T.hear)) return false;
     for (let k = .3; k < d; k += .2) { const x = b.x + (px - b.x) * k / d, y = b.y + (py - b.y) * k / d; if (blocksSight(a, s, Math.floor(x), Math.floor(y))) return false; }
     return true;
+  }
+  // the same on the road, which is a line: in front of it, or loud and near
+  function roadSees(b, x, run) {
+    const d = Math.abs(x - b.x), ahead = Math.sign(Math.cos(b.ang)) === Math.sign(x - b.x);
+    return ahead ? d < seenAt(run) : !!run && d < W.TUNE.hear;
   }
   // It chases only while it sees you and you're near its home; past the
   // leash it gives up and goes back, so it never gets lost in the tangle.
@@ -297,9 +307,9 @@ const FW = (() => {
   // ---------- First person in 3D (2b, build 1) ----------
   // fwd is forward, side is right (90° clockwise of the facing, y down);
   // a diagonal is no faster than walking straight.
-  function move(a, s, p, fwd, side, dt) {
+  function move(a, s, p, fwd, side, dt, run) {
     const n = Math.hypot(fwd, side); if (!n) return 0;
-    const k = W.TUNE.walk * speed(s) * dt * Math.min(1, n) / n;
+    const k = W.TUNE.walk * speed(s, run) * dt * Math.min(1, n) / n;
     const c = Math.cos(p.ang), sn = Math.sin(p.ang);
     const dx = (c * fwd - sn * side) * k, dy = (sn * fwd + c * side) * k;
     const q = slide(a, s, p.x, p.y, dx, dy, W.TUNE.radius), d = Math.hypot(q.x - p.x, q.y - p.y);
@@ -334,9 +344,9 @@ const FW = (() => {
   const roadSpan = (R, layer) => layer === 'path' ? { from: R.from, to: R.to, z: R.z, y: 0 } : R.layers[layer];
   // Walk along the layer you're on, as far as its ends. s, when given, slows
   // you when tired as walking anywhere does. Returns how far you went.
-  function roadMove(R, p, dx, dt, s) {
+  function roadMove(R, p, dx, dt, s, run) {
     const sp = roadSpan(R, p.layer), x0 = p.x, k = Math.max(-1, Math.min(1, dx));
-    p.x = Math.max(sp.from, Math.min(sp.to, p.x + k * W.TUNE.walk * (s ? speed(s) : 1) * dt));
+    p.x = Math.max(sp.from, Math.min(sp.to, p.x + k * W.TUNE.walk * (s ? speed(s, run) : 1) * dt));
     return Math.abs(p.x - x0);
   }
   // The way you're standing on, if it goes the way you pressed: up goes in to
@@ -420,7 +430,7 @@ const FW = (() => {
 
   return {
     use, newSave, add, remove, count, hasRoom, tick, sun, lit, crystals, melted, takeToday, resume, rng, hash,
-    canCraft, craft, sell, buy, work, walked, speed, eat, hurt,
+    canCraft, craft, sell, buy, work, walked, speed, tired, roadSees, eat, hurt,
     beetle, frostbit, smash, free, spreadFrost, note, beetleStep, canFree, behind,
     swing, screenRight, shaftLanding, roadSpan, roadMove, roadWay, roadCam, roadShaft, roadIntent, readRune, caches, roadBeetle,
     solidAt, castRay, slide, sees, chase, fresh, move, look, stepPrint, printAlpha, lookingAt, spotMark, see, isSeen, found, mapSeg, take, isTaken, open, isOpen, endDay,

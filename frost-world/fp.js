@@ -111,9 +111,9 @@ VIEWS.first = (() => {
     P.ang += w.turn * (FX.reduce ? TUNE.turnSlow : TUNE.turn) * dt + lk.yaw;
     P.pitch = FW.look(P.pitch, lk.pitch);
     if (Math.abs(w.fwd) > .3 || Math.abs(w.side) > .3) {
-      const moved = FW.move(A, S, P, Math.abs(w.fwd) > .3 ? w.fwd : 0, Math.abs(w.side) > .3 ? w.side : 0, dt);
+      const moved = FW.move(A, S, P, Math.abs(w.fwd) > .3 ? w.fwd : 0, Math.abs(w.side) > .3 ? w.side : 0, dt, IN.run);
       if (moved) {
-        walkT += dt; const wasE = S.energy >= TUNE.workEnergy; FW.walked(S, moved); if (wasE && S.energy < TUNE.workEnergy) msg('tired');
+        walkT += dt * FW.speed(S, IN.run); FW.walked(S, moved, IN.run);
         FW.stepPrint(S, P.x, P.y, P.ang);
       }
     }
@@ -189,10 +189,11 @@ VIEWS.first = (() => {
   }
   function stepBeetles(dt) {
     sting = Math.max(0, sting - dt);
+    const w = IN.walk(), loud = IN.run && Math.hypot(w.fwd, w.side) > .3;   // running on the spot isn't
     beetles.forEach(b => {
       b.flash = Math.max(0, b.flash - dt);
       const d = Math.hypot(P.x - b.x, P.y - b.y), wasSeen = b.seen > 0;
-      const eye = !b.plain && FW.sees(A, S, b, P.x, P.y), leash = FW.chase(b, home, P.x, P.y, eye, roundR);
+      const eye = !b.plain && FW.sees(A, S, b, P.x, P.y, loud), leash = FW.chase(b, home, P.x, P.y, eye, roundR);
       if (Math.hypot(P.x - home.x, P.y - home.y) > roundR + TUNE.beetleLeash) b.seen = 0;   // past the leash it forgets you
       if (eye && leash === 'chase' && !wasSeen) { SFX.no(); }
       if (!b.plain && !sneakNoted && !b.seen && d < 2.5 && FW.behind(b, P)) { sneakNoted = true; FW.note(S, 'sneak'); }

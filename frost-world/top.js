@@ -152,13 +152,13 @@ VIEWS.top = (() => {
     const l = Math.hypot(dx, dy); P.moving = l > .2;
     if (P.moving) {
       if (l > 1) { dx /= l; dy /= l; }
-      const v = 3 * FW.speed(S) * dt, ox = P.x, oy = P.y;
+      const v = 3 * FW.speed(S, IN.run) * dt, ox = P.x, oy = P.y;
       if (!blocked(P.x + dx * v, P.y)) P.x += dx * v;
       if (!blocked(P.x, P.y + dy * v)) P.y += dy * v;
       const moved = Math.hypot(P.x - ox, P.y - oy);
-      if (moved) { const wasE = S.energy >= TUNE.workEnergy; FW.walked(S, moved); if (wasE && S.energy < TUNE.workEnergy) msg('tired'); }
+      if (moved) FW.walked(S, moved, IN.run);
       P.face = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
-      P.walk += dt;
+      P.walk += dt * FW.speed(S, IN.run);
     }
     const tile = Math.floor(P.x) + ',' + Math.floor(P.y);
     if (tile !== lastTile) {

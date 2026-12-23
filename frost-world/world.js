@@ -6,7 +6,12 @@ const FW_WORLD = (() => {
     morningSec: 720,        // one sunrise, dawn to sun-up, in seconds of play
     healthMax: 100, energyMax: 100, money: 10,
     packSlots: 8, packSlotsBig: 12, quickSlots: 4, stack: 20,
-    walkEnergyPerTile: .04, workEnergy: 3, tiredSpeed: .5,
+    walkEnergyPerTile: .04, workEnergy: 3,
+    // speed mode (22 Dec, all ours): running, times walking, and what it costs
+    // in energy, times walking; how much farther a beetle sees you run, and how
+    // near it hears you whichever way it faces. Tired was half speed, which
+    // was the slowest part of a morning.
+    tiredSpeed: .75, runSpeed: 1.7, runCost: 3, runSeen: 1.4, hear: 3,
     beetleHit: 15, faintKeep: .5, spreadDays: 3, pickHits: 3,
     // the beetle up close: it stops this far from you, stings within reach,
     // then backs off for a moment and waits before the next sting (8 Dec:
