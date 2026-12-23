@@ -58,6 +58,20 @@ const ART = (() => {
   const bSide = ['....sssss..', '..sSSSSSSs.', '.sSSSSSSSSe', 'sSSSSSSSSs.', '.sssssssss.', '.l.l.l.l...', 'l..l..l....'];
   const frosted = rows => rows.map((r, y) => [...r].map((c, x) => c === 'S' && (x * 7 + y * 3) % 5 === 0 ? 'k' : c === 's' && (x + y) % 6 === 0 ? 'K' : c).join(''));
   [['front', bFront], ['back', bBack], ['side', bSide]].forEach(([k, rows]) => { make('beetle_' + k, rows, plain, '#0f1714'); make('beetle_frost_' + k, frosted(rows), bug, '#0d0b14'); });
+  // the frost moth, side on facing right, wings up and wings down; and the
+  // thread spider, round and fuzzy on purpose (some people can't look at a
+  // real one), its eyes shut while it holds still. Each has its thawed self.
+  const mothCol = { w: '#7f97b8', W: '#dbe8f6', k: '#9fd6f2', s: '#a99bb8', S: '#e6dcee', e: '#7ef0ff', a: '#cfc4d8' }, mothPlain = { w: '#a07a4c', W: '#ecd6ac', k: '#f2b873', s: '#7a5a3c', S: '#c9a878', e: '#1b1420', a: '#c9a878' };
+  // wings big and up behind the back, or swept down over it, and feathery
+  // feelers (the first one, wings small and level, read as a little dog)
+  const mothA = ['.www.........', 'wWWWww...a.a.', 'wWkkWWw..aa..', 'wWkkWWWw.a...', '.wWWWWWWwss..', '..wWWWWWsSSs.', '...wWWWsSSSe.', '..sSsSSSSSs..', '..sSSSSss....', '...sss.......'], mothB = ['.............', '.........a.a.', '.........aa..', '.........a...', '...ssssssss..', '..sSSSSSsSSs.', '.wwWWWWWsSSe.', 'wWWWkkWWWss..', 'wWWkkWWWw....', '.wwwwwww.....'];
+  [['a', mothA], ['b', mothB]].forEach(([k, rows]) => { make('moth_frost_' + k, rows, mothCol, '#1a1826'); make('moth_' + k, rows, mothPlain, '#2a1a10'); });
+  const spCol = { s: '#3a3560', S: '#5b5590', f: '#8a84c0', k: '#d4f0ff', e: '#7ef0ff', E: '#e9fdff', x: '#14121f', l: '#3a3560' }, spPlain = { s: '#8a4f68', S: '#c98aa2', f: '#e6b6c6', k: '#f6dbe4', e: '#2a1420', E: '#ffffff', x: '#2a1420', l: '#8a4f68' };
+  const spider = ['....f.f.f....', '...sSSkSSs...', '.fsSSSSSSSsf.', '.sSSkSSSSSSs.', 'fSSEeSSSEeSSf', '.SSeeSSSeeSS.', 'fsSSSSSSSSSsf', '.sSSSSxSSkSs.', '..sSSSSSSSs..', '.l.sssssss.l.', 'l..l.l.l.l..l'], shut = spider.map((r, y) => y === 4 ? 'fSSSSSSSSSSSf' : y === 5 ? '.SSxxSSSxxSS.' : r);
+  make('spider_frost', spider, spCol, '#14121f'); make('spider_frost_shut', shut, spCol, '#14121f'); make('spider', spider, spPlain, '#2a1420');
+  // Sorrel, in the pages' pictures only: your shape in other colours
+  const sorrel = { h: '#c9803a', H: '#8f5222', f: '#c98f6a', e: '#1b1420', c: '#5f7d6a', C: '#456052', p: '#e8c98a', b: '#3a1e10' };
+  ['side0', 'side1', 'down0', 'up0'].forEach(k => make('sorrel_' + k, R[k], sorrel, '#2a1a10'));
   return C;
 })();
 
@@ -173,6 +187,11 @@ const PIX = {
     line(set, 26, 8, 31, 14, '#5b4535'); line(set, 26, 12, 30, 18, '#3a2a20');
     fill(36, 14, 12, 4, '#5b4535'); line(set, 36, 14, 47, 12, '#77583f');
   }),
+  // one of Sorrel's pages, lying about: a scrap of pale bark with ink on it
+  page: () => RDG.tile('page', 10, 11, (set, fill) => {
+    fill(1, 1, 8, 9, '#f0e2bd'); fill(1, 9, 8, 1, '#c9b283'); line(set, 0, 2, 0, 8, '#c9b283'); line(set, 9, 1, 9, 8, '#8a744c'); line(set, 1, 10, 8, 10, '#8a744c'); line(set, 1, 0, 7, 0, '#fff6dc');
+    [3, 5, 7].forEach((y, i) => line(set, 3, y, 7 - i % 2, y, '#5a4433'));
+  }),
   // your footprints in the frost (2b build 1): two little pressed-in marks,
   // drawn toes up, laid flat on the floor and turned the way you walked
   print: () => RDG.tile('print', 6, 8, (set, fill) => {
@@ -201,6 +220,59 @@ function glyph(set, g, c, d) {
     for (let k = 0; k < 4; k++) { set(5 - k, 5 - k, c); set(7 + k, 5 - k, c); }
     [[3, 1], [6, 1], [9, 1]].forEach(([x, y]) => set(x, y, d));
   }
+}
+// ---------- Sorrel's pages: the pictures ----------
+// Drawn with the game's own sprites on pale bark, 112 x 56. state is what
+// became of the friend (FW.pageState): whole adds the second picture, of the
+// two of them, beside the first; torn is the same page with that side ripped
+// away. Page 2 is the only one with a friend in build 2.
+const PAGE_ART = (() => {
+  const ink = '#5a4433', put = (g, n, x, y, o) => g.drawImage(spr(n, o), x, y);
+  const ground = (g, x, y, w) => { g.fillStyle = '#b99f6c'; g.fillRect(x, y, w, 2); g.fillStyle = '#8fa05a'; for (let i = 0; i < w; i += 5) g.fillRect(x + i, y - 1, 2, 1); };
+  return {
+    p1(g) { ground(g, 12, 46, 88); g.drawImage(PIX.bed(), 22, 24); put(g, 'sorrel_down0', 58, 34); g.fillStyle = '#e8954a'; g.fillRect(84, 38, 6, 5); g.fillStyle = '#ffd86b'; g.fillRect(86, 35, 2, 6); g.fillStyle = '#7f9e2e'; g.fillRect(82, 43, 10, 3); },
+    p2(g, state) {
+      const two = state === 'whole';
+      ground(g, 6, 46, two ? 48 : 70); put(g, 'sorrel_side0', 10, 34); put(g, 'beetle_side', 28, 37); g.fillStyle = '#c98f4f'; g.fillRect(31, 31, 7, 6); g.fillStyle = ink; g.fillRect(31, 33, 7, 1);
+      if (two) { g.fillStyle = '#f7dfa8'; g.fillRect(60, 6, 46, 42); g.fillStyle = '#ffd86b'; g.beginPath(); g.arc(92, 20, 7, 0, 7); g.fill(); ground(g, 60, 44, 46); put(g, 'sorrel_side0', 66, 32); put(g, 'beetle_side', 78, 35); g.strokeStyle = ink; g.lineWidth = 1; g.strokeRect(59.5, 5.5, 47, 43); }
+    },
+    p3(g) { ground(g, 16, 46, 80); put(g, 'beetle_frost_back', 50, 37); put(g, 'sorrel_side0', 34, 34); g.strokeStyle = '#5a9fc4'; g.lineWidth = 2; g.beginPath(); g.arc(57, 28, 6, -1.57, 3); g.stroke(); g.fillStyle = '#7ea6c9'; [[66, 33], [70, 38], [48, 32], [68, 28]].forEach(([x, y]) => g.fillRect(x, y, 2, 2)); },
+    p4(g) { g.fillStyle = '#6a5240'; g.fillRect(12, 10, 88, 16); g.fillStyle = '#8fa05a'; g.fillRect(12, 9, 88, 2); g.fillStyle = '#2a1d15'; g.beginPath(); g.ellipse(62, 40, 34, 13, 0, 0, 7); g.fill(); g.fillStyle = '#c08350'; [[34, 26, 14], [48, 26, 8], [80, 26, 12]].forEach(([x, y, h]) => g.fillRect(x, y, 2, h)); g.fillStyle = 'rgba(255,216,107,.45)'; g.beginPath(); g.arc(46, 42, 8, 0, 7); g.fill(); put(g, 'sorrel_side0', 40, 38); },
+  };
+})();
+function pagePic(id, state) {
+  const w = 112, h = 56, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), r = FW.rng(FW.hash(id));
+  // no ground of its own: the journal's paper shows through
+  for (let i = 0; i < 90; i++) { g.fillStyle = i % 3 ? '#e4d2a6' : '#f8ecce'; g.fillRect(Math.floor(r() * w), Math.floor(r() * h), 2 + Math.floor(r() * 5), 1); }
+  PAGE_ART[id](g, state);
+  // torn: the cover's leather shows past the rip
+  if (state === 'torn') { let x = 72; for (let y = 0; y < h; y++) { x = Math.max(66, Math.min(80, x + Math.floor(r() * 5) - 2)); g.fillStyle = '#5b3a24'; g.fillRect(x, y, w, 1); g.fillStyle = '#c9b283'; g.fillRect(x - 1, y, 1, 1); } }
+  const k = 4, o = document.createElement('canvas'); o.width = w * k; o.height = h * k; const q = o.getContext('2d'); q.imageSmoothingEnabled = false; q.drawImage(c, 0, 0, w * k, h * k); return o.toDataURL();
+}
+// The journal's cover: leather with the tangle's marks pressed into it as
+// hints (Randi, 22 Dec: "have runes pressed into the leather cover as
+// hints"). Each sits where its mark is in the tangle, with a notch at the top
+// edge for each way in from the road; a line over it means look up, a line
+// under it look down; and it's gold once you've spotted the mark. Nothing on
+// screen says so: working that out is the point.
+function coverPic(spotted) {
+  const w = 96, h = 112, c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'), r = FW.rng(41), T = FW_WORLD.AREAS.tangle, dot = (x, y, col) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); };
+  g.fillStyle = '#6b452b'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 900; i++) dot(Math.floor(r() * w), Math.floor(r() * h), r() < .5 ? '#5f3c25' : '#775033');
+  g.fillStyle = '#4a2d1a'; g.fillRect(0, 0, 9, h); g.fillStyle = '#8a5f3e'; g.fillRect(9, 0, 1, h);   // the spine
+  for (let x = 14; x < w - 5; x += 4) { g.fillStyle = '#d8b884'; g.fillRect(x, 5, 2, 1); g.fillRect(x, h - 6, 2, 1); }   // stitches
+  for (let y = 7; y < h - 6; y += 4) { g.fillRect(13, y, 1, 2); g.fillRect(w - 5, y, 1, 2); }
+  const X = tx => Math.round(18 + tx / T.w * (w - 28)), Y = ty => Math.round(16 + ty / T.h * (h - 26));
+  // pressed in: dark, with the light catching the lower right edge
+  const press = (x0, y0, draw, col) => { draw((x, y) => dot(x0 + x + 1, y0 + y + 1, '#94694a')); draw((x, y) => dot(x0 + x, y0 + y, col)); };
+  T.exits.forEach(e => press(X(e.x + .5), 9, set => { for (let y = 0; y < 5; y++) set(0, y); set(-2, 3); set(2, 3); }, '#33200f'));
+  T.marks.forEach(m => {
+    const on = !!(spotted && spotted[m.id]), a = on ? '#ffd86b' : '#33200f', x = X(m.x + .5) - 6, y = Y(m.y + .5) - 6;
+    press(x, y, set => glyph((gx, gy) => set(gx, gy), m.glyph, a, a), a);
+    press(x, m.on === 'roof' ? y - 2 : y + 13, set => { for (let i = 1; i < 11; i++) set(i, 0); }, a);
+  });
+  const k = 4, o = document.createElement('canvas'); o.width = w * k; o.height = h * k; const q = o.getContext('2d'); q.imageSmoothingEnabled = false; q.drawImage(c, 0, 0, w * k, h * k); return o.toDataURL();
 }
 function crystalSprite(id) { const it = FW_WORLD.ITEMS[id]; return crystalArt(it.color); }
 // a picture for a card or the quick bar

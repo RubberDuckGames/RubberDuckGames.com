@@ -22,7 +22,7 @@ const gap = (x, y) => tileAt(x, y) === '.' && !inRoom(x, y) && FW.hash(x + ',' +
 
 let scene = null, ice = null, iceHits = -1, prints = [], focus = 1.5;
 const sprites = new Map();   // things by key, synced each frame
-const beetleSprites = new Map();
+const beetleSprites = new Map(), spiderSprites = new Map();
 
 // ---------- Pictures ----------
 // art.js draws everything; here a canvas becomes a texture with hard pixels.
@@ -123,7 +123,7 @@ function build(sc) {
   const pm = new T.PlaneGeometry(.13, .17), pmat = () => new T.MeshBasicMaterial({ map: pic(PIX.print(), 'print'), transparent: true, depthWrite: false });
   prints = [];
   for (let i = 0; i < TUNE.printMax; i++) { const m = new T.Mesh(pm, pmat()); m.rotation.order = 'YXZ'; m.visible = false; scene.add(m); prints.push(m); }
-  sprites.clear(); beetleSprites.clear();
+  sprites.clear(); beetleSprites.clear(); spiderSprites.clear();
 }
 
 // ---------- What's here, each frame ----------
@@ -132,6 +132,7 @@ const heaps = new Map(), heap = color => heaps.get(color) || heaps.set(color, he
 const heapOf = color => { const c = crystalArt(color), o = document.createElement('canvas'); o.width = c.width * 2 + 2; o.height = c.height + 3; const g = o.getContext('2d'); g.drawImage(c, 0, 3); g.drawImage(c, c.width + 2, 3); g.drawImage(c, Math.round(c.width / 2) + 1, 0); return o; };
 function thingPicture(o) {
   if (o.kind === 'cache') { const it = W.ITEMS[o.idr]; return { c: heap(it.color), key: 'heap:' + it.color, h: .32, glow: it }; }
+  if (o.kind === 'page') return { c: PIX.page(), key: 'page', h: .24, warm: true };
   if (o.kind === 'bridge') return { c: PIX.bridge(), key: 'bridge', h: .35, lift: -.05 };
   const id = o.c ? o.c.id : o.idr || o.d.id, it = W.ITEMS[id];
   if (it.kind === 'crystal') {
@@ -156,9 +157,10 @@ function syncThings(glows, tgt) {
     if (!e || e.key !== p.key) { if (e) scene.remove(e.s); e = { s: sprite(p.c, p.key, p.h), key: p.key }; sprites.set(k, e); scene.add(e.s); }
     e.s.position.set(o.x, p.lift || 0, o.y);
     const hit = same(tgt, o);
-    if (!p.glow && !hit) return;
+    if (!p.glow && !p.warm && !hit) return;
     const r = STAGE.rect(o.x, p.lift || 0, o.y, p.h * .6, p.h);
     if (r && p.glow && inView(o)) glows.push({ x: r.x + r.w / 2, y: r.y + r.h / 2, r: (p.glow.rarity === 'rainbow' ? 2.2 : 1.2) * r.h, rgb: PAL.glow[p.glow.color], a: p.glow.rarity === 'rainbow' ? .45 : .3 });
+    if (r && p.warm && inView(o)) glows.push({ x: r.x + r.w / 2, y: r.y + r.h / 2, r: 1.2 * r.h, rgb: '255,226,160', a: .3 });
     if (hit) tgtRect = r;
   });
   sprites.forEach((e, k) => { if (!seen.has(k)) { scene.remove(e.s); sprites.delete(k); } });
@@ -184,6 +186,27 @@ function syncBeetles(glows, tgt) {
     if (tgt && tgt.b === b) tgtRect = r;
   });
   beetleSprites.forEach((e, b) => { if (!live.has(b)) { scene.remove(e.s); beetleSprites.delete(b); } });
+  return tgtRect;
+}
+// The spider on its thread: s.h is its height, 1 at the roof and 0 on the
+// floor. Its thread catches the light, which is what gives it away.
+const SPIDER = .3, THREAD = new T.BoxGeometry(.012, 1, .012), THREADM = new T.MeshBasicMaterial({ color: 0xdff2ff });
+function syncSpiders(glows, tgt) {
+  const live = new Set(); let tgtRect = null;
+  V.spiders.forEach(s => {
+    live.add(s);
+    const name = s.plain ? 'spider' : s.st === 'up' && s.shy > 0 ? 'spider_frost_shut' : 'spider_frost';
+    let e = spiderSprites.get(s);
+    if (!e) { e = { t: new T.Mesh(THREAD, THREADM) }; spiderSprites.set(s, e); scene.add(e.t); }
+    if (e.key !== name) { if (e.s) { scene.remove(e.s); e.s.material.dispose(); } e.s = sprite(spr(name), name, SPIDER); e.key = name; scene.add(e.s); }
+    const y = s.h * (H - SPIDER - .16), top = y + SPIDER * .9;
+    e.s.position.set(s.x, y, s.y); e.s.material.color.set(s.flash > 0 ? 0xffb0b0 : 0xffffff);
+    e.t.visible = s.st !== 'stunned'; e.t.scale.y = H - top; e.t.position.set(s.x, (H + top) / 2, s.y);
+    const r = STAGE.rect(s.x, y, s.y, SPIDER * 1.1, SPIDER); e.rect = r;
+    if (r && !s.plain && !(s.st === 'up' && s.shy > 0) && inView(s)) glows.push({ x: r.x + r.w / 2, y: r.y + r.h / 2, r: r.h * .6, rgb: '126,240,255', a: .35 });
+    if (tgt && tgt.b === s) tgtRect = r;
+  });
+  spiderSprites.forEach((e, s) => { if (!live.has(s)) { scene.remove(e.s); e.s.material.dispose(); scene.remove(e.t); spiderSprites.delete(s); } });
   return tgtRect;
 }
 function syncPrints() {
@@ -216,8 +239,9 @@ function draw3d(g) {
   if (!open && iceHits !== V.wallHits) { iceHits = V.wallHits; ice.material.map = pic(wallTex('i', iceHits), 'ice:' + iceHits); ice.material.needsUpdate = true; }
   // what A acts on gets faint corners (2a's rule: no words)
   const tgt = V.reach();
-  const r1 = syncThings(glows, tgt && tgt.kind !== 'icewall' && tgt.kind !== 'beetle' ? tgt : null);
+  const r1 = syncThings(glows, tgt && tgt.kind !== 'icewall' && tgt.kind !== 'beetle' && tgt.kind !== 'spider' ? tgt : null);
   const r2 = syncBeetles(glows, tgt && tgt.kind === 'beetle' ? tgt : null);
+  const r3 = syncSpiders(glows, tgt && tgt.kind === 'spider' ? tgt : null);
   syncPrints();
   // focus on what's in the middle of the view: the wall ahead, the canopy
   // above or the floor below, whichever is nearest; eased, so a turn
@@ -227,10 +251,10 @@ function draw3d(g) {
   if (sn > .02 && !inRoom(Math.floor(P.x), Math.floor(P.y))) want = Math.min(want, (H - EYE) / sn); else if (sn < -.02) want = Math.min(want, EYE / -sn);
   focus += (Math.max(.3, want) - focus) * Math.min(1, 6 / 60);
   STAGE.render(g, pose, focus, VIEW);
-  let rect = r1 || r2;
+  let rect = r1 || r2 || r3;
   if (rect) markCorners(g, Math.round(rect.x), Math.round(rect.y), Math.round(rect.w), Math.round(rect.h));
-  // the freeing ring over a beetle, as in 2a
-  V.beetles.forEach(b => { const e = beetleSprites.get(b); if (b.ring > 0 && e && e.rect) { g.strokeStyle = '#f4fbff'; g.lineWidth = 1; g.beginPath(); g.arc(e.rect.x + e.rect.w / 2, e.rect.y - 6, 5, -Math.PI / 2, -Math.PI / 2 + b.ring * Math.PI * 2); g.stroke(); } });
+  // the freeing ring over a beetle, as in 2a, or a stunned spider
+  [...V.beetles, ...V.spiders].forEach(b => { const e = beetleSprites.get(b) || spiderSprites.get(b); if (b.ring > 0 && e && e.rect) { g.strokeStyle = '#f4fbff'; g.lineWidth = 1; g.beginPath(); g.arc(e.rect.x + e.rect.w / 2, e.rect.y - 6, 5, -Math.PI / 2, -Math.PI / 2 + b.ring * Math.PI * 2); g.stroke(); } });
   return V.overlay(glows);
 }
 

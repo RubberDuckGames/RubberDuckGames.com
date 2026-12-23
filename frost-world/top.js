@@ -61,6 +61,7 @@ VIEWS.top = (() => {
     Object.entries(sp).forEach(([k, s]) => out.push({ kind: k, x: s.x + .5, y: s.y + .5 }));
     crystals.forEach(c => { if (!S.today[c.key]) out.push({ kind: 'crystal', c, x: c.x + .5, y: c.y + .5 }); });
     if (A) (A.resSpots || []).forEach((r, i) => { const key = `${id}:r${i}`; if (!S.today[key]) out.push({ kind: 'res', key, idr: r.id, x: r.x + .5, y: r.y + .5 }); });
+    FW.pagesHere(S, id).forEach(p => out.push({ kind: 'page', id: p.id, x: p.x + .5, y: p.y + .5 }));
     dropsHere().forEach(d => out.push({ kind: 'drop', d, x: d.x, y: d.y }));
     beetles.forEach(b => { if (!b.plain) out.push({ kind: 'beetle', b, x: b.x, y: b.y }); });
     return out;
@@ -93,6 +94,7 @@ VIEWS.top = (() => {
       FW.work(S); give(o.idr, 1, () => FW.takeToday(S, o.key));
     } else if (o.kind === 'find') give(o.idr, o.n, () => FW.take(S, o.key));
     else if (o.kind === 'drop') { if (give(o.d.id, o.d.n, () => {})) S.drops[id] = dropsHere().filter(d => d !== o.d); }
+    else if (o.kind === 'page') findPage(o.id);
     else if (o.kind === 'bed') endDay('bed');
     else if (o.kind === 'stash') stashCard();
     else if (o.kind === 'bench') benchCard();
@@ -216,6 +218,9 @@ VIEWS.top = (() => {
           list.push({ y: o.y, f: () => { g.drawImage(img, X - 5, Y - img.height + 4); FX.sparks(g, X, Y - 6, RARITY_SPARKS[it.rarity], o.x * 7 + o.y); } });
           glows.push({ x: X, y: Y - 4, r: it.rarity === 'rainbow' ? 22 : 10, rgb: PAL.glow[it.color], a: it.rarity === 'rainbow' ? .4 : .28 });
         }
+      } else if (o.kind === 'page') {
+        list.push({ y: o.y, f: () => g.drawImage(PIX.page(), sx(o.x) - 5, sy(o.y) - 8) });
+        glows.push({ x: sx(o.x), y: sy(o.y) - 3, r: 12, rgb: '255,226,160', a: .3 });
       } else if (o.kind === 'res' || o.kind === 'find' || o.kind === 'drop') {
         const idr = o.kind === 'drop' ? o.d.id : o.idr, img = itemPic(idr);
         list.push({ y: o.y, f: () => g.drawImage(img, sx(o.x) - Math.floor(img.width / 2), sy(o.y) - img.height + 3) });

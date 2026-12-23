@@ -9,7 +9,7 @@
 VIEWS.road = (() => {
   const W = FW_WORLD, R = W.ROAD, TUNE = W.TUNE;
   let P = { x: R.from + 1, layer: 'path', face: 1 }, upDown = { armed: false }, walkT = 0, moving = false, drawer = null;
-  let swingNow = null, rb = null, sting = 0, hop = null;
+  let swingNow = null, rb = null, moth = null, still = 0, sting = 0, hop = null;
 
   function enter(opt = {}) {
     P = { x: opt.x != null ? opt.x : R.from + 1, layer: opt.layer || 'path', face: 1 };
@@ -18,7 +18,7 @@ VIEWS.road = (() => {
     camX = null; camAt = null; sidePose();
     // out of the tangle, the camera swings back from your eyes to beside you
     swingNow = opt.swingFrom ? { from: opt.swingFrom, to: null, t: 0, then: null } : null;
-    comeOn();
+    makeBugs();
   }
   const span = layer => FW.roadSpan(R, layer);
   // what's on the road, for drawing and for what A can reach
@@ -27,12 +27,15 @@ VIEWS.road = (() => {
     R.items.forEach(it => { if (!S.today[it.key]) out.push({ kind: 'item', key: it.key, id: it.id, layer: it.layer, x: it.x }); });
     (S.drops.road || []).forEach((d, i) => out.push({ kind: 'drop', key: 'drop:' + i, d, id: d.id, layer: d.layer, x: d.x }));
     R.runes.forEach(r => out.push({ kind: 'rune', key: 'rune:' + r.id, r, layer: r.layer, x: r.x }));
+    FW.pagesHere(S, 'road').forEach(p => out.push({ kind: 'page', key: 'page:' + p.id, id: p.id, layer: p.layer, x: p.x }));
+    out.push({ kind: 'hollow', key: 'hollow', layer: R.hollow.layer, x: R.hollow.x });
     out.push({ kind: 'trader', key: 'trader', layer: 'path', x: R.trader });
     return out;
   }
   function reach() {
     // the beetle you face, close, comes before anything else
     if (rb && !rb.plain && rb.layer === P.layer && Math.abs(rb.x - P.x) < .9 && Math.sign(rb.x - P.x) === P.face) return { kind: 'beetle', b: rb, layer: rb.layer, x: rb.x };
+    if (moth && !moth.plain && moth.landed > 0 && Math.abs(moth.x - P.x) < TUNE.foeReach && Math.sign(moth.x - P.x) === P.face) return { kind: 'moth', b: moth, layer: P.layer, x: moth.x };
     let best = null, bd = 9;
     things().forEach(o => {
       if (o.layer !== P.layer) return;
@@ -47,6 +50,9 @@ VIEWS.road = (() => {
   function act(o) {
     if (!o) return;
     if (o.kind === 'trader') return traderCard();
+    if (o.kind === 'page') return findPage(o.id);
+    // the way to the hollow opens with its build (build 4)
+    if (o.kind === 'hollow') { SFX.no(); return msg('hollowShut'); }
     if (o.kind === 'rune') { if (FW.readRune(S, o.r.id)) save(); return runeCard(o.r); }
     if (o.kind === 'drop') {
       const got = FW.add(S, o.d.id, o.d.n);
@@ -77,38 +83,50 @@ VIEWS.road = (() => {
     return { x: l('x'), y: l('y') + (FX.reduce ? 0 : Math.sin(k * Math.PI) * .35), z: l('z') };
   }
 
-  // ---------- The beetle coming (2b build 2) ----------
-  // Each time you come onto the road, if it's still frostbit, it starts at
-  // the far end of the east layer, soft and small, and walks toward the path;
-  // you see it coming. At its way up it climbs onto the path and walks its
-  // round there. On the path it plays as the tangle's does, in a line: it
-  // sees you if you're in front of it, stings from the front, B with the
-  // pick three times shatters it, and A held behind it frees it.
+  // ---------- Bramble, and the moth ----------
+  // Bramble the beetle walks its round on the east layer, over Sorrel's
+  // second page (22 Dec; until then it came along the layer and up onto the
+  // path). It plays as the tangle's does, in a line: it sees you if you're in
+  // front of it, stings from the front, B with the pick three times shatters
+  // it, and A held behind it frees it.
   const B = R.beetles[0], PY = .5;
-  function comeOn() {
+  function makeBugs() {
     const st = S.beetles[B.id] || 'frostbit';
-    rb = st === 'smashed' ? null : { id: B.id, layer: B.start.layer, x: B.start.x, y: PY, ang: Math.PI, route: [[B.round[0], 0], [B.round[1], 0]], ri: 0, seen: 0, hits: 0, ring: 0, cool: 0, back: 0, calm: 0, flash: 0, coming: true, plain: st === 'saved' };
+    rb = st === 'smashed' ? null : { id: B.id, layer: B.layer, x: B.round[1], y: PY, ang: Math.PI, route: [[B.round[0], 0], [B.round[1], 0]], ri: 0, seen: 0, hits: 0, ring: 0, cool: 0, back: 0, calm: 0, flash: 0, plain: st === 'saved' };
+    const M = R.moths[0], f = FW.foe(S, M.id);
+    moth = f === 'smashed' ? null : Object.assign(FW.newMoth(R, M), { foe: true, plain: f === 'saved' });
+    still = 0;
   }
-  const meOnLine = () => ({ x: P.x, y: P.layer === 'path' ? PY : 99 });
-  function stepBeetle(dt) {
+  const meOnLine = () => ({ x: P.x, y: P.layer === B.layer ? PY : 99 });
+  function stung(from) {
+    sting = .4; SFX.hurt(); FW.hurt(S, TUNE.beetleHit); save(); hud();
+    const sp = span(P.layer); P.x = Math.max(sp.from + (P.layer === 'path' ? 1 : 0), Math.min(sp.to, P.x + Math.sign(P.x - from || 1) * .8));
+  }
+  function stepBugs(dt) {
     sting = Math.max(0, sting - dt);
-    if (!rb) return;
-    rb.flash = Math.max(0, rb.flash - dt);
-    if (rb.coming) {
-      rb.x -= dt; rb.ang = Math.PI;
-      if (rb.x <= B.upAt) { rb.coming = false; rb.layer = 'path'; rb.x = B.upAt; }
-      return;
+    const loud = IN.run && moving;
+    if (rb) {
+      rb.flash = Math.max(0, rb.flash - dt);
+      const p = meOnLine(), sees = !rb.plain && P.layer === B.layer && FW.roadSees(rb, p.x, loud), sp = span(B.layer);
+      const r = FW.beetleStep(rb, p, dt, { solid: () => false, sees, sunny: false, use: IN.use() });
+      rb.y = PY; rb.x = Math.max(sp.from, Math.min(sp.to, rb.x));
+      if (r.freed) { FW.free(S, rb.id); rb.plain = true; SFX.rare(); save(); }
+      if (r.stung) stung(rb.x);
     }
-    const p = meOnLine(), sees = !rb.plain && P.layer === 'path' && FW.roadSees(rb, p.x, IN.run && moving);
-    const r = FW.beetleStep(rb, p, dt, { solid: () => false, sees, sunny: false, use: IN.use() });
-    rb.y = PY; rb.x = Math.max(R.from + 1, Math.min(R.to - 1, rb.x));
-    if (r.freed) { FW.free(S, rb.id); rb.plain = true; SFX.rare(); save(); }
-    if (r.stung) { sting = .4; SFX.hurt(); FW.hurt(S, TUNE.beetleHit); save(); hud(); P.x = Math.max(R.from + 1, Math.min(R.to, P.x + Math.sign(P.x - rb.x || 1) * .8)); }
+    if (moth) {
+      moth.flash = Math.max(0, moth.flash - dt);
+      still = moving || hop ? 0 : still + dt;
+      const at = me(), was = moth.hunt > 0, r = FW.mothStep(moth, { ...at, face: P.face, span: span(P.layer) }, dt, { loud, moving: moving || !!hop, still, use: IN.use() && P.face === Math.sign(moth.x - P.x) });
+      if (moth.hunt > 0 && !was) SFX.no();
+      if (r.freed) { FW.freeFoe(S, moth.id); moth.plain = true; moth.landed = 0; SFX.rare(); save(); }
+      // over the stones a sting would move you off the hop, and snap you back
+      if (r.stung && !hop) stung(moth.x);
+    }
   }
   function hit(o) {
-    if (!o || o.kind !== 'beetle') return;
-    const b = o.b;
-    if (pickHit(b, 'road', i => ({ x: b.x + (i - .5) * .4, layer: 'path' }))) rb = null;
+    if (o && o.kind === 'beetle' && pickHit(o.b, 'road', i => ({ x: o.b.x + (i - .5) * .4, layer: o.b.layer }))) rb = null;
+    // hit, a settled moth is too dazed to fly for a moment more
+    if (o && o.kind === 'moth') { if (pickHit(moth, 'road', i => ({ x: moth.x + (i - .5) * .4, layer: P.layer }))) moth = null; else if (moth.flash > 0) moth.landed = Math.max(moth.landed, 2); }
   }
 
   // ---------- The swing (2b build 2) ----------
@@ -137,7 +155,7 @@ VIEWS.road = (() => {
       if (swingNow.t >= swingDur()) { const s = swingNow; swingNow = null; if (s.then) s.then(); }
       return;
     }
-    if (hop) { hop.t += dt; if (hop.t >= HOP) hop = null; moving = false; IN.words('', ''); return stepBeetle(dt); }
+    if (hop) { hop.t += dt; if (hop.t >= HOP) hop = null; moving = false; IN.words('', ''); return stepBugs(dt); }
     const d = IN.dir();
     // up goes in (to a deeper layer, or up a shaft), down comes out, one way
     // a press; held while you walk, it takes the next one you reach
@@ -157,10 +175,10 @@ VIEWS.road = (() => {
     // the west end of the path is the nook's east door
     if (P.layer === 'path' && P.x < R.from + .5) { go('area:base', { at: { x: 18, y: 4 } }); return; }
     if (P.layer === 'path' && P.x > R.trader - 2 && !S.mapped.journey) { FW.mapSeg(S, 'journey'); save(); }
-    stepBeetle(dt);
+    stepBugs(dt);
     const o = reach();
     setPrompt('');
-    showWords(o, o && o.kind === 'beetle' && FW.canFree(o.b, meOnLine(), false));
+    showWords(o, o && (o.kind === 'moth' || o.kind === 'beetle' && FW.canFree(o.b, meOnLine(), false)));
     // with nothing else in reach, A takes the way or the shaft you're at
     const sh = !o && FW.roadShaft(R, P), way = !o && !sh && FW.roadWay(R, P);
     if (sh || way) IN.words(t(way && way.dir === 'down' ? 'ctrl.comeOut' : 'ctrl.goIn'), '');
@@ -194,7 +212,7 @@ VIEWS.road = (() => {
   }
   return {
     enter, step, draw, things, sidePose, SCREEN, follow, span, CAM, pose, swingState,
-    get beetle() { return rb; }, get sting() { return sting; }, get swinging() { return !!swingNow; },
+    get beetle() { return rb; }, get moth() { return moth; }, get sting() { return sting; }, get swinging() { return !!swingNow; },
     me, get focus() { return lens().focus; },
     reach: () => reach(), standingOn: () => standingOn(),
     drawWith(fn) { drawer = fn; },

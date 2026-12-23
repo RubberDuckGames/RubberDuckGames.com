@@ -63,6 +63,47 @@ canvas{display:block;background:#000;touch-action:none;border:4px solid var(--sh
 .card p{margin:.4rem 0}
 .card .soft{color:var(--soft)}
 .card .bigpic{display:block;margin:.4rem auto;width:100%;max-width:24rem;height:auto;image-rendering:pixelated;border:3px solid var(--ink)}
+/* Sorrel's journal: a leather cover with the pages open on it. Handwriting
+   where the device has some that reads easily, else the game's own letters */
+.card.journal{background:#5b3a24;border-color:#2e1b0f;max-width:52rem;border-radius:.6rem}
+.card.journal h2{color:#f3dfae;text-align:center}
+/* shut, with its runes: the cover itself is what you press to open it */
+.jcover{display:block;margin:.4rem auto;padding:0;border:0;background:none;width:min(100%,20rem)}
+.jcover img{display:block;width:100%;max-height:52vh;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(.3rem .3rem 0 rgba(0,0,0,.4))}
+.jcover:focus-visible{outline:4px solid var(--warm);outline-offset:3px}
+/* the corners of the paper, folded up: they turn the page */
+.fold{position:absolute;bottom:0;width:3rem;height:3rem;padding:0;border:0;background:linear-gradient(135deg,#fff3d2 0 48%,#a88c58 49% 52%,#5b3a24 53%)}
+.fold.jnext{right:0}
+.fold.jback{left:0;background:linear-gradient(225deg,#fff3d2 0 48%,#a88c58 49% 52%,#5b3a24 53%)}
+.fold:focus-visible{outline:4px solid var(--warm);outline-offset:-2px}
+/* the stick stays up beside the journal, to turn its pages */
+@media (pointer:coarse){
+  html.journal-open .ctrl{z-index:21}
+  html.card-open.journal-open #pad{visibility:visible}
+  html.journal-open .cover{padding-bottom:10.5rem}
+}
+.leaves{position:relative;display:flex;background:#efe0ba;border-radius:.25rem;box-shadow:0 0 0 .2rem #3d2616,.3rem .3rem 0 .2rem rgba(0,0,0,.35)}
+.leaf{flex:1 1 0;min-width:0;min-height:20rem;padding:1.1rem 1.1rem 3rem;color:#3a2618;background:linear-gradient(90deg,#efe0ba 88%,#d3bd8a)}
+.leaf+.leaf{background:linear-gradient(270deg,#efe0ba 88%,#d3bd8a);border-left:1px solid #a88c58}
+.leaf img{display:block;width:100%;height:auto;image-rendering:pixelated}
+.leaf p{margin:1rem .2rem 0;font-family:"Bradley Hand","Segoe Print",Lexend,sans-serif;font-size:1.5rem;font-weight:600;line-height:1.4}
+/* a missing page: what's left of it by the spine, the cover showing */
+.leaf.stub{background:#5b3a24;display:flex;align-items:center;justify-content:center;position:relative}
+.leaf.stub::before{content:"";position:absolute;top:0;bottom:0;right:0;width:2.2rem;background:#d9c692;clip-path:polygon(40% 0,100% 0,100% 100%,55% 100%,20% 92%,60% 84%,30% 73%,50% 64%,10% 55%,45% 45%,25% 34%,60% 25%,20% 14%,50% 7%)}
+.leaf+.leaf.stub::before{right:auto;left:0;transform:scaleX(-1)}
+.leaf.stub p{font-family:inherit;font-size:1rem;color:#f3dfae;margin:0 2.6rem;text-align:center}
+@media (max-width:44rem){.leaf{min-height:0;padding:.8rem .8rem 3rem}.leaf.stub{min-height:14rem}.leaf p{font-size:1.35rem}}
+@media (pointer:coarse) and (orientation:landscape){
+  html.journal-open .cover{padding:3.4rem 1rem .6rem 10.5rem}
+  /* short: Close goes up beside the title, so the book fits under it */
+  .card.journal{position:relative;padding:.6rem .9rem}
+  .card.journal h2{margin:.5rem 0 .8rem}
+  .card.journal .row{position:absolute;top:.45rem;right:.9rem;margin:0}
+  .card.journal .row .btn{padding:.35rem .7rem;min-height:2.75rem}
+  .jcover img{max-height:58vh}
+  .leaf{min-height:0;padding:.5rem .9rem 3.1rem}.leaf.stub{min-height:10rem}
+  .leaf img{max-height:24vh;object-fit:contain}.leaf p{font-size:1.1rem;margin-top:.4rem}
+}
 .row{display:flex;gap:.6rem;justify-content:flex-end;flex-wrap:wrap;margin-top:.9rem}
 .btn{background:var(--panel);border:4px solid var(--line);padding:.7rem 1rem;font-family:"Press Start 2P",monospace;font-size:.65rem;line-height:1.6;box-shadow:.25rem .25rem 0 var(--shadow);text-align:left}
 .btn.go{background:var(--accent);border-color:var(--accent);color:#fff}

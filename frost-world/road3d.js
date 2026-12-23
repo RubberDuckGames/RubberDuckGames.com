@@ -107,6 +107,10 @@ function build(sc) {
     const l = FW.roadSpan(R, r.layer), m = new T.Mesh(new T.PlaneGeometry(.42, .42), new T.MeshBasicMaterial({ map: pic(PIX.rune(r.glyph), 'rune:' + r.glyph) }));
     m.position.set(r.x, l.y + .24, l.z - .3); m.rotation.y = Math.PI; g.add(m);
   });
+  // the way to the hollow: a dark mouth under the bank at the back of the
+  // deepest layer, frozen over (it opens with build 4)
+  const hl = FW.roadSpan(R, R.hollow.layer), mouth = canvasOf(28, 22, c => { const r = FW.rng(23); for (let y = 0; y < 22; y++) for (let x = 0; x < 28; x++) { const d = Math.hypot((x - 13.5) / 13.5, (y - 21) / 20); if (d > 1) continue; const n = r(); c.fillStyle = d > .86 ? (n < .5 ? '#5b4535' : '#77583f') : n < .2 ? '#dff0fa' : n < .5 ? '#8fb8d2' : '#4d7391'; c.fillRect(x, y, 1, 1); } c.strokeStyle = '#eef8ff'; c.beginPath(); c.moveTo(9, 20); c.lineTo(13, 11); c.lineTo(11, 6); c.moveTo(13, 11); c.lineTo(19, 14); c.stroke(); });
+  const hm = new T.Mesh(new T.PlaneGeometry(1.4, 1.1), new T.MeshBasicMaterial({ map: pic(mouth, 'hollow'), alphaTest: .5 })); hm.position.set(R.hollow.x, hl.y + .54, hl.z + .55); hm.rotation.y = Math.PI; g.add(hm);
   sc.add(g);
 }
 
@@ -116,19 +120,31 @@ function at(o) { const l = FW.roadSpan(R, o.layer); return { x: o.x, y: l.y, z: 
 function syncThings(glows, tgt) {
   const seen = new Set(); let tgtRect = null;
   V.things().forEach(o => {
+    if (o.kind === 'page') {
+      seen.add(o.key); const p = at(o);
+      let e = sprites.get(o.key); if (!e) { e = sprite(PIX.page(), 'page', .26); sprites.set(o.key, e); live.add(e); }
+      e.position.set(p.x, p.y, p.z - .3);
+      const r = STAGE.rect(p.x, p.y, p.z - .3, .24, .26);
+      if (r) glows.push({ x: r.x + r.w / 2, y: r.y + r.h / 2, r: 1.3 * r.h, rgb: '255,226,160', a: .35 });
+      if (tgt && tgt.key === o.key) tgtRect = r;
+      return;
+    }
     if (o.kind !== 'item' && o.kind !== 'drop') return;
     seen.add(o.key);
     const it = W.ITEMS[o.id], p = at(o), h = .28;
     if (it.kind !== 'crystal') return;
     let e = sprites.get(o.key);
-    if (!e) { e = sprite(crystalArt(it.color), 'crystal:' + it.color, h); sprites.set(o.key, e); live.add(e); }
+    // a drop's key is its place in the list, so taking the first makes the
+    // next one take over its key: check the picture too (review, 22 Dec)
+    if (!e || e.userData.color !== it.color) { if (e) { live.remove(e); e.material.dispose(); } e = sprite(crystalArt(it.color), 'crystal:' + it.color, h); e.userData.color = it.color; sprites.set(o.key, e); live.add(e); }
     e.position.set(p.x, p.y, p.z - .3);
     const r = STAGE.rect(p.x, p.y, p.z - .3, h * .6, h);
     if (r) glows.push({ x: r.x + r.w / 2, y: r.y + r.h / 2, r: 1.2 * r.h, rgb: PAL.glow[it.color], a: .3 });
     if (tgt && tgt.key === o.key) tgtRect = r;
   });
-  sprites.forEach((e, k) => { if ((k.startsWith('road:') || k.startsWith('drop:')) && !seen.has(k)) { live.remove(e); sprites.delete(k); } });
+  sprites.forEach((e, k) => { if ((k.startsWith('road:') || k.startsWith('drop:') || k.startsWith('page:')) && !seen.has(k)) { live.remove(e); sprites.delete(k); } });
   if (tgt && tgt.kind === 'rune') { const p = at(tgt); tgtRect = STAGE.rect(p.x, p.y + .03, p.z - .3, .42, .42); }
+  if (tgt && tgt.kind === 'hollow') { const p = at(tgt); tgtRect = STAGE.rect(p.x, p.y, p.z + .5, 1.3, 1); }
   if (tgt && tgt.kind === 'trader') tgtRect = STAGE.rect(R.trader, 0, R.z, .55, .6);
   return tgtRect;
 }
@@ -148,7 +164,7 @@ function syncMe() {
 
 // the beetle: its side picture (which faces right, eye on the right),
 // turned the way it walks on screen; frosted until it's
-// freed; small and soft while it's still coming along the back layer
+// freed
 function syncBeetle(glows) {
   const b = V.beetle; let e = sprites.get('beetle');
   if (!b) { if (e) { live.remove(e); sprites.delete('beetle'); } return null; }
@@ -161,6 +177,23 @@ function syncBeetle(glows) {
   return r;
 }
 
+// the moth: wings beating as it flies and slowly once it's settled; between
+// layers it is where it is, not on one
+function syncMoth(glows) {
+  const m = V.moth; let e = sprites.get('moth');
+  if (!m) { if (e) { live.remove(e); sprites.delete('moth'); } return null; }
+  mothT += (m.landed > 0 ? .25 : m.hunt > 0 ? 1.6 : 1) / 60;
+  const flip = m.face * V.SCREEN < 0, name = (m.plain ? 'moth_' : 'moth_frost_') + (Math.floor(mothT * (FX.reduce ? 3 : 9)) % 2 ? 'b' : 'a'), key = name + (flip ? ':f' : '');
+  if (!e || e.userData.key !== key) { if (e) { live.remove(e); e.material.dispose(); } e = sprite(spr(name, { flip }), key, .42); e.userData.key = key; sprites.set('moth', e); live.add(e); }
+  e.material.color.set(m.flash > 0 ? 0xffb0b0 : 0xffffff);
+  const y = m.y + (m.landed > 0 || FX.reduce ? 0 : Math.sin(mothT * 5) * .06); e.position.set(m.x, y, m.z - .35);
+  const r = STAGE.rect(m.x, y, m.z - .35, .5, .42);
+  if (r && !m.plain) glows.push({ x: r.x + r.w / 2, y: r.y + r.h * .55, r: r.h * .9, rgb: '150,220,255', a: m.hunt > 0 ? .4 : .12 });
+  return r;
+}
+let mothT = 0;
+const freeRing = (g, b, r) => { if (!b || !(b.ring > 0) || !r) return; g.strokeStyle = '#f4fbff'; g.lineWidth = 1; g.beginPath(); g.arc(r.x + r.w / 2, r.y - 6, 5, -Math.PI / 2, -Math.PI / 2 + b.ring * Math.PI * 2); g.stroke(); };
+
 function draw3d(g) {
   const glows = [];
   if (STAGE.lost) { g.fillStyle = 'rgb(30,40,62)'; g.fillRect(0, 0, VW, VH); return { lens: 'gentle', glows, motes: true, at: () => 9 }; }
@@ -170,15 +203,15 @@ function draw3d(g) {
   const view = k ? { fog: [VIEW.fog[0] + (.5 - VIEW.fog[0]) * k, VIEW.fog[1] + (TF - VIEW.fog[1]) * k], far: VIEW.far + (TF + 3 - VIEW.far) * k } : VIEW;
   STAGE.aim(pose, view);   // (builds the stage the first time)
   live.visible = true;
-  const tgt = V.reach(), r1 = syncThings(glows, tgt), rb = syncBeetle(glows);
+  const tgt = V.reach(), r1 = syncThings(glows, tgt), rb = syncBeetle(glows), rm = syncMoth(glows);
   const me = syncMe();
   STAGE.render(g, pose, V.focus + (1.5 - V.focus) * k, view);
   if (sw.fade) { g.fillStyle = `rgba(30,40,62,${sw.fade.toFixed(2)})`; g.fillRect(0, 0, VW, VH); }
   if (V.swinging) return { lens: 'gentle', glows: [], motes: false, at: () => 9 };
-  const tr = tgt && tgt.kind === 'beetle' ? rb : r1;
+  const tr = !tgt ? null : tgt.kind === 'beetle' ? rb : tgt.kind === 'moth' ? rm : r1;
   if (tr) markCorners(g, Math.round(tr.x), Math.round(tr.y), Math.round(tr.w), Math.round(tr.h));
-  // the freeing ring over the beetle, as in the tangle
-  const b = V.beetle; if (b && b.ring > 0 && rb) { g.strokeStyle = '#f4fbff'; g.lineWidth = 1; g.beginPath(); g.arc(rb.x + rb.w / 2, rb.y - 6, 5, -Math.PI / 2, -Math.PI / 2 + b.ring * Math.PI * 2); g.stroke(); }
+  // the freeing ring over the beetle or the moth, as in the tangle
+  freeRing(g, V.beetle, rb); freeRing(g, V.moth, rm);
   // a sting is a red flash at the edges, as in the tangle
   if (V.sting > 0) { const gr = g.createRadialGradient(160, 90, 40, 160, 90, 190); gr.addColorStop(0, 'rgba(200,30,40,0)'); gr.addColorStop(1, `rgba(200,30,40,${(V.sting / .4 * .55).toFixed(2)})`); g.fillStyle = gr; g.fillRect(0, 0, 320, 180); }
   // a way or a shaft you stand on gets faint corners too

@@ -17,7 +17,7 @@ const FW = (() => {
       pack: { slots: T.packSlots, items: Array(T.packSlots).fill(null) },
       quick: Array(T.quickSlots).fill(null),
       mapped: {}, seen: {}, taken: {}, opened: {}, today: {}, beetles: {}, drops: {}, spread: 0,
-      prints: [], marks: {}, runes: {},
+      prints: [], marks: {}, runes: {}, pages: {}, foes: {},
       counts: { smash: 0, save: 0, read: 0, craft: 0, sneak: 0, find: 0 },
       upgrades: {}, stash: {},
       where: { area: 'base', x: b.start.x, y: b.start.y },
@@ -218,6 +218,8 @@ const FW = (() => {
     if (!Array.isArray(s.prints)) s.prints = [];
     if (!s.marks) s.marks = {};
     if (!s.runes) s.runes = {};
+    if (!s.pages) s.pages = {};
+    if (!s.foes) s.foes = {};
     return s;
   }
   // The tangle remembers each tile you've seen, so the map can show the
@@ -339,6 +341,103 @@ const FW = (() => {
     const up = Math.atan2((m.on === 'roof' ? 1.4 : 0) - .35, d);
     return Math.abs(up - pitch) <= lim;
   }
+  // ---------- Sorrel's pages (22 Dec) ----------
+  const hasPage = (s, id) => !!s.pages[id];
+  function takePage(s, id) { if (s.pages[id]) return false; s.pages[id] = true; note(s, 'read'); return true; }
+  const pagesHere = (s, area) => W.PAGES.filter(p => p.area === area && !s.pages[p.id]);
+  // The pages up to the last one found, in order, so a missing one is a gap;
+  // what comes after isn't hinted at, and there's no count.
+  function journal(s) {
+    let last = -1; W.PAGES.forEach((p, i) => { if (s.pages[p.id]) last = i; });
+    return W.PAGES.slice(0, last + 1).map(p => ({ id: p.id, have: hasPage(s, p.id) }));
+  }
+  // What became of the friend a page names: 'whole' once freed (a second
+  // picture), 'torn' if smashed, 'plain' until then or with no friend in it.
+  // Worked out when it's read, so freeing the friend later mends the story.
+  function pageState(s, id) {
+    const p = W.PAGES.find(q => q.id === id), st = p && p.friend && s.beetles[p.friend];
+    return st === 'saved' ? 'whole' : st === 'smashed' ? 'torn' : 'plain';
+  }
+
+  // ---------- The moth and the spider (22 Dec) ----------
+  // They have no names, so another comes along spreadDays after you freed or
+  // smashed one. Kept apart from the beetles, whose list feeds the clearing.
+  function foe(s, id) { const f = s.foes[id]; return !f || s.day - f.day >= W.TUNE.spreadDays ? 'frostbit' : f.st; }
+  function smashFoe(s, id) {
+    s.foes[id] = { st: 'smashed', day: s.day }; s.counts.smash++;
+    const r = rng(s.day * 31 + hash(id));
+    return [{ id: 'crystal_clear', n: 1 }, { id: W.PASTELS[Math.floor(r() * W.PASTELS.length)], n: 1 }];
+  }
+  function freeFoe(s, id) { s.foes[id] = { st: 'saved', day: s.day }; s.counts.save++; }
+  const holdToFree = (f, use, dt) => { f.ring = use ? f.ring + dt / W.TUNE.freeHold : 0; if (f.ring < 1) return false; f.ring = 0; return true; };
+
+  // The moth: { x, y, z } on the road, y up. Running calls it, and it comes
+  // faster than you walk; quiet, it loses you. Stand still and it settles in
+  // front of you, which is when A frees it or B hits it.
+  // p: { x, y, z, face, span }. o: { loud, moving, still (seconds), use }.
+  function newMoth(R, m) { const [l, x] = m.spots[0], sp = roadSpan(R, l); return { id: m.id, from: m.from, to: m.to, spots: m.spots.map(([l, x]) => { const s = roadSpan(R, l); return { x, y: s.y + .55, z: s.z }; }), si: 1, x, y: sp.y + .55, z: sp.z, hunt: 0, landed: 0, rest: 0, calm: 0, ring: 0, hits: 0, flash: 0, face: 1 }; }
+  function mothStep(m, p, dt, o) {
+    const T = W.TUNE, out = { stung: false, freed: false }, clamp = x => Math.max(m.from, Math.min(m.to, x));
+    ['rest', 'calm'].forEach(k => { m[k] = Math.max(0, m[k] - dt); });
+    const fly = (x, y, z, v) => {
+      const dx = clamp(x) - m.x, dy = y - m.y, dz = z - m.z, d = Math.hypot(dx, dy, dz), k = d ? Math.min(1, v * dt / d) : 0;
+      m.x += dx * k; m.y += dy * k; m.z += dz * k; if (Math.abs(dx) > .05) m.face = Math.sign(dx);
+      return d < .08;
+    };
+    const drift = () => { const s = m.spots[m.si]; if (fly(s.x, s.y, s.z, T.mothSlow)) m.si = (m.si + 1) % m.spots.length; };
+    if (m.plain) { drift(); return out; }
+    const d = Math.hypot(p.x - m.x, p.z - m.z), fits = f => { const x = p.x + f * .8; return x <= p.span.to && x >= p.span.from && x === clamp(x); };
+    if (m.landed > 0) {
+      if (o.loud || o.moving) { m.landed = 0; m.ring = 0; m.rest = 1; }
+      else { out.freed = holdToFree(m, o.use, dt); if (!m.ring) m.landed = Math.max(0, m.landed - dt); if (!m.landed) m.rest = T.mothRest; return out; }
+    }
+    m.hunt = m.calm ? 0 : o.loud && d < T.mothHear ? T.mothKeeps : o.still > .1 ? 0 : Math.max(0, m.hunt - dt);   // stop, and it has nothing to follow
+    if (m.hunt > 0) {
+      fly(p.x, p.y + .3, p.z, T.mothFast);
+      if (Math.hypot(p.x - m.x, p.z - m.z) < .4) { out.stung = true; m.hunt = 0; m.calm = T.mothCalm; }
+    } else if (!m.calm && !m.rest && o.still >= T.mothStill && d < T.mothNear && [p.face, -p.face].some(fits)) {
+      // in front of you, or behind if the layer or its own stretch ends there
+      const side = fits(p.face) ? p.face : -p.face;
+      if (fly(p.x + side * .8, p.y, p.z, T.mothSlow * 1.6)) { m.landed = T.mothSits; m.face = -side; }
+    } else drift();
+    return out;
+  }
+
+  // Is the spider on screen? It was the roof marks' test at first (lookingAt),
+  // which is shorter and aims at the roof, so one you could plainly see from
+  // three tiles still dropped on you (review, 22 Dec). Its middle hangs 1.09
+  // up; a little inside the view's edges, as far as the fog, never through
+  // walls.
+  function seesSpider(p, pitch, sp, a, s) {
+    const dx = sp.x - p.x, dy = sp.y - p.y, d = Math.hypot(dx, dy); if (d > W.TUNE.fog) return false;
+    let off = Math.atan2(dy, dx) - p.ang; while (off > Math.PI) off -= 2 * Math.PI; while (off < -Math.PI) off += 2 * Math.PI;
+    if (d > .3 && Math.abs(off) > 28 * Math.PI / 180) return false;
+    if (Math.abs(Math.atan2(1.09 - .35, d) - pitch) > 19 * Math.PI / 180) return false;
+    return d < .3 || !castRay(a, s, p.x, p.y, Math.atan2(dy, dx), d).ch;
+  }
+  // The spider hangs over one tile. Walk under it unseen and it drops; look
+  // up at it first and it holds still while you pass; cut its thread (B) and
+  // it lies stunned, to free or hit. Running, it hears you and drops faster
+  // (at first you could always outrun it). p: { x, y }. o: { looked, use, loud }.
+  const newSpider = s => ({ id: s.id, x: s.x + .5, y: s.y + .5, st: 'up', t: 0, shy: 0, calm: 0, ring: 0, hits: 0, flash: 0, h: 1 });
+  function cutThread(s) { s.st = 'stunned'; s.t = W.TUNE.spiderStun; s.ring = 0; }
+  function spiderStep(s, p, dt, o) {
+    const T = W.TUNE, out = { stung: false, freed: false }, d = Math.hypot(p.x - s.x, p.y - s.y);
+    s.calm = Math.max(0, s.calm - dt); s.shy = o.looked ? T.spiderShy : Math.max(0, s.shy - dt); s.t = Math.max(0, s.t - dt);
+    if (s.plain) { s.h = Math.min(1, s.h + dt * .8); return out; }
+    if (s.st === 'up') { if (!s.shy && !s.calm && d < T.spiderDrop) { s.st = 'drop'; s.t = T.spiderFall * (o.loud ? .4 : 1); } }
+    else if (s.st === 'drop') { if (!s.t) { s.st = 'low'; s.t = T.spiderLow; out.stung = d < T.spiderDrop + .15; } }
+    else if (s.st === 'low') { if (!s.t) { s.st = 'up'; s.calm = T.spiderCalm; } }
+    else {
+      if (o.use && d < T.foeReach + .1) { s.t = Math.max(s.t, .1); out.freed = holdToFree(s, true, dt); } else s.ring = 0;
+      if (!s.t) { s.st = 'up'; s.calm = T.spiderCalm; }
+    }
+    // its height, for the drawing: 1 is the roof, 0 the floor
+    const want = { up: 1, drop: .25, low: .25, stunned: 0 }[s.st];
+    s.h += Math.sign(want - s.h) * Math.min(Math.abs(want - s.h), dt * (want < s.h ? 2.4 : .8));
+    return out;
+  }
+
   // ---------- The road (2b build 2) ----------
   // A layer's span; 'path' is the path itself, at height 0.
   const roadSpan = (R, layer) => layer === 'path' ? { from: R.from, to: R.to, z: R.z, y: 0 } : R.layers[layer];
@@ -430,7 +529,7 @@ const FW = (() => {
 
   return {
     use, newSave, add, remove, count, hasRoom, tick, sun, lit, crystals, melted, takeToday, resume, rng, hash,
-    canCraft, craft, sell, buy, work, walked, speed, tired, roadSees, eat, hurt,
+    canCraft, craft, sell, buy, work, walked, speed, tired, roadSees, eat, hasPage, takePage, pagesHere, journal, pageState, foe, smashFoe, freeFoe, newMoth, mothStep, newSpider, seesSpider, cutThread, spiderStep, hurt,
     beetle, frostbit, smash, free, spreadFrost, note, beetleStep, canFree, behind,
     swing, screenRight, shaftLanding, roadSpan, roadMove, roadWay, roadCam, roadShaft, roadIntent, readRune, caches, roadBeetle,
     solidAt, castRay, slide, sees, chase, fresh, move, look, stepPrint, printAlpha, lookingAt, spotMark, see, isSeen, found, mapSeg, take, isTaken, open, isOpen, endDay,

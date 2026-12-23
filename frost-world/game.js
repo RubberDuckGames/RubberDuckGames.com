@@ -28,6 +28,7 @@ const SFX = (() => {
   return {
     take: () => { tone(988, .06); tone(1319, .09, 'square', .06); },
     rare: () => { [880, 1109, 1319, 1760].forEach((f, i) => tone(f, .1, 'triangle', i * .07, .05)); },
+    page: () => { tone(420, .05, 'triangle', 0, .03, 300); tone(300, .07, 'triangle', .05, .03, 520); },
     dew: () => tone(660, .08, 'sine', 0, .06, 440),
     hit: () => tone(220, .07, 'square', 0, .05, 110),
     crack: () => { tone(1500, .05, 'square', 0, .03); tone(900, .08, 'square', .04, .03); },
@@ -266,8 +267,9 @@ $('#soundBtn').addEventListener('click', () => { S.sound = !S.sound; save(); hud
 // with Pick a file, has to be answered. Until then this game had its own.
 let cardKind = null;
 const CARD = RDG.card({
-  onOpen() { IN.clear(); setPrompt(''); },
-  onClose() { cv.focus({ preventScroll: true }); },
+  // turning a page draws the card again; the thumb stays on the stick then
+  onOpen() { if (!turning) IN.clear(); setPrompt(''); },
+  onClose() { document.documentElement.classList.remove('journal-open'); cv.focus({ preventScroll: true }); },
 });
 const cardOpen = () => CARD.isOpen() || RDG.menuOpen();
 function openCard(html, kind, focusSel) {
@@ -276,28 +278,35 @@ function openCard(html, kind, focusSel) {
   // stuck ending, so the sun never came up again)
   if (ending && kind !== 'day' && mode !== 'title') wakeUp();
   const same = kind === cardKind && CARD.isOpen();
-  cardKind = kind; $('#card').classList.remove('book');
+  cardKind = kind; $('#card').classList.remove('book', 'journal'); document.documentElement.classList.toggle('journal-open', kind === 'journal');
   CARD.open(html, { focus: focusSel, keep: same, esc: kind === 'title' ? false : kind === 'day' ? 'newDay' : 'close' });
 }
 // The round buttons say what A and B would do with what's in reach (the
 // controls standard: A gentle, B the pick); nothing in reach hides them.
-const A_WORD = { crystal: 'take', pcrystal: 'take', res: 'take', find: 'take', drop: 'take', cache: 'take', item: 'take', bed: 'sleep', stash: 'open', bench: 'open', bridge: 'read', rune: 'read', trader: 'talk' };
+const A_WORD = { crystal: 'take', pcrystal: 'take', res: 'take', find: 'take', drop: 'take', cache: 'take', item: 'take', bed: 'sleep', stash: 'open', bench: 'open', bridge: 'read', rune: 'read', trader: 'talk', page: 'read', hollow: 'look2' };
 function showWords(o, free) {
-  const a = o && (o.kind === 'beetle' ? (free ? 'free' : '') : A_WORD[o.kind]);
-  const b = o && (o.kind === 'beetle' || o.kind === 'icewall');
-  IN.words(a ? t('ctrl.' + a) : '', b ? t('ctrl.hit') : '');
+  const bug = o && (o.kind === 'beetle' || o.kind === 'moth' || o.kind === 'spider');
+  const a = o && (bug ? (free ? 'free' : '') : A_WORD[o.kind]);
+  // a spider on its thread is cut down first
+  const b = o && (o.kind === 'spider' && o.b.st !== 'stunned' ? 'cut' : bug || o.kind === 'icewall' ? 'hit' : '');
+  IN.words(a ? t('ctrl.' + a) : '', b ? t('ctrl.' + b) : '');
 }
 // The frost pick at a frostbit beetle (B), in the tangle and on the road
 // (2b build 2: the road's beetle hits the same way, so it's one helper, not a
 // copy). Three hits shatter it; its crystals drop where at(i) says, in the
 // save under S.drops[where]. True when it shattered.
-function pickHit(b, where, at) {
+// The moth and the spider (b.foe) are smashed in their own list (FW.smashFoe).
+function swingPick() {
   if (!FW.count(S, 'frost_pick')) { SFX.no(); msg('needPick'); return false; }
   if (!FW.work(S)) { SFX.no(); msg('tooTired'); return false; }
+  return true;
+}
+function pickHit(b, where, at) {
+  if (!swingPick()) return false;
   b.hits++; b.flash = .15; SFX.hit(); hud();
   if (b.hits < W.TUNE.pickHits) return false;
   S.drops[where] = S.drops[where] || [];
-  FW.smash(S, b.id).forEach((d, i) => S.drops[where].push({ id: d.id, n: d.n, ...at(i) }));
+  (b.foe ? FW.smashFoe : FW.smash)(S, b.id).forEach((d, i) => S.drops[where].push({ id: d.id, n: d.n, ...at(i) }));
   SFX.crack(); save(); return true;
 }
 function closeCard() {
@@ -324,7 +333,7 @@ function packCard() {
     const food = W.ITEMS[it.id].energy, inQ = S.quick.includes(it.id);
     return thingTile(it.id, it.n, (food ? actBtn('eat', it.id, t('cards.eat'), true) : '') + actBtn(inQ ? 'unquick' : 'quick', it.id, t(inQ ? 'cards.fromQuick' : 'cards.toQuick')), rarityLine(it.id));
   }).join('');
-  openCard(`<h2 id="cardTitle">${t('cards.packT')}</h2><p class="soft">${t('cards.slots', { n: used, max: S.pack.slots })}</p><div class="things">${tiles}</div><div class="row"><button class="btn go" type="button" data-act="close">${t('cards.close')}</button></div>`, 'pack');
+  openCard(`<h2 id="cardTitle">${t('cards.packT')}</h2><p class="soft">${t('cards.slots', { n: used, max: S.pack.slots })}</p><div class="things">${tiles}</div><div class="row">${FW.journal(S).length ? `<button class="btn" type="button" data-act="journal">${t('cards.journal')}</button>` : ''}<button class="btn go" type="button" data-act="close">${t('cards.close')}</button></div>`, 'pack');
 }
 function stashCard() {
   const inPack = S.pack.items.filter(Boolean).map(it => thingTile(it.id, it.n, actBtn('stash', it.id, t('cards.stashPut')), rarityLine(it.id))).join('');
@@ -350,6 +359,55 @@ function runeCard(r) {
   const g = o.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(c, 0, 0, o.width, o.height);
   openCard(`<h2 id="cardTitle">${t('cards.runeT')}</h2><img class="bigpic" src="${o.toDataURL()}" alt="${esc(t('cards.runeT'))}"><div class="row"><button class="btn go" type="button" data-act="close">${t('cards.close')}</button></div>`, 'rune');
 }
+// Sorrel's journal: an open book (Randi, 22 Dec: "could we see the journal as
+// a journal?"; it was a list with a Read button for each page). Two pages
+// side by side, one at a time on a phone held upright. A page you pick up
+// opens the book at that page; after that it's in the pack. The pictures are
+// worked out each time, since freeing or smashing the friend a page names
+// changes it (FW.pageState). Where a page is missing there's a torn stub.
+// From the pack it opens on the shut cover (jAt -1), its runes the hints.
+let jAt = 0, turning = false, centred = 0;
+const jPer = () => matchMedia('(max-width:44rem)').matches ? 1 : 2;
+function findPage(id) { if (FW.takePage(S, id)) { save(); SFX.rare(); } journalCard(FW.journal(S).findIndex(p => p.id === id)); }
+function leaf(j) {
+  if (!j) return '<div class="leaf"></div>';   // the blank side after the last page found
+  if (!j.have) return `<div class="leaf stub"><p>${t('cards.pageMissing')}</p></div>`;
+  const st = FW.pageState(S, j.id), p = STR.pages[j.id];
+  return `<div class="leaf"><img src="${pagePic(j.id, st)}" alt="${esc(p[st] || p.alt)}"><p>${esc(p.say)}</p></div>`;
+}
+const closeRow = () => `<div class="row"><button class="btn go" type="button" data-act="close">${t('cards.close')}</button></div>`;
+function journalCard(at = -1) {
+  if (at < 0) {
+    jAt = -1; const n = W.AREAS.tangle.marks.filter(m => S.marks[m.id]).length;
+    openCard(`<h2 id="cardTitle">${t('cards.journalT')}</h2><button class="jcover" type="button" data-act="jnext" aria-label="${esc(t('cards.openBook'))}" aria-describedby="jcoverPic"><img id="jcoverPic" src="${coverPic(S.marks)}" alt="${esc(t(n ? 'cards.coverAltLit' : 'cards.coverAlt', { n }))}"></button>${closeRow()}`, 'journal', '.jcover');   // A opens it
+    return $('#card').classList.add('journal');
+  }
+  const J = FW.journal(S), per = jPer(), last = Math.floor((J.length - 1) / per) * per;
+  jAt = Math.max(0, Math.min(last, Math.floor(at / per) * per));
+  // the folded paper corners: what a finger, a mouse or Tab turns pages with
+  const fold = (act, word) => `<button class="fold ${act}" type="button" data-act="${act}" aria-label="${esc(t(word))}"></button>`;
+  const turn = fold('jback', 'cards.turnBack') + (jAt < last ? fold('jnext', 'cards.turnOn') : '');
+  openCard(`<h2 id="cardTitle">${t('cards.journalT')}</h2><div class="leaves">${Array.from({ length: per }, (_, i) => leaf(J[jAt + i])).join('')}${turn}</div>${closeRow()}`, 'journal', turning ? '.fold' : null);
+  $('#card').classList.add('journal');
+}
+const turnPage = d => {
+  const was = jAt; turning = true;
+  try { journalCard(jAt < 0 ? Math.min(0, jAt + d) : jAt + d * jPer()); } finally { turning = false; }
+  if (jAt !== was) SFX.page();
+};
+// The stick turns the pages too, a phone's or a controller's (Randi, 22 Dec:
+// "couldnt the joy stick directional act as the page turns instead of
+// buttons?"). One push, one page: it has to sit in the middle a moment first,
+// so the push that walked you to the page doesn't turn it.
+function journalStick(dt) {
+  if (cardKind !== 'journal' || !CARD.isOpen() || RDG.menuOpen()) { centred = 0; return; }
+  const x = IN.stick.on ? IN.stick.x : 0;
+  if (Math.abs(x) < .3) centred += dt;
+  else if (Math.abs(x) > .6 && centred > .12) { centred = 0; turnPage(x > 0 ? 1 : -1); }
+  else if (centred <= .12) centred = 0;
+}
+// the arrow keys turn the pages too, as in How to play
+addEventListener('keydown', e => { if (cardKind === 'journal' && CARD.isOpen() && !RDG.menuOpen() && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); turnPage(e.key === 'ArrowLeft' ? -1 : 1); } });
 function traderCard() {
   const sell = S.pack.items.filter(Boolean).map(it => {
     const p = W.ITEMS[it.id].sell;
@@ -373,6 +431,9 @@ $('#card').addEventListener('click', e => {
   else if (a === 'make') { const to = FW.craft(S, id); if (to) { SFX.make(); msg(to === 'stash' ? 'madeStash' : 'made', { what: itemName(W.RECIPES.find(r => r.id === id).makes || id) }); save(); hud(); } benchCard(); }
   else if (a === 'sell' || a === 'sellAll') { const m = FW.sell(S, id, a === 'sell' ? 1 : FW.count(S, id)); if (m) { SFX.coin(); msg('sold', { m }); } save(); hud(); traderCard(); }
   else if (a === 'buy') { if (FW.buy(S, id)) { SFX.coin(); msg('bought', { what: itemName(id) }); } else { SFX.no(); msg(S.money < W.SHOP.find(s => s.id === id).price ? 'noMoney' : 'packFull'); } save(); hud(); traderCard(); }
+  else if (a === 'journal') journalCard();
+  else if (a === 'jback') turnPage(-1);
+  else if (a === 'jnext') turnPage(1);
   else if (a === 'newDay') newDay();
   else if (a === 'goto') { closeCard(); travel(id); }
   else if (a === 'book') openBook(b.dataset.from || 'welcome');
@@ -505,6 +566,7 @@ function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   const V = VIEWS[mode] || VIEWS.top;
   try {
+    journalStick(dt);
     if (!paused() && VIEWS[mode]) {
       FW.tick(S, dt, false);
       const fresh = !FW.tired(S);
@@ -600,6 +662,29 @@ function BOOK_PAGES() {
       g.drawImage(spr(freed ? 'beetle' : 'beetle_frost', { flip: true }), bx - 6, by - 6);
       const mx = Math.min(116, 20 + k * 30); me(g, mx, mx > 100 ? 40 : 70, k, 'side', mx > 112);
       if (k > 3.2 && !freed) { g.strokeStyle = '#f4fbff'; g.lineWidth = 2; g.beginPath(); g.arc(bx, by - 12, 5, -1.57, -1.57 + (k - 3.2) / 1.3 * 6.28); g.stroke(); }
+    } },
+    { loop: 6, draw: (g, k) => {   // a page on the ground, picked up, and big
+      floor(g); if (k < 2) g.drawImage(PIX.page(), 104, 56);
+      me(g, 40 + Math.min(1, k / 1.8) * 52, 50, k < 1.8 ? k : 0, 'side');
+      if (k > 2) { g.fillStyle = '#efe0ba'; g.fillRect(26, 8, 78, 46); g.fillStyle = '#c9b283'; g.fillRect(26, 52, 78, 2); g.drawImage(spr('sorrel_side0'), 40, 18); g.drawImage(spr('beetle_side'), 60, 21); g.fillStyle = '#5a4433'; g.fillRect(36, 36, 58, 2); g.fillRect(36, 42, 44, 2); }
+    } },
+    { loop: 8, draw: (g, k) => {   // run and the moth comes; stand still and it settles
+      g.fillStyle = '#2a3148'; g.fillRect(0, 0, 160, 96);
+      g.fillStyle = '#1e2030'; for (let i = 0; i < 8; i++) g.fillRect(i * 22 + 4, 14, 10, 50);
+      for (let i = 0; i < 10; i++) { g.drawImage(groundTile('m', 'frost', 10), i * 16, 64); g.drawImage(groundTile('b', 'frost', 10), i * 16, 80); }
+      const running = k < 2.5, x = running ? 16 + k * 24 : 76, l = Math.max(0, Math.min(1, (k - 3) / 1.5)), free = k > 7;
+      me(g, x, 52, running ? k * 1.7 : 0, 'side');
+      const mx = running ? 150 - k * 14 : 115 - l * 21, my = running ? 20 + k * 6 : 35 + l * 21;
+      g.drawImage(spr((free ? 'moth_' : 'moth_frost_') + (Math.floor(k * (l < 1 ? 9 : 2)) % 2 ? 'b' : 'a'), { flip: true }), Math.round(mx), Math.round(my));
+      if (k > 4.8 && !free) { g.strokeStyle = '#f4fbff'; g.lineWidth = 2; g.beginPath(); g.arc(mx + 7, my - 7, 5, -1.57, -1.57 + (k - 4.8) / 2.2 * 6.28); g.stroke(); }
+    } },
+    { loop: 7, draw: (g, k) => {   // looking up at the spider: its eyes shut, you pass; then its thread is cut
+      g.fillStyle = '#20283a'; g.fillRect(0, 0, 160, 96); for (let i = 0; i < 10; i++) { g.drawImage(groundTile('m', 'frost', 15), i * 16, 0); g.drawImage(groundTile('b', 'frost', 15), i * 16, 80); }
+      const cut = k > 4.5, y = cut ? Math.min(68, 26 + (k - 4.5) * 120) : 26, seen = k > 1.2 && !cut;
+      if (!cut) { g.fillStyle = '#dff2ff'; g.fillRect(85, 14, 1, 14); }
+      g.drawImage(spr(seen ? 'spider_frost_shut' : 'spider_frost'), 79, Math.round(y));
+      me(g, k < 1 ? 20 + k * 20 : k < 2 ? 40 : 40 + Math.min(1, (k - 2) / 2) * 76, 66, k > 1 && k < 2 || k > 4 ? 0 : k, 'side', false);
+      if (k > 1 && k < 2) { g.fillStyle = 'rgba(236,244,255,.7)'; for (let i = 0; i < 4; i++) g.fillRect(52 + i * 7, 62 - i * 8, 2, 2); }
     } },
     { loop: 5, draw: (g, k) => {
       floor(g, k < 3 ? 'lit' : 'frost'); g.drawImage(PIX.bed(), 60, 34);

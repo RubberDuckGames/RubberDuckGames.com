@@ -26,7 +26,7 @@ VIEWS.first = (() => {
     // waits for it to be let go (version 1 learned this the hard way)
     waitLetGo = true;
     if (!scenery) buildScenery();
-    makeBeetles();
+    makeBeetles(); makeSpiders();
   }
   // Growth along the corridor walls and strands hanging over the trail: the
   // same every time, a few per floor tile, kept off the middle so you walk
@@ -56,6 +56,7 @@ VIEWS.first = (() => {
     (S.drops.tangle || []).forEach(d => out.push({ kind: 'drop', d, x: d.x, y: d.y }));
     // a cache under a mark you've spotted, the twin of a rune on the road
     FW.caches(A, S).forEach(c => out.push({ kind: 'cache', key: c.key, idr: c.id, n: c.n, x: c.x + .5, y: c.y + .5 }));
+    FW.pagesHere(S, 'tangle').forEach(p => out.push({ kind: 'page', key: 'page:' + p.id, id: p.id, x: p.x + .5, y: p.y + .5 }));
     out.push({ kind: 'bridge', x: A.bridge.x + .5, y: A.bridge.y + .2 });
     return out;
   }
@@ -87,6 +88,7 @@ VIEWS.first = (() => {
     else if (o.kind === 'find') give(o.idr, o.n, () => { FW.take(S, o.key); FW.note(S, 'find'); });
     else if (o.kind === 'cache') give(o.idr, o.n, () => { FW.takeToday(S, o.key); FW.note(S, 'find'); });
     else if (o.kind === 'drop') { if (give(o.d.id, o.d.n, () => {})) S.drops.tangle = (S.drops.tangle || []).filter(d => d !== o.d); }
+    else if (o.kind === 'page') findPage(o.id);
     else if (o.kind === 'bridge') { msg('bridgeCant'); if (!readNoted) { readNoted = true; FW.note(S, 'read'); save(); } }
   }
 
@@ -130,7 +132,7 @@ VIEWS.first = (() => {
     const o = reach(); setPrompt('');
     if (IN.act()) act(o);
     if (IN.hit()) hit(o);
-    showWords(o, o && o.kind === 'beetle' && FW.canFree(o.b, P, bSunny(o.b)));
+    showWords(o, o && (o.kind === 'spider' ? o.b.st === 'stunned' : o.kind === 'beetle' && FW.canFree(o.b, P, bSunny(o.b))));
   }
   function seeAround() {
     const half = TUNE.fov * Math.PI / 360;
@@ -206,15 +208,49 @@ VIEWS.first = (() => {
       }
     });
   }
-  stepMore = dt => stepBeetles(dt);
+  // ---------- The thread spider (22 Dec) ----------
+  // Over one tile of the trail. FW.spiderStep has its rules: unseen, it drops
+  // on you; looked at, it holds still a while; B cuts its thread.
+  let spiders = [];
+  function makeSpiders() {
+    spiders = A.spiders.filter(s => FW.foe(S, s.id) !== 'smashed').map(s => Object.assign(FW.newSpider(s), { foe: true, plain: FW.foe(S, s.id) === 'saved' }));
+  }
+  const seesSpider = s => FW.seesSpider(P, P.pitch, s, A, S);
+  function stepSpiders(dt) {
+    const w = IN.walk(), loud = IN.run && Math.hypot(w.fwd, w.side) > .3;
+    spiders.forEach(s => {
+      s.flash = Math.max(0, s.flash - dt);
+      const was = s.shy > 0, r = FW.spiderStep(s, P, dt, { loud, looked: s.st === 'up' && seesSpider(s), use: IN.use() && facingSpider() === s });
+      if (!was && s.shy > 0 && !s.plain) SFX.dew();
+      if (r.freed) { FW.freeFoe(S, s.id); s.plain = true; s.st = 'up'; SFX.rare(); save(); }
+      if (r.stung) { sting = .4; SFX.hurt(); FW.hurt(S, TUNE.beetleHit); save(); hud(); }
+    });
+  }
+  // on its thread you have to be looking up at it, or facing it once it has
+  // dropped; stunned, it's on the floor in front of you
+  function facingSpider() {
+    return spiders.find(s => {
+      if (s.plain) return false;
+      const dx = s.x - P.x, dy = s.y - P.y, d = Math.hypot(dx, dy);
+      if (s.st === 'up') return d < 1.8 && seesSpider(s);
+      let off = Math.atan2(dy, dx) - P.ang; while (off > Math.PI) off -= 2 * Math.PI; while (off < -Math.PI) off += 2 * Math.PI;
+      return d < TUNE.foeReach + .1 && (d < .45 || Math.abs(off) < Math.PI / 3);
+    }) || null;
+  }
+  function hitSpider(s) {
+    if (s.st !== 'stunned') { if (swingPick()) { FW.cutThread(s); SFX.crack(); hud(); } return; }
+    if (pickHit(s, 'tangle', i => ({ x: s.x + (i - .5) * .4, y: s.y }))) spiders = spiders.filter(x => x !== s);
+    else if (s.flash > 0) s.t = Math.max(s.t, 2);
+  }
+  stepMore = dt => { stepBeetles(dt); stepSpiders(dt); };
   // the beetle in reach comes before anything else you face
   const reachThing = reach;
-  reach = () => { const b = facingBeetle(); return b ? { kind: 'beetle', b } : reachThing(); };
+  reach = () => { const b = facingBeetle(); if (b) return { kind: 'beetle', b }; const s = facingSpider(); return s ? { kind: 'spider', b: s } : reachThing(); };
   const actThing = act;
   // A at a beetle does nothing (held behind it, it frees it); B hits it
-  act = o => o && o.kind === 'beetle' ? null : actThing(o);
+  act = o => o && (o.kind === 'beetle' || o.kind === 'spider') ? null : actThing(o);
   const hitThing = hit;
-  hit = o => o && o.kind === 'beetle' ? hitBeetle(o.b) : hitThing(o);
+  hit = o => o && o.kind === 'beetle' ? hitBeetle(o.b) : o && o.kind === 'spider' ? hitSpider(o.b) : hitThing(o);
   return {
     enter, step, draw, overlay, things, melts, sun, inRoom,
     reach: () => reach(),
@@ -223,7 +259,7 @@ VIEWS.first = (() => {
     scenery() { if (!scenery) buildScenery(); return scenery; },
     pos: () => ({ x: +P.x.toFixed(2), y: +P.y.toFixed(2), ang: +P.ang.toFixed(2), pitch: +P.pitch.toFixed(2) }),
     hook(o) { if (o.step) stepMore = o.step; },
-    get P() { return P; }, get beetles() { return beetles; }, get wallHits() { return wallHits; }, get walkT() { return walkT; },
+    get P() { return P; }, get beetles() { return beetles; }, get spiders() { return spiders; }, get wallHits() { return wallHits; }, get walkT() { return walkT; },
     home, roundR,
   };
 })();

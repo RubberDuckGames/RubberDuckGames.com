@@ -12,6 +12,16 @@ const FW_WORLD = (() => {
     // near it hears you whichever way it faces. Tired was half speed, which
     // was the slowest part of a morning.
     tiredSpeed: .75, runSpeed: 1.7, runCost: 3, runSeen: 1.4, hear: 3,
+    // the moth and the spider (Sorrel's notes, build 2; all ours). foeReach:
+    // how near you act on one. The moth hears running mothHear tiles off and
+    // flies at mothFast, faster than a walk and slower than a run; quiet, it
+    // gives up in mothKeeps seconds. Still for mothStill, it settles by you
+    // for mothSits, then not again for mothRest. After a sting, mothCalm.
+    foeReach: 1, mothHear: 7, mothFast: 3.4, mothSlow: 1.1, mothKeeps: .8, mothStill: 1.2, mothNear: 5, mothSits: 6, mothRest: 5, mothCalm: 5,
+    // the spider drops on you within spiderDrop tiles, spiderFall seconds
+    // after; looked at, it holds still for spiderShy; its thread cut, it lies
+    // stunned for spiderStun
+    spiderDrop: .55, spiderFall: .4, spiderShy: 6, spiderLow: 2, spiderCalm: 4, spiderStun: 5.5,
     beetleHit: 15, faintKeep: .5, spreadDays: 3, pickHits: 3,
     // the beetle up close: it stops this far from you, stings within reach,
     // then backs off for a moment and waits before the next sting (8 Dec:
@@ -180,6 +190,10 @@ const FW_WORLD = (() => {
           { x: 6, y: 7, id: 'lichen_thread' }, { x: 8, y: 4, id: 'bark_chip' }, { x: 17, y: 12, id: 'dew' },
         ].map(shift),
       ],
+      // a thread spider hangs over the only way to the west dead end, where
+      // Sorrel's third page is (22 Dec, ours). Not under a gap in the canopy:
+      // the shaft of light there cut its face in two
+      spiders: [{ id: 's1', x: 8, y: 8 }],
       finds: [{ name: 'barkCache', x: 4, y: 8, id: 'bark_chip', n: 3 }],
       icewall: { x: 15, y: 15 }, behind: { x: 15, y: 16, id: 'crystal_rainbow' }, bridge: { x: 7, y: 12 },
       beetles: [{ id: 'b1', route: [[8, 25], [15, 25], [15, 28], [8, 28]] }],
@@ -222,11 +236,27 @@ const FW_WORLD = (() => {
     // the old walk's two crystals, in the layers' shade now
     items: [{ key: 'road:i0', layer: 'b1', x: -17, id: 'crystal_sky' }, { key: 'road:i1', layer: 'e1', x: 44, id: 'crystal_pink' }],
     runes: [{ id: 'r1', layer: 'b2', x: -17, mark: 'm2', glyph: 1 }, { id: 'r2', layer: 'e1', x: 46, mark: 'm3', glyph: 2 }],
-    // the thing coming: a beetle along the east layer, up onto the path
-    beetles: [{ id: 'rb1', start: { layer: 'e1', x: 51 }, upAt: 49, round: [40, 47] }],
+    // Bramble, who guards Sorrel's second page on the east layer. Until 22
+    // Dec it came along the layer and up onto the path to walk its round
+    // there; the moth is what comes at you on the path now.
+    beetles: [{ id: 'rb1', layer: 'e1', round: [40.5, 46] }],
+    // a frost moth drifts between the path and the west layers, spot to spot
+    moths: [{ id: 'm1', from: -22.5, to: -2, spots: [['path', -8], ['b1', -18], ['b2', -12], ['path', -20], ['b1', -5]] }],
+    // the way down to the hollow, frozen shut until build 4
+    hollow: { layer: 'b2', x: -19 },
   };
 
-  const W = { TUNE, ITEMS, PASTELS, RECIPES, SHOP, SOLID, AREAS, JOURNEY, ROAD, CLEARING_ROWS, CLEARING_AT };
+  // Sorrel's notes (DESIGN.md): the pages in the order the places open, where
+  // each lies, and the friend whose fate changes it. The words are in
+  // STR.pages, the pictures in art.js. Pages 5 to 9 come with their places.
+  const PAGES = [
+    { id: 'p1', area: 'base', x: 2, y: 4 },
+    { id: 'p2', area: 'road', layer: 'e1', x: 42, friend: 'rb1' },
+    { id: 'p3', area: 'tangle', x: 5, y: 8 },
+    { id: 'p4', area: 'road', layer: 'b2', x: -7.5 },
+  ];
+
+  const W = { TUNE, PAGES, ITEMS, PASTELS, RECIPES, SHOP, SOLID, AREAS, JOURNEY, ROAD, CLEARING_ROWS, CLEARING_AT };
   return W;
 })();
 if (typeof module === 'object') module.exports = FW_WORLD;
