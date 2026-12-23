@@ -114,6 +114,7 @@ const ITEMS = {
   rocketHat: { slot: 'hat', name: 'Rocket hat', world: 'museum' },
   medal: { slot: 'neck', name: 'Museum medal', world: 'museum' },
   shark: { slot: 'body', name: 'Shark costume', world: 'ocean' },
+  crab: { slot: 'body', name: 'Crab costume', world: 'ocean' },   // won at the sandcastle, with Crumb's (decided 22 Dec)
   snorkel: { slot: 'face', name: 'Snorkel mask', world: 'ocean' },
   pirateHat: { slot: 'hat', name: 'Pirate hat', world: 'ocean' },
   cavePup: { slot: 'body', name: 'Cave pup costume', world: 'Dino Land' },
@@ -306,6 +307,9 @@ const WEAR_PIX = {
   medal: [12, 9, ['r.r', 'yyy', 'yYy']],
   sharkFin: [7, 3, ['...d', '..dd', '.ddd']],         // the fin on the shark costume's back
   sharkTeeth: [17, 11, ['h.h.h']],
+  crabEyes: [14, -3, ['n..n', 'r..r', 'r..r']],         // the crab costume: eyes on stalks
+  crabClaw: [19, 9, ['.rr.r', 'r..rr', 'rrrr.', '.RR..']],   // a big claw held up in front
+  crabLegs: [3, 14, ['R.R.R....R.R', '.R.R.......R']],
   snorkel: [13, 5, ['uuuuuuuu', '...ullu.', '...uuuu.']],
   pirateHat: [11, -3, ['...nnnn...', '..nnhnnn..', 'nnnnnnnnnn']],
   labCoat: [5, 8, ['hhhhhhhh', 'hhhhhhhh', 'hhgh.hhh', '.hhh.hh.']],   // a white lab coat
@@ -326,11 +330,13 @@ function breadRows(frame, wear) {
   if (wear.body === 'octopus') { over(WEAR_PIX.octoSpots); over(WEAR_PIX.octoArms); }
   if (wear.body === 'dino') over(WEAR_PIX.dinoSpikes);
   if (wear.body === 'shark') { over(WEAR_PIX.sharkFin); over(WEAR_PIX.sharkTeeth); }
+  if (wear.body === 'crab') { over(WEAR_PIX.crabEyes); over(WEAR_PIX.crabLegs); }
   if (wear.body === 'cavePup') over(WEAR_PIX.leopard);
   if (wear.body === 'labCoat') over(WEAR_PIX.labCoat);
   if (wear.neck) over(WEAR_PIX[wear.neck]);
   if (wear.face) over(WEAR_PIX[wear.face]);
   if (wear.back === 'pigTail' || wear.back === 'feathers') over(WEAR_PIX[wear.back]);
+  if (wear.body === 'crab') over(WEAR_PIX.crabClaw);
   if (wear.hat) over(WEAR_PIX[wear.hat]);
   return g.map(r => r.join(''));
 }
@@ -346,6 +352,7 @@ function wearMap(wear) {
   if (wear.body === 'dino') Object.assign(map, { o: COL.L, d: COL.G, p: COL.q });
   if (wear.body === 'cavePup') Object.assign(map, { o: '#e8b35a', d: '#b07a2a', p: '#b07a2a' });
   if (wear.body === 'shark') Object.assign(map, { o: '#8fa3bd', d: '#5f7290', p: '#5f7290' });
+  if (wear.body === 'crab') Object.assign(map, { o: COL.r, d: COL.R, p: COL.R });
   if (wear.feet === 'duckFeet') map.f = COL.b;
   return map;
 }
@@ -612,7 +619,7 @@ function drawHome(t) {
 // it, so small things (the bow tie) still fill their tile. Things not found
 // yet are dark shapes.
 const HANGER = ['......g.....', '.....g.g....', '.......g....', '......g.....', '...gggggg...', '..g......g..', '.gggggggggg.'];
-const ITEM_PIC = { duck: DUCK, duckHat: DUCK_HAT, duckFeet: DUCK_FEET, bowtie: WEAR_PIX.bowtie[2], shades: WEAR_PIX.shades[2], party: WEAR_PIX.party[2], cape: WEAR_PIX.cape[2], pig: PIG, pigSnout: WEAR_PIX.pigSnout[2], pigTail: WEAR_PIX.pigTail[2], cow: COW, cowbell: WEAR_PIX.cowbell[2], horns: WEAR_PIX.horns[2], chicken: CHICKEN, comb: WEAR_PIX.comb[2], feathers: WEAR_PIX.feathers[2], cowboy: WEAR_PIX.vest[2], cowboyHat: WEAR_PIX.cowboyHat[2], bandana: WEAR_PIX.bandana[2], octopus: OCTOPUS[0], starfish: WEAR_PIX.starfish[2], pearls: WEAR_PIX.pearls[2], dino: DINOSAUR, rocketHat: WEAR_PIX.rocketHat[2], medal: WEAR_PIX.medal[2], shark: BIG_SHARK, snorkel: WEAR_PIX.snorkel[2], pirateHat: WEAR_PIX.pirateHat[2], labCoat: ['.hh.hh.', 'hhhhhhh', 'hhh.hhh', 'hhh.hhh', 'hhh.hhh'], goggles: WEAR_PIX.goggles[2], atomPin: WEAR_PIX.atomPin[2], cavePup: BIG_BONE, boneClip: WEAR_PIX.boneClip[2], toothNecklace: WEAR_PIX.toothNecklace[2] };
+const ITEM_PIC = { duck: DUCK, duckHat: DUCK_HAT, duckFeet: DUCK_FEET, bowtie: WEAR_PIX.bowtie[2], shades: WEAR_PIX.shades[2], party: WEAR_PIX.party[2], cape: WEAR_PIX.cape[2], pig: PIG, pigSnout: WEAR_PIX.pigSnout[2], pigTail: WEAR_PIX.pigTail[2], cow: COW, cowbell: WEAR_PIX.cowbell[2], horns: WEAR_PIX.horns[2], chicken: CHICKEN, comb: WEAR_PIX.comb[2], feathers: WEAR_PIX.feathers[2], cowboy: WEAR_PIX.vest[2], cowboyHat: WEAR_PIX.cowboyHat[2], bandana: WEAR_PIX.bandana[2], octopus: OCTOPUS[0], starfish: WEAR_PIX.starfish[2], pearls: WEAR_PIX.pearls[2], dino: DINOSAUR, rocketHat: WEAR_PIX.rocketHat[2], medal: WEAR_PIX.medal[2], shark: BIG_SHARK, crab: CRAB[0], snorkel: WEAR_PIX.snorkel[2], pirateHat: WEAR_PIX.pirateHat[2], labCoat: ['.hh.hh.', 'hhhhhhh', 'hhh.hhh', 'hhh.hhh', 'hhh.hhh'], goggles: WEAR_PIX.goggles[2], atomPin: WEAR_PIX.atomPin[2], cavePup: BIG_BONE, boneClip: WEAR_PIX.boneClip[2], toothNecklace: WEAR_PIX.toothNecklace[2] };
 const picCache = {};
 function pic(rows, dark, colors = {}) {
   const key = rows.join('/') + dark + JSON.stringify(colors);
@@ -651,7 +658,7 @@ function openCloset() {
       b.title = b.getAttribute('aria-label');
       b.innerHTML = `<img alt="" src="${picOf(k, !have)}">`;
       b.onclick = () => {
-        if (!have) return toast(LIST[k].cost ? `In the treat shop: 🦴 ${LIST[k].cost}` : crumb || slot !== 'body' ? `Hidden at the ${LIST[k].world}.` : `Win it at the ${LIST[k].world}.`);
+        if (!have) return toast(LIST[k].cost ? `In the treat shop: 🦴 ${LIST[k].cost}` : (crumb ? !CRUMB_WON.includes(k) : slot !== 'body') ? `Hidden at the ${LIST[k].world}.` : `Win it at the ${LIST[k].world}.`);
         wearing()[slot] = on ? null : k; persist(); sfx.treat(1); openCloset();
       };
       row.append(b);
@@ -1844,6 +1851,7 @@ const CRAB_HAT = ['r...r', 'rr.rr'];
 // frog, barn kitten, foal, astronaut, crab and slime costumes). Six are still
 // hidden (piglet, mouse, chick, clownfish, sea turtle, triceratops), but only
 // twinkle up close. Returns false if Crumb has it already, so next() runs.
+const CRUMB_WON = ['duckling', 'frog', 'kitten', 'foal', 'astronaut', 'crab', 'slime'];   // the rest are hidden
 function crumbWin(k, msg, next) {
   if (S.crumbHave.includes(k)) { if (next) next(); return false; }
   S.crumbHave.push(k); persist();
@@ -1854,7 +1862,11 @@ function stepCastle() {
   G.castleDone = true; sfx.win();
   OCEAN.castle.forEach(([x, y]) => burst(x + .5, y + .5, COL.y));
   for (let i = 0; i < 5; i++) G.treats.push({ x: 22.5 + i, y: 19.6, v: i % 2 ? 2 : 1 });
-  if (!crumbWin('crab', 'The sandcastle is done! For Crumb: the crab costume!')) toast('The sandcastle is done!');
+  // Decided 22 Dec, the middle kid tester's ask: Bread gets a crab costume too,
+  // won with Crumb's, so the two can match. Not counted toward %.
+  const forCrumb = () => crumbWin('crab', 'For Crumb: the crab costume!');
+  if (!S.have.includes('crab')) { S.have.push('crab'); persist(); hold(CRAB[0], 'The sandcastle is done! You won the crab costume!', forCrumb); }
+  else if (!crumbWin('crab', 'The sandcastle is done! For Crumb: the crab costume!')) toast('The sandcastle is done!');
 }
 function drawCastle(t) {
   // the outline in the sand for each spot still empty, and a flag once it's done
