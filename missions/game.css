@@ -58,7 +58,7 @@ canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-acti
 .keys{font-size:.95rem;margin:.4rem 0 0}
 .board .keys{background:#1f1f1f;color:#f5f0dc;padding:.4rem .6rem}
 .stats{display:grid;grid-template-columns:auto auto;gap:.2rem 1rem;justify-content:start;margin:.6rem 0}
-/* touch: the stick on the left, Use and Fire on the right, only on touch screens */
+/* touch: the stick on the left, the round buttons on the right, only on touch screens */
 .talk{position:fixed;z-index:8;left:50%;transform:translateX(-50%);top:4.4rem;display:flex;align-items:center;gap:.7rem;max-width:min(36rem,92vw);background:#fbf7ea;color:var(--ink);border:3px solid #1f2418;padding:.5rem .8rem;box-shadow:.25rem .25rem 0 rgba(0,0,0,.35)}
 .talk canvas{width:3.6rem;height:3.6rem;flex:none;background:#cfe3f5;border:2px solid #1f2418}
 .talk p{margin:0;font-size:1rem;line-height:1.35}
@@ -68,9 +68,7 @@ canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-acti
 .ctrl>*{pointer-events:auto}
 .stick{position:relative;width:8rem;height:8rem;border-radius:50%;background:rgba(255,255,255,.18);border:3px solid rgba(255,255,255,.55);touch-action:none}
 .stick i{position:absolute;left:50%;top:50%;width:3.5rem;height:3.5rem;margin:-1.75rem;border-radius:50%;background:#f4f1e4;opacity:.9}
-.acts{display:flex;gap:.8rem;align-items:flex-end}
-.round{border-radius:50%;font-family:"Press Start 2P",monospace;color:#fff;touch-action:none}
-.use{width:4.5rem;height:4.5rem;font-size:.6rem;background:#4b5b2a;box-shadow:0 .3rem 0 #26300f}
-.fire{width:6.5rem;height:6.5rem;font-size:.85rem;background:#b8322a;box-shadow:0 .35rem 0 #6a1712}
-.round.down{transform:translateY(.25rem);box-shadow:none}
-@media (max-width:30rem){.pill{font-size:.55rem;padding:.3rem .5rem}.hud{top:4.6rem}}
+/* The round buttons are the kit's (RDG.buttons, the controls standard): A
+   on the right, B below it, X above it. Their box lets a finger through. */
+.ctrl>.rdg-btns{pointer-events:none}
+.rdg-btn{font-family:"Press Start 2P",monospace;font-size:.55rem;line-height:1.5}

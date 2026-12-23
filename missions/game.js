@@ -158,7 +158,7 @@ const STR = {
   lostGeneral: 'The general went down.',
   generalOut: 'General',
   wonEscort: 'The blue star flag is up on the DE bunker, and the general made it out with {n} of {m} soldiers.',
-  prisonerKey: 'Take prisoner (E)', prisonerTouch: 'Take prisoner',
+  prisonerKey: 'Take prisoner (Space)', prisonerTouch: 'Take prisoner',
   prisoners: 'Prisoners',
   newGun: 'New gun: {gun}',
   mapAlt: 'The mission map: the trench along the top, roads, hills and buildings with their letters. The target is circled.',
@@ -177,19 +177,20 @@ const STR = {
   cost: 'Costs ${n}',
   buy: 'Buy {gun} for ${n}',
   moneyWon: '+${n}',
-  keysDesk: 'Move: arrows or WASD · Fire: Space · Use: E (drop your explosive) · Reload: R · Retreat: Q',
-  keysTouch: 'Move with the stick. Fire shoots. Use drops your explosive.',
+  keysDesk: 'Move: arrows or WASD · Use: Space · Fire: X · Explosive: C · Reload: R · Retreat: Q',
+  keysTouch: 'Move with the stick. Green uses what you are next to, red fires, blue drops your explosive.',
+  fire: 'Fire', use: 'Use',
   dirDesk: 'Get the mission folder from the desk',
   dirWall: 'Pick weapons at the wall, then get in the copter',
   dirTakeOff: 'Taking off…',
-  useKey: 'Use (E)',
+  useKey: 'Use (Space)',
   useTouch: 'Use',
   dirFlyIn: 'Flying in…',
   dirGo: 'Blow up the DE barracks',
   dirGo_bunker: 'Plant the nuke at the DE bunker',
   dirNuke: 'Nuke planted! Get to the copter: {s}',
-  plantKey: 'Plant nuke (E)', plantTouch: 'Plant nuke',
-  hackKey: 'Hack (E)', hackTouch: 'Hack',
+  plantKey: 'Plant nuke (Space)', plantTouch: 'Plant nuke',
+  hackKey: 'Hack (Space)', hackTouch: 'Hack',
   hacked: 'HACKED',
   nuke: 'Nuke',
   pilotWait: 'I\'ll wait right here, commandos. Plant that nuke and get back fast!',
@@ -204,7 +205,7 @@ const STR = {
   dirCopterComing: 'The copter is on its way: {s}',
   dirRestock: 'Get more {name} at the copter',
   dirRestockComing: 'Out of {name}. The copter brings more: {s}',
-  takeKey: 'Take {gun} (E)', takeTouch: 'Take {gun}',
+  takeKey: 'Take {gun} (Space)', takeTouch: 'Take {gun}',
   alarm: 'ALARM!',
   alarmPill: 'Alarm! The base is coming',
   hp: 'HP {n}',
@@ -799,38 +800,48 @@ function newMission() {
 
 // ---- Input ----
 const keys = new Set();
-let fireHeld = false;
+// The controls standard (#68, 22 Dec): A is the gentle button, B the forceful
+// one, X the one special. Here A is Use (Space, with E and Enter still
+// working), B is Fire (X, held) and the special is the explosive (C). Until
+// then Space fired and Use did two jobs: whatever was in reach, or else it
+// dropped the explosive, so a press meant for a dropped gun a step too far
+// away threw a C4 instead. Reload is still R and Retreat Q.
 addEventListener('keydown', e => {
   // on a card, E (Use in play) presses the card's main button too
   if (!cover.hidden) {
     if (e.key.toLowerCase() === 'e' && !e.repeat) { const b = card.querySelector('.row .btn:last-child'); if (b && !b.disabled) b.click(); }
     return;
   }
+  if (RDG.menuOpen()) return;
   const k = e.key.toLowerCase();
   if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
   keys.add(k);
-  if ((k === 'e' || k === 'enter') && !e.repeat) use();
+  if ((k === ' ' || k === 'e' || k === 'enter') && !e.repeat) use();
+  if (k === 'c' && !e.repeat) throwBoom();
   if (k === 'r') reload(G && G.player);
   if (k === 'q' && !e.repeat) askRetreat();
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
-addEventListener('blur', () => { keys.clear(); fireHeld = false; });
+addEventListener('blur', () => { keys.clear(); });
 const stick = RDG.stick('#stick', '#knob', { reach: .5, travel: 1 });
-// a game controller: A Fire, B Use (and the card's main button), X reload, Y retreat
-RDG.pad({ a: ' ', b: 'e', x: 'r', y: 'q', stick });
-const bFire = document.getElementById('bFire'), bUse = document.getElementById('bUse');
-let fireId = null;
-bFire.addEventListener('pointerdown', e => { fireHeld = true; fireId = e.pointerId; bFire.classList.add('down'); try { bFire.setPointerCapture(e.pointerId); } catch (_) {} });
-for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) bFire.addEventListener(ev, () => { fireHeld = false; bFire.classList.remove('down'); });
-// Let go of the stick and Fire, so a finger still down when a card opens
-// (you went down mid-fight) can't keep hold of them under the card.
-function letGo() {
-  try { if (fireId != null) bFire.releasePointerCapture(fireId); } catch (e) {}
-  fireId = null;
-  stick.letGo();
-  fireHeld = false; bFire.classList.remove('down'); keys.clear();
+// a game controller, on the standard: A Use, B Fire, X the explosive, Start
+// the Menu; the shoulder buttons reload and the triggers ask to retreat
+// (X and Y did those until 22 Dec; no game has a fourth action button)
+RDG.pad({ standard: true, l: 'r', r: 'r', zl: 'q', zr: 'q', stick });
+// The round touch buttons are the kit's: they press Space, X and C, and a
+// held one holds its key, which is how Fire keeps firing. Until 22 Dec they
+// were two of this game's own, Use and a big Fire.
+const BTNS = RDG.buttons({ host: '#acts' });
+let shownBtns = '';
+function showBtns() {
+  const play = phase === 'play' && G && G.kind !== 'hq';
+  const a = useNow() ? t('use') : '', b = play ? t('fire') : '', x = play && canThrow() ? t(pick.boom) : '';
+  const k = a + '|' + b + '|' + x;
+  if (k !== shownBtns) { shownBtns = k; BTNS.label('a', a); BTNS.label('b', b); BTNS.label('x', x); }
 }
-bUse.addEventListener('click', () => use());
+// Let go of the stick and the keys, so a finger still down when a card opens
+// (you went down mid-fight) can't keep hold of them under the card.
+function letGo() { stick.letGo(); keys.clear(); }
 document.getElementById('bRetreat').addEventListener('click', askRetreat);
 
 // ---- Play ----
@@ -1207,30 +1218,39 @@ function soundAlarm(g) {
   shake = Math.max(shake, .3);
   hud();
 }
-function use() {
+// what Use would do where the soldier stands, or null: the word drawn over
+// him and whether the A button is there both come from this
+function useNow() {
   const p = G && G.player;
-  if (phase === 'hq') {
-    const n = nearHq(p);
-    if (n === 'desk') folderCard();
-    else if (n === 'rack') wallCard();
-    else if (n === 'copter' && G.folder) leaveHq();
-    return;
-  }
-  if (phase !== 'play') return;
-  const pr = nearPrisoner(p);
-  if (pr) { pr.prisoner = true; say(pr, 'follow', true); return; }
-  const dr = nearDrop(p);
-  if (dr) return takeGun(dr);
-  const here = nearThing(p);
-  if (here === 'plant') {
+  if (!p || !cover.hidden) return null;
+  if (phase === 'hq') { const n = nearHq(p); return n && !(n === 'copter' && !G.folder) ? { n } : null; }
+  if (phase !== 'play' || G.kind === 'hq') return null;
+  const pr = nearPrisoner(p); if (pr) return { n: 'prisoner', pr };
+  const dr = nearDrop(p); if (dr) return { n: 'gun', dr };
+  const th = nearThing(p); if (th) return { n: th === 'plant' ? 'plant' : 'hack', th };
+  if ((G.targetDown || G.nukeSet || G.retreat) && copterReady() && dist(p, LZ) < 2.6) return { n: 'copter' };
+  return null;
+}
+function use() {
+  const u = useNow(), p = G && G.player;
+  if (!u) return;
+  if (phase === 'hq') { if (u.n === 'desk') folderCard(); else if (u.n === 'rack') wallCard(); else leaveHq(); return; }
+  if (u.n === 'prisoner') { u.pr.prisoner = true; say(u.pr, 'follow', true); return; }
+  if (u.n === 'gun') return takeGun(u.dr);
+  if (u.n === 'plant') {
     const b = STATS.boom.nuke; G.nuke = 0;
     G.booms.push({ kind: 'nuke', x: p.x, y: p.y, t: b.timer, dmg: b.dmg, splash: b.splash });
     G.nukeSet = G.booms[G.booms.length - 1];
     return;
   }
-  if (here && here.kind === 'artillery') { G.hack = { b: here, t: 0 }; return; }
-  if (G.targetDown || G.nukeSet || G.retreat) { if (copterReady() && dist(p, LZ) < 2.6 && (G.mission.kind !== 'escort' || G.generalOut)) board(); return; }
-  if (G.left <= 0) return;
+  if (u.n === 'hack') { G.hack = { b: u.th, t: 0 }; return; }
+  if (G.mission.kind !== 'escort' || G.generalOut) board();
+}
+// the explosive, the X special: not once the target is down or the copter is called
+function canThrow() { return phase === 'play' && G && G.kind !== 'hq' && cover.hidden && !(G.targetDown || G.nukeSet || G.retreat) && G.left > 0; }
+function throwBoom() {
+  if (!canThrow()) return;
+  const p = G.player;
   // 16 Nov, his ask: explosives are for groups of enemies too, so it lands on
   // the nearest one you can see, or a few tiles ahead
   let to = null, best = TUNE.throwAt;
@@ -1388,7 +1408,7 @@ function step(dt) {
   const p = G.player;
   if (p.flash) p.flash = Math.max(0, p.flash - dt);
   walk(p, dt);
-  if (keys.has(' ') || fireHeld) shoot(p, dt, G.guards);
+  if (keys.has('x')) shoot(p, dt, G.guards);
   else { p.cool -= dt; if (p.reload > 0) { p.reload -= dt; if (p.reload <= 0) { p.reload = 0; p.ammo = p.gun.mag; } } }
   for (const g of G.guards) stepGuard(g, dt);
   for (const a of G.allies) stepAlly(a, dt);
@@ -1531,11 +1551,8 @@ function draw(now) {
   // a white flash right as the nuke goes off
   for (const f of G.fx) if (f.nuke && f.t < .6) { ctx.fillStyle = `rgba(255,255,255,${.9 * (1 - f.t / .6)})`; ctx.fillRect(0, 0, cw, ch); }
   // a word over the soldier when Use does something here
-  const p = G.player, dr = phase === 'play' && G.drops ? nearDrop(p) : null;
-  const th = phase === 'play' && G.kind !== 'hq' ? nearThing(p) : null;
-  const pr = phase === 'play' && G.kind !== 'hq' ? nearPrisoner(p) : null;
-  const n = phase === 'hq' ? nearHq(p) : pr ? 'prisoner' : dr ? 'gun' : th === 'plant' ? 'plant' : th ? 'hack' : phase === 'play' && (G.targetDown || G.nukeSet || G.retreat) && copterReady() && dist(p, LZ) < 2.6 ? 'copter' : null;
-  if (n && !(n === 'copter' && G.kind === 'hq' && !G.folder) && cover.hidden) {
+  const p = G.player, u = useNow(), n = u && u.n, dr = u && u.dr;
+  if (n) {
     const touch = matchMedia('(pointer:coarse)').matches, hs = Math.max(12, S_ * .35);
     const w = n === 'prisoner' ? t(touch ? 'prisonerTouch' : 'prisonerKey') : n === 'gun' ? t(touch ? 'takeTouch' : 'takeKey', { gun: t(gunOf(dr.gun).kind) }) : n === 'plant' ? t(touch ? 'plantTouch' : 'plantKey') : n === 'hack' ? t(touch ? 'hackTouch' : 'hackKey') : touch ? t('useTouch') : t('useKey');
     ctx.font = `${hs}px "Press Start 2P", monospace`; ctx.lineWidth = hs / 3;
@@ -1801,7 +1818,8 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   try {
-    if (G && cover.hidden) step(dt);
+    if (G && cover.hidden && !RDG.menuOpen()) step(dt);
+    showBtns();
     if (G && (phase === 'flyin' || phase === 'flyout')) hud();
     draw(now);
   } catch (e) { console.error(e); }
