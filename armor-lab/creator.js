@@ -13,6 +13,12 @@ const CREATOR = (() => {
   let on = false, pid = null, pc = null, c = null, sel = null, tool = 'move', both = true, tray = 'presets', wide = 22, past = [], next = [], dirty = false, host = null;
   const V = () => AL3D.creator, has = () => sel !== null && sel >= 0, part = () => has() ? c.parts[sel] : null;   // (null >= 0 is true)
 
+  const tube = () => F.isTube(c.base), dirAt = p => F.dirOf(p.at[0], p.at[1], c.base);
+  // how far up or down a piece can go
+  const upTo = v => tube() ? F.clamp(v, -100, 100) : F.clamp(v, c.neck <= -89 ? -89 : -56, 89);
+  // a finger covers more of an arm than of a head
+  const finger = () => wide * (tube() ? F.clamp(F.nom(c.base) / F.R0, .4, 1) : 1);
+
   // ---------- Undo ----------
   // keep() before a change. A drag or a slider keeps once, at its start.
   const shot = () => JSON.stringify({ c, pc: { mat: pc.mat, paint: pc.paint, wear: pc.wear, light: pc.light } });
@@ -37,20 +43,20 @@ const CREATOR = (() => {
       if (tool === 'move') {
         if (sel === null || sel < 0 || h.part !== sel) return false;
         // a hold on the picked piece drags it over the part
-        const p = part(), s = p.both && Math.sign(h.dir[0]) !== Math.sign(F.dirOf(...p.at)[0]) ? -1 : 1;
-        act = { k: 'drag', s, from: flip(h.dir, s), at: F.dirOf(...p.at), x, y, went: false }; return true;
+        const p = part(), s = p.both && Math.sign(h.dir[0]) !== Math.sign(dirAt(p)[0]) ? -1 : 1;
+        act = { k: 'drag', s, from: flip(h.dir, s), at: dirAt(p), x, y, went: false }; return true;
       }
       if (['plate', 'line', 'cut'].includes(tool)) { act = { k: 'ink', list: [h] }; return true; }
       keep(); act = { k: 'clay' }; clay(h); return true;
     },
     move(x, y) {
       if (!act) return;
-      if (act.k === 'ink') { const h = V().at(x, y); if (!h) return; const l = act.list[act.list.length - 1]; if (F.dot(l.dir, h.dir) > .9998) return; act.list.push(h); V().draw(act.list, both); return; }
+      if (act.k === 'ink') { const h = V().at(x, y); if (!h) return; const l = act.list[act.list.length - 1]; if (F.gap(l.dir, h.dir, c.base) < .02) return; act.list.push(h); V().draw(act.list, both); return; }
       if (act.k === 'clay') { const h = V().at(x, y); if (h) act.next = h; return; }
       const d = V().onShell(x, y); if (!d) return;
       const p = part(); if (!p) return;
       if (act.k === 'dot') {
-        const f = F.frame(p), near = p.both && Math.sign(d[0]) !== Math.sign(f.c[0]) && Math.abs(d[0]) > .15 ? flip(d, -1) : d, q = F.toLocal(f, near);
+        const f = F.frame(p, c.base), near = p.both && Math.sign(d[0]) !== Math.sign(f.c[0]) && Math.abs(d[0]) > .15 ? flip(d, -1) : d, q = F.toLocal(f, near);
         p.pts[act.i] = [q[0] / p.s[0], q[1] / p.s[1]];
         // a piece across the middle stays even on both sides
         if (both && !p.both && Math.abs(f.c[0]) < .02 && p.k === 'plate' && !p.turn) { const m = act.twin ??= twin(p, act.i); if (m >= 0 && m !== act.i) p.pts[m] = [-p.pts[act.i][0], p.pts[act.i][1]]; }
@@ -59,8 +65,10 @@ const CREATOR = (() => {
       if (act.k === 'drag') {
         if (!act.went) { if (Math.hypot(x - act.x, y - act.y) < 6) return; keep(); act.went = true; }
         // the piece keeps its place under the finger
-        const e = flip(d, act.s), n = F.norm([0, 1, 2].map(i => act.at[i] + e[i] - act.from[i]));
-        const [a, el] = F.aeOf(n); p.at = [Math.round(a * 10) / 10, Math.round(Math.max(-56, Math.min(89, el)) * 10) / 10];
+        const e = flip(d, act.s), t = v => Math.atan2(v[0], v[2]) / F.DEG; let a, el;
+        if (tube()) { a = t(act.at) + t(e) - t(act.from); el = F.aeOf([0, act.at[1] + e[1] - act.from[1], 1], c.base)[1]; a = ((a + 540) % 360) - 180; }
+        else [a, el] = F.aeOf(F.norm([0, 1, 2].map(i => act.at[i] + e[i] - act.from[i])));
+        p.at = [Math.round(a * 10) / 10, Math.round(upTo(el) * 10) / 10];
         // a piece near the middle snaps to it
         if (both && !p.both && Math.abs(p.at[0]) < 5) p.at[0] = 0;
         V().part(sel); V().dots();
@@ -71,7 +79,7 @@ const CREATOR = (() => {
       if (a.k === 'ink') {
         V().draw(null);
         const lift = a.list.map(h => h.lift).sort((m, n) => m - n)[a.list.length >> 1];
-        const p = c.parts.length < F.MAX_PARTS ? F.fromStroke(a.list.map(h => h.dir), { kind: tool, both, lift: lift < .002 ? 0 : lift }) : null;
+        const p = c.parts.length < F.MAX_PARTS ? F.fromStroke(a.list.map(h => h.dir), { kind: tool, both, lift: lift < .002 ? 0 : lift, base: c.base }) : null;
         if (!p) { SFX.none(); if (a.list.length < 4) pick(a.list[0].part); return; }
         keep(); c.parts.push(p); sel = c.parts.length - 1; V().rebuild(); V().select(sel); SFX.build(); done(); return;
       }
@@ -90,8 +98,8 @@ const CREATOR = (() => {
     if (!on || act?.k !== 'clay' || !act.next) return;
     clayT += dt; if (clayT < .03) return;
     const h = act.next, k = Math.min(.06, clayT); clayT = 0;
-    if (tool === 'smooth') F.smooth(c, h.dir, wide * 1.2, both); else F.sculpt(c, h.dir, (tool === 'pull' ? .045 : -.045) * k, wide, both);
-    V().shell(true); V().ring(h, wide);
+    if (tool === 'smooth') F.smooth(c, h.dir, finger() * 1.2, both); else F.sculpt(c, h.dir, (tool === 'pull' ? .045 : -.045) * k * F.clamp(F.nom(c.base) / .14, .4, 1), finger(), both);
+    V().shell(true); V().ring(h, finger());
   }
 
   // ---------- Picking and changing ----------
@@ -103,10 +111,10 @@ const CREATOR = (() => {
   const drawnTools = () => ['plate', 'line', 'cut'].includes(tool);
 
   // the sliders for what's picked: [key, icon, low, high, get, set]
-  const deg = v => Math.round(v);
+  const deg = v => Math.round(v), usual = () => MAKE[pid].base || { w: .14, h: .165, d: .158 };
   const SLIDES = {
     piece: [['wide', .3, 2.6, p => p.s[0], (p, v) => { p.s[0] = v; }], ['tall', .3, 2.6, p => p.s[1], (p, v) => { p.s[1] = v; }], ['deep', 0, 1, p => F.isDrawn(p) ? Math.sqrt((p.t - .001) / .049) : (p.t - .3) / 2.2, (p, v) => { p.t = F.isDrawn(p) ? .001 + v * v * .049 : .3 + v * 2.2; }], ['turn', -180, 180, p => p.turn, (p, v) => { p.turn = deg(v); }]],
-    shell: [['wide', .12, .2, () => c.base.w, (_, v) => { c.base.w = v; }], ['tall', .13, .21, () => c.base.h, (_, v) => { c.base.h = v; }], ['deep', .13, .21, () => c.base.d, (_, v) => { c.base.d = v; }], ['boxy', 0, 1, () => (Math.min(c.base.p, 9) - 2) / 7, (_, v) => { c.base.p = c.base.q = 2 + v * 7; }]],
+    shell: [['wide', .65, 1.5, () => c.base.w / usual().w, (_, v) => { c.base.w = usual().w * v; }], ['tall', .7, 1.35, () => c.base.h / usual().h, (_, v) => { c.base.h = usual().h * v; }], ['deep', .65, 1.5, () => c.base.d / usual().d, (_, v) => { c.base.d = usual().d * v; }], ['boxy', 0, 1, () => (Math.min(c.base.p || 2, 9) - 2) / 7, (_, v) => { c.base.p = 2 + v * 7; if (!tube()) c.base.q = c.base.p; }]],
   };
 
   // ---------- The panel ----------
@@ -115,13 +123,14 @@ const CREATOR = (() => {
     if (!on) return;
     $('#fTools').innerHTML = TOOLS.map(k => btn(`data-tool="${k}"`, ICON(k), t('forge.' + k), { on: k === tool })).join('');
     $('#fTop').innerHTML = btn('data-do="undo"', ICON('undo'), t('forge.undo'), { off: !past.length }) + btn('data-do="redo"', ICON('redo'), t('forge.redo'), { off: !next.length }) + btn('data-do="both"', ICON(both ? 'both' : 'one'), t('forge.both'), { on: both });
-    const p = part(); let h = '';
+    // the other pieces of this part of the body (an arm's three)
+    const p = part(); let h = sel === null ? host.tabs() : '';
     if (['pull', 'push', 'smooth'].includes(tool)) h += slide('brush', 8, 45, wide);
     if (sel === null) {
       // nothing picked: somewhere to start, and pieces to add
       h += `<div class="ftabs">${btn('data-tray="presets"', ICON('presets'), t('forge.presets'), { on: tray === 'presets' })}${btn('data-tray="add"', ICON('add'), t('forge.add'), { on: tray === 'add' })}</div>`;
-      if (tray === 'presets') h += `<div class="shapes">${Object.keys(F.PRESETS).map(k => tile(`data-preset="${k}"`, host.pic(k), t('presets.' + k))).join('')}${tile('data-do="none"', '', t('shapes.none'))}</div>`;
-      else h += `<div class="shapes">${Object.keys(F.KIT).map(k => tile(`data-kit="${k}"`, host.kitPic(k), t('kit.' + k), c.parts.length >= F.MAX_PARTS)).join('')}</div>`;
+      if (tray === 'presets') h += `<div class="shapes">${MAKE.IDS.map(k => tile(`data-preset="${k}"`, null, t((pid === 'helmet' ? 'presets.' : 'sets.') + k), false, 'p:' + k)).join('')}${tile('data-do="none"', '', t('shapes.none'))}</div>`;
+      else h += `<div class="shapes">${F.kitsFor(pid).map(k => tile(`data-kit="${k}"`, null, t('kit.' + k), c.parts.length >= F.MAX_PARTS, 'k:' + k)).join('')}</div>`;
     } else {
       h += SLIDES[sel < 0 ? 'shell' : 'piece'].map(([k, lo, hi, get]) => slide(k, lo, hi, get(p))).join('');
       if (p) h += `<div class="frowb">${p.k === 'plate' || p.k === 'line' ? btn('data-do="sharp"', ICON(p.sharp ? 'sharp' : 'round'), t(p.sharp ? 'forge.sharp' : 'forge.round'), { on: p.sharp }) : ''}${btn('data-do="pboth"', ICON(p.both ? 'both' : 'one'), t('forge.both'), { on: p.both })}${btn('data-do="copy"', ICON('copy'), t('forge.copy'), { off: c.parts.length >= F.MAX_PARTS })}${btn('data-do="bin"', ICON('bin'), t('forge.bin'), { cls: 'bin' })}</div>`;
@@ -132,15 +141,23 @@ const CREATOR = (() => {
       if (role === 'm' || role === 't') h += `<div class="sws">${D.MATS.map(m => sw(`data-mat="${m.id}"`, 'metal', m.look.c, m.id === f.mat, t('mats.' + m.id))).join('')}</div>`;
       if (role === 'm') h += `<div class="sws">${D.PAINTS.map(m => sw(`data-paint="${m.id}"`, 'paint', m.c, m.id === f.paint, t('paints.' + m.id))).join('')}</div>`;
       if (role === 'm' || role === 't') h += `<div class="sws">${D.WEARS.map(w => sw(`data-wear="${w}"`, 'wear-' + w, '', w === f.wear, t('wears.' + w))).join('')}</div>`;
+      if (!p) h += `<div class="frowb">${btn('data-do="all"', ICON('suit'), t('allPieces'))}</div>`;
       if (role === 'l' || role === 'g' || F.KIT[p?.k]?.draw) h += `<div class="sws">${D.LIGHTS.map(l => sw(`data-light="${l.id}"`, 'lightsw', l.c, l.id === f.light, t('lights.' + l.id))).join('')}</div>`;
     }
     const box = $('#fPanel'), was = document.activeElement, key = box.contains(was) && Object.entries(was.dataset)[0];
     box.innerHTML = h; box.querySelectorAll('[data-c]').forEach(b => b.style.setProperty('--c', b.dataset.c));
     // the button just pressed was drawn again: it keeps the focus
     if (key) box.querySelector(`[data-${key[0]}="${CSS.escape(key[1])}"]`)?.focus({ preventScroll: true });
-    $('#cv').classList.toggle('drawing', drawnTools());
+    fill(); $('#cv').classList.toggle('drawing', drawnTools());
   }
-  const tile = (attr, src, word, off) => `<button class="shape" type="button" ${attr} aria-label="${esc(word)}" title="${esc(word)}"${off ? ' disabled' : ''}>${src ? `<img src="${src}" alt="">` : '<b aria-hidden="true">✕</b>'}</button>`;
+  // Pictures are made one a frame, after the panel is up: eight chests at
+  // once held a phone still for a second.
+  let filling = 0;
+  function fill() {
+    const me = ++filling, next = () => { if (me !== filling || !on) return; const b = $('#fPanel [data-pic]'); if (!b) return; const [k, id] = b.dataset.pic.split(':'), src = k === 'p' ? host.pic(id) : host.kitPic(id); b.removeAttribute('data-pic'); b.innerHTML = src ? `<img src="${src}" alt="">` : ''; requestAnimationFrame(next); };
+    requestAnimationFrame(next);
+  }
+  const tile = (attr, src, word, off, later) => `<button class="shape" type="button" ${later ? `data-pic="${later}" ` : ''}${attr} aria-label="${esc(word)}" title="${esc(word)}"${off ? ' disabled' : ''}>${later ? '' : src ? `<img src="${src}" alt="">` : '<b aria-hidden="true">✕</b>'}</button>`;
   const sw = (attr, cls, col, lit, word) => `<button class="sw ${cls}" type="button" ${attr} aria-pressed="${lit}" aria-label="${esc(word)}" title="${esc(word)}"${col ? ` data-c="${col}"` : ''}></button>`;
   const slide = (k, lo, hi, v) => `<label class="slide" title="${esc(t('forge.' + k))}">${ICON(k)}<input type="range" data-slide="${k}" min="${lo}" max="${hi}" step="${(hi - lo) / 100}" value="${v}" aria-label="${esc(t('forge.' + k))}"></label>`;
 
@@ -151,10 +168,12 @@ const CREATOR = (() => {
   function click(e) {
     const b = e.target.closest('button'); if (!b || b.disabled || !on) return;
     const d = b.dataset, p = part();
+    if (d.piece) return host.piece(d.piece);
+    if (d.do === 'all') { host.all(pc); SFX.done(); return; }
     if (d.tool) { tool = d.tool; if (tool !== 'move' && sel !== null) { sel = null; V().select(null); } SFX.pick(); render(); return; }
     if (d.tray) { tray = d.tray; SFX.pick(); render(); return; }
-    if (d.preset) { keep(); c = F.preset(d.preset); sel = null; tool = 'move'; V().set(c, pc, host.power()); SFX.done(); done(); return; }
-    if (d.kit) { keep(); c.parts.push(F.addPart(d.kit)); sel = c.parts.length - 1; tool = 'move'; V().rebuild(); V().select(sel); V().face(F.dirOf(...part().at)); SFX.build(); done(); return; }
+    if (d.preset) { keep(); c = F.preset(d.preset, pid); sel = null; tool = 'move'; V().set(c, pc, host.power()); SFX.done(); done(); return; }
+    if (d.kit) { keep(); c.parts.push(F.addPart(d.kit, 'm', pid)); sel = c.parts.length - 1; tool = 'move'; V().rebuild(); V().select(sel); V().face(dirAt(part())); SFX.build(); done(); return; }
     if (d.role) { change(q => { q.role = d.role; if (d.role === 'd' && q.k === 'plate') q.t = .001; else if (q.k === 'plate' && q.t < .002) q.t = .008; }); SFX.pick(); return; }
     for (const k of ['mat', 'paint', 'wear', 'light']) if (d[k]) { setFin(k, d[k]); SFX.pick(); return; }
     if (d.do === 'undo') return undo();
@@ -163,7 +182,7 @@ const CREATOR = (() => {
     if (d.do === 'none') return host.none();
     if (d.do === 'sharp') { change(q => { q.sharp = !q.sharp; }); SFX.pick(); return; }
     if (d.do === 'pboth') { change(q => { q.both = !q.both; }); SFX.pick(); return; }
-    if (d.do === 'copy') { keep(); const q = JSON.parse(JSON.stringify(p)); q.at[1] = Math.max(-50, q.at[1] - 16); c.parts.push(q); sel = c.parts.length - 1; V().rebuild(); V().select(sel); SFX.build(); done(); return; }
+    if (d.do === 'copy') { keep(); const q = JSON.parse(JSON.stringify(p)); q.at[1] = upTo(q.at[1] > -30 ? q.at[1] - 18 : q.at[1] + 18); c.parts.push(q); sel = c.parts.length - 1; V().rebuild(); V().select(sel); SFX.build(); done(); return; }
     if (d.do === 'bin') { bin(); }
   }
   function bin() { if (!has()) return; keep(); c.parts.splice(sel, 1); sel = null; V().rebuild(); V().select(null); SFX.none(); done(); }
@@ -185,7 +204,7 @@ const CREATOR = (() => {
     if (typing || !p) return false;
     if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); bin(); return true; }
     const go = { ArrowLeft: [-3, 0], ArrowRight: [3, 0], ArrowUp: [0, 3], ArrowDown: [0, -3] }[k];
-    if (go && !e.target.closest?.('button')) { e.preventDefault(); if (!e.repeat) keep(); p.at = [p.at[0] + go[0], Math.max(-56, Math.min(89, p.at[1] + go[1]))]; V().part(sel); V().dots(); done(); return true; }
+    if (go && !e.target.closest?.('button')) { e.preventDefault(); if (!e.repeat) keep(); p.at = [p.at[0] + go[0], upTo(p.at[1] + go[1])]; V().part(sel); V().dots(); done(); return true; }
     return false;
   }
   let wired = false;
@@ -198,14 +217,15 @@ const CREATOR = (() => {
     V().onTap = (x, y) => { if (act) return; const h = V().at(x, y); if (tool !== 'move') return; pick(h ? h.part : null); };
   }
   return {
-    // host: { power(), save(), pic(preset), kitPic(kind), none(), close() }
+    // host: { power(), save(), pic(preset), kitPic(kind), tabs(), piece(id),
+    // all(finish), none(), close() }
     open(id, piece, h) {
-      host = h; pid = id; pc = piece; on = true; dirty = false; past = []; next = []; sel = null; tool = 'move'; act = null; both = true;
-      c = piece.shape === 'custom' && F.clean(piece.custom) || F.preset(F.FROM_OLD[piece.shape] || 'blank'); tray = 'presets';
-      wire(); V().tt.yaw = .55; V().tt.pitch = .08; V().tt.dist = 1.15; V().set(c, pc, host.power());
+      host = h; pid = id; pc = piece; on = true; dirty = false; past = []; next = []; sel = null; tool = 'move'; act = null; both = !['shoulders', 'upper', 'elbow', 'forearm', 'gloves', 'thigh', 'knee', 'shin'].includes(id);   // an arm's two sides aren't alike
+      c = piece.shape === 'custom' && F.clean(piece.custom) || F.preset(id === 'helmet' ? F.FROM_OLD[piece.shape] || 'blank' : MAKE.BY_STYLE[D.shape(id, piece.shape).style] || 'blank', id); tray = 'presets';
+      wire(); V().tt.yaw = .55; V().tt.pitch = MAKE[id].neck > -20 ? .6 : .08; V().set(c, pc, host.power(), MAKE[id].dist);
       $('#forge').hidden = false; render();
     },
     close() { on = false; act = null; $('#forge').hidden = true; $('#cv').classList.remove('drawing'); return dirty; },
-    isOpen: () => on, step, keyed, get custom() { return c; },
+    isOpen: () => on, step, keyed, get custom() { return c; }, get piece() { return pid; },
   };
 })();

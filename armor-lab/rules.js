@@ -11,6 +11,7 @@
 const AL = (() => {
   const D = typeof AL_DATA !== 'undefined' ? AL_DATA : require('./data.js');
   const F = typeof FORGE !== 'undefined' ? FORGE : require('./forge.js');
+  const M = typeof MAKE !== 'undefined' ? MAKE : require('./sets.js');
   const G = 9.8;
   const BODY = 35;          // kg: the wearer, before any armor
   const STEP = 1 / 120;     // physics steps this long
@@ -37,8 +38,9 @@ const AL = (() => {
       // an emblem in the suit's own paint would vanish into it
       if (p.id === 'emblem') s.pieces.emblem.paint = st.paint === 'none' ? 'red' : 'white';
     }
-    // the helmet is a made one, so it can be opened and changed (round 2)
-    if (st.helm) { s.pieces.helmet.shape = 'custom'; s.pieces.helmet.custom = F.preset(st.helm); s.pieces.crest.shape = 'none'; }
+    // made parts all over, so every one can be opened and changed
+    for (const p of D.PIECES) if (st.set && M.has(p.id)) { s.pieces[p.id].shape = 'custom'; s.pieces[p.id].custom = F.preset(st.set, p.id); if (st.soft?.includes(p.id)) s.pieces[p.id].mat = 'leather'; }   // cloth and hide, not plate
+    if (st.set) s.pieces.crest.shape = s.pieces.belt.shape = 'none';
     s.weapons = { right: 'none', left: 'none', mount: 'none', ...st.weapons };
     s.dog = { ...s.dog, ...(st.dog || {}) };
     return s;
@@ -69,7 +71,7 @@ const AL = (() => {
       // a part he made: weighed piece by piece
       if (pc.shape === 'custom' && pc.custom) {
         const w = F.weigh(pc.custom, pc, D.mat), k = p.side ? 2 : 1;
-        kg += w.kg * k; armor += w.armor * k; draw += w.draw * k; if (w.draw) lights += k;
+        kg += w.kg * k; armor += w.armor * k; draw += w.draw * k; supply += w.supply * k; thrust += w.thrust * k; if (w.glide) glide = true; if (w.draw || w.supply) lights += k;
         continue;
       }
       const sh = D.shape(p.id, pc.shape); if (sh.id === 'none') continue;
@@ -137,6 +139,7 @@ const AL = (() => {
       b.gliding = !b.ground && input.jump && st.glide && b.vy < 0;
       if (b.gliding) ay += Math.min(G * .85, -b.vy * 4);
       if (!b.ground || ay > 0) { b.vy += ay * h; b.ground = false; }
+      if (fly && ay > 0 && !b.ground) b.vy = Math.min(b.vy, Math.max(1.5 + 2.5 * clamp(st.lift - 1, 0, 1), b.vy - ay * h));   // no overshooting that top speed
       if (!b.ground) b.vy *= Math.exp(-.35 * h);   // air drag
       // a suit that only just lifts fights its own weight: it wobbles
       b.wob = fly && !b.ground ? clamp(1.4 - st.lift, 0, .4) : 0;

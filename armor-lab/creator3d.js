@@ -23,7 +23,7 @@ export function makeCreator(renderer, cv, env, size, enabled) {
   const disc = new T.Mesh(new T.CircleGeometry(.24, 60), new T.MeshBasicMaterial({ color: 0x4fe3ff, transparent: true, opacity: .06, depthWrite: false, side: T.DoubleSide })); disc.rotation.x = -Math.PI / 2; disc.position.y = -.24; sc.add(disc);
 
   const root = new T.Group(); sc.add(root);
-  let c = null, pc = null, power = 1, shell = null, parts = [], sel = null, bounds = .3;
+  let c = null, pc = null, power = 1, shell = null, parts = [], sel = null, view = 1.15;
   const PICKED = new T.MeshBasicMaterial({ color: 0x4fe3ff, transparent: true, opacity: .28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: T.DoubleSide });
   const drop = o => { if (o) { root.remove(o); dispose(o); } };
   const mark = g => g.traverse(o => { if (o.isMesh && !o.userData.mark) { const m = new T.Mesh(o.geometry, PICKED); m.userData.mark = true; m.raycast = () => { }; o.add(m); } });
@@ -39,14 +39,14 @@ export function makeCreator(renderer, cv, env, size, enabled) {
   const dotTex = (() => { const k = document.createElement('canvas'); k.width = k.height = 64; const g = k.getContext('2d'); g.fillStyle = '#04121a'; g.beginPath(); g.arc(32, 32, 30, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(32, 32, 22, 0, 7); g.fill(); return new T.CanvasTexture(k); })();
   function dots() {
     dotG.clear(); const p = c && c.parts[sel]; if (!p || !F.isDrawn(p)) return;
-    const f = F.frame(p);
-    p.pts.forEach((q, i) => { const d = F.toDir(f, q[0] * p.s[0], q[1] * p.s[1]), s = new T.Sprite(new T.SpriteMaterial({ map: dotTex, depthTest: false, transparent: true, sizeAttenuation: false })); s.scale.setScalar(.026); s.position.set(...d).multiplyScalar(F.radius(c, d) + p.lift + p.t); s.renderOrder = 9; s.userData.i = i; dotG.add(s); });
+    const f = F.frame(p, c.base);
+    p.pts.forEach((q, i) => { const d = F.toDir(f, q[0] * p.s[0], q[1] * p.s[1]), s = new T.Sprite(new T.SpriteMaterial({ map: dotTex, depthTest: false, transparent: true, sizeAttenuation: false })); s.scale.setScalar(.026); s.position.set(...F.point(c, d, p.lift + p.t)); s.userData.out = new T.Vector3(d[0], F.isTube(c.base) ? 0 : d[1], d[2]); s.renderOrder = 9; s.userData.i = i; dotG.add(s); });
   }
   const v = new T.Vector3(), flat = o => { v.copy(o.position).project(cam); const { W, H } = size(); return { x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H }; };
   // the dot under a finger, on the near side only
   function dotAt(x, y, reach) {
     let best = null, far = reach;
-    for (const s of dotG.children) { if (s.position.dot(cam.position) < 0) continue; const p = flat(s), k = Math.hypot(p.x - x, p.y - y); if (k < far) { far = k; best = s.userData.i; } }
+    for (const s of dotG.children) { if (v.copy(cam.position).sub(s.position).dot(s.userData.out) < 0) continue; const p = flat(s), k = Math.hypot(p.x - x, p.y - y); if (k < far) { far = k; best = s.userData.i; } }
     return best;
   }
 
@@ -56,11 +56,11 @@ export function makeCreator(renderer, cv, env, size, enabled) {
   function at(x, y) {
     aim(x, y); const h = ray.intersectObject(root, true).find(k => k.object.userData.part !== undefined);
     if (!h) return null;
-    const r = h.point.length(), d = h.point.clone().divideScalar(r).toArray();
-    return { part: h.object.userData.part, dir: d, lift: Math.max(0, r - F.radius(c, d)) };
+    const q = F.fromPoint(c, h.point.toArray());
+    return { part: h.object.userData.part, dir: q.dir, lift: Math.max(0, q.out - F.radius(c, q.dir)) };
   }
   // the same, but through whatever stands on the shell, for dragging along it
-  function onShell(x, y) { aim(x, y); const h = shell && ray.intersectObject(shell, true)[0]; return h ? h.point.clone().normalize().toArray() : null; }
+  function onShell(x, y) { aim(x, y); const h = shell && ray.intersectObject(shell, true)[0]; return h ? F.fromPoint(c, h.point.toArray()).dir : null; }
 
   // ---------- The finger's own marks ----------
   let ink = null;
@@ -70,13 +70,13 @@ export function makeCreator(renderer, cv, env, size, enabled) {
     if (ink) { sc.remove(ink); ink.children.forEach(l => l.geometry.dispose()); ink = null; }
     if (!list || list.length < 2) return;
     ink = new T.Group(); ink.renderOrder = 8;
-    for (const s of both ? [1, -1] : [1]) { const g = new T.BufferGeometry().setFromPoints(list.map(q => new T.Vector3(q.dir[0] * s, q.dir[1], q.dir[2]).multiplyScalar(F.radius(c, q.dir) + q.lift + .004))); ink.add(new T.Line(g, s > 0 ? INK : INK2)); }
+    for (const s of both ? [1, -1] : [1]) { const g = new T.BufferGeometry().setFromPoints(list.map(q => { const m = F.point(c, q.dir, q.lift + .004); return new T.Vector3(m[0] * s, m[1], m[2]); })); ink.add(new T.Line(g, s > 0 ? INK : INK2)); }
     sc.add(ink);
   }
   const brush = new T.Mesh(new T.TorusGeometry(1, .02, 6, 60), new T.MeshBasicMaterial({ color: 0x4fe3ff, transparent: true, opacity: .8, depthTest: false })); brush.visible = false; brush.renderOrder = 9; sc.add(brush);
   function ringAt(hit, wide) {
     brush.visible = !!hit; if (!hit) return;
-    const r = F.radius(c, hit.dir) + .004; brush.position.set(...hit.dir).multiplyScalar(r); brush.lookAt(brush.position.clone().multiplyScalar(2)); brush.scale.setScalar(r * wide * F.DEG * .8);
+    const d = hit.dir, tube = F.isTube(c.base); brush.position.set(...F.point(c, d, .004)); brush.lookAt(brush.position.x + d[0], brush.position.y + (tube ? 0 : d[1]), brush.position.z + d[2]); brush.scale.setScalar((tube ? F.R0 : F.radius(c, d)) * wide * F.DEG * .8);
   }
 
   const tool = { down: () => false, move() { }, up() { }, cancel() { } };
@@ -91,15 +91,21 @@ export function makeCreator(renderer, cv, env, size, enabled) {
   }
   const api = {
     sc, cam, tt, tool, at, onShell, dotAt, draw, ring: ringAt,
-    // open a part: custom, its finish and the suit's power
-    set(custom, finish, pw) { c = custom; pc = finish; power = pw; sel = null; all(); },
+    // open a part: custom, its finish and the suit's power; far: how far
+    // off it's looked at, so a hand fills the screen as well as a chest does
+    set(custom, finish, pw, far) {
+      c = custom; pc = finish; power = pw; sel = null;
+      if (far) { view = far; tt.limits(far * .33, far * 2); tt.dist = far; ring.scale.setScalar(far / 1.15); ring.position.y = disc.position.y = -.24 * far / 1.15; disc.scale.setScalar(far / 1.15); key.position.set(.5, .8, .9).multiplyScalar(far); const k = key.shadow.camera, w = .3 * far; k.left = k.bottom = -w; k.right = k.top = w; k.far = 3 * far; k.updateProjectionMatrix(); }
+      all();
+    },
     rebuild: all, part, dots,
     // the shell moved: everything on it moves too. quick: just the shell,
     // while a finger is still down
-    shell(quick) { drawShell(quick); if (!quick) { parts.forEach((_, i) => part(i)); dots(); } },
+    shell(quick) { drawShell(quick ? .56 : 1); if (!quick) { parts.forEach((_, i) => part(i)); dots(); } },
     select(i) { sel = i; parts.forEach((_, k) => part(k)); if (i === -1) { drawShell(); mark(shell); } else drawShell(); dots(); },
     // turn to face a direction
-    face(d) { const [a, e] = F.aeOf(d); let k = a * F.DEG - tt.yaw; k = Math.atan2(Math.sin(k), Math.cos(k)); camTo = { yaw: tt.yaw + k, pitch: Math.max(-.6, Math.min(1, e * F.DEG * .7)) }; },
+    face(d) { const [a, el] = F.aeOf(d, c.base), e = F.isTube(c.base) ? 5 : el; let k = a * F.DEG - tt.yaw; k = Math.atan2(Math.sin(k), Math.cos(k)); camTo = { yaw: tt.yaw + k, pitch: Math.max(-.6, Math.min(1, e * F.DEG * .7)) }; },
+    get far() { return view; },
     frame(dt) {
       const { W, H } = size(); cam.aspect = W / H; cam.updateProjectionMatrix();
       if (tt.held) camTo = null;

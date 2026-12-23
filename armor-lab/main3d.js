@@ -490,8 +490,8 @@ function start() {
 
   Object.assign(AL3D, {
     ok: true, mode: 'lab', lab, hall, creator, canvas: cv,
-    presetPic: (id, pc) => thumb('helmet', { ...pc, shape: 'custom', rev: 'p-' + id, custom: FORGE.preset(id) }, labEnv),
-    kitPic: k => pic('kit-' + k, () => { const c = { base: { w: .14, h: .16, d: .155, p: 2, q: 2 }, parts: [] }; return buildPart(c, { ...FORGE.addPart(k), both: false, at: k === 'crest' ? [180, 80] : k === 'brim' ? [0, 10] : [0, k === 'fin' || k === 'ear' ? 40 : 0] }, 0, { mat: 'ceramic', paint: 'none', wear: 'shiny', light: 'cyan' }, 1).group; }),
+    presetPic: (pid, id, pc) => thumb(pid, { ...pc, shape: 'custom', rev: 'p-' + id, custom: FORGE.preset(id, pid) }, labEnv),
+    kitPic: k => pic('kit-' + k, () => { const c = k === 'band' || k === 'skirt' ? FORGE.preset('blank', k === 'band' ? 'forearm' : 'chest') : { base: { w: .14, h: .16, d: .155, p: 2, q: 2 }, parts: [] }; return buildPart(c, { ...FORGE.addPart(k), both: false, at: k === 'skirt' ? [0, -100] : k === 'crest' ? [180, 80] : k === 'brim' ? [0, 10] : [0, k === 'fin' || k === 'ear' ? 40 : 0] }, 0, { mat: 'ceramic', paint: 'none', wear: 'shiny', light: 'cyan' }, 1).group; }),
     thumb: (pid, pc) => thumb(pid, pc, labEnv),
     // the corgi in one piece of armor, for the panel's tiles
     dogThumb: (() => { const kept = new Map(); return (kind, pid, shape, chest) => {

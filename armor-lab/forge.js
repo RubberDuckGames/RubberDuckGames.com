@@ -22,13 +22,29 @@ const FORGE = (() => {
   const MAX_PARTS = 60, MAX_PTS = 40;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
+  // Two kinds of shell. A ball (helmet, shoulders, hands, boots, pack) is
+  // measured out from its middle. A tube (chest, arms, legs) is measured out
+  // from a line up its middle, so a place on it is a turn and a height; its
+  // "direction" is [sin turn, height / R0, cos turn], which mirrors the same
+  // way a ball's does (the first number's sign), so everything built on
+  // directions works on both. Its at[1] is percent of the way up (100) or
+  // down (-100). A tube's sheet is truly flat, as a foam pattern will be.
+  const isTube = b => !!b && b.form === 'tube', nom = b => (b.w + b.d) / 2;
+
   // ---------- Directions ----------
-  const dirOf = (a, e) => { a *= DEG; e *= DEG; return [Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)]; };
-  const aeOf = d => [Math.atan2(d[0], d[2]) / DEG, Math.asin(clamp(d[1], -1, 1)) / DEG];
+  const dirOf = (a, e, b) => { a *= DEG; if (isTube(b)) return [Math.sin(a), e / 100 * b.h / R0, Math.cos(a)]; e *= DEG; return [Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)]; };
+  const aeOf = (d, b) => [Math.atan2(d[0], d[2]) / DEG, isTube(b) ? d[1] * R0 / b.h * 100 : Math.asin(clamp(d[1], -1, 1)) / DEG];
   const dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
   const norm = v => { const l = Math.hypot(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+  // back onto the shell's kind of direction after averaging or blending
+  const fix = (v, b) => { if (!isTube(b)) return norm(v); const l = Math.hypot(v[0], v[2]) || 1; return [v[0] / l, v[1], v[2] / l]; };
+  const mean = (l, b) => fix([0, 1, 2].map(i => l.reduce((s, d) => s + d[i], 0) / l.length), b);
+  const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+  // how far apart two places are, in the sheet's own units
+  const gap = (p, q, b) => isTube(b) ? Math.hypot(wrap(Math.atan2(p[0], p[2]) - Math.atan2(q[0], q[2])) * nom(b) / R0, p[1] - q[1]) : Math.acos(clamp(dot(p, q), -1, 1));
   // A piece's own flat sheet: c its middle, r its right, u its up, turned.
-  function frame(p) {
+  function frame(p, b) {
+    if (isTube(b)) { const t = (p.turn || 0) * DEG, c = dirOf(p.at[0], p.at[1], b); return { tube: true, c, a: p.at[0] * DEG, y: c[1], k: R0 / nom(b), C: Math.cos(t), S: Math.sin(t) }; }
     const a = p.at[0] * DEG, c = dirOf(...p.at), t = (p.turn || 0) * DEG;
     const r = [Math.cos(a), 0, -Math.sin(a)];
     const u = [c[1] * r[2] - c[2] * r[1], c[2] * r[0] - c[0] * r[2], c[0] * r[1] - c[1] * r[0]];
@@ -39,11 +55,13 @@ const FORGE = (() => {
   // distance from the middle is kept, so a big plate wraps round the head
   // instead of stretching (a plain projection ran off to infinity at 90).
   function toDir(f, x, y) {
+    if (f.tube) { const a = f.a + (x * f.C - y * f.S) * f.k; return [Math.sin(a), f.y + x * f.S + y * f.C, Math.cos(a)]; }
     const k = Math.hypot(x, y); if (k < 1e-9) return f.c.slice();
     const C = Math.cos(k), S = Math.sin(k) / k;
     return [0, 1, 2].map(i => f.c[i] * C + (f.r[i] * x + f.u[i] * y) * S);
   }
   function toLocal(f, d) {
+    if (f.tube) { const X = wrap(Math.atan2(d[0], d[2]) - f.a) / f.k, Y = d[1] - f.y; return [X * f.C + Y * f.S, Y * f.C - X * f.S]; }
     const k = Math.acos(clamp(dot(f.c, d), -1, 1)); if (k < 1e-9) return [0, 0];
     const x = dot(f.r, d), y = dot(f.u, d), l = Math.hypot(x, y) || 1;
     return [x / l * k, y / l * k];
@@ -52,30 +70,43 @@ const FORGE = (() => {
   // ---------- The shell ----------
   // base: { w, h, d: half sizes; p: how square seen from above, q: from the
   // side (2 round, 8 a box or a can); bumps: [[a, e, out, width in degrees]] }
+  // a tube: { form: 'tube', w, d: half sizes, h: half its height, p,
+  // prof: [[how far up, -100..100, wide, deep], ...] multipliers, bumps }
   function baseRadius(b, d) {
     const p = b.p || 2, q = b.q || 2;
+    if (isTube(b)) {
+      const v = aeOf(d, b)[1], P = b.prof || [[0, 1, 1]]; let i = 0; while (i < P.length - 1 && v > P[i + 1][0]) i++;
+      const m = P[i], n = P[Math.min(i + 1, P.length - 1)], t = n === m ? 0 : clamp((v - m[0]) / (n[0] - m[0]), 0, 1), k = t * t * (3 - 2 * t), w = b.w * (m[1] + (n[1] - m[1]) * k), z = b.d * (m[2] + (n[2] - m[2]) * k);
+      let r = Math.pow(Math.pow(Math.abs(d[0]) / w, p) + Math.pow(Math.abs(d[2]) / z, p), -1 / p);
+      for (const [a, e, out, wide] of b.bumps || []) { const g = gap(dirOf(a, e, b), d, b) / (wide * DEG); r += out * Math.exp(-g * g); }
+      return r;
+    }
     const xz = Math.pow(Math.pow(Math.abs(d[0]) / b.w, p) + Math.pow(Math.abs(d[2]) / b.d, p), 1 / p);
     let r = Math.pow(Math.pow(xz, q) + Math.pow(Math.abs(d[1]) / b.h, q), -1 / q);
     for (const [a, e, out, wide] of b.bumps || []) { const g = Math.acos(clamp(dot(dirOf(a, e), d), -1, 1)) / (wide * DEG); r += out * Math.exp(-g * g); }
     return r;
   }
   const cell = (i, j) => clamp(j, 0, NE - 1) * NA + ((i % NA) + NA) % NA;
-  function clayAt(clay, d) {
+  function clayAt(clay, d, b) {
     if (!clay) return 0;
-    const [a, e] = aeOf(d), x = (a + 360) % 360 / 5, y = (e + 90) / 5, i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
+    const [a, e] = aeOf(d, b), x = (a + 360) % 360 / 5, y = isTube(b) ? clamp((e + 100) / 200, 0, 1) * (NE - 1) : (e + 90) / 5, i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
     // eased between the cells: straight blending showed the grid as facets
     const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy), g = (m, n) => clay[cell(m, n)] || 0;
     return ((g(i, j) * (1 - sx) + g(i + 1, j) * sx) * (1 - sy) + (g(i, j + 1) * (1 - sx) + g(i + 1, j + 1) * sx) * sy) / 1e4;
   }
-  const radius = (c, d) => Math.max(MIN_R, baseRadius(c.base, d) + clayAt(c.clay, d));
-  const eachCell = fn => { for (let j = 0; j < NE; j++) for (let i = 0; i < NA; i++) fn(dirOf(i * 5, j * 5 - 90), j * NA + i, i, j); };
+  const radius = (c, d) => Math.max(c.base.min || MIN_R, baseRadius(c.base, d) + clayAt(c.clay, d, c.base));
+  // a place on the shell, h above it; and a point in space back to a place
+  // (dir) and how far out it is
+  function point(c, d, h = 0) { const r = radius(c, d) + h; return isTube(c.base) ? [d[0] * r, d[1] * R0, d[2] * r] : [d[0] * r, d[1] * r, d[2] * r]; }
+  function fromPoint(c, v) { if (!isTube(c.base)) { const r = Math.hypot(...v); return { dir: v.map(k => k / r), out: r }; } const r = Math.hypot(v[0], v[2]) || 1e-9; return { dir: [v[0] / r, v[1] / R0, v[2] / r], out: r }; }
+  const eachCell = (b, fn) => { for (let j = 0; j < NE; j++) for (let i = 0; i < NA; i++) fn(dirOf(i * 5, isTube(b) ? j / (NE - 1) * 200 - 100 : j * 5 - 90, b), j * NA + i, i, j); };
   // Push (amount below 0) or pull the clay under a finger. wide: degrees.
   function sculpt(c, d, amount, wide, both) {
     if (!c.clay) c.clay = new Array(NA * NE).fill(0);
     const spots = both && Math.abs(d[0]) > .02 ? [d, [-d[0], d[1], d[2]]] : [d];
-    eachCell((v, k) => {
+    eachCell(c.base, (v, k) => {
       let f = 0;
-      for (const s of spots) { const g = Math.acos(clamp(dot(s, v), -1, 1)) / (wide * DEG); if (g < 1) f = Math.max(f, Math.pow(1 - g * g, 2)); }
+      for (const s of spots) { const g = gap(s, v, c.base) / (wide * DEG); if (g < 1) f = Math.max(f, Math.pow(1 - g * g, 2)); }
       if (f) c.clay[k] = Math.round(clamp(c.clay[k] + amount * f * 1e4, -700, 900));
     });
     return c;
@@ -83,8 +114,8 @@ const FORGE = (() => {
   function smooth(c, d, wide, both) {
     if (!c.clay) return c;
     const was = c.clay.slice(), spots = both ? [d, [-d[0], d[1], d[2]]] : [d];
-    eachCell((v, k, i, j) => {
-      const g = Math.min(...spots.map(s => Math.acos(clamp(dot(s, v), -1, 1)))) / (wide * DEG);
+    eachCell(c.base, (v, k, i, j) => {
+      const g = Math.min(...spots.map(s => gap(s, v, c.base))) / (wide * DEG);
       if (g >= 1) return;
       const avg = (was[cell(i - 1, j)] + was[cell(i + 1, j)] + was[cell(i, j - 1)] + was[cell(i, j + 1)]) / 4;
       c.clay[k] = Math.round(was[k] + (avg - was[k]) * .6 * (1 - g * g));
@@ -111,13 +142,13 @@ const FORGE = (() => {
   }
   // A shape drawn across the middle with both sides on: keep its bigger half
   // and mirror that, so one wobbly stroke comes out even.
-  function even(dirs) {
+  function even(dirs, b) {
     const half = s => {
       const out = [];
       dirs.forEach((p, i) => {
-        const q = dirs[(i + 1) % dirs.length], a = p[0] * s, b = q[0] * s;
+        const q = dirs[(i + 1) % dirs.length], a = p[0] * s, e = q[0] * s;
         if (a >= 0) out.push([a, p[1], p[2]]);
-        if ((a >= 0) !== (b >= 0)) { const k = a / (a - b), m = norm(p.map((v, n) => v + (q[n] - v) * k)); m[0] = 0; m.cross = true; out.push(m); }
+        if ((a >= 0) !== (e >= 0)) { const k = a / (a - e), m = fix(p.map((v, n) => v + (q[n] - v) * k), b); m[0] = 0; m.cross = true; out.push(m); }
       });
       return out;
     };
@@ -133,18 +164,18 @@ const FORGE = (() => {
   // dirs: where the finger went, as directions. kind: 'plate', 'line', or
   // 'cut' (an opening: a plate drawn dark and flat). lift: how high what's
   // already there stands, so a plate drawn on a plate lies on top of it.
-  function fromStroke(dirs, { kind = 'plate', both = true, lift = 0 } = {}) {
+  function fromStroke(dirs, { kind = 'plate', both = true, lift = 0, base } = {}) {
     if (dirs.length < 3) return null;
     const open = kind === 'line';
     let mirror = both;
     if (both) {
       const lo = Math.min(...dirs.map(d => d[0])), hi = Math.max(...dirs.map(d => d[0]));
-      if (lo < -.02 && hi > .02) { mirror = false; if (!open) dirs = even(dirs) || dirs; }
+      if (lo < -.02 && hi > .02) { mirror = false; if (!open) dirs = even(dirs, base) || dirs; }
     }
-    const c = norm([0, 1, 2].map(i => dirs.reduce((s, d) => s + d[i], 0)));
+    const c = mean(dirs, base);
     if (!mirror && both) { c[0] = 0; }
-    const p = { k: open ? 'line' : 'plate', at: aeOf(norm(c)).map(v => Math.round(v * 10) / 10 + 0), turn: 0, s: [1, 1], t: open ? LINE_T : kind === 'cut' ? .001 : PLATE_T, lift: round(lift), role: open ? 't' : kind === 'cut' ? 'd' : 'm', both: mirror };
-    const f = frame(p);
+    const p = { k: open ? 'line' : 'plate', at: aeOf(fix(c, base), base).map(v => Math.round(v * 10) / 10 + 0), turn: 0, s: [1, 1], t: open ? LINE_T : kind === 'cut' ? .001 : PLATE_T, lift: round(lift), role: open ? 't' : kind === 'cut' ? 'd' : 'm', both: mirror };
+    const f = frame(p, base);
     let pts = dirs.map(d => toLocal(f, d));
     if (open) {
       let len = 0; pts.forEach((q, i) => { if (i) len += Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]); });
@@ -182,11 +213,26 @@ const FORGE = (() => {
   const KIT = {
     vent: { kg: .1, armor: 1 }, fin: { kg: .15, armor: 1 }, horn: { kg: .3, armor: 1 }, spike: { kg: .08, armor: .5 },
     crest: { kg: .4, armor: 1, solo: true }, brim: { kg: .5, armor: 3, solo: true }, lamp: { kg: .15, armor: 0, draw: 1 }, eye: { kg: .1, armor: 0, draw: 1 },
-    pod: { kg: .3, armor: 2 }, rivet: { kg: .01, armor: .1 }, strap: { kg: .08, armor: .2 }, hose: { kg: .15, armor: 0 }, antenna: { kg: .05, armor: 0, draw: .5 },
+    pod: { kg: .3, armor: 2 }, rivet: { kg: .01, armor: .1 }, strap: { kg: .08, armor: .2 }, hose: { kg: .15, armor: 0 }, antenna: { kg: .05, armor: 0 },
     ear: { kg: .1, armor: 0 }, bill: { kg: .15, armor: 1, solo: true },
+    // what makes a suit go: a core makes power, a jet pushes (newtons), a
+    // wing glides. As many as he likes; they all weigh, and jets drink power.
+    core: { kg: .8, armor: 1, supply: 100, lit: true }, jet: { kg: .5, armor: 0, thrust: 100, draw: 10, jet: true }, wing: { kg: .8, armor: 1, glide: true },
+    band: { kg: .15, armor: .5, solo: true }, skirt: { kg: 1.2, armor: 5, solo: true }, cape: { kg: .5, armor: 0, solo: true }, blade: { kg: .2, armor: 1 },
   };
+  // which parts go on what: h the helmet, c the chest, b the back, l the arms
+  // and legs (tubes); not listed, it goes anywhere
+  const KIT_ON = { crest: 'h', brim: 'h', ear: 'h', bill: 'h', eye: 'h', core: 'cb', skirt: 'c', band: 'cl', cape: 'b', wing: 'bh' };
+  const kindOf = pid => pid === 'helmet' ? 'h' : pid === 'chest' ? 'c' : pid === 'back' ? 'b' : ['upper', 'forearm', 'thigh', 'shin'].includes(pid) ? 'l' : 's';
+  const kitsFor = pid => Object.keys(KIT).filter(k => !KIT_ON[k] || KIT_ON[k].includes(kindOf(pid)));
   const KIT_AT = { vent: [45, -28], fin: [0, 78], horn: [62, 42], spike: [30, 60], crest: [0, 90], brim: [0, 18], lamp: [0, 45], eye: [22, 8], pod: [90, 0], rivet: [50, 35], strap: [90, -30], hose: [40, -35], antenna: [100, 35], ear: [38, 58], bill: [0, -12] };
-  const addPart = (k, role = 'm') => ({ k, at: KIT_AT[k].slice(), turn: 0, s: [1, 1], t: 1, lift: 0, role, both: !KIT[k].solo && KIT_AT[k][0] !== 0 });
+  // off the helmet a part starts where it can be seen: up front on the
+  // chest and pack, on the outside of an arm or leg, and smaller there
+  const ELSE_AT = { h: null, c: [38, 30], b: [35, 10], l: [60, 20], s: [30, 25] }, SPECIAL = { core: [0, 30], band: [0, -20], skirt: [0, -100], cape: [0, 60], wing: [40, 30], jet: [35, -45] };
+  function addPart(k, role = 'm', pid = 'helmet') {
+    const w = kindOf(pid), at = (w === 'h' && KIT_AT[k] || SPECIAL[k] || ELSE_AT[w] || [40, 20]).slice(), n = w === 'l' || w === 's' ? .7 : 1;
+    return { k, at, turn: 0, s: [n, n], t: n, lift: 0, role, both: !KIT[k].solo && at[0] !== 0 && (w === 'h' || w === 'c' || w === 'b') };
+  }
   const isDrawn = p => p.k === 'plate' || p.k === 'line';
 
   // ---------- What it weighs ----------
@@ -194,16 +240,19 @@ const FORGE = (() => {
   // numbers (data.js) multiply after, piece by piece.
   function weigh(c, pc, matOf) {
     const shell = matOf(pc.mat);
-    let kg = 1.7 * shell.kg, armor = 7 * shell.armor, draw = 0;
+    const size = c.base.size || 1;   // against a helmet's shell
+    let kg = 1.7 * size * shell.kg, armor = 7 * size * shell.armor, draw = 0, supply = 0, thrust = 0, glide = false;
     for (const p of c.parts) {
       const m = matOf(p.fin?.mat || pc.mat), n = p.both ? 2 : 1;
       let k, a, d = 0;
+      const K0 = KIT[p.k], bigness = p.s[0] * p.s[1];
+      if (K0) { supply += (K0.supply || 0) * bigness * n; thrust += (K0.thrust || 0) * bigness * n; if (K0.glide) glide = true; if (K0.jet && c.fuel) supply += K0.draw * bigness * n; }   // a pack carries its own fuel
       if (p.k === 'plate') { const vol = Math.abs(area(p.pts)) * p.s[0] * p.s[1] * R0 * R0 * p.t; k = vol * 2200; a = k * 5; if (p.role === 'l') d = 1; }
       else if (p.k === 'line') { k = .02; a = .1; if (p.role === 'l') d = .5; }
-      else { const K = KIT[p.k], big = p.s[0] * p.s[1]; k = K.kg * big; a = K.armor * big; d = K.draw || 0; }
+      else { const K = KIT[p.k], big = p.s[0] * p.s[1]; k = K.kg * big; a = K.armor * big; d = (K.draw || 0) * (K.jet ? big : 1); }
       kg += k * m.kg * n; armor += a * m.armor * n; draw += d * n;
     }
-    return { kg, armor, draw };
+    return { kg, armor, draw, supply, thrust, glide };
   }
 
   // A loaded one is checked, so a damaged save can't stop the game.
@@ -224,17 +273,18 @@ const FORGE = (() => {
   // abs: an outline in degrees on the head; half: its left half, from the
   // top middle to the bottom middle, mirrored into a whole one.
   const LIN = l => { const o = []; l.forEach((p, i) => { const q = l[(i + 1) % l.length]; for (let k = 0; k < 3; k++) o.push([p[0] + (q[0] - p[0]) * k / 3, p[1] + (q[1] - p[1]) * k / 3]); }); return o; };
-  function abs(list, o = {}) {
-    const dirs = (o.k === 'line' ? list : LIN(list)).map(p => dirOf(...p));
+  // b: the shell it's for, when that's a tube
+  function abs(list, o = {}, b = null) {
+    const dirs = (o.k === 'line' ? list : LIN(list)).map(p => dirOf(...p, b));
     const p = { k: 'plate', turn: 0, s: [1, 1], t: PLATE_T, lift: 0, role: 'm', both: false, sharp: true, ...o };
-    p.at = o.at || aeOf(norm([0, 1, 2].map(i => dirs.reduce((s, d) => s + d[i], 0))));
-    const f = frame(p); let pts = dirs.map(d => toLocal(f, d));
+    p.at = o.at || aeOf(mean(dirs, b), b);
+    const f = frame(p, b); let pts = dirs.map(d => toLocal(f, d));
     if (p.k === 'plate') { if (area(pts) < 0) pts.reverse(); pts = thinLoop(pts, .008); }
     p.pts = pts.map(q => q.map(round)); p.at = p.at.map(v => Math.round(v * 10) / 10 + 0);
     return p;
   }
-  const half = (list, o = {}) => { const m = abs([...list, ...list.slice().reverse().filter(p => p[0] !== 0).map(p => [-p[0], p[1]])], o); m.at[0] = Math.abs(m.at[0]) > 90 ? 180 : 0; return m; };
-  const pair = (list, o = {}) => abs(list, { both: true, ...o });
+  const half = (list, o = {}, b = null) => { const m = abs([...list, ...list.slice().reverse().filter(p => p[0] !== 0).map(p => [-p[0], p[1]])], o, b); m.at[0] = Math.abs(m.at[0]) > 90 ? 180 : 0; return m; };
+  const pair = (list, o = {}, b = null) => abs(list, { both: true, ...o }, b);
   const kit = (k, a, e, o = {}) => ({ ...addPart(k), at: [a, e], both: a !== 0 && a !== 180 && !KIT[k].solo, ...o });
   const PRESETS = {
     // a sealed space helmet: wide visor, brow, cheek guards, ear pods
@@ -317,10 +367,12 @@ const FORGE = (() => {
     // an empty shell, to make the whole thing
     blank: () => ({ base: { w: .14, h: .165, d: .158, p: 2.2, q: 2.3 }, parts: [] }),
   };
-  const preset = id => PRESETS[id]();
+  // the other parts' ready-made ones are in sets.js, by the same names
+  const SETS = {};
+  const preset = (id, pid = 'helmet') => pid === 'helmet' ? PRESETS[id]() : SETS[pid](id);
   // which ready-made one stands in for a version 1 helmet when he opens it
   const FROM_OLD = { greathelm: 'knight', visorhelm: 'knight', tinhat: 'field', domehelm: 'scout', facehelm: 'ace', visorpod: 'ace', boxhelm: 'box', bikehelm: 'scout', none: 'blank' };
 
-  return { DEG, R0, NA, NE, NECK, MAX_PARTS, KIT, KIT_AT, PRESETS, FROM_OLD, clamp, norm, dot, dirOf, aeOf, frame, toDir, toLocal, radius, sculpt, smooth, area, outline, fromStroke, addPart, isDrawn, weigh, clean, preset };
+  return { isTube, nom, fix, mean, gap, point, fromPoint, kitsFor, kindOf, SETS, abs, half, pair, kit, DEG, R0, NA, NE, NECK, MAX_PARTS, KIT, KIT_AT, PRESETS, FROM_OLD, clamp, norm, dot, dirOf, aeOf, frame, toDir, toLocal, radius, sculpt, smooth, area, outline, fromStroke, addPart, isDrawn, weigh, clean, preset };
 })();
 if (typeof module === 'object') module.exports = FORGE;

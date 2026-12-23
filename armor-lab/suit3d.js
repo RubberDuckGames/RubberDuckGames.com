@@ -10,7 +10,7 @@
 // wearer's right is -x.
 import * as THREE from 'three';
 import M3D from '../shared/model3d.js';
-import { buildForge, dispose } from './forge3d.js';
+import { wornForge, dispose } from './forge3d.js';
 
 // data.js is a classic script; its const is in the page's global scope, which modules can read
 const D = AL_DATA;
@@ -143,9 +143,12 @@ function rig() {
   return R;
 }
 // the wearer, a dark lab mannequin: what shows where there's no armor
-function mannequin(R) {
+// slim: under a made chest, whose waist is narrower than he was, or he
+// showed through at the sides
+const SLIM = [.8, .84];
+function mannequin(R, slim) {
   const add = (bone, g, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new T.Mesh(g, SKIN); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.userData.noPick = m.userData.wearer = true; bone.add(m); };
-  add(R.torso, G.caps(.14, .26), 0, .27, 0, 1.25, 1, .78);
+  add(R.torso, G.caps(.14, .26), 0, .27, 0, 1.25 * (slim ? SLIM[0] : 1), 1, .78 * (slim ? SLIM[1] : 1));
   add(R.pelvis, G.caps(.12, .06), 0, .02, 0, 1.25, 1, .8);
   add(R.head, G.ball(.105), 0, .12, .005, 1, 1.12, 1.05);
   add(R.head, G.cyl(.05, .055, .1), 0, 0, 0);
@@ -237,7 +240,7 @@ const SH = {
   chainmail: c => under(c, 1.1, true),
   fatigues: c => { under(c, 1.08, true); c.add('torso', G.box(.06, .05, .02), 't', [.08, .36, .125]); c.add('torso', G.box(.06, .05, .02), 't', [-.08, .36, .125]); },
   bodysuit: c => under(c, 1.06, true),
-  flightsuit: c => { under(c, 1.07, true); c.add('torso', G.box(.01, .4, .01), 't', [0, .25, .132]); },
+  flightsuit: c => { under(c, 1.07, true); c.add('torso', G.box(.01, .4, .01), 't', [0, .25, .115]); },
 
   // --- Chest, armor ---
   breastplate: c => {
@@ -373,7 +376,8 @@ const SH = {
 };
 // the under layer: the mannequin's shape, a little bigger, in cloth or mail
 function under(c, k, limbs) {
-  c.add('torso', G.caps(.14, .26), 'm', [0, .27, 0], 0, [1.25 * k, k, .78 * k]);
+  const slim = c.suit.pieces.chest?.shape === 'custom' ? SLIM : [1, 1];
+  c.add('torso', G.caps(.14, .26), 'm', [0, .27, 0], 0, [1.25 * k * slim[0], k, .78 * k * slim[1]]);
   c.add('pelvis', G.caps(.12, .06), 'm', [0, .02, 0], 0, [1.25 * k, k, .8 * k]);
   if (!limbs) return;
   // just over the body under it, and thin enough to stay inside the plates
@@ -386,6 +390,9 @@ function under(c, k, limbs) {
   }
 }
 function emblem(c, k) {
+  const mc = c.suit.pieces.chest.shape === 'custom' && c.suit.pieces.chest.custom;
+  // on a made chest it lies on the shell, over whatever plate is there
+  if (mc) { const d = FORGE.dirOf(0, 52, mc.base); c.add('torso', outline(k, .012), 'm', [0, MAKE.chest.pos[1] + d[1] * FORGE.R0, FORGE.point(mc, d)[2] + .024], 0, [.036, .036, 1]); return; }
   const chest = c.suit.pieces.chest.shape, z = { none: .12, breastplate: .16, flakvest: .14, trooperplate: .145, coreplate: .148, ribplate: .135, foamslab: .165 }[chest] || .13;
   // the core sits where an emblem would; it goes higher, over it
   const y = chest === 'coreplate' || chest === 'ribplate' ? .43 : .32;
@@ -433,7 +440,7 @@ const FAR = { head: .55, chest: .55, shoulders: .5, arms: .6, hands: .75, legs: 
 // lights: { root, rig, parts: Map(partId -> group), lights: [], jets: [] }.
 export function buildSuit(suit, opt = {}) {
   const R = rig(), power = opt.stats ? opt.stats.power : 1, blue = opt.blueprint || new Set();
-  if (opt.mannequin !== false) mannequin(R);
+  if (opt.mannequin !== false) mannequin(R, suit.pieces.chest?.shape === 'custom');
   const parts = new Map(), lights = [], jets = [];
   const chestPc = suit.pieces.chest;
   const put = (pid, side, boneKey, build, area, label) => {
@@ -455,7 +462,13 @@ export function buildSuit(suit, opt = {}) {
     // a part made in the part creator (round 2)
     if (pc.shape === 'custom') {
       if (!pc.custom) continue;
-      put(p.id, 0, boneFor(p.id, 0), g => { const f = buildForge(pc.custom, pc, power, glow); f.group.position.y = MADE_Y[p.id]; g.add(f.group); lights.push(...f.lights); }, p.area, opt.labels ? opt.labels[p.id] : p.id);
+      const M = MAKE[p.id], rot = M.rot || [0, 0, 0];
+      for (const side of p.side ? [1, -1] : [0]) put(p.id, side, boneFor(p.id, side), g => {
+        const f = wornForge(pc.custom, pc, power, glow), h = new T.Group(), k = side < 0 ? -1 : 1;
+        // the right one is the left one's mirror
+        h.scale.x = k; h.position.set(M.pos[0] * k, M.pos[1], M.pos[2]);
+        f.group.rotation.set(...rot); h.add(f.group); g.add(h); lights.push(...f.lights); jets.push(...f.jets);
+      }, p.area, opt.labels ? opt.labels[p.id] : p.id);
       continue;
     }
     if (!SH[pc.shape]) continue;
@@ -497,8 +510,6 @@ export function buildSuit(suit, opt = {}) {
   }
   return { root: R.root, rig: R, parts, lights, jets };
 }
-// where a made part's middle sits on its bone
-const MADE_Y = { helmet: .135 };
 function boneFor(pid, side) {
   const s = side > 0 ? 'L' : 'R';
   return { hood: 'head', helmet: 'head', crest: 'head', body: 'torso', chest: 'torso', belt: 'pelvis', emblem: 'torso', back: 'torso',

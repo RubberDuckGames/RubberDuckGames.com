@@ -87,22 +87,27 @@ function tris() {
 }
 const scl = (d, r) => [d[0] * r, d[1] * r, d[2] * r];
 
-// coarse: fewer steps, while a finger is pushing (it's redrawn every frame)
-function shellGeo(c, neck, coarse) {
-  const NU = coarse ? 72 : 128, NV = coarse ? 40 : 72, t = tris(), rows = [];
+// The shell, and a rolled edge round each opening. fine: 1 in the creator;
+// less on the suit, or while a finger is pushing (drawn again every frame).
+function shellGeo(c, neck, fine) {
+  const tube = F.isTube(c.base), NU = Math.round(128 * fine / 4) * 4, NV = Math.round((tube ? 56 : 72) * fine), t = tris(), rows = [], lo = tube ? -100 : neck;
+  const R = F.nom(c.base), closed = !tube && neck <= -89;
   for (let j = 0; j <= NV; j++) {
-    const e = neck + (90 - neck) * j / NV, row = [];
-    for (let i = 0; i <= NU; i++) { const a = i / NU * 360 - 180, d = F.dirOf(a, Math.min(e, 89.9)), r = F.radius(c, d); row.push(t.add(scl(d, r), [a / 360 * 9.4, e / 90 * 2.4], j < 3 ? .75 : 1)); }
+    const e = lo + ((tube ? 100 : 90) - lo) * j / NV, row = [];
+    for (let i = 0; i <= NU; i++) { const a = i / NU * 360 - 180, d = F.dirOf(a, tube ? e : Math.max(-89.9, Math.min(e, 89.9)), c.base); row.push(t.add(F.point(c, d), [a * F.DEG * R * 10, tube ? e / 100 * c.base.h * 10 : e * F.DEG * R * 10], j < 2 && !closed ? .75 : 1)); }
     rows.push(row);
   }
   for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const a = rows[j][i], b = rows[j][i + 1], p = rows[j + 1][i], q = rows[j + 1][i + 1]; t.face(a, b, q); t.face(a, q, p); }
   const g = t.geo(), n = g.attributes.normal;
   // the back seam's two edges share their light, or it shows as a line
   for (const row of rows) { const a = row[0], b = row[NU], x = n.getX(a) + n.getX(b), y = n.getY(a) + n.getY(b), z = n.getZ(a) + n.getZ(b), l = Math.hypot(x, y, z) || 1; n.setXYZ(a, x / l, y / l, z / l); n.setXYZ(b, x / l, y / l, z / l); }
-  // a rolled edge round the opening
-  const rim = tris(), loop = (dr, de) => Array.from({ length: NU }, (_, i) => { const d = F.dirOf(i / NU * 360, neck + de); return scl(d, F.radius(c, d) + dr); }), u = Array.from({ length: NU }, (_, i) => [i / NU * 9, 0]);
-  const L = [loop(-.006, -1), loop(.001, -2.6), loop(.006, -1.6), loop(.006, 1.4), loop(-.001, 2.4)];
-  for (let i = 0; i < 4; i++) rim.band(L[i], L[i + 1], u, u.map(q => [q[0], .1 * (i + 1)]), i === 1 ? 1.2 : 1, i === 1 ? 1.2 : 1);
+  if (closed) return { shell: g, rim: null };
+  const rim = tris(), k = Math.min(1, R / .13), step = tube ? .6 * F.R0 / c.base.h : 1;   // degrees on a ball, percent up on a tube
+  for (const [end, s] of tube ? [[-100, 1], [100, -1]] : [[neck, 1]]) {
+    const loop = (dr, de) => Array.from({ length: NU }, (_, i) => F.point(c, F.dirOf(i / NU * 360, end + de * s * step * k, c.base), dr * k)), u = Array.from({ length: NU }, (_, i) => [i / NU * 9, 0]);
+    const L = [loop(-.006, -1), loop(.001, -2.6), loop(.006, -1.6), loop(.006, 1.4), loop(-.001, 2.4)]; if (s < 0) L.reverse();
+    for (let i = 0; i < 4; i++) rim.band(L[i], L[i + 1], u, u.map(q => [q[0], .1 * (i + 1)]), 1.1, 1.1);
+  }
   return { shell: g, rim: rim.geo() };
 }
 
@@ -141,9 +146,10 @@ function fill(P, most) {
   }
   return { pts, tr };
 }
-function plateGeo(c, p, flip) {
-  const f = F.frame(p), P = F.outline(p), seen = d => flip ? [-d[0], d[1], d[2]] : d;
-  const place = (q, h) => { const d = F.toDir(f, q[0], q[1]); return scl(d, F.radius(c, seen(d)) + p.lift + h); };
+function plateGeo(c, p, flip, fine) {
+  const f = F.frame(p, c.base), P = F.outline(p), seen = d => flip ? [-d[0], d[1], d[2]] : d;
+  // on the far side the shell may differ, so it's measured there and mirrored
+  const place = (q, h) => { const d = seen(F.toDir(f, q[0], q[1])), v = F.point(c, d, p.lift + h); return flip ? [-v[0], v[1], v[2]] : v; };
   const uv = q => [q[0] * 1.5, q[1] * 1.5], on = (Q, h) => Q.map(q => place(q, h));
   const thin = p.t < .002, body = tris(), seam = tris();
   const wide = P.reduce((m, q) => Math.max(m, Math.hypot(...q)), 0), b = Math.min(p.t * 4, wide * .16, .045);
@@ -155,14 +161,16 @@ function plateGeo(c, p, flip) {
     body.band(on(P, p.t * .55), on(mid, p.t * .88), u, mid.map(uv), 1.35, 1.5);
     body.band(on(mid, p.t * .88), on(top, p.t), mid.map(uv), top.map(uv), 1.3, 1.04);
   }
-  const g = fill(top, .07), ids = g.pts.map(q => body.add(place(q, p.t), uv(q)));
+  const g = fill(top, fine < .4 ? .22 : fine < 1 ? .13 : .07), ids = g.pts.map(q => body.add(place(q, p.t), uv(q)));
   g.tr.forEach(t => body.face(ids[t[0]], ids[t[1]], ids[t[2]]));
   return { body: body.geo(), seam: thin ? null : seam.geo() };
 }
-function lineGeo(c, p, flip) {
-  const f = F.frame(p), P = F.outline(p).map(q => { const d = F.toDir(f, q[0], q[1]); return new T.Vector3(...scl(d, F.radius(c, flip ? [-d[0], d[1], d[2]] : d) + p.lift + p.t * .35)); });
-  return shade(new T.TubeGeometry(new T.CatmullRomCurve3(P), Math.max(8, P.length * 2), p.t, 8, false));
+function lineGeo(c, p, flip, fine) {
+  const f = F.frame(p, c.base), P = F.outline(p).map(q => { const d = F.toDir(f, q[0], q[1]), v = F.point(c, flip ? [-d[0], d[1], d[2]] : d, p.lift + p.t * .35); return new T.Vector3(flip ? -v[0] : v[0], v[1], v[2]); });
+  return shade(new T.TubeGeometry(new T.CatmullRomCurve3(P), Math.max(8, Math.round(P.length * (fine < 1 ? 1 : 2))), p.t, fine < 1 ? 6 : 8, false));
 }
+// texture places in decimetres, for shapes that come with other ones
+function grain(g, x, y = x) { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * x, u.getY(i) * y); return g; }
 // a plain geometry gets the all-one shades the surfaces expect
 function shade(g, k = 1) { g.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(k), 3)); return g; }
 
@@ -174,9 +182,9 @@ function slab(w, h, d, r = .004) {
   const s = new T.Shape(), x = w / 2, y = h / 2; r = Math.min(r, x * .9, y * .9);
   s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.quadraticCurveTo(x, -y, x, -y + r); s.lineTo(x, y - r); s.quadraticCurveTo(x, y, x - r, y); s.lineTo(-x + r, y); s.quadraticCurveTo(-x, y, -x, y - r); s.lineTo(-x, -y + r); s.quadraticCurveTo(-x, -y, -x + r, -y);
   const b = Math.min(.0022, d * .3), g = new T.ExtrudeGeometry(s, { depth: d - b, bevelEnabled: true, bevelThickness: b, bevelSize: -b, bevelOffset: 0, bevelSegments: 2, curveSegments: 4 });
-  return shade(g);
+  return shade(grain(g, 10));
 }
-const cut = (pts, d, bev = .0025) => { const s = new T.Shape(pts.map(p => new T.Vector2(...p))); const g = new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 2, curveSegments: 8 }); g.translate(0, 0, -d / 2); return shade(g); };
+const cut = (pts, d, bev = .0025) => { const s = new T.Shape(pts.map(p => new T.Vector2(...p))); const g = new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 2, curveSegments: 8 }); g.translate(0, 0, -d / 2); return shade(grain(g, 10)); };
 // a tube that narrows along a curve, with rings like a real horn's
 function taper(pts, r0, r1, rings = 0) {
   const cv = new T.CatmullRomCurve3(pts.map(p => new T.Vector3(...p))), n = 40, g = new T.TubeGeometry(cv, n, 1, 14, false), a = g.attributes.position, v = new T.Vector3();
@@ -198,6 +206,11 @@ const KITS = {
   hose: () => [['t', mv(Cyl(.0125, .0125, .012), 0, 0, .006, UP)], ['m', taper([[0, 0, .004], [.004, -.004, .024], [.03, -.012, .032], [.06, -.01, .016], [.072, 0, -.012]], .008, .008, 26)], ['t', mv(Cyl(.0125, .0125, .01), .068, -.001, -.003, UP)]],
   antenna: () => [['m', mv(Cyl(.008, .01, .014), 0, 0, .007, UP)], ['t', taper([[0, 0, .01], [0, .02, .02], [-.004, .13, .012]], .0028, .0012)], ['l', mv(new T.SphereGeometry(.0045, 12, 8), -.004, .132, .012)]],
   ear: () => [['m', mv(cut([[-.034, 0], [.034, 0], [.012, .066], [0, .078], [-.012, .062]], .012, .005), 0, 0, -.004, UP)], ['t', mv(cut([[-.018, .006], [.018, .006], [.004, .052], [-.004, .052]], .004, .002), 0, .009, 0, UP)]],
+  core: () => [['t', mv(Cyl(.046, .05, .012, 6), 0, 0, .006, UP)], ['m', mv(new T.TorusGeometry(.036, .006, 10, 6), 0, 0, .013)], ['l', mv(Cyl(.03, .033, .012, 6), 0, 0, .009, UP)], ...[0, 1, 2].map(i => ['t', mv(new T.BoxGeometry(.06, .003, .003), 0, 0, .0155, 0, 0, i * 1.047 + .52)])],
+  jet: () => [['t', mv(Cyl(.02, .024, .014), 0, 0, .007, UP)], ['m', mv(new T.LatheGeometry([[.014, .01], [.016, .022], [.024, .036], [.03, .054], [.027, .054], [.02, .034], [.012, .022]].map(p => new T.Vector2(...p)), 26), 0, 0, 0, UP)], ['d', mv(new T.CircleGeometry(.02, 20), 0, 0, .03)], ['l', mv(new T.TorusGeometry(.0245, .0022, 8, 26), 0, 0, .046)]],
+  wing: () => [['t', mv(Cyl(.018, .022, .02), 0, 0, .01, UP)], ['m', taper([[0, 0, .01], [.05, .09, .05], [.16, .19, .06], [.36, .2, .05]], .012, .004)], ...[[.05, .07, -.12, .3], [.12, .15, -.16, .36], [.21, .185, -.13, .33], [.3, .195, -.08, .26]].map(([x, y, dx, l], i) => ['m', mv(cut([[0, 0], [.055, .004], [.03 - dx * .2, -l * .8], [-.012 - dx * .2, -l]], .003, .0012), x, y, .054 - i * .002)]), ...[[.09, .11, .22], [.17, .17, .22], [.26, .19, .18]].map(([x, y, l]) => ['t', mv(cut([[0, 0], [.05, .003], [.036, -l]], .002, .001), x, y, .05)])],
+  blade: () => [['t', slab(.02, .05, .008)], ['m', mv(cut([[-.006, 0], [.006, 0], [.004, .1], [-.002, .15], [-.007, .09]], .002, .0016), 0, -.01, .014, .35)]],
+  cape: () => { const g = new T.PlaneGeometry(.4, .92, 24, 30), a = g.attributes.position; for (let i = 0; i < a.count; i++) { const x = a.getX(i), k = .5 - a.getY(i) / .92; a.setXYZ(i, x * (.75 + k * .55), -k * .92 + .02, .02 + Math.cos(x * 34) * .013 * (.3 + k) + k * .1 - k * k * .06); } g.computeVertexNormals(); return [['m', shade(grain(g, 4, 9))], ['t', mv(new T.SphereGeometry(.018, 16, 10), -.14, .012, .024)], ['t', mv(new T.SphereGeometry(.018, 16, 10), .14, .012, .024)]]; },
   bill: () => [['m', mv(new T.SphereGeometry(.058, 28, 14).scale(1, .3, 1), 0, .008, .032, .12)], ['t', mv(new T.SphereGeometry(.052, 28, 14).scale(1, .22, .92), 0, -.012, .026, .3)]],
 };
 function kitGeo(k) { if (!made.has(k)) made.set(k, KITS[k]()); return made.get(k); }
@@ -227,42 +240,103 @@ function brimGeo(c, p) {
   return [['m', g.geo()]];
 }
 
+// a strap all the way round an arm, a leg or the waist, with its buckle
+function bandGeo(c, p) {
+  const g = tris(), n = 72, half = 11 * p.s[1] * .15 / c.base.h * .9, th = .005 * p.t, loop = (de, h) => Array.from({ length: n }, (_, i) => F.point(c, F.dirOf(i / n * 360, p.at[1] + de, c.base), p.lift + h)), u = v => Array.from({ length: n }, (_, i) => [i / n * 9 * F.nom(c.base) / .15, v]);
+  const L = [loop(half, 0), loop(half, th * .7), loop(half * .8, th), loop(-half * .8, th), loop(-half, th * .7), loop(-half, 0)];
+  for (let i = 0; i < 5; i++) g.band(L[i + 1], L[i], u(i * .1 + .1), u(i * .1), i === 1 || i === 3 ? 1.3 : 1, i === 1 || i === 3 ? 1.3 : 1);
+  return [['m', g.geo()]];
+}
+// plates hanging from the bottom of a breastplate, each over the next
+function skirtGeo(c, p) {
+  const out = { m: tris(), t: tris() }, N = 10, len = .15 * p.s[1], open = .045 * p.s[0], th = .004 * p.t, b = c.base, y0 = p.at[1];
+  for (let i = 0; i < N; i++) {
+    const a0 = i * 360 / N - 20, a1 = (i + 1) * 360 / N - 12 + 18, up = i % 2 ? .006 : 0, U = 6, V = 6;
+    for (const [role, inn, h0] of [['t', 0, 0], ['m', .1, th * .8]]) {
+      const G = out[role], rows = [];
+      for (let k = 0; k <= V; k++) { const v = inn * .4 + (1 - inn) * k / V, row = []; for (let m = 0; m <= U; m++) { const w = inn + (1 - 2 * inn) * m / U, a = a0 + (a1 - a0) * w, d = F.dirOf(a, y0, b), r = F.radius(c, d) + .008 + up + h0 + open * v; row.push(G.add([d[0] * r, d[1] * F.R0 - len * v * (1 - .16 * Math.pow(Math.abs(w * 2 - 1), 3) * v), d[2] * r], [a / 60, v], m === 0 || m === U || k === V ? 1.35 : 1)); } rows.push(row); }
+      for (let k = 0; k < V; k++) for (let m = 0; m < U; m++) { G.face(rows[k][m], rows[k + 1][m], rows[k + 1][m + 1]); G.face(rows[k][m], rows[k + 1][m + 1], rows[k][m + 1]); }
+    }
+  }
+  return [['t', out.t.geo()], ['m', out.m.geo()]];
+}
+const WRAP = { crest: crestGeo, brim: brimGeo, band: bandGeo, skirt: skirtGeo };
+
 // ---------- The whole part ----------
 // buildForge(custom, pc, power, glow): a group; every piece's meshes carry
 // userData.part, its place in the list (-1 the shell), so a tap finds it.
 const NECKS = c => c.neck ?? F.NECK;
-export function buildShell(c, pc, power, coarse) {
-  const g = new T.Group(), s = shellGeo(c, NECKS(c), coarse), sp = { ...pc, ...(c.fin || {}) };
-  for (const [geo, role] of [[s.shell, 'm'], [s.rim, 't']]) { const m = new T.Mesh(geo, forgeLook(sp, role, power)); m.userData.part = -1; m.userData.own = true; g.add(m); }
+export function buildShell(c, pc, power, fine = 1) {
+  const g = new T.Group(), s = shellGeo(c, NECKS(c), fine), sp = { ...pc, ...(c.fin || {}) };
+  for (const [geo, role] of [[s.shell, 'm'], [s.rim, 't']]) { if (!geo) continue; const m = new T.Mesh(geo, forgeLook(sp, role, power)); m.userData.part = -1; m.userData.own = true; g.add(m); }
   return g;
 }
-export function buildPart(c, p, i, pc, power, glow) {
-  const g = new T.Group(), fin = { ...pc, ...(p.fin || {}) }, lights = [];
+export function buildPart(c, p, i, pc, power, glow, fine = 1) {
+  const g = new T.Group(), fin = { ...pc, ...(p.fin || {}) }, lights = [], jets = [];
   const put = (parent, geo, role, own) => { const m = new T.Mesh(geo, forgeLook(fin, role, power)); m.userData.part = i; m.userData.own = own; m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
   for (const side of p.both ? [1, -1] : [1]) {
     const h = new T.Group(); h.scale.x = side; g.add(h);
-    if (p.k === 'plate') { const q = plateGeo(c, p, side < 0); put(h, q.body, p.role, true); if (q.seam) put(h, q.seam, 'd', true); }
-    else if (p.k === 'line') put(h, lineGeo(c, p, side < 0), p.role, true);
-    else if (p.k === 'crest' || p.k === 'brim') for (const [role, geo] of (p.k === 'crest' ? crestGeo : brimGeo)(c, p)) { const m = put(h, geo, role === 'm' ? p.role : role, true); if (p.k === 'crest' && role === 't') m.material = forgeLook(pc, 't', power); }
+    if (p.k === 'plate') { const q = plateGeo(c, p, side < 0, fine); put(h, q.body, p.role, true); if (q.seam) put(h, q.seam, 'd', true); }
+    else if (p.k === 'line') put(h, lineGeo(c, p, side < 0, fine), p.role, true);
+    else if (WRAP[p.k]) for (const [role, geo] of WRAP[p.k](c, p)) { const m = put(h, geo, role === 'm' ? p.role : role, true); if (p.k === 'crest' && role === 't') m.material = forgeLook(pc, 't', power); }
     else {
-      const f = F.frame(p), d = side < 0 ? [-f.c[0], f.c[1], f.c[2]] : f.c, r = F.radius(c, d) + p.lift, k = new T.Group();
+      const f = F.frame(p, c.base), k = new T.Group(), P = (x, y, h = 0) => { const q = F.toDir(f, x, y), v = F.point(c, side < 0 ? [-q[0], q[1], q[2]] : q, h); return new T.Vector3(side < 0 ? -v[0] : v[0], v[1], v[2]); };
       // stands on the shell as it leans there, not straight out from the middle
-      const e = .05, P = (x, y) => { const q = F.toDir(f, x, y); return new T.Vector3(...scl(q, F.radius(c, side < 0 ? [-q[0], q[1], q[2]] : q))); };
-      const X = P(e, 0).sub(P(-e, 0)).normalize(), Y = P(0, e).sub(P(0, -e)), Z = X.clone().cross(Y).normalize(); Y.copy(Z).cross(X).normalize();
-      k.matrixAutoUpdate = false; k.matrix.makeBasis(X.multiplyScalar(p.s[0]), Y.multiplyScalar(p.s[1]), Z.multiplyScalar(p.t)).setPosition(...scl(f.c, r));
+      const e = .05, X = P(e, 0).sub(P(-e, 0)).normalize(), Y = P(0, e).sub(P(0, -e)), Z = X.clone().cross(Y).normalize(), at = P(0, 0); Y.copy(Z).cross(X).normalize(); at.addScaledVector(Z, p.lift);
+      k.matrixAutoUpdate = false; k.matrix.makeBasis(X.multiplyScalar(p.s[0]), Y.multiplyScalar(p.s[1]), Z.multiplyScalar(p.t)).setPosition(at);
       h.add(k);
       for (const [role, geo] of kitGeo(p.k)) { put(k, geo, role === 'm' ? p.role : role, false); }
     }
-    if (glow && (p.role === 'l' || F.KIT[p.k]?.draw)) {
-      const lc = (D.LIGHTS.find(l => l.id === fin.light) || D.LIGHTS[0]).c, f = F.frame(p), s = glow(lc, p.k === 'plate' ? .1 : .07); s.position.set(...scl(f.c, F.radius(c, f.c) + p.lift + .02)); s.material.opacity = Math.min(1, .1 + power * .6); h.add(s); lights.push(s);
+    const K = F.KIT[p.k];
+    if (glow && p.k !== 'line' && (p.role === 'l' || K?.draw || K?.lit)) {
+      const lc = (D.LIGHTS.find(l => l.id === fin.light) || D.LIGHTS[0]).c, d = F.frame(p, c.base).c, v = F.point(c, side < 0 ? [-d[0], d[1], d[2]] : d, p.lift + (K?.jet ? .06 * p.t : .02)), s = glow(lc, K?.lit ? .2 : K?.jet ? .09 * p.s[0] : Math.min(.1, F.nom(c.base) * .6)); s.position.set(side < 0 ? -v[0] : v[0], v[1], v[2]); s.material.opacity = Math.min(1, .1 + power * .6); h.add(s); (K?.jet ? jets : lights).push(s);
     }
   }
-  return { group: g, lights };
+  return { group: g, lights, jets };
 }
-export function buildForge(c, pc, power, glow) {
-  const g = new T.Group(), lights = [];
-  g.add(buildShell(c, pc, power));
-  c.parts.forEach((p, i) => { const b = buildPart(c, p, i, pc, power, glow); g.add(b.group); lights.push(...b.lights); });
-  return { group: g, lights };
+export function buildForge(c, pc, power, glow, fine = 1) {
+  const g = new T.Group(), lights = [], jets = [];
+  g.add(buildShell(c, pc, power, fine));
+  c.parts.forEach((p, i) => { const b = buildPart(c, p, i, pc, power, glow, fine); g.add(b.group); lights.push(...b.lights); jets.push(...b.jets); });
+  return { group: g, lights, jets };
+}
+
+// ---------- On the suit ----------
+// A whole suit is a dozen and a half made parts of up to forty pieces each:
+// as it is, over a thousand separate things to draw, twice with shadows. On
+// the suit each part is melted into one mesh a material, and kept until the
+// part or its finish changes, so changing one thing doesn't build them all.
+function melt(root) {
+  root.updateMatrixWorld(true);
+  const by = new Map(), v = new T.Vector3(), nm = new T.Matrix3();
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    if (!by.has(o.material)) by.set(o.material, { p: [], n: [], u: [], c: [], i: [] });
+    const B = by.get(o.material), g = o.geometry, a = g.attributes, base = B.p.length / 3, turned = o.matrixWorld.determinant() < 0; nm.getNormalMatrix(o.matrixWorld);
+    for (let k = 0; k < a.position.count; k++) { v.fromBufferAttribute(a.position, k).applyMatrix4(o.matrixWorld); B.p.push(v.x, v.y, v.z); v.fromBufferAttribute(a.normal, k).applyMatrix3(nm).normalize(); B.n.push(v.x, v.y, v.z); B.u.push(a.uv ? a.uv.getX(k) : 0, a.uv ? a.uv.getY(k) : 0); if (a.color) B.c.push(a.color.getX(k), a.color.getY(k), a.color.getZ(k)); else B.c.push(1, 1, 1); }
+    const n = g.index ? g.index.count : a.position.count, at = k => base + (g.index ? g.index.getX(k) : k);
+    for (let k = 0; k < n; k += 3) turned ? B.i.push(at(k), at(k + 2), at(k + 1)) : B.i.push(at(k), at(k + 1), at(k + 2));
+  });
+  const out = new T.Group();
+  for (const [m, B] of by) { const g = new T.BufferGeometry(); for (const [k, l, n] of [['position', B.p, 3], ['normal', B.n, 3], ['uv', B.u, 2], ['color', B.c, 3]]) g.setAttribute(k, new T.Float32BufferAttribute(l, n)); g.setIndex(B.i); const q = new T.Mesh(g, m); q.castShadow = q.receiveShadow = true; out.add(q); }
+  return out;
+}
+const kept = new WeakMap();
+// One made part for the suit: { group, lights, jets }, a fresh copy each time.
+export function wornForge(c, pc, power, glow) {
+  const key = [c.rev || 0, c.parts.length, pc.mat, pc.paint, pc.wear, pc.light, Math.round(power * 10)].join('|');
+  let k = kept.get(c);
+  if (!k || k.key !== key) {
+    if (k) k.mesh.children.forEach(m => m.geometry.dispose());
+    const b = buildForge(c, pc, power, glow, F.nom(c.base) > .12 ? .5 : .32),   // an arm is a few dozen pixels wide out there
+      sprites = [...b.lights.map(s => [s, 0]), ...b.jets.map(s => [s, 1])];
+    b.group.updateMatrixWorld(true);
+    k = { key, mesh: melt(b.group), glows: sprites.map(([s, jet]) => ({ s, jet, at: s.getWorldPosition(new T.Vector3()) })) };
+    dispose(b.group); kept.set(c, k);
+  }
+  const group = new T.Group(), lights = [], jets = [];
+  for (const m of k.mesh.children) { const q = new T.Mesh(m.geometry, m.material); q.castShadow = q.receiveShadow = true; group.add(q); }
+  for (const { s, jet, at } of k.glows) { const q = s.clone(); q.material = s.material.clone(); q.position.copy(at); group.add(q); (jet ? jets : lights).push(q); }
+  return { group, lights, jets };
 }
 export const dispose = o => o.traverse(m => { if (m.userData.own) m.geometry.dispose(); });
