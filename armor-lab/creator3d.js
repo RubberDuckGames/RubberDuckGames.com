@@ -109,6 +109,8 @@ export function makeCreator(renderer, cv, env, size, enabled) {
     select(i) { sel = i; parts.forEach((_, k) => part(k)); if (i === -1) { drawShell(); mark(shell); } else drawShell(); dots(); },
     // turn to face a direction
     face(p) { v.set(...F.stand(c, p).Z).applyQuaternion(stage.quaternion); let k = Math.atan2(v.x, v.z) + (Math.abs(v.y) > .9 || !stage.rotation.x ? 0 : .5) - tt.yaw; k = Math.atan2(Math.sin(k), Math.cos(k)); camTo = { yaw: tt.yaw + (Math.abs(v.y) > .9 ? 0 : k), pitch: Math.max(-.6, Math.min(1, Math.asin(Math.max(-1, Math.min(1, v.y))) * .7)) }; },
+    // step back if what's been added needs the room
+    room(far) { if (far <= view * 1.05) return; view = far; tt.limits(far * .2, far * 2); tt.dist = Math.max(tt.dist, far); },
     get far() { return view; },
     frame(dt) {
       const { W, H } = size(); cam.aspect = W / H; cam.updateProjectionMatrix();

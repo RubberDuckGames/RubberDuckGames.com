@@ -253,6 +253,11 @@ const KITS = {
   jet: () => [['t', mv(Cyl(.02, .024, .014), 0, 0, .007, UP)], ['m', mv(new T.LatheGeometry([[.014, .01], [.016, .022], [.024, .036], [.03, .054], [.027, .054], [.02, .034], [.012, .022]].map(p => new T.Vector2(...p)), 26), 0, 0, 0, UP)], ['d', mv(new T.CircleGeometry(.02, 20), 0, 0, .03)], ['l', mv(new T.TorusGeometry(.0245, .0022, 8, 26), 0, 0, .046)]],
   wing: () => [['t', mv(Cyl(.018, .022, .02), 0, 0, .01, UP)], ['m', taper([[0, 0, .01], [.05, .09, .05], [.16, .19, .06], [.36, .2, .05]], .012, .004)], ...[[.05, .07, -.12, .3], [.12, .15, -.16, .36], [.21, .185, -.13, .33], [.3, .195, -.08, .26]].map(([x, y, dx, l], i) => ['m', mv(cut([[0, 0], [.055, .004], [.03 - dx * .2, -l * .8], [-.012 - dx * .2, -l]], .003, .0012), x, y, .054 - i * .002)]), ...[[.09, .11, .22], [.17, .17, .22], [.26, .19, .18]].map(([x, y, l]) => ['t', mv(cut([[0, 0], [.05, .003], [.036, -l]], .002, .001), x, y, .05)])],
   blade: () => [['t', slab(.02, .05, .008)], ['m', mv(cut([[-.006, 0], [.006, 0], [.004, .1], [-.002, .15], [-.007, .09]], .002, .0016), 0, -.01, .014, .35)]],
+  // plane parts: the wing spans out along z, its front edge up
+  aero: () => { const out = (p, d, z = 0) => mv(cut(p, d, d * .3), z, 0, 0, 0, -UP); return [['m', out([[-.02, -.1], [-.02, .12], [.42, .055], [.53, .03], [.55, .005], [.53, -.035], [.4, -.05]], .02)], ['t', out([[.06, -.1], [.06, -.075], [.4, -.03], [.4, -.052]], .026)], ['t', out([[0, .1], [0, .126], [.42, .062], [.42, .046]], .025)], ['d', out([[.2, -.07], [.2, .085], [.204, .085], [.204, -.07]], .0275)], ['l', mv(new T.SphereGeometry(.011, 14, 10), 0, 0, .548)]]; },
+  tail: () => { const f = s => mv(cut([[0, .01], [.15 * s, -.055], [.15 * s, -.09], [0, -.1]], .009, .003), 0, -.24, .045); return [['m', taper([[0, .05, .025], [0, -.1, .05], [0, -.35, .045]], .036, .012)], ['m', f(1)], ['m', f(-1)], ['m', mv(cut([[0, .02], [.14, -.07], [.15, -.11], [0, -.11]], .009, .003), 0, -.23, .045, 0, -UP)], ['l', mv(new T.SphereGeometry(.009, 12, 8), 0, -.355, .045)]]; },
+  prop: () => [['t', mv(Cyl(.03, .034, .012), 0, 0, .006, UP)], ['m', mv(new T.SphereGeometry(.026, 22, 12, 0, 6.3, 0, UP).scale(1, 2, 1), 0, 0, .022, UP)], ...[0, 1, 2].map(i => ['m', mv(cut([[-.011, .01], [.012, .01], [.023, .09], [.012, .165], [-.006, .17], [-.016, .09]], .004, .0015).rotateY(.35), 0, 0, .03, 0, 0, i * 2.0944)]), ...[0, 1, 2].map(i => ['l', mv(new T.BoxGeometry(.017, .008, .0075), -Math.sin(i * 2.0944) * .158, Math.cos(i * 2.0944) * .158, .03, 0, 0, i * 2.0944)])],
+  engine: () => [['t', slab(.03, .13, .02)], ['m', shade(grain(new T.LatheGeometry([[.03, -.12], [.041, -.075], [.05, -.01], [.052, .06], [.047, .1], [.041, .1], [.04, .07]].map(p => new T.Vector2(...p)), 32), 6, 3)).translate(0, 0, .055)], ['d', mv(new T.CircleGeometry(.041, 28), 0, .075, .055, -UP)], ...[0, 1, 2, 3, 4, 5].map(i => ['t', mv(new T.BoxGeometry(.008, .003, .038), Math.sin(i * 1.047) * .02, .079, .055 + Math.cos(i * 1.047) * .02, 0, i * 1.047)]), ['t', mv(new T.SphereGeometry(.01, 14, 8), 0, .08, .055)], ['l', mv(new T.TorusGeometry(.029, .004, 8, 28), 0, -.12, .055, UP)]],
   cape: () => { const g = new T.PlaneGeometry(.4, .92, 24, 30), a = g.attributes.position; for (let i = 0; i < a.count; i++) { const x = a.getX(i), k = .5 - a.getY(i) / .92; a.setXYZ(i, x * (.75 + k * .55), -k * .92 + .02, .02 + Math.cos(x * 34) * .013 * (.3 + k) + k * .1 - k * k * .06); } g.computeVertexNormals(); return [['m', shade(grain(g, 4, 9))], ['t', mv(new T.SphereGeometry(.018, 16, 10), -.14, .012, .024)], ['t', mv(new T.SphereGeometry(.018, 16, 10), .14, .012, .024)]]; },
   bill: () => [['m', mv(new T.SphereGeometry(.058, 28, 14).scale(1, .3, 1), 0, .008, .032, .12)], ['t', mv(new T.SphereGeometry(.052, 28, 14).scale(1, .22, .92), 0, -.012, .026, .3)]],
 };
@@ -321,7 +326,7 @@ export function buildShell(c, pc, power, fine = 1) {
   return g;
 }
 export function buildPart(c, p, i, pc, power, glow, fine = 1) {
-  const g = new T.Group(), fin = { ...pc, ...(p.fin || {}) }, lights = [], jets = [];
+  const g = new T.Group(), fin = { ...pc, ...(p.fin || {}) }, lights = [], jets = [], spins = [];
   const put = (parent, geo, role, own) => { const m = new T.Mesh(geo, forgeLook(fin, role, power)); m.userData.part = i; m.userData.own = own; m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
   for (const side of p.both ? [1, -1] : [1]) {
     const h = new T.Group(); h.scale.x = side; g.add(h);
@@ -331,15 +336,15 @@ export function buildPart(c, p, i, pc, power, glow, fine = 1) {
     else {
       const q = F.stand(c, p, side), k = new T.Group(), [X, Y, Z, at] = [q.X, q.Y, q.Z, q.at].map(v => new T.Vector3(...v));
       k.matrixAutoUpdate = false; k.matrix.makeBasis(X.multiplyScalar(p.s[0]), Y.multiplyScalar(p.s[1]), Z.multiplyScalar(p.t)).setPosition(at);
-      h.add(k);
-      for (const [role, geo] of kitGeo(p.k)) { if (WOOD.has(geo)) { const m = put(k, geo, 'm', false); m.material = forgeLook({ mat: 'leather', paint: 'none', wear: pc.wear }, 'm', power); continue; } put(k, geo, role === 'm' ? p.role : role, false); }
+      h.add(k); const r = F.KIT[p.k]?.spin ? new T.Group() : k; if (r !== k) { k.add(r); spins.push(r); }   // a propeller turns by itself
+      for (const [role, geo] of kitGeo(p.k)) { if (WOOD.has(geo)) { const m = put(r, geo, 'm', false); m.material = forgeLook({ mat: 'leather', paint: 'none', wear: pc.wear }, 'm', power); continue; } put(r, geo, role === 'm' ? p.role : role, false); }
     }
     const K = F.KIT[p.k];
     if (glow && p.k !== 'line' && (p.role === 'l' || K?.draw || K?.lit)) {
-      const lc = (D.LIGHTS.find(l => l.id === fin.light) || D.LIGHTS[0]).c, d = F.frame(p, c.base).c, v = F.point(c, side < 0 ? [-d[0], d[1], d[2]] : d, p.lift + (K?.jet ? .06 * p.t : .02)), s = glow(lc, K?.lit ? .2 : K?.jet ? .09 * p.s[0] : Math.min(.1, F.nom(c.base) * .6)); s.position.set(side < 0 ? -v[0] : v[0], v[1], v[2]); s.material.opacity = Math.min(1, .1 + power * .6); h.add(s); (K?.jet ? jets : lights).push(s);
+      const lc = (D.LIGHTS.find(l => l.id === fin.light) || D.LIGHTS[0]).c, d = F.frame(p, c.base).c, v = F.point(c, side < 0 ? [-d[0], d[1], d[2]] : d, p.lift + (K?.jet ? .06 * p.t : .02)), w = K?.glowAt && F.stand(c, p, side), s = glow(lc, K?.lit ? .2 : K?.jet ? .09 * p.s[0] : Math.min(.1, F.nom(c.base) * .6)); s.position.set(side < 0 ? -v[0] : v[0], v[1], v[2]); if (w) s.position.set(...[0, 1, 2].map(i => (w.at[i] + w.X[i] * K.glowAt[0] * p.s[0] + w.Y[i] * K.glowAt[1] * p.s[1] + w.Z[i] * K.glowAt[2] * p.t) * (i || side > 0 ? 1 : -1))); s.material.opacity = Math.min(1, .1 + power * .6); h.add(s); (K?.jet ? jets : lights).push(s);
     }
   }
-  return { group: g, lights, jets };
+  return { group: g, lights, jets, spins };
 }
 export function buildForge(c, pc, power, glow, fine = 1) {
   const g = new T.Group(), lights = [], jets = [];
@@ -375,15 +380,17 @@ export function wornForge(c, pc, power, glow, fine) {
   let k = kept.get(c);
   if (!k || k.key !== key) {
     if (k) k.mesh.children.forEach(m => m.geometry.dispose());
-    const b = buildForge(c, pc, power, glow, fine || (F.nom(c.base) > .12 ? .5 : .32)),   // an arm is a few dozen pixels wide out there
+    const b = buildForge(c.parts.some(p => F.KIT[p.k]?.spin) ? { ...c, parts: c.parts.filter(p => !F.KIT[p.k]?.spin) } : c, pc, power, glow, fine || (F.nom(c.base) > .12 ? .5 : .32)),   // an arm is a few dozen pixels wide out there
       sprites = [...b.lights.map(s => [s, 0]), ...b.jets.map(s => [s, 1])];
     b.group.updateMatrixWorld(true);
     k = { key, mesh: melt(b.group), glows: sprites.map(([s, jet]) => ({ s, jet, at: s.getWorldPosition(new T.Vector3()) })) };
     dispose(b.group); kept.set(c, k);
   }
-  const group = new T.Group(), lights = [], jets = [];
+  const group = new T.Group(), lights = [], jets = [], spins = [];
+  // what turns can't be melted in with the rest
+  c.parts.forEach((p, i) => { if (!F.KIT[p.k]?.spin) return; const q = buildPart(c, p, i, pc, power, null, .5); group.add(q.group); spins.push(...q.spins); });
   for (const m of k.mesh.children) { const q = new T.Mesh(m.geometry, m.material); q.castShadow = q.receiveShadow = true; group.add(q); }
   for (const { s, jet, at } of k.glows) { const q = s.clone(); q.material = s.material.clone(); q.position.copy(at); group.add(q); (jet ? jets : lights).push(q); }
-  return { group, lights, jets };
+  return { group, lights, jets, spins };
 }
 export const dispose = o => o.traverse(m => { if (m.userData.own) m.geometry.dispose(); });

@@ -1,8 +1,12 @@
 // Armor Lab: How to play, the picture book (RDG.book, the 6 Dec standard).
-// Seven little scenes, one line each, drawn flat on a 200 x 120 canvas in
-// the lab's own colours: a suit seen from the front, built of the same
-// plates the 3D one is. Flat, not 3D, so the book opens at once even before
-// the 3D has loaded (from the title card).
+// Little scenes, one line each, drawn flat in the lab's own colours: a suit
+// seen from the front, built of the same plates the 3D one is. Flat, not 3D,
+// so the book opens at once even before the 3D has loaded (from the title
+// card). Redrawn 23 Dec (Randi: "the how to needs to picture and movements
+// that show how to do it"): the first scenes showed what happens, not what
+// to press. Now each is a small copy of the real screen, with the real
+// buttons (icons.js) where they are, and a hand that does it: it moves,
+// taps (a ring), holds and drags. Drawn in 200 x 120 at twice the size.
 const ALBOOK = (() => {
   const CY = '#4fe3ff', NAVY = '#1f2d55', STEEL = '#b9c0c8', DARK = '#2c323c', BG = '#0a0f18', ORANGE = '#ff8a2a', GOLD = '#f0b429';
   const ease = k => k < 0 ? 0 : k > 1 ? 1 : k * k * (3 - 2 * k);
@@ -50,8 +54,50 @@ const ALBOOK = (() => {
     if (o.shield) { g.fillStyle = '#2f6fd1'; g.beginPath(); g.arc(-18, -36, 10, 0, Math.PI * 2); g.fill(); g.strokeStyle = '#f1f1ee'; g.lineWidth = 2; g.beginPath(); g.arc(-18, -36, 6, 0, Math.PI * 2); g.stroke(); }
     g.restore();
   }
-  // a fingertip
-  function hand(g, x, y) { g.fillStyle = '#e8c9a8'; g.strokeStyle = '#5a3d28'; g.lineWidth = 1; g.beginPath(); g.roundRect(x - 4, y - 1, 8, 22, 4); g.fill(); g.stroke(); }
+  // ---- the hand. way: [seconds, x, y, down] in order; it glides from one to
+  // the next and presses while down is set. Returns whether it's down.
+  function hand(g, way, k) {
+    let a = way[0], b = way[0]; for (const w of way) { if (w[0] <= k) a = w; b = w; if (w[0] > k) break; } if (b[0] <= k) b = a;
+    const q = b === a ? 1 : ease((k - a[0]) / (b[0] - a[0])), x = a[1] + (b[1] - a[1]) * q, y = a[2] + (b[2] - a[2]) * q, down = !!a[3];
+    if (down) { const r = 5 + ((k - a[0]) * 14) % 7; g.strokeStyle = `rgba(255,255,255,${1 - (r - 5) / 8})`; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); }
+    g.save(); g.translate(x, y + (down ? 0 : 3)); g.rotate(-.35); g.fillStyle = '#e8c9a8'; g.strokeStyle = '#3d2a1c'; g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(-3, 2); g.arc(0, 2, 3, Math.PI, 0); g.lineTo(3, 11); g.lineTo(11, 13); g.quadraticCurveTo(14, 14, 13, 18); g.lineTo(11, 27); g.lineTo(-1, 27); g.quadraticCurveTo(-8, 20, -9, 15); g.quadraticCurveTo(-8, 12, -3, 16); g.closePath(); g.fill(); g.stroke();
+    g.beginPath(); for (const n of [6.3, 9.6]) { g.moveTo(n, 13); g.lineTo(n - .6, 18); } g.stroke(); g.restore(); return down;
+  }
+  // ---- the real buttons, small
+  function icon(g, k, x, y, size, c) { g.save(); g.translate(x - size / 2, y - size / 2); g.scale(size / 24, size / 24); g.strokeStyle = c; g.lineWidth = 1.7; g.lineCap = g.lineJoin = 'round'; g.stroke(new Path2D(ICON.path(k))); g.restore(); }
+  function key(g, k, x, y, on, w = 20, h = 17) { g.beginPath(); g.roundRect(x - w / 2, y - h / 2, w, h, 4); g.fillStyle = on ? CY : '#101a28'; g.fill(); g.strokeStyle = on ? '#fff' : '#2a6f8a'; g.lineWidth = 1; g.stroke(); if (k) icon(g, k, x, y, Math.min(w, h) - 4, on ? '#06202b' : CY); }
+  function tile(g, x, y, on, draw) { g.beginPath(); g.roundRect(x - 11, y - 10, 22, 20, 4); g.fillStyle = '#101a28'; g.fill(); g.strokeStyle = on ? CY : '#2a4a5e'; g.lineWidth = on ? 2 : 1; g.stroke(); draw(); }
+  function box(g, x, y, w, h) { g.beginPath(); g.roundRect(x, y, w, h, 5); g.fillStyle = 'rgba(10,20,34,.92)'; g.fill(); g.strokeStyle = '#2a6f8a'; g.lineWidth = 1; g.stroke(); }
+  // a round button of the test hall
+  function round(g, x, y, r, c, word, on) { g.fillStyle = c; g.beginPath(); g.arc(x, y, on ? r - 1.5 : r, 0, 7); g.fill(); g.strokeStyle = on ? '#fff' : 'rgba(0,0,0,.4)'; g.lineWidth = on ? 2 : 1; g.stroke(); g.fillStyle = '#fff'; g.font = '700 6.5px Lexend, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(word, x, y + .5); }
+  // the panel of the whole suit: one icon a part
+  const PARTS = ['head', 'chest', 'shoulders', 'arms', 'hands', 'legs', 'weapons', 'corgi'], partAt = i => [148 + i % 2 * 27, 19 + (i >> 1) * 20];
+  function panel(g, on) { box(g, 131, 6, 61, 82); PARTS.forEach((k, i) => key(g, k, ...partAt(i), k === on, 24, 17)); }
+  // the part creator's tools down the left
+  const TOOLS = ['move', 'plate', 'line', 'pull', 'push'], toolAt = k => [15, 16 + TOOLS.indexOf(k) * 21];
+  const tools = (g, on) => TOOLS.forEach(k => key(g, k, ...toolAt(k), k === on));
+  // a helmet, big, in the middle of the creator. o: { c, look, pull, horns }
+  function helm(g, x, y, s = 1, o = {}) {
+    g.save(); g.translate(x, y); g.scale(s, s); const c = o.c || NAVY, b = (o.pull || 0) * 13;
+    g.fillStyle = c; g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 1.2; g.beginPath();
+    if (o.look === 'knight') { g.moveTo(-25, 32); g.lineTo(-26, -22); g.quadraticCurveTo(0, -33, 26, -22); g.lineTo(25, 32); g.quadraticCurveTo(0, 40, -25, 32); }
+    else { g.moveTo(-21, 34); g.quadraticCurveTo(-34, -34, 0, -35); g.quadraticCurveTo(27, -34, 28, -10); g.quadraticCurveTo(28 + b * 1.6, 2, 25, 14); g.lineTo(21, 34); g.quadraticCurveTo(0, 40, -21, 34); }
+    g.fill(); g.stroke(); const sh = g.createLinearGradient(-28, 0, 30, 0); sh.addColorStop(0, 'rgba(255,255,255,.22)'); sh.addColorStop(.45, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(0,0,0,.35)'); g.fillStyle = sh; g.fill();
+    if (o.look === 'knight') { g.fillStyle = '#0b1220'; g.fillRect(-19, -7, 38, 4); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(-1, -28, 2, 62); for (let i = 0; i < 4; i++) { g.fillStyle = '#0b1220'; g.fillRect(6 + i % 2 * 6, 8 + (i >> 1) * 7, 2, 3); } }
+    else if (o.look === 'field') { g.fillStyle = c; g.beginPath(); g.ellipse(0, -8, 38, 7, 0, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#0b1220'; g.fillRect(-14, 2, 28, 10); }
+    else { g.fillStyle = '#0b1220'; g.beginPath(); g.roundRect(-20, -10, 40, 14, 6); g.fill(); g.fillStyle = CY; g.beginPath(); g.roundRect(-16, -6, 32, 4, 2); g.globalAlpha = .7; g.fill(); }
+    g.restore();
+  }
+  const horn = (g, x, y, side, s = 1) => { g.save(); g.translate(x, y); g.scale(side * s, s); g.fillStyle = STEEL; g.strokeStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.moveTo(-4, 3); g.quadraticCurveTo(14, 2, 13, -18); g.quadraticCurveTo(5, -5, -4, -5); g.closePath(); g.fill(); g.stroke(); g.restore(); };
+  // the buddy, from the side
+  function corgi(g, x, y, s, o = {}) {
+    g.save(); g.translate(x, y); g.scale(s, s); const c = '#d98a3a', w = '#f6f1e6'; g.fillStyle = c; g.beginPath(); g.ellipse(0, -14, 18, 9, 0, 0, 7); g.fill(); g.fillStyle = w; g.beginPath(); g.ellipse(-20, -17, 4, 3, .5, 0, 7); g.fill(); for (const l of [-11, -6, 8, 13]) { g.fillStyle = c; g.fillRect(l - 2, -9, 4, 6); g.fillStyle = w; g.fillRect(l - 2, -4, 4, 4); }
+    g.fillStyle = c; g.beginPath(); g.arc(18, -24, 8, 0, 7); g.fill(); for (const e of [13, 21]) { g.beginPath(); g.moveTo(e - 3, -29); g.lineTo(e, -39); g.lineTo(e + 3, -29); g.fill(); } g.fillStyle = w; g.beginPath(); g.ellipse(24, -21, 5, 3.5, 0, 0, 7); g.fill(); g.fillStyle = '#111'; g.beginPath(); g.arc(28, -22, 1.6, 0, 7); g.arc(20, -26, 1.2, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 1; if (o.vest) { g.fillStyle = NAVY; g.beginPath(); g.roundRect(-11, -24, 22, 15, 4); g.fill(); g.stroke(); g.fillStyle = CY; g.fillRect(-6, -18, 12, 1.5); }
+    if (o.helm) { g.fillStyle = NAVY; g.beginPath(); g.arc(17, -26, 9.5, Math.PI * .95, Math.PI * 1.95); g.lineTo(26, -24); g.lineTo(9, -20); g.closePath(); g.fill(); g.stroke(); }
+    if (o.jet) { g.fillStyle = STEEL; g.beginPath(); g.roundRect(-13, -29, 16, 6, 2); g.fill(); g.stroke(); g.fillStyle = CY; g.beginPath(); g.moveTo(-13, -29); g.lineTo(-22 - Math.random() * 5, -26); g.lineTo(-13, -23); g.fill(); } g.restore();
+  }
   function robot(g, x, y, armOff) {
     g.fillStyle = GOLD; g.fillRect(x - 9, y - 34, 18, 14); g.fillRect(x - 6, y - 44, 12, 9);
     g.fillStyle = '#6dff9a'; g.fillRect(x - 4, y - 41, 8, 2);
@@ -70,63 +116,82 @@ const ALBOOK = (() => {
   }
   function bar(g, x, y, w, k, c) { g.fillStyle = '#1a2130'; g.fillRect(x, y, w, 5); g.fillStyle = c; g.fillRect(x, y, w * Math.max(0, Math.min(1, k)), 5); }
 
-  const pages = () => STR.book.pages.map((p, i) => ({ ...p, ...SCENES[i] }));
-  const SCENES = [
-    // Pieces: the helmet changes shape, the tile picked moves along
-    { loop: 3, draw(g, k) { bg(g); stand(g, 70, 104); const h = Math.floor(k) % 3; suit(g, 70, 100, 1.4, { helmet: h, plates: NAVY });
-      for (let i = 0; i < 3; i++) { const x = 130 + i * 22, y = 40; g.fillStyle = i === h ? CY : '#1a2130'; g.fillRect(x - 9, y - 9, 18, 18); g.fillStyle = i === h ? BG : STEEL; g.beginPath(); if (i === 1) g.rect(x - 5, y - 5, 10, 10); else if (i === 2) g.roundRect(x - 5, y - 6, 10, 12, 2); else g.arc(x, y, 5, 0, Math.PI * 2); g.fill(); } } },
-    // Draw: a finger draws on the helmet, and the outline rises into a plate
-    { loop: 3.2, draw(g, k) { bg(g); const P = [[84, 30], [116, 30], [126, 46], [100, 54], [74, 46]], up = ease((k - 1.9) / .4);
-      plate(g, 100, 62, 66, 74, NAVY, false, 30); plate(g, 100, 72, 46, 14, '#0b1220', false, 6);
-      const n = Math.min(1, k / 1.6) * P.length, at = i => { const a = P[Math.floor(i) % 5], b = P[(Math.floor(i) + 1) % 5], q = i % 1; return [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q]; };
-      if (up > 0) { g.fillStyle = 'rgba(0,0,0,.6)'; g.beginPath(); P.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x + 1, y + 3 * up)); g.fill(); g.fillStyle = STEEL; g.beginPath(); P.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y - 2 * up)); g.fill(); }
-      else { g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(...P[0]); for (let i = 0; i <= n; i += .1) g.lineTo(...at(i)); g.stroke(); const [x, y] = at(n); hand(g, x, y); } } },
-    // Push and pull: held, the helmet swells out under the finger
-    { loop: 3.2, draw(g, k) { bg(g); const o = k < 1.5 ? ease(k / 1.4) : 1 - ease((k - 1.7) / 1.3), x = 100 + 33 + 22 * o;
-      g.fillStyle = NAVY; g.beginPath(); g.moveTo(67, 100); g.quadraticCurveTo(62, 26, 100, 25); g.quadraticCurveTo(133, 26, 133, 46); g.quadraticCurveTo(x + 6 * o, 62, 133, 80); g.lineTo(130, 100); g.fill(); g.strokeStyle = 'rgba(0,0,0,.5)'; g.stroke();
-      plate(g, 88, 62, 30, 12, '#0b1220', false, 5); const cx = 133 + 14 * o; g.strokeStyle = CY; g.lineWidth = 2; g.beginPath(); g.ellipse(cx, 62, 4, 14, 0, 0, 7); g.stroke();
-      const s = k < 1.5 ? 1 : -1; g.beginPath(); g.moveTo(cx + 14 - 8 * s, 62); g.lineTo(cx + 14 + 8 * s, 62); g.moveTo(cx + 14 + 3 * s, 57); g.lineTo(cx + 14 + 8 * s, 62); g.lineTo(cx + 14 + 3 * s, 67); g.stroke(); hand(g, cx, 66); } },
-    // Weapons: a ball grows barrels, then fires every way at once
-    { loop: 3.6, draw(g, k) { bg(g); const n = Math.min(8, Math.floor(k / .22)), out = k > 2.1 ? (k - 2.1) * 70 : -1;
-      for (let i = 0; i < n; i++) { const a = i * Math.PI / 4, c = Math.cos(a), s = Math.sin(a); g.strokeStyle = STEEL; g.lineWidth = 6; g.beginPath(); g.moveTo(100 + c * 16, 60 + s * 16); g.lineTo(100 + c * 34, 60 + s * 34); g.stroke(); g.strokeStyle = '#5d636c'; g.lineWidth = 8; g.beginPath(); g.moveTo(100 + c * 31, 60 + s * 31); g.lineTo(100 + c * 35, 60 + s * 35); g.stroke(); if (out >= 0) { g.fillStyle = '#ffd34a'; g.beginPath(); g.arc(100 + c * (38 + out), 60 + s * (38 + out), 3, 0, 7); g.fill(); } }
-      g.fillStyle = NAVY; g.beginPath(); g.arc(100, 60, 20, 0, 7); g.fill(); g.strokeStyle = STEEL; g.lineWidth = 2; g.stroke(); } },
-    // Build: the chest is a blueprint until the arm has fitted it
-    { loop: 3.6, draw(g, k) { bg(g); stand(g, 90, 104); const done = k > 2.4; suit(g, 90, 100, 1.4, { plates: NAVY, wire: new Set(done ? [] : ['chest']) });
-      const reach = ease((k - .4) / 1), back = ease((k - 2.6) / .8), tx = 90 + 14 * (1 - reach) + 60 * back, ty = 47 - 30 * (1 - reach) - 30 * back;
-      arm(g, tx, ty); if (k > 1.4 && k < 2.5) sparks(g, 92, 47, k); } },
-    // Layers: under, then armor, then extras
-    { loop: 4, draw(g, k) { bg(g); stand(g, 100, 104); const n = Math.min(3, Math.floor(k / 1.2) + 1);
-      suit(g, 100, 100, 1.4, { plates: n >= 2 ? STEEL : false, cape: n >= 3, helmet: 2, core: false });
-      for (let i = 0; i < 3; i++) { g.fillStyle = i < n ? CY : '#1a2130'; g.fillRect(20, 30 + i * 18, 12, 12); } } },
-    // Lift: the heavy one hops and falls back; the light one flies
-    { loop: 3, draw(g, k) { bg(g);
-      const hop = Math.max(0, Math.sin(Math.min(1, k / .8) * Math.PI)) * 10, up = ease(k / 2.4) * 50;
-      suit(g, 55, 104 - hop, 1.2, { plates: '#6d7076', helmet: 2, jets: k < .8, core: false });
-      suit(g, 145, 104 - up, 1, { plates: NAVY, jets: true });
-      bar(g, 30, 112, 50, .9, '#d33a2c'); bar(g, 30, 4, 50, .5, CY);
-      bar(g, 120, 112, 50, .35, '#d33a2c'); bar(g, 120, 4, 50, .9, CY); } },
-    // Explode: the pieces fly apart with tags, and snap back
-    { loop: 4, draw(g, k) { bg(g); stand(g, 100, 108); const e = ease(k < 2 ? k / 1 : (4 - k) / 1) * 1;
-      const parts = [[0, -54, 0, -18, 14, 14], [0, -38, 0, 0, 20, 18], [-12, -42, -16, -6, 9, 7], [12, -42, 16, -6, 9, 7], [-5, -12, -10, 10, 8, 20], [5, -12, 10, 10, 8, 20]];
-      g.save(); g.translate(100, 104); g.scale(1.3, 1.3);
-      plate(g, 0, -36, 18, 22, DARK);
-      for (const [x, y, dx, dy, w, h] of parts) { const px = x + dx * e, py = y + dy * e; plate(g, px, py, w, h, NAVY); if (e > .5) { g.strokeStyle = 'rgba(79,227,255,.6)'; g.lineWidth = .6; g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); g.stroke(); g.fillStyle = CY; g.fillRect(px + w / 2 + 1, py - 2, 8, 4); } }
-      g.restore(); } },
-    // Test hall: fly past, fire, the target falls
-    { loop: 3.2, draw(g, k) { g.fillStyle = '#3a414c'; g.fillRect(0, 0, 200, 120); g.fillStyle = '#4a515c'; g.fillRect(0, 96, 200, 24); g.fillStyle = '#cfe6ff'; for (let x = 10; x < 200; x += 40) g.fillRect(x, 8, 22, 3);
-      const sx = 30 + k * 20, sy = 90 - ease(k / 1.2) * 40; suit(g, sx, sy, .8, { plates: NAVY, jets: true });
-      const hit = k > 1.8, ang = hit ? Math.min(Math.PI / 2, (k - 1.8) * 6) : 0;
-      g.fillStyle = '#2b3038'; g.fillRect(158, 60, 3, 36);
-      g.save(); g.translate(159, 60); g.rotate(ang); g.fillStyle = '#d33a2c'; g.beginPath(); g.arc(0, -10, 10, 0, Math.PI * 2); g.fill(); g.fillStyle = '#f6f1e6'; g.beginPath(); g.arc(0, -10, 6, 0, Math.PI * 2); g.fill(); g.fillStyle = '#d33a2c'; g.beginPath(); g.arc(0, -10, 3, 0, Math.PI * 2); g.fill(); g.restore();
-      if (k > 1.2 && k < 1.8) { const p = (k - 1.2) / .6, x0 = sx + 10, y0 = sy - 30; g.fillStyle = '#ffd34a'; g.fillRect(x0 + (159 - x0) * p - 3, y0 + (50 - y0) * p - 1, 6, 2); } } },
-    // Shield: the robot's shot bounces back and knocks its arm off
-    { loop: 3.4, draw(g, k) { g.fillStyle = '#3a414c'; g.fillRect(0, 0, 200, 120); g.fillStyle = '#4a515c'; g.fillRect(0, 96, 200, 24);
-      suit(g, 50, 96, 1.1, { plates: NAVY, shield: true });
-      const off = k > 2.2; robot(g, 160, 96, off);
-      let bx = null; if (k > .5 && k < 1.4) bx = 145 - (k - .5) / .9 * 115; else if (k >= 1.4 && k < 2.2) bx = 30 + (k - 1.4) / .8 * 115;
-      if (bx != null) { g.fillStyle = ORANGE; g.beginPath(); g.arc(bx, 56, 3.5, 0, Math.PI * 2); g.fill(); }
-      if (k > 1.35 && k < 1.6) sparks(g, 30, 56, k);
-      if (off) { const p = k - 2.2; g.fillStyle = '#22262d'; g.save(); g.translate(140 - p * 10, 63 + p * p * 30); g.rotate(p * 5); g.fillRect(-2, -6, 5, 13); g.restore(); } } },
-  ];
-  return { pages, suit };
+  function hall(g) { g.fillStyle = '#3a414c'; g.fillRect(0, 0, 200, 120); g.fillStyle = '#4a515c'; g.fillRect(0, 84, 200, 36); g.fillStyle = '#cfe6ff'; for (let x = 10; x < 200; x += 40) g.fillRect(x, 5, 22, 2.5); }
+  function target(g, x, y, ang) { g.fillStyle = '#2b3038'; g.fillRect(x - 1, y, 3, 84 - y); g.save(); g.translate(x, y); g.rotate(ang); ['#d33a2c', '#f6f1e6', '#d33a2c'].forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.arc(0, -10, 10 - i * 3.5, 0, 7); g.fill(); }); g.restore(); }
+
+  // Each scene: way, what the hand does; draw(g, k) the rest, k seconds in.
+  const SCENES = {
+    // tap the head's icon: only the helmet, big; the arrow goes back
+    pieces: { loop: 5.4, way: [[0, 110, 100], [1, 148, 19], [1.2, 148, 19, 1], [1.6, 148, 19], [2.2, 110, 90], [3, 110, 90], [3.8, 32, 14], [4, 32, 14, 1], [4.4, 32, 14], [5.4, 110, 100]],
+      draw(g, k) { bg(g); const z = k < 1.3 ? 0 : k < 4.1 ? ease((k - 1.3) / .5) : 1 - ease((k - 4.1) / .4);
+        if (z < .5) { stand(g, 66, 106); suit(g, 66, 102, 1.45, { plates: NAVY }); panel(g, k > 1.1 && k < 1.6 && 'head'); }
+        else { helm(g, 100, 62, .5 + z * .6); key(g, 'back2', 32, 14, k > 3.9, 22, 18); } } },
+    // tap a ready-made one
+    ready: { loop: 5, way: [[0, 120, 100], [.8, 151, 38], [1, 151, 38, 1], [1.3, 151, 38], [2.2, 177, 38], [2.4, 177, 38, 1], [2.7, 177, 38], [3.6, 151, 62], [3.8, 151, 62, 1], [4.1, 151, 62], [5, 120, 100]],
+      draw(g, k) { bg(g); const n = k < 1 ? 0 : k < 2.4 ? 1 : k < 3.8 ? 2 : 3, L = [['ace', NAVY], ['knight', STEEL], ['field', '#5b6236'], ['ace', '#b3261e']], at = Math.max(0, ...[1, 2.4, 3.8].filter(t => t <= k)), pop = 1 + .12 * Math.max(0, 1 - (k - at) * 4) * (at ? 1 : 0);
+        helm(g, 76, 62, 1.15 * pop, { look: L[n][0], c: L[n][1] }); box(g, 134, 6, 60, 108); key(g, 'presets', 151, 16, true, 25, 13); key(g, 'add', 178, 16, false, 25, 13);
+        [[151, 38, 1], [177, 38, 2], [151, 62, 3], [177, 62, 0]].forEach(([x, y, m]) => tile(g, x, y, m === n, () => helm(g, x, y, .21, { look: L[m][0], c: L[m][1] }))); } },
+    // the plate tool, then an outline with the finger: it rises into armor
+    draw: { loop: 5.4, way: [[0, 60, 100], [.8, 15, 37], [1, 15, 37, 1], [1.3, 15, 37], [2, 92, 36, 1], [2.45, 118, 34, 1], [2.9, 128, 48, 1], [3.35, 106, 55, 1], [3.8, 84, 48, 1], [4.1, 92, 36, 1], [4.15, 92, 36], [4.8, 150, 100], [5.4, 60, 100]],
+      draw(g, k) { bg(g); const P = [[92, 36], [118, 34], [128, 48], [106, 55], [84, 48]], T_ = [2, 2.45, 2.9, 3.35, 3.8, 4.1], up = ease((k - 4.15) / .35); helm(g, 106, 68, 1.25); tools(g, k > .95 ? 'plate' : 'move');
+        if (up > 0) { const path = (dx, dy) => { g.beginPath(); P.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x + dx, y + dy)); g.closePath(); }; path(1.5, 3); g.fillStyle = 'rgba(0,0,0,.6)'; g.fill(); path(0, -2.5 * up); g.fillStyle = STEEL; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = .8; g.stroke(); }
+        else if (k > 2) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.setLineDash([3, 2]); g.beginPath(); g.moveTo(...P[0]); for (let i = 0; i < 5; i++) { const a = P[i], b = P[(i + 1) % 5], q = ease((k - T_[i]) / (T_[i + 1] - T_[i])); if (k > T_[i]) g.lineTo(a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q); } g.stroke(); g.setLineDash([]); } } },
+    // hold with Pull out and it swells; with Push in it goes back
+    push: { loop: 6, way: [[0, 70, 104], [.7, 15, 79], [.9, 15, 79, 1], [1.2, 15, 79], [1.9, 136, 64, 1], [3.1, 146, 64, 1], [3.15, 146, 64], [3.9, 15, 100], [4.1, 15, 100, 1], [4.3, 15, 100], [4.8, 146, 64, 1], [5.6, 134, 64, 1], [5.7, 134, 64], [6, 70, 104]],
+      draw(g, k) { bg(g); const p = k < 1.9 ? 0 : k < 3.1 ? ease((k - 1.9) / 1.2) : k < 4.8 ? 1 : 1 - ease((k - 4.8) / .8); helm(g, 106, 66, 1.25, { pull: p }); tools(g, k > 4.05 ? 'push' : k > .85 ? 'pull' : 'move'); } },
+    // plus, then a horn, then drag it where it goes; the other side follows
+    add: { loop: 5.6, way: [[0, 110, 104], [.7, 178, 16], [.9, 178, 16, 1], [1.2, 178, 16], [1.8, 151, 38], [2, 151, 38, 1], [2.3, 151, 38], [3, 92, 70, 1], [4, 96, 38, 1], [4.1, 96, 38], [5, 120, 104], [5.6, 110, 104]],
+      draw(g, k) { bg(g); helm(g, 76, 66, 1.15); const on = k > 2, q = ease((k - 3) / 1), hx = 92 + 4 * q, hy = 70 - 32 * q; if (on) { horn(g, hx, hy, 1); horn(g, 152 - hx, hy, -1); if (k < 4.1) { g.strokeStyle = CY; g.lineWidth = 1.5; g.beginPath(); g.arc(hx + 4, hy - 6, 14, 0, 7); g.stroke(); } }
+        box(g, 134, 6, 60, 108); key(g, 'presets', 151, 16, k < .9, 25, 13); key(g, 'add', 178, 16, k >= .9, 25, 13);
+        if (k > .95) { tile(g, 151, 38, k > 2 && k < 2.4, () => horn(g, 148, 44, 1, .7)); tile(g, 177, 38, 0, () => { g.fillStyle = STEEL; g.beginPath(); g.moveTo(170, 45); g.lineTo(177, 30); g.lineTo(184, 45); g.fill(); }); tile(g, 151, 62, 0, () => { g.fillStyle = CY; g.beginPath(); g.arc(151, 62, 5, 0, 7); g.fill(); }); tile(g, 177, 62, 0, () => { g.fillStyle = STEEL; g.fillRect(170, 57, 14, 10); g.fillStyle = '#111'; for (let i = 0; i < 3; i++) g.fillRect(172, 59 + i * 2.5, 10, 1); }); } } },
+    // plus, the wing, then the slider: it stretches, and he flies like a plane
+    plane: { loop: 6.4, way: [[0, 110, 104], [.7, 151, 34], [.9, 151, 34, 1], [1.2, 151, 34], [2, 148, 62], [2.2, 148, 62, 1], [3.6, 182, 62, 1], [3.7, 182, 62], [4.6, 150, 108], [6.4, 110, 104]],
+      draw(g, k) { bg(g); const on = k > .9, L = 14 + 24 * ease((k - 2.2) / 1.4), f = ease((k - 4.2) / .7), wing = s => { g.fillStyle = '#b3261e'; g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 1; g.beginPath(); g.moveTo(8 * s, -45); g.lineTo((10 + L) * s, -40); g.lineTo((10 + L) * s, -35); g.lineTo(8 * s, -30); g.closePath(); g.fill(); g.stroke(); };
+        g.save(); g.translate(64 + f * 6, 104 - f * 46); g.rotate(f * 1.35); g.translate(0, f * 34); g.scale(1.3, 1.3); if (on) { wing(1); wing(-1); } suit(g, 0, 0, 1, { plates: NAVY, jets: f > .3 }); g.restore(); if (f < .2) stand(g, 64, 108);
+        if (f > .5) { g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1; for (let i = 0; i < 4; i++) { const x = (i * 47 - k * 160) % 130; g.beginPath(); g.moveTo((x + 130) % 130, 14 + i * 24); g.lineTo((x + 130) % 130 + 14, 14 + i * 24); g.stroke(); } }
+        box(g, 134, 6, 60, 74); key(g, 'presets', 151, 14, false, 25, 11); key(g, 'add', 178, 14, true, 25, 11); tile(g, 151, 34, k > .9 && k < 1.6, () => { g.fillStyle = '#b3261e'; g.beginPath(); g.moveTo(143, 28); g.lineTo(159, 32); g.lineTo(159, 36); g.lineTo(143, 41); g.fill(); }); tile(g, 177, 34, 0, () => { g.strokeStyle = STEEL; g.lineWidth = 3; for (let i = 0; i < 3; i++) { const a = i * 2.094 - 1.57; g.beginPath(); g.moveTo(177, 35); g.lineTo(177 + Math.cos(a) * 8, 35 + Math.sin(a) * 8); g.stroke(); } });
+        if (on) { icon(g, 'wide', 141, 53, 9, CY); g.strokeStyle = '#2a6f8a'; g.lineWidth = 2; g.beginPath(); g.moveTo(144, 62); g.lineTo(188, 62); g.stroke(); g.fillStyle = CY; g.beginPath(); g.arc(148 + 34 * ease((k - 2.2) / 1.4), 62, 4, 0, 7); g.fill(); } } },
+    // tap a piece, then a color
+    color: { loop: 5.6, way: [[0, 110, 104], [.8, 66, 40], [1, 66, 40, 1], [1.3, 66, 40], [2.1, 150, 50], [2.3, 150, 50, 1], [2.6, 150, 50], [3.4, 164, 66], [3.6, 164, 66, 1], [3.9, 164, 66], [5, 110, 104], [5.6, 110, 104]],
+      draw(g, k) { bg(g); const n = k < 2.3 ? 0 : k < 3.6 ? 1 : 2, C = [STEEL, '#b3261e', '#f0c419'][n]; helm(g, 76, 66, 1.2); g.beginPath(); [[54, 38], [76, 30], [98, 38], [92, 49], [76, 44], [60, 49]].forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...p)); g.closePath(); g.fillStyle = C; g.fill(); g.strokeStyle = k > 1 && k < 4.6 ? CY : 'rgba(0,0,0,.5)'; g.lineWidth = k > 1 && k < 4.6 ? 2 : 1; g.stroke();
+        if (k > 1.05) { box(g, 134, 20, 60, 62); [['#b9c0c8', 150, 34], ['#c48a4a', 164, 34], ['#2b2e33', 178, 34], ['#b3261e', 150, 50], ['#2f6fd1', 164, 50], ['#5b6236', 178, 50], ['#f1f1ee', 150, 66], ['#f0c419', 164, 66], ['#6c3fb0', 178, 66]].forEach(([c, x, y]) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, 5.5, 0, 7); g.fill(); g.strokeStyle = c === C ? '#fff' : 'rgba(255,255,255,.25)'; g.lineWidth = c === C ? 2 : 1; g.stroke(); }); } } },
+    // each tap on the barrel adds one; then it fires every way at once
+    weapons: { loop: 6, way: [[0, 110, 104], [.7, 151, 38], ...[.9, 1.4, 1.9, 2.4, 2.9, 3.4].flatMap(t => [[t, 151, 38, 1], [t + .25, 151, 38]]), [4.3, 120, 104], [6, 110, 104]],
+      draw(g, k) { bg(g); const n = 2 + [.9, 1.4, 1.9, 2.4, 2.9, 3.4].filter(t => t <= k).length, out = k > 4.4 ? (k - 4.4) * 62 : -1, order = [0, 4, 2, 6, 1, 5, 3, 7];
+        for (let i = 0; i < n; i++) { const a = order[i] * Math.PI / 4, c = Math.cos(a), s = Math.sin(a), X = 72, Y = 62; g.strokeStyle = STEEL; g.lineWidth = 6; g.beginPath(); g.moveTo(X + c * 16, Y + s * 16); g.lineTo(X + c * 34, Y + s * 34); g.stroke(); g.strokeStyle = '#5d636c'; g.lineWidth = 8; g.beginPath(); g.moveTo(X + c * 31, Y + s * 31); g.lineTo(X + c * 35, Y + s * 35); g.stroke(); if (out >= 0) { g.fillStyle = '#ffd34a'; g.beginPath(); g.arc(X + c * (38 + out), Y + s * (38 + out), 3, 0, 7); g.fill(); } }
+        g.fillStyle = '#b3261e'; g.beginPath(); g.arc(72, 62, 20, 0, 7); g.fill(); g.strokeStyle = STEEL; g.lineWidth = 2; g.stroke();
+        box(g, 134, 6, 60, 82); key(g, 'presets', 151, 16, false, 25, 13); key(g, 'add', 178, 16, true, 25, 13); tile(g, 151, 38, k > .9 && k < 3.7, () => { g.fillStyle = STEEL; g.fillRect(143, 35, 14, 6); g.fillStyle = '#5d636c'; g.fillRect(155, 33.5, 4, 9); }); tile(g, 177, 38, 0, () => { g.fillStyle = CY; g.fillRect(168, 36, 17, 4); }); tile(g, 151, 62, 0, () => { g.fillStyle = STEEL; g.beginPath(); g.moveTo(145, 69); g.lineTo(156, 55); g.lineTo(158, 58); g.lineTo(148, 70); g.fill(); }); tile(g, 177, 62, 0, () => { g.strokeStyle = '#2f8a4a'; g.lineWidth = 3; g.beginPath(); g.moveTo(170, 62); g.lineTo(178, 62); g.moveTo(180, 56); g.lineTo(184, 53); g.lineTo(184, 71); g.lineTo(180, 68); g.closePath(); g.stroke(); }); } },
+    // the paw, then a piece at a time
+    buddy: { loop: 5.8, way: [[0, 110, 104], [.7, 175, 79], [.9, 175, 79, 1], [1.2, 175, 79], [1.9, 148, 34], [2.1, 148, 34, 1], [2.4, 148, 34], [2.9, 174, 34], [3.1, 174, 34, 1], [3.4, 174, 34], [3.9, 148, 58], [4.1, 148, 58, 1], [4.4, 148, 58], [5.8, 110, 104]],
+      draw(g, k) { bg(g); const up = ease((k - 4.4) / 1) * 24; stand(g, 66, 100); corgi(g, 62, 97 - up, 1.7, { helm: k > 2.1, vest: k > 3.1, jet: k > 4.1 });
+        if (k < 1.1) panel(g, k > .85 && 'corgi'); else { box(g, 131, 18, 61, 56); tile(g, 148, 34, k > 2.1, () => { g.fillStyle = NAVY; g.strokeStyle = CY; g.beginPath(); g.arc(148, 38, 7, Math.PI, 0); g.closePath(); g.fill(); g.stroke(); }); tile(g, 174, 34, k > 3.1, () => { g.fillStyle = NAVY; g.strokeStyle = CY; g.lineWidth = 1; g.beginPath(); g.roundRect(167, 29, 14, 10, 3); g.fill(); g.stroke(); }); tile(g, 148, 58, k > 4.1, () => { g.fillStyle = STEEL; g.beginPath(); g.roundRect(144, 54, 11, 5, 2); g.fill(); g.fillStyle = CY; g.beginPath(); g.moveTo(144, 54); g.lineTo(138, 57); g.lineTo(144, 59); g.fill(); }); } } },
+    // the hammer: the arm turns the blue outline into metal
+    build: { loop: 5, way: [[0, 110, 80], [.8, 148, 104], [1, 148, 104, 1], [1.3, 148, 104], [2, 120, 84], [5, 110, 80]],
+      draw(g, k) { bg(g); stand(g, 66, 106); const done = k > 3; suit(g, 66, 102, 1.45, { plates: NAVY, wire: new Set(done ? [] : ['chest']) }); const r = ease((k - 1.2) / .8), b = ease((k - 3.2) / .8); if (k > 1.2) arm(g, 66 + 30 * (1 - r) + 60 * b, 47 - 40 * (1 - r) - 40 * b); if (k > 2 && k < 3.1) sparks(g, 68, 47, k); if (k > 3 && k < 3.4) { g.fillStyle = `rgba(255,255,255,${(3.4 - k)})`; g.beginPath(); g.arc(66, 47, 20, 0, 7); g.fill(); }
+        key(g, 'build', 148, 104, k > .95 && k < 3, 24, 18); key(g, 'test', 176, 104, false, 24, 18); } },
+    // too heavy: it only hops. More jets, and it flies
+    lift: { loop: 6, way: [[0, 110, 104], [1.6, 151, 40], ...[1.8, 2.5, 3.2].flatMap(t => [[t, 151, 40, 1], [t + .3, 151, 40]]), [4.2, 122, 104], [6, 110, 104]],
+      draw(g, k) { bg(g); const n = [1.8, 2.5, 3.2].filter(t => t <= k).length, y = k < 1.4 ? Math.max(0, Math.sin(k / .7 * Math.PI)) * 7 : ease((k - 3.5) / 2) * 34; suit(g, 58, 108 - y, 1.2, { plates: '#6d7076', helmet: 2, jets: n > 2 || (k < 1.4 && y > 1), core: n > 0 });
+        icon(g, 'kg', 98, 38, 11, '#ff8a6a'); g.fillStyle = '#1a2130'; g.fillRect(94, 47, 9, 56); g.fillStyle = '#d33a2c'; g.fillRect(94, 47 + 56 * .35, 9, 56 * .65); icon(g, 'lift', 114, 38, 11, CY); g.fillStyle = '#1a2130'; g.fillRect(110, 47, 9, 56); const l = .25 + n * .22; g.fillStyle = l > .65 ? '#55ff7a' : CY; g.fillRect(110, 47 + 56 * (1 - l), 9, 56 * l);
+        box(g, 134, 24, 34, 34); tile(g, 151, 40, n > 0 && k < 3.6, () => { g.fillStyle = STEEL; g.fillRect(146, 33, 10, 7); g.fillStyle = CY; g.beginPath(); g.moveTo(146, 40); g.lineTo(156, 40); g.lineTo(151, 48); g.fill(); }); } },
+    // the burst: everything flies apart; tap a piece to work on it
+    explode: { loop: 5.6, way: [[0, 110, 80], [.7, 176, 104], [.9, 176, 104, 1], [1.2, 176, 104], [2.6, 78, 14], [2.8, 78, 14, 1], [3.2, 78, 14], [4.4, 120, 90], [5.6, 110, 80]],
+      draw(g, k) { bg(g); const big = ease((k - 3.1) / .5); if (big > .4) { helm(g, 90, 62, .3 + big * .85); return; } stand(g, 74, 110); const e = ease((k - 1) / .8), parts = [[0, -54, 0, -13, 14, 14], [0, -38, 0, 0, 20, 18], [-12, -42, -16, -6, 9, 7], [12, -42, 16, -6, 9, 7], [-5, -12, -12, 4, 8, 20], [5, -12, 12, 4, 8, 20]];
+        g.save(); g.translate(74, 104); g.scale(1.35, 1.35); plate(g, 0, -36, 18, 22, DARK); for (const [x, y, dx, dy, w, h] of parts) { const px = x + dx * e, py = y + dy * e; if (e > .1) { g.strokeStyle = 'rgba(79,227,255,.6)'; g.lineWidth = .6; g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); g.stroke(); } plate(g, px, py, w, h, NAVY); if (y === -54) { g.fillStyle = CY; g.fillRect(px - 4, py - 1, 3, 2); g.fillRect(px + 1, py - 1, 3, 2); } } g.restore(); key(g, 'explode', 176, 104, k > .85 && k < 1.4, 24, 18); } },
+    // the stick walks, Fly held goes up, Fire shoots
+    hall: { loop: 6.4, way: [[0, 24, 98, 1], [.3, 30, 98, 1], [1.8, 30, 98, 1], [1.85, 30, 98], [2.5, 184, 92, 1], [3.9, 184, 92, 1], [3.95, 184, 92], [4.5, 160, 106], [4.6, 160, 106, 1], [5, 160, 106], [6.4, 90, 112]],
+      draw(g, k) { hall(g); const x = 48 + ease((k - .2) / 1.7) * 34, fly = k > 2.5 && k < 3.95, y = 86 - (k < 2.5 ? 0 : ease((k - 2.5) / 1.2) * 28); const ang = k > 5.2 ? Math.min(1.57, (k - 5.2) * 6) : 0; target(g, 150, 40, ang); suit(g, x, y, .8, { plates: NAVY, jets: k > 2.5 }); if (k > 4.6 && k < 5.2) { const p = (k - 4.6) / .6; g.fillStyle = '#ffd34a'; g.fillRect(x + 12 + (148 - x - 12) * p - 3, y - 28 + (30 - y + 28) * p, 7, 2.5); }
+        g.fillStyle = 'rgba(79,227,255,.18)'; g.strokeStyle = CY; g.lineWidth = 1.5; g.beginPath(); g.arc(24, 98, 15, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#d7e6ee'; g.beginPath(); g.arc(k < 1.85 ? 24 + 6 * ease(k / .3) : 24, 98, 7, 0, 7); g.fill(); round(g, 184, 92, 12, '#1f8a5a', STR.btnFly, fly); round(g, 160, 106, 11, '#b8402e', STR.btnFire, k > 4.6 && k < 5); } },
+    // hold Shield: the robot's shot goes back where it came from
+    shield: { loop: 5, way: [[0, 130, 112], [.8, 172, 104], [.9, 172, 104, 1], [3.6, 172, 104, 1], [3.7, 172, 104], [5, 130, 112]],
+      draw(g, k) { hall(g); const up = k > .9 && k < 3.6, off = k > 2.9; suit(g, 50, 92, 1.05, { plates: NAVY, shield: up }); if (!up) { g.fillStyle = '#2f6fd1'; g.beginPath(); g.ellipse(33, 62, 3, 9, 0, 0, 7); g.fill(); } robot(g, 130, 88, off); let bx = null; if (k > 1.2 && k < 2.1) bx = 114 - (k - 1.2) / .9 * 82; else if (k >= 2.1 && k < 2.9) bx = 32 + (k - 2.1) / .8 * 86; if (bx != null) { g.fillStyle = ORANGE; g.beginPath(); g.arc(bx, 54, 3.5, 0, 7); g.fill(); } if (k > 2.05 && k < 2.35) sparks(g, 30, 54, k);
+        if (off) { const p = Math.min(1, k - 2.9); g.fillStyle = '#22262d'; g.save(); g.translate(112 - p * 10, 60 + p * p * 30); g.rotate(p * 5); g.fillRect(-2, -6, 5, 13); g.restore(); } round(g, 172, 104, 13, '#2f5fb8', STR.btnShield, up); } },
+    // Send makes a link; opened on the other one, the suit is there too
+    send: { loop: 6, way: [[0, 60, 112], [.8, 50, 92], [1, 50, 92, 1], [1.3, 50, 92], [2.6, 158, 92], [2.8, 158, 92, 1], [3.1, 158, 92], [4.4, 120, 114], [6, 60, 112]],
+      draw(g, k) { bg(g); g.strokeStyle = '#5b7080'; g.lineWidth = 2; for (const [x, y, w, h] of [[14, 14, 72, 90], [134, 22, 48, 82]]) { g.fillStyle = '#0b131e'; g.beginPath(); g.roundRect(x, y, w, h, 6); g.fill(); g.stroke(); } suit(g, 50, 78, .9, { plates: '#b3261e' }); g.fillStyle = k > .95 && k < 1.5 ? CY : '#1f8a5a'; g.beginPath(); g.roundRect(34, 85, 32, 13, 4); g.fill(); g.fillStyle = '#fff'; g.font = '700 7px Lexend, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(STR.rackSend, 50, 92);
+        const q = ease((k - 1.3) / 1), here = ease((k - 3) / .5), lx = 50 + 108 * q, ly = 92 - Math.sin(q * Math.PI) * 50; if (k > 1.3 && k < 3) { g.strokeStyle = CY; g.lineWidth = 2; for (const s of [-1, 1]) { g.beginPath(); g.roundRect(lx + s * 5 - 6, ly - 4, 12, 8, 4); g.stroke(); } } if (here > 0) { g.globalAlpha = here; suit(g, 158, 96, .9 * (.7 + .3 * here), { plates: '#b3261e' }); g.globalAlpha = 1; } } },
+  };
+  // the hand goes on top of its scene, and it's all drawn at twice the size
+  const pages = () => STR.book.pages.map(p => { const s = SCENES[p.id]; return { ...p, loop: s.loop, draw(g, k) { g.save(); g.scale(2, 2); s.draw(g, k); hand(g, s.way, k); g.restore(); } }; });
+  return { pages, suit, SCENES };
 })();

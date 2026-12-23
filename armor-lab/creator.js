@@ -113,8 +113,10 @@ const CREATOR = (() => {
 
   // the sliders for what's picked: [key, icon, low, high, get, set]
   const deg = v => Math.round(v), usual = () => c.base.u ? { w: c.base.u[0], h: c.base.u[1], d: c.base.u[2] } : MAKE[pid].base || { w: .14, h: .165, d: .158 };
+  // a plane wing sticks out from the shell, but to whoever's making it that's
+  // its width, so those two change places
   const SLIDES = {
-    piece: [['wide', .3, 2.6, p => p.s[0], (p, v) => { p.s[0] = v; }], ['tall', .3, 2.6, p => p.s[1], (p, v) => { p.s[1] = v; }], ['deep', 0, 1, p => F.isDrawn(p) ? Math.sqrt((p.t - .001) / .049) : (p.t - .3) / 2.2, (p, v) => { p.t = F.isDrawn(p) ? .001 + v * v * .049 : .3 + v * 2.2; }], ['turn', -180, 180, p => p.turn, (p, v) => { p.turn = deg(v); }]],
+    piece: [['wide', .3, 2.6, p => p.k === 'aero' ? p.t : p.s[0], (p, v) => { if (p.k === 'aero') p.t = v; else p.s[0] = v; }], ['tall', .3, 2.6, p => p.s[1], (p, v) => { p.s[1] = v; }], ['deep', 0, 1, p => F.isDrawn(p) ? Math.sqrt((p.t - .001) / .049) : ((p.k === 'aero' ? p.s[0] : p.t) - .3) / 2.2, (p, v) => { if (p.k === 'aero') { p.s[0] = .3 + v * 2.2; return; } p.t = F.isDrawn(p) ? .001 + v * v * .049 : .3 + v * 2.2; }], ['turn', -180, 180, p => p.turn, (p, v) => { p.turn = deg(v); }]],
     shell: [['wide', .65, 1.5, () => c.base.w / usual().w, (_, v) => { c.base.w = usual().w * v; }], ['tall', .7, 1.35, () => c.base.h / usual().h, (_, v) => { c.base.h = usual().h * v; }], ['deep', .65, 1.5, () => c.base.d / usual().d, (_, v) => { c.base.d = usual().d * v; }], ['boxy', 0, 1, () => (Math.min(c.base.p || 2, 9) - 2) / 7, (_, v) => { c.base.p = 2 + v * 7; if (!tube()) c.base.q = c.base.p; }]],
   };
 
@@ -176,8 +178,8 @@ const CREATOR = (() => {
     if (d.do === 'all') { host.all(pc); SFX.done(); return; }
     if (d.tool) { tool = d.tool; if (tool !== 'move' && sel !== null) { sel = null; V().select(null); } SFX.pick(); render(); return; }
     if (d.tray) { tray = d.tray; SFX.pick(); render(); return; }
-    if (d.preset) { keep(); c = F.preset(d.preset, pid); sel = null; tool = 'move'; if (arms()) stand(); V().set(c, pc, host.power(), ...(arms() ? show() : [])); SFX.done(); done(); return; }
-    if (d.kit) { keep(); c.parts.push(F.free(c, F.addPart(d.kit, 'm', pid, c.base))); sel = c.parts.length - 1; tool = 'move'; V().rebuild(); V().select(sel); V().face(part()); SFX.build(); done(); return; }
+    if (d.preset) { keep(); c = F.preset(d.preset, pid); sel = null; tool = 'move'; if (arms()) stand(); V().set(c, pc, host.power(), ...(arms() ? show() : [])); V().room(MAKE.far(pid, c)); SFX.done(); done(); return; }
+    if (d.kit) { keep(); c.parts.push(F.free(c, F.addPart(d.kit, 'm', pid, c.base))); sel = c.parts.length - 1; tool = 'move'; V().rebuild(); V().select(sel); if (d.kit === 'aero') stand(); else V().face(part()); V().room(MAKE.far(pid, c)); SFX.build(); done(); return; }
     if (d.role) { change(q => { q.role = d.role; if (d.role === 'd' && q.k === 'plate') q.t = .001; else if (q.k === 'plate' && q.t < .002) q.t = .008; }); SFX.pick(); return; }
     for (const k of ['mat', 'paint', 'wear', 'light']) if (d[k]) { setFin(k, d[k]); SFX.pick(); return; }
     if (d.do === 'undo') return undo();
@@ -216,7 +218,7 @@ const CREATOR = (() => {
     if (wired) return; wired = true;
     for (const q of ['#fTools', '#fTop', '#fPanel']) $(q).addEventListener('click', click);
     $('#fPanel').addEventListener('input', slid);
-    $('#fPanel').addEventListener('change', () => { if (sliding) { sliding = null; done(); } });
+    $('#fPanel').addEventListener('change', () => { if (sliding) { sliding = null; V().room(MAKE.far(pid, c)); done(); } });
     Object.assign(V().tool, hands);
     V().onTap = (x, y) => { if (act) return; const h = V().at(x, y); if (tool !== 'move') return; pick(h ? h.part : null); };
   }

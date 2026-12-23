@@ -122,8 +122,17 @@ button:focus-visible,a:focus-visible,#cv:focus-visible{outline:3px solid var(--g
 .suitb img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:.35rem}
 .suitb b{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:4/5;font-size:2rem;color:var(--soft)}
 .suitb[aria-pressed="true"]{border-color:var(--glow);box-shadow:0 0 .6rem rgba(79,227,255,.5)}
+.linkbox{width:100%;box-sizing:border-box;padding:.6rem;font:inherit;font-size:.95rem;color:var(--ink);background:#0b131e;border:2px solid var(--line);border-radius:.5rem}
 .book{color:var(--ink)}
 .book .book-pic{border-color:var(--line);border-radius:.4rem;image-rendering:auto}
+/* a phone on its side: the picture beside the words, or it scrolls away and
+   the picture is the part that shows how */
+@media (max-height:30rem) and (orientation:landscape){
+  .book{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:.2rem .9rem;align-items:start}
+  .book h2{display:none}
+  .book .book-pic{grid-column:1;grid-row:1/5;width:100%;max-height:calc(100vh - 7rem);object-fit:contain}
+  .book .book-step,.book .book-text,.book .book-dots,.book .row{grid-column:2;margin:0}
+}
 
 /* help: over the 3D, left of the panel */
 .help{position:fixed;left:.6rem;right:22.5rem;top:3.8rem;z-index:15;background:#0c1828;border:2px solid var(--glow);border-radius:.9rem;padding:.7rem 1rem;max-height:calc(100% - 4.6rem);overflow:auto}

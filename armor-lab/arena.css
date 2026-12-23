@@ -8,6 +8,5 @@
 .suitpick img{height:5rem;max-width:100%;object-fit:contain}
 .suitpick button[aria-pressed="true"]{border-color:var(--glow);box-shadow:0 0 .6rem rgba(79,227,255,.6)}
 .suitpick button[aria-pressed="true"] span::before{content:"✓ ";color:var(--glow)}
-.linkbox{width:100%;box-sizing:border-box;padding:.6rem;font:inherit;font-size:.95rem;color:var(--ink);background:#0b131e;border:2px solid var(--line);border-radius:.5rem}
 @media (max-width:40rem){.net{top:auto;bottom:auto;top:9.2rem;font-size:.75rem;max-width:11rem}.hud.duel{width:auto;grid-template-columns:1fr 1fr}}
 @media (max-height:26rem){.net{top:3.8rem}}

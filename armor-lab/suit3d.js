@@ -441,7 +441,7 @@ const FAR = { head: .55, chest: .55, shoulders: .5, arms: .6, hands: .75, legs: 
 export function buildSuit(suit, opt = {}) {
   const R = rig(), power = opt.stats ? opt.stats.power : 1, blue = opt.blueprint || new Set();
   if (opt.mannequin !== false) mannequin(R, suit.pieces.chest?.shape === 'custom');
-  const parts = new Map(), lights = [], jets = [];
+  const parts = new Map(), lights = [], jets = [], spins = [];
   const chestPc = suit.pieces.chest;
   const put = (pid, side, boneKey, build, area, label) => {
     const g = new T.Group(), bone = R[boneKey];
@@ -467,7 +467,7 @@ export function buildSuit(suit, opt = {}) {
         const f = wornForge(pc.custom, pc, power, glow), h = new T.Group(), k = side < 0 ? -1 : 1;
         // the right one is the left one's mirror
         h.scale.x = k; h.position.set(M.pos[0] * k, M.pos[1], M.pos[2]);
-        f.group.rotation.set(...rot); h.add(f.group); g.add(h); lights.push(...f.lights); jets.push(...f.jets);
+        f.group.rotation.set(...rot); h.add(f.group); g.add(h); lights.push(...f.lights); jets.push(...f.jets); spins.push(...f.spins);
       }, p.area, opt.labels ? opt.labels[p.id] : p.id);
       continue;
     }
@@ -500,7 +500,7 @@ export function buildSuit(suit, opt = {}) {
       // held by the grip, not the middle; a shield stands off the hand
       if (h !== 'mount' && tube) f.group.position.set(0, blade ? 0 : .055, c.base.h > .1 ? c.base.h * .5 : 0);
       if (slab) f.group.position.z = .05; if (!tube && !slab) f.group.position.z = .04;
-      lv.add(f.group); g.add(lv); lights.push(...f.lights); jets.push(...f.jets); heldUp.push({ lv, hand: h, slab, blade });
+      lv.add(f.group); g.add(lv); lights.push(...f.lights); jets.push(...f.jets); spins.push(...f.spins); heldUp.push({ lv, hand: h, slab, blade });
     }, 'weapons', opt.labels ? opt.labels['w-' + h] : 'w-' + h);
   }
   for (const h of D.HANDS) {
@@ -523,7 +523,7 @@ export function buildSuit(suit, opt = {}) {
       W[wid](ctx);
     }, 'weapons', opt.labels ? opt.labels['w-' + h] : wid);
   }
-  return { root: R.root, rig: R, parts, lights, jets, held: heldUp };
+  return { root: R.root, rig: R, parts, lights, jets, spins, held: heldUp };
 }
 // Weapons stay level and pointing ahead: arms swing as he walks and lift to
 // aim, and version 1's weapons went with them, up into the air. A blade

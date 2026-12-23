@@ -395,6 +395,13 @@ function start() {
         g.rotation.x = Math.min(.7, sp * .08);
         g.rotation.z = Math.sin(now / 70) * b.wob * .6;
       }
+      // with plane wings he lies down into it and banks into a turn
+      if (M.stats.plane) {
+        const air = b.ground ? 0 : Math.min(1, Math.hypot(b.vx, b.vz) / 5), turn = Math.atan2(Math.sin(b.yaw - (M.yaw ?? b.yaw)), Math.cos(b.yaw - (M.yaw ?? b.yaw))); M.yaw = b.yaw;
+        M.lean = (M.lean || 0) + (air * 1.3 - (M.lean || 0)) * .08; M.bank = (M.bank || 0) + (Math.max(-.8, Math.min(.8, -turn * 9)) * air - (M.bank || 0)) * .1;
+        if (!b.down) { g.rotation.set(M.lean, b.yaw, M.bank, 'YXZ'); g.position.y = b.y + M.lean * .45; }
+      }
+      for (const s of M.spins) s.rotation.z += b.jets ? .75 : b.ground ? .12 : .4;
       setGlow(M, M.stats.power, !!b.jets);
       if (b.jets) for (const s of M.jets) { const p = s.getWorldPosition(new T.Vector3()); smoke.burst(p, 1, .6, -1); }
     }

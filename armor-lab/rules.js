@@ -49,6 +49,32 @@ const AL = (() => {
     if (st.set) s.pieces.crest.shape = s.pieces.belt.shape = 'none';
     return s;
   }
+  // A suit from another browser (the arena, a sent suit), built up again from
+  // only what a suit can have: known shapes and paints, sizes a suit could
+  // be. Null if it isn't a suit at all.
+  function cleanSuit(raw) {
+    if (!raw || typeof raw !== 'object' || !raw.pieces || typeof raw.pieces !== 'object') return null;
+    const s = newSuit(1), ids = l => l.map(x => x.id), has = (list, v, or) => list.includes(v) ? v : or, num = v => typeof v === 'number' && isFinite(v), own = (o, k) => o && typeof o === 'object' && Object.hasOwn(o, k) ? o[k] : undefined;
+    const fin = x => ({ mat: has(ids(D.MATS), x?.mat, 'steel'), paint: has(ids(D.PAINTS), x?.paint, 'none'), wear: has(D.WEARS, x?.wear, 'shiny'), light: has(ids(D.LIGHTS), x?.light, 'cyan') });
+    const part = c => {
+      try { c = F.clean(c && JSON.parse(JSON.stringify(c))); } catch (e) { return null; } if (!c) return null;
+      for (const k of ['w', 'h', 'd']) c.base[k] = clamp(c.base[k], .004, 1); if (c.neck !== undefined && !num(c.neck)) delete c.neck;
+      for (const p of c.parts) { p.s = p.s.map(v => clamp(v, .05, 12)); for (const k of ['t', 'lift', 'turn']) if (p[k] !== undefined && !num(p[k])) delete p[k]; if (num(p.t)) p.t = clamp(p.t, 0, 4); if (num(p.lift)) p.lift = clamp(p.lift, -.1, .1); if (p.fin) { const f = fin(p.fin); p.fin = Object.fromEntries(Object.keys(p.fin).filter(k => f[k]).map(k => [k, f[k]])); } if (p.role) p.role = has(['m', 't', 'g', 'l', 'd', 'o'], p.role, 'm'); }
+      return c;
+    };
+    const made = id => { const m = own(raw.made, id), custom = m && part(m.custom); return custom ? { shape: 'custom', ...fin(m), custom } : null; };
+    for (const p of D.PIECES) {
+      const x = own(raw.pieces, p.id); if (!x) continue; const o = { ...fin(x), shape: x.shape === 'custom' ? 'custom' : D.shape(p.id, x.shape).id };
+      if (o.shape === 'custom' && !(M.has(p.id) && (o.custom = part(x.custom)))) { o.shape = 'none'; delete o.custom; } s.pieces[p.id] = o;
+    }
+    for (const h of D.HANDS) {
+      const v = own(raw.weapons, h), m = v === 'custom' && made('w-' + h);
+      if (m) { s.weapons[h] = 'custom'; s.made['w-' + h] = m; } else if (D.weapon(v)?.hands.includes(h)) s.weapons[h] = v;
+    }
+    s.buddy = has([...D.BUDDIES, 'none'], raw.buddy, 'corgi');
+    for (const p of D.DOG) { const v = own(raw.dog, p.id), m = v === 'custom' && made(p.id); if (m) { s.dog[p.id] = 'custom'; s.made[p.id] = m; } else s.dog[p.id] = has(p.shapes, v, 'none'); }
+    return s;
+  }
   const canAdd = suits => suits.length < 6;
   // A skin repaints every piece that's on and adds its own few; nothing he
   // picked is taken off, except a back piece is only added where there's
@@ -71,13 +97,13 @@ const AL = (() => {
 
   // What the whole suit adds up to.
   function stats(suit) {
-    let kg = BODY, armor = 0, thrust = 0, supply = 0, draw = 0, glide = false, lights = 0;
+    let kg = BODY, armor = 0, thrust = 0, supply = 0, draw = 0, glide = false, plane = false, lights = 0;
     for (const p of D.PIECES) {
       const pc = suit.pieces[p.id]; if (!pc) continue;
       // a part he made: weighed piece by piece
       if (pc.shape === 'custom' && pc.custom) {
         const w = F.weigh(pc.custom, pc, D.mat), k = p.side ? 2 : 1;
-        kg += w.kg * k; armor += w.armor * k; draw += w.draw * k; supply += w.supply * k; thrust += w.thrust * k; if (w.glide) glide = true; if (w.draw || w.supply) lights += k;
+        kg += w.kg * k; armor += w.armor * k; draw += w.draw * k; supply += w.supply * k; thrust += w.thrust * k; if (w.glide) glide = true; if (w.plane) plane = true; if (w.draw || w.supply) lights += k;
         continue;
       }
       const sh = D.shape(p.id, pc.shape); if (sh.id === 'none') continue;
@@ -92,7 +118,7 @@ const AL = (() => {
       const made = suit.weapons?.[h] === 'custom' && suit.made?.['w-' + h];
       if (made) {
         const w = F.weigh(made.custom, made, D.mat), a = F.arm(made.custom);
-        kg += w.kg; draw += w.draw; supply += w.supply; thrust += w.thrust; if (w.glide) glide = true;
+        kg += w.kg; draw += w.draw; supply += w.supply; thrust += w.thrust; if (w.glide) glide = true; if (w.plane) plane = true;
         if (h === 'left' && a.shield) shield = a.shield;
         continue;
       }
@@ -106,7 +132,7 @@ const AL = (() => {
     const weight = kg * G, push = thrust * power;
     const lift = push / weight;
     return {
-      kg, armor, thrust, push, supply, draw, power, lift, glide, shield, lights,
+      kg, armor, thrust, push, supply, draw, power, lift, glide, plane, shield, lights,
       canFly: lift > 1, hp: 40 + armor,
       speed: 4.6 * clamp(1.25 - kg / 120, .35, 1),
       jumpV: clamp(7 - kg / 25, 2.5, 6),
@@ -129,8 +155,9 @@ const AL = (() => {
       const want = Math.hypot(input.mx, input.mz);
       if (want > .1) { const ty = Math.atan2(input.mx, input.mz); let d = ty - b.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); b.yaw += d * Math.min(1, h * 10); }
       const k = b.ground ? 12 : fly ? 3 : 1.5;
-      b.vx += (input.mx * st.speed - b.vx) * Math.min(1, h * k);
-      b.vz += (input.mz * st.speed - b.vz) * Math.min(1, h * k);
+      const sp = st.speed * (st.plane && !b.ground ? 1.9 : 1);   // plane wings: in the air he goes like one
+      b.vx += (input.mx * sp - b.vx) * Math.min(1, h * k);
+      b.vz += (input.mz * sp - b.vz) * Math.min(1, h * k);
       if (b.ground && input.jumpHit) { b.vy = st.jumpV; b.ground = false; input.jumpHit = false; ev.push('jump'); }
       // the jets: thrust over mass, against gravity
       let ay = -G;
@@ -292,6 +319,6 @@ const AL = (() => {
     return out;
   }
 
-  return { G, BODY, HIT, ROBOT_PARTS, newSuit, styleSuit, canAdd, skin, dogFlies, stats, newBody, stepBody, loose, stepLoose, shot, stepShot, touches, hitSuit, robot, stepRobot, hitRobot, melee, kick, facing };
+  return { G, BODY, HIT, ROBOT_PARTS, newSuit, styleSuit, cleanSuit, canAdd, skin, dogFlies, stats, newBody, stepBody, loose, stepLoose, shot, stepShot, touches, hitSuit, robot, stepRobot, hitRobot, melee, kick, facing };
 })();
 if (typeof module === 'object') module.exports = AL;

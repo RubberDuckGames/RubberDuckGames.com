@@ -37,30 +37,12 @@ const showSound = () => { $('#soundBtn').textContent = sound ? '🔔' : '🔕'; 
 $('#soundBtn').addEventListener('click', () => { sound = !sound; showSound(); }); showSound();
 
 // ---------- Suits ----------
-const has = (list, v, or) => list.includes(v) ? v : or, ids = l => l.map(x => x.id);
-// A suit from a save or another browser, built up again from only what a
-// suit can have: known shapes and paints, sizes a suit could be.
+// what he brings: an old weapon comes as the nearest made one, so there's one
+// way to fire, and no buddies in the test
 function cleanSuit(raw) {
-  const s = AL.newSuit(1); if (!raw || typeof raw !== 'object') return AL.styleSuit('power', 1);
-  const num = v => typeof v === 'number' && isFinite(v), lim = (v, a, b) => Math.max(a, Math.min(b, v));
-  const fin = x => ({ mat: has(ids(D.MATS), x?.mat, 'steel'), paint: has(ids(D.PAINTS), x?.paint, 'none'), wear: has(D.WEARS, x?.wear, 'shiny'), light: has(ids(D.LIGHTS), x?.light, 'cyan') });
-  const part = c => {
-    c = FORGE.clean(c && JSON.parse(JSON.stringify(c))); if (!c) return null;
-    for (const k of ['w', 'h', 'd']) c.base[k] = lim(c.base[k], .004, 1); if (c.neck !== undefined && !num(c.neck)) delete c.neck;
-    for (const p of c.parts) { p.s = p.s.map(v => lim(v, .05, 12)); for (const k of ['t', 'lift', 'turn']) if (p[k] !== undefined && !num(p[k])) delete p[k]; if (num(p.t)) p.t = lim(p.t, 0, 4); if (num(p.lift)) p.lift = lim(p.lift, -.1, .1); if (p.fin) { const f = fin(p.fin); p.fin = Object.fromEntries(Object.keys(p.fin).filter(k => f[k]).map(k => [k, f[k]])); } if (p.role) p.role = has(['m', 't', 'g', 'l', 'd', 'o'], p.role, 'm'); }
-    return c;
-  };
-  for (const p of D.PIECES) {
-    const x = raw.pieces?.[p.id]; if (!x) continue; const o = { ...fin(x), shape: x.shape === 'custom' ? 'custom' : D.shape(p.id, x.shape).id };
-    if (o.shape === 'custom' && !(MAKE.has(p.id) && (o.custom = part(x.custom)))) o.shape = 'none'; s.pieces[p.id] = o;
-  }
-  // an old weapon comes as the nearest made one, so there's one way to fire
-  for (const h of D.HANDS) {
-    const v = raw.weapons?.[h], id = 'w-' + h; if (!v || v === 'none') continue;
-    const c = v === 'custom' ? part(raw.made?.[id]?.custom) : D.weapon(v) && FORGE.preset(MAKE.opensAs(id, v), id); if (!c) continue;
-    s.weapons[h] = 'custom'; s.made[id] = { shape: 'custom', ...fin(v === 'custom' ? raw.made[id] : raw.pieces?.chest), custom: c };
-  }
-  s.buddy = 'none'; return s;   // no buddies in the test
+  const s = AL.cleanSuit(raw) || AL.styleSuit('power', 1), fin = s.pieces.chest;
+  for (const h of D.HANDS) { const v = s.weapons[h], id = 'w-' + h; if (v === 'none' || v === 'custom') continue; s.weapons[h] = 'custom'; s.made[id] = { mat: fin.mat, paint: fin.paint, wear: fin.wear, light: fin.light, shape: 'custom', custom: FORGE.preset(MAKE.opensAs(id, v), id) }; }
+  s.buddy = 'none'; return s;
 }
 function mySuits() {
   const out = []; SaveFiles.list('armor-lab').forEach((f, i) => { if (!f) return; (DEV.load(i + 1).suits || []).forEach(x => out.push({ name: w_('suitN', { n: x.n }), pic: x.pic, suit: () => cleanSuit(x) })); });

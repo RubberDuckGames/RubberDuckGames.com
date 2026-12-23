@@ -189,11 +189,16 @@ const MAKE = (() => {
     if (pid === 'elbow' || pid === 'knee') for (const p of c.parts) { if (F.isDrawn(p)) p.t *= .65; else { p.s = p.s.map(v => v * .7); p.t *= .7; } p.lift *= .65; }
     return c;
   };
+  // a plane to start from, for the chest and the pack: the Ace one with wings
+  const PLANE = { chest: [['prop', 0, 38, { s: [1.1, 1.1], t: 1.1 }]], back: [['aero', 90, 30, { both: true, t: 1.7, s: [1, 1.35] }], ['tail', 0, -70, {}]] };
+  for (const pid of Object.keys(PLANE)) { const was = F.SETS[pid]; F.SETS[pid] = id => { if (id !== 'plane') return was(id); const c = was('ace'); c.parts.push(...PLANE[pid].map(([k, a, e, o]) => kit(k, a, e, o))); return c; }; MAKE[pid].ids = [...IDS, 'plane']; }
   // which ready-made one stands in for a version 1 shape, by its style
   const BY_STYLE = { knight: 'knight', soldier: 'field', trooper: 'scout', power: 'ace', foam: 'box' };
   // which way a made part lies: a weapon's depends on its shell
   const lie = (pid, c) => MAKE[pid].weapon ? F.isTube(c.base) ? FORWARD : F.isSlab(c.base) ? [0, 0, 0] : [0, 0, 0] : MAKE[pid].rot || [0, 0, 0];
-  const far = (pid, c) => !MAKE[pid].weapon ? MAKE[pid].dist : F.isTube(c.base) ? F.clamp(c.base.h * 4.4, .85, 2.6) : F.isSlab(c.base) ? 1.5 : 1;
+  // a part with plane wings is looked at from further off, to get them in
+  const span = c => Math.max(0, ...(c.parts || []).map(p => p.k === 'aero' ? .55 * p.t : p.k === 'tail' ? .3 * p.s[1] : 0));
+  const far = (pid, c) => !MAKE[pid].weapon ? Math.max(MAKE[pid].dist, span(c) * 3.1) : F.isTube(c.base) ? F.clamp(c.base.h * 4.4, .85, 2.6) : F.isSlab(c.base) ? 1.5 : 1;
   // what an old, listed shape opens as in the creator
   const opensAs = (pid, shape, style) => MAKE[pid].weapon ? shape === 'none' && pid === 'w-left' ? 'plainshield' : OLD_ARMS[shape] || 'plain' : pid === 'helmet' ? F.FROM_OLD[shape] || 'blank' : OLD_BUDDY[shape] || BY_STYLE[style] || 'blank';
   // a weapon's place in the body's own space (x his left, y up, z ahead),

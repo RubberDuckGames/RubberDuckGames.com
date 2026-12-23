@@ -26,5 +26,5 @@ const ICON = (() => {
     test: 'M7 4l13 8-13 8z', build: 'M14 6l4 4L8 20l-4-4z M12.500 7.500L16 4l5 5-3.500 3.500', explode: 'M12 9.500a2.500 2.500 0 1 0 .1 0z M12 6V2 M12 22v-4 M6 12H2 M22 12h-4 M7.500 7.500L5 5 M19 19l-2.500-2.500 M16.500 7.500L19 5 M5 19l2.500-2.500', style: 'M12 8V6a2 2 0 1 0-2-2 M12 8l9 7.500c1 1-.5 2.500-2 2.500H5c-1.500 0-3-1.500-2-2.500z M7 18v3h10v-3',
     suit: 'M12 2.500a2.500 2.500 0 1 0 .1 0z M7 9h10l1.500 7H16l-1 6H9l-1-6H5.500z', armor: 'M12 2.500l8 3v6c0 5-3.500 8.500-8 10-4.500-1.500-8-5-8-10v-6z', kg: 'M6 9h12l2.500 12h-17z M9 9a3 3 0 1 1 6 0', lift: 'M12 21V4 M5.500 10.500L12 4l6.500 6.500', power: 'M13.500 2.500L5 13.500h6l-1 8 9-11.500h-6z',
   };
-  return Object.assign((k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"/></svg>`, { has: k => !!P[k] });
+  return Object.assign((k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"/></svg>`, { has: k => !!P[k], path: k => P[k] });
 })();

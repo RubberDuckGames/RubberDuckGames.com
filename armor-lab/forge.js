@@ -253,6 +253,13 @@ const FORGE = (() => {
     // wing glides. As many as he likes; they all weigh, and jets drink power.
     core: { kg: .8, armor: 1, supply: 100, lit: true }, jet: { kg: .5, armor: 0, thrust: 100, draw: 10, jet: true }, wing: { kg: .8, armor: 1, glide: true },
     band: { kg: .15, armor: .5, solo: true },
+    // Plane parts (23 Dec). A kid tester wanted a suit with plane wings and
+    // tried to pull them out of the body; the clay swells, it doesn't go
+    // flat, so he got a fat man instead. A plane wing stands straight out
+    // from wherever it's put (its Deep is how far). It flies head first, so
+    // the front of the wing is up, and the tail points down.
+    aero: { kg: .9, armor: 1, glide: true, plane: true }, tail: { kg: .7, armor: .5, solo: true },
+    prop: { kg: .5, armor: 0, thrust: 60, draw: 5, spin: true }, engine: { kg: 1.2, armor: .5, thrust: 210, draw: 20, jet: true, glowAt: [0, -.13, .055] },
     // the weapon bench: what fires (gun), what hits (hits: how far it
     // reaches and how hard), and what's only for looks. A gun's numbers:
     // speed, grav (how much it arcs), dmg, every (seconds), kick (how hard it
@@ -265,7 +272,7 @@ const FORGE = (() => {
   };
   // which parts go on what: h the helmet, c the chest, b the back, l the arms
   // and legs (tubes); not listed, it goes anywhere
-  const KIT_ON = { crest: 'h', brim: 'h', ear: 'h', bill: 'h', eye: 'h', core: 'cb', skirt: 'c', band: 'clw', cape: 'b', wing: 'bh', barrel: 'w', laser: 'w', dart: 'w', mortar: 'w', toot: 'w', sword: 'w', axe: 'w', hammer: 'w', point: 'w', grip: 'w', stock: 'w', scope: 'w', drum: 'w', guard: 'w' };
+  const KIT_ON = { crest: 'h', brim: 'h', ear: 'h', bill: 'h', eye: 'h', core: 'cb', skirt: 'c', band: 'clw', cape: 'b', wing: 'bh', aero: 'cbhl', tail: 'bc', prop: 'cbhs', engine: 'cbls', barrel: 'w', laser: 'w', dart: 'w', mortar: 'w', toot: 'w', sword: 'w', axe: 'w', hammer: 'w', point: 'w', grip: 'w', stock: 'w', scope: 'w', drum: 'w', guard: 'w' };
   // on a weapon only: these too, and first
   const NOT_W = ['vent', 'hose', 'eye', 'antenna', 'strap'];
   // the buddy's armor is worn where the suit's is
@@ -274,11 +281,12 @@ const FORGE = (() => {
   const KIT_AT = { vent: [45, -28], fin: [0, 78], horn: [62, 42], spike: [30, 60], crest: [0, 90], brim: [0, 18], lamp: [0, 45], eye: [22, 8], pod: [90, 0], rivet: [50, 35], strap: [90, -30], hose: [40, -35], antenna: [100, 35], ear: [38, 58], bill: [0, -12] };
   // off the helmet a part starts where it can be seen: up front on the
   // chest and pack, on the outside of an arm or leg, and smaller there
-  const ELSE_AT = { h: null, c: [38, 30], b: [35, 10], l: [60, 20], s: [30, 25] }, SPECIAL = { core: [0, 30], band: [0, -20], skirt: [0, -100], cape: [0, 60], wing: [40, 30], jet: [35, -45] };
+  const ELSE_AT = { h: null, c: [38, 30], b: [35, 10], l: [60, 20], s: [30, 25] }, SPECIAL = { core: [0, 30], band: [0, -20], skirt: [0, -100], cape: [0, 60], wing: [40, 30], jet: [35, -45], aero: [90, 25], tail: [180, -55], prop: [0, 35], engine: [60, -20] };
   function addPart(k, role = 'm', pid = 'helmet', base = null) {
     // on a weapon: guns and blades on the front end, the rest on top or under
     if (kindOf(pid) === 'w') { const at = base && isSlab(base) ? [0, 20] : base && !isTube(base) ? [20, 10] : ({ grip: [180, -30], drum: [180, 20], stock: [0, -196], scope: [0, 0], guard: [0, 60] }[k] || (KIT[k].gun || KIT[k].hits && k !== 'axe' && k !== 'hammer' ? [0, 196] : [90, 40])).slice(); return { k, at, turn: 0, s: [1, 1], t: 1, lift: 0, role, both: false }; }
-    const w = kindOf(pid), at = (w === 'h' && KIT_AT[k] || SPECIAL[k] || ELSE_AT[w] || [40, 20]).slice(), n = w === 'l' || w === 's' ? .7 : 1;
+    // a pack's front is his back, so its tail goes on the front; on the head a propeller goes on top
+    const w = kindOf(pid), at = (w === 'h' && KIT_AT[k] || (k === 'tail' && w === 'b' && [0, -55]) || (k === 'prop' && w === 'h' && [0, 88]) || SPECIAL[k] || ELSE_AT[w] || [40, 20]).slice(), n = w === 'l' || w === 's' ? .7 : 1;
     return { k, at, turn: 0, s: [n, n], t: n, lift: 0, role, both: !KIT[k].solo && at[0] !== 0 && (w === 'h' || w === 'c' || w === 'b') };
   }
   // Somewhere free for a new part, so five barrels in a row are five
@@ -304,18 +312,18 @@ const FORGE = (() => {
   function weigh(c, pc, matOf) {
     const shell = matOf(pc.mat);
     const size = c.base.size || 1;   // against a helmet's shell
-    let kg = 1.7 * size * shell.kg, armor = 7 * size * shell.armor, draw = 0, supply = 0, thrust = 0, glide = false;
+    let kg = 1.7 * size * shell.kg, armor = 7 * size * shell.armor, draw = 0, supply = 0, thrust = 0, glide = false, plane = false;
     for (const p of c.parts) {
       const m = matOf(p.fin?.mat || pc.mat), n = p.both ? 2 : 1;
       let k, a, d = 0;
       const K0 = KIT[p.k], bigness = p.s[0] * p.s[1];
-      if (K0) { supply += (K0.supply || 0) * bigness * n; thrust += (K0.thrust || 0) * bigness * n; if (K0.glide) glide = true; if (K0.jet && c.fuel) supply += K0.draw * bigness * n; }   // a pack carries its own fuel
+      if (K0) { supply += (K0.supply || 0) * bigness * n; thrust += (K0.thrust || 0) * bigness * n; if (K0.glide) glide = true; if (K0.plane) plane = true; if (K0.jet && c.fuel) supply += K0.draw * bigness * n; }   // a pack carries its own fuel
       if (p.k === 'plate') { const vol = Math.abs(area(p.pts)) * p.s[0] * p.s[1] * R0 * R0 * p.t; k = vol * 2200; a = k * 5; if (p.role === 'l') d = 1; }
       else if (p.k === 'line') { k = .02; a = .1; if (p.role === 'l') d = .5; }
       else { const K = KIT[p.k], big = p.s[0] * p.s[1]; k = K.kg * big; a = K.armor * big; d = (K.draw || 0) * (K.jet ? big : 1); }
       kg += k * m.kg * n; armor += a * m.armor * n; draw += d * n;
     }
-    return { kg, armor, draw, supply, thrust, glide };
+    return { kg, armor, draw, supply, thrust, glide, plane };
   }
 
   // ---------- What a weapon does ----------

@@ -362,8 +362,29 @@ function useStyle(k) {
 function rackCard(note = '') {
   const s = suit();
   openCard(`<h2 id="cardTitle">${t('rackTitle')}</h2>${note ? `<p class="note">${esc(note)}</p>` : ''}<div class="rack">${S.suits.map((x, i) => `<button class="suitb" type="button" data-open="${i}" aria-pressed="${i === S.at}">${x.pic ? `<img src="${x.pic}" alt="">` : '<b aria-hidden="true">?</b>'}<span>${t('suitN', { n: x.n })}</span></button>`).join('')}</div>
-    <div class="row"><button class="btn" type="button" data-act="del">${t('rackDelete')}</button><button class="btn" type="button" data-act="copy">${t('rackCopy')}</button><button class="btn" type="button" data-act="new">${t('rackNew')}</button><button class="btn go" type="button" data-act="close">${t('close')}</button></div>`, { keep: true });
+    <div class="row"><button class="btn" type="button" data-act="del">${t('rackDelete')}</button><button class="btn" type="button" data-act="copy">${t('rackCopy')}</button><button class="btn" type="button" data-act="send">${t('rackSend')}</button><button class="btn" type="button" data-act="new">${t('rackNew')}</button><button class="btn go" type="button" data-act="close">${t('close')}</button></div>`, { keep: true });
   void s;
+}
+// ---------- Sending a suit to another device (send.js) ----------
+async function sendCard() {
+  const s = suit(), head = `<h2 id="cardTitle">${t('sendTitle', { n: s.n })}</h2>`, back = `<button class="btn" type="button" data-act="rack">${t('close')}</button>`;
+  openCard(`${head}<p role="status">${t('sendMaking')}</p><div class="row">${back}</div>`, { esc: 'rack' });
+  let url = ''; try { url = await SEND.link(s); } catch (e) { }
+  if (!cardOpen() || $('#cardTitle')?.textContent !== t('sendTitle', { n: s.n })) return;   // he closed it meanwhile
+  if (!url) return openCard(`${head}<p>${t('sendFail')}</p><div class="row">${back}<button class="btn go" type="button" data-act="send">${t('sendAgain')}</button></div>`, { esc: 'rack' });
+  openCard(`${head}<p>${t('sendNote')}</p><input class="linkbox" readonly value="${esc(url)}" aria-label="${t('sendBox')}"><div class="row">${back}${navigator.share ? `<button class="btn" type="button" data-act="shareLink">${t('sendShare')}</button>` : ''}<button class="btn go" type="button" data-act="copyLink">${t('sendCopy')}</button></div>`, { esc: 'rack' });
+}
+// opened from a link: once he's picked a file, the suit goes on its rack
+let coming = (new URLSearchParams(location.search).get('suit') || '').replace(/[^a-f0-9]/g, '').slice(0, 32);
+async function receive() {
+  if (!coming) return;
+  const plain = () => { coming = ''; history.replaceState(null, '', location.pathname); };
+  const tell = (k, again) => openCard(`<h2 id="cardTitle">${t('gotTitle')}</h2><p>${t(k)}</p><div class="row"><button class="btn${again ? '' : ' go'}" type="button" data-act="close">${t('close')}</button>${again ? `<button class="btn go" type="button" data-act="receive">${t('sendAgain')}</button>` : ''}</div>`);
+  if (!AL.canAdd(S.suits)) return tell('gotFull');
+  let s; try { s = await SEND.get(coming); } catch (e) { return tell('gotFail', true); }
+  plain(); if (!s) return tell('gotGone');
+  const was = S.at; if (mode !== 'lab' || busy || !addSuit(s)) return;
+  SFX.done(); undo = () => { const i = S.suits.indexOf(s); if (i < 0) return; S.suits.splice(i, 1); S.at = Math.min(was, S.suits.length - 1); changed(); }; msg(t('got', { n: s.n }), true);
 }
 function snap() { if (AL3D.ok && suit()) { suit().pic = AL3D.lab.snapshot(); save(); } }
 function addSuit(s) {
@@ -388,6 +409,10 @@ $('#card').addEventListener('click', e => {
   }
   if (d.act === 'delYes') { S.suits.splice(S.at, 1); S.at = Math.max(0, S.at - 1); changed(); return rackCard(); }
   if (d.act === 'rack') return rackCard();
+  if (d.act === 'send') return sendCard();
+  if (d.act === 'receive') { closeCard(); return receive(); }
+  if (d.act === 'copyLink') { const x = $('.linkbox'), ok = () => { b.textContent = t('sendCopied'); }; const old = () => { x.select(); document.execCommand('copy'); ok(); }; navigator.clipboard ? navigator.clipboard.writeText(x.value).then(ok, old) : old(); return; }
+  if (d.act === 'shareLink') { navigator.share({ url: $('.linkbox').value }).catch(() => { }); return; }
   if (d.act === 'book') return openBook('welcome');
   if (d.act === 'titleBook') return openBook('title');
   if (d.act === 'toLab') { closeCard(); return goLab(); }
@@ -429,7 +454,8 @@ function pickCard() {
     useFile(n, m);
     closeCard();
     goLab();
-    if (!S.seenHelp) { S.seenHelp = true; save(); welcomeCard(); }
+    if (!S.seenHelp && !coming) { S.seenHelp = true; save(); welcomeCard(); }
+    receive();
   } });
   const f = $('#who button'); if (f) f.focus();
 }
@@ -453,7 +479,7 @@ soundLabel();
 
 // How to play: the picture book (book.js)
 let bookFrom = 'help';
-const book = RDG.book({ w: 200, h: 120, pages: ALBOOK.pages(), labels: STR.book.labels, onClose: () => { closeCard(); if (bookFrom === 'title') pickCard(); } });
+const book = RDG.book({ w: 400, h: 240, pages: ALBOOK.pages(), labels: STR.book.labels, onClose: () => { closeCard(); if (bookFrom === 'title') pickCard(); } });
 function openBook(from) { bookFrom = from; openCard('<div id="book"></div>'); book.show($('#book'), 0); }
 
 // ---------- The lab ----------
@@ -500,7 +526,7 @@ function goHall() {
   if (!AL3D.ok) return;
   snap();
   mode = 'hall'; AL3D.mode = 'hall';
-  showLab(false); toggleHelp(false);
+  showLab(false); toggleHelp(false); hideMsg();
   $('#hud').hidden = false; $('#labBtn').hidden = false;
   $('#pad').hidden = !matchMedia('(pointer: coarse)').matches;
   btns.el.hidden = false;
