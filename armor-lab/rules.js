@@ -12,6 +12,7 @@ const AL = (() => {
   const D = typeof AL_DATA !== 'undefined' ? AL_DATA : require('./data.js');
   const F = typeof FORGE !== 'undefined' ? FORGE : require('./forge.js');
   const M = typeof MAKE !== 'undefined' ? MAKE : require('./sets.js');
+  const C = typeof COURSES !== 'undefined' ? COURSES : require('./courses.js');
   const G = 9.8;
   const BODY = 35;          // kg: the wearer, before any armor
   const STEP = 1 / 120;     // physics steps this long
@@ -189,12 +190,26 @@ const AL = (() => {
         else if (!b.ground && b.vy < -1) ev.push('land');
         b.y = 0; b.vy = 0; b.ground = true;
       }
+      if (world.boxes?.length) C.solid(b, world.boxes, undefined, ev);
       if (world.top && b.y > world.top) { b.y = world.top; b.vy = Math.min(0, b.vy); }
       const s = world.size;
       if (Math.abs(b.x) > s) { b.x = clamp(b.x, -s, s); b.vx = 0; }
       if (Math.abs(b.z) > s) { b.z = clamp(b.z, -s, s); b.vz = 0; }
     }
     return ev;
+  }
+
+  // A buddy (d: { x, y, z, yaw, how }) keeps beside its suit, a little behind
+  // on its right. With jets or wings it flies up alongside.
+  function follow(d, b, flies, dt, world) {
+    const f = facing(b.yaw), gx = b.x - f.x * 1.1 - f.z * .9, gz = b.z - f.z * 1.1 + f.x * .9, dx = gx - d.x, dz = gz - d.z, dist = Math.hypot(dx, dz), sp = Math.min(dist * 3, 7);
+    if (dist > .05) { d.x += dx / dist * sp * dt; d.z += dz / dist * sp * dt; }
+    let q = (dist > .3 ? Math.atan2(dx, dz) : b.yaw) - d.yaw; q = Math.atan2(Math.sin(q), Math.cos(q)); d.yaw += q * Math.min(1, dt * 8);
+    d.y += ((flies || b.ground ? Math.max(0, b.y) : 0) - d.y) * Math.min(1, dt * (flies ? 3 : 7));
+    d.how = d.y > .2 && flies && !b.ground ? 'fly' : dist > .3 ? 'run' : 'stand';
+    // round the cover; left behind it, it finds its own way back to him
+    if (world.boxes?.length) { const p = { x: d.x, y: d.y, z: d.z, vx: 0, vy: 0, vz: 0, ground: false }; C.solid(p, world.boxes, { r: .3, tall: .7, step: 0 }); d.x = p.x; d.z = p.z; if (Math.hypot(b.x - d.x, b.z - d.z) > 6) { d.x = b.x; d.z = b.z; d.y = b.y; } }
+    d.x = clamp(d.x, -world.size, world.size); d.z = clamp(d.z, -world.size, world.size);
   }
 
   // ---------- Loose things ----------
@@ -235,8 +250,11 @@ const AL = (() => {
   function stepShot(s, dt, world) {
     dt = Math.min(dt, MAXDT);
     s.vy -= G * s.grav * dt;
+    const a = { x: s.x, y: s.y, z: s.z };
     s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
     s.life -= dt;
+    // cover stops it; a bomb bursts there
+    if (world.boxes?.length) { const k = C.cut(a, s, world.boxes); if (k !== null) { s.x = a.x + (s.x - a.x) * k; s.y = Math.max(.05, a.y + (s.y - a.y) * k); s.z = a.z + (s.z - a.z) * k; s.dead = true; s.wall = true; if (s.lob) s.floor = true; return; } }
     if (s.y <= 0) { s.y = 0; s.dead = true; s.floor = true; }
     if (Math.abs(s.x) > world.size + 1 || Math.abs(s.z) > world.size + 1 || s.life <= 0) s.dead = true;
   }
@@ -325,6 +343,33 @@ const AL = (() => {
     const up = -dir[1] * v * 1.6; if (up > 0 && (up > 1 || !b.ground)) { b.vy = Math.min(7, b.vy + up); b.ground = false; }
   }
 
+  // ---------- A made weapon's volley ----------
+  // Every barrel fires the way it points, each at its own pace, and kicks him
+  // the other way; only the ones pointing ahead are helped onto aim ({ x, y,
+  // z } or null). m: { guns, c, cd } (FORGE.arm, its design, what's still
+  // reloading). The test hall and the arena both fire with this. Returns the
+  // shots, the clouds of a fart horn and the whole volley's kick, already
+  // given to b.
+  function volley(m, hand, b, st, aim, rnd = Math.random) {
+    const S_ = Math.sin(b.yaw), C_ = Math.cos(b.yaw), turn = v => [v[0] * C_ + v[2] * S_, v[1], v[2] * C_ - v[0] * S_], out = { shots: [], gas: [] }, shove = [0, 0, 0], o = M.HOLD[hand];
+    m.guns.forEach((g, i) => {
+      if (m.cd[i] > 0) return; const Q = g.gun; m.cd[i] = Q.every * (.9 + rnd() * .2);
+      const l = M.ahead(m.c, g.at), p = turn([o[0] + l[0], o[1] + l[1], o[2] + l[2]]), from = [b.x + p[0], Math.max(.1, b.y + p[1]), b.z + p[2]], ld = M.ahead(m.c, g.dir), d = turn(ld);
+      if (Q.gas) { out.gas.push({ x: from[0] + d[0] * Q.range, z: from[2] + d[2] * Q.range, r: Q.radius * Math.min(1.6, g.big), dmg: Q.dmg }); d.forEach((k, n) => { shove[n] += k * Q.kick * g.big; }); return; }
+      let v = d.map(k => k * Q.speed); if (Q.lob && ld[2] > .7) v[1] += Q.speed * .4;
+      if (aim && ld[2] > .85) { const w = [aim.x - from[0], aim.y - from[1], aim.z - from[2]], tt = Math.hypot(w[0], w[2]) / Q.speed; v = [w[0] / tt, w[1] / tt + G * Q.grav * tt / 2, w[2] / tt]; }
+      out.shots.push(shot(...from, ...v, { from: 'me', dmg: Q.dmg + (g.big > 1.4 ? 1 : 0), grav: Q.grav, look: Q.look, lob: !!Q.lob, big: Math.max(.6, g.big), r: .12 * Math.max(1, g.big), life: m.guns.length > 8 ? 1.4 : 3 }));
+      d.forEach((k, n) => { shove[n] += k * Q.kick * g.big * g.big; });
+    });
+    if (shove.some(k => k)) kick(b, st, shove, 1); return out;
+  }
+  // who to help him hit: the nearest of list ({ x, y, z }) in front of him
+  function aimAt(b, list, boxes) {
+    const f = facing(b.yaw); let best = 30, aim = null;
+    for (const p of list) { const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz); if (d < 1 || d >= best || (f.x * dx + f.z * dz) / d < .82) continue; if (boxes?.length && C.cut({ x: b.x, y: b.y + 1.3, z: b.z }, p, boxes) !== null) continue; best = d; aim = p; }
+    return aim;
+  }
+
   // A swing: which of targets ({ x, y, z, r }) are in reach, in front.
   function melee(b, w, targets) {
     const f = facing(b.yaw), out = [];
@@ -336,6 +381,6 @@ const AL = (() => {
     return out;
   }
 
-  return { G, BODY, HIT, ROBOT_PARTS, newSuit, styleSuit, cleanSuit, canAdd, skin, dogFlies, stats, newBody, stepBody, loose, stepLoose, shot, stepShot, touches, hitSuit, robot, stepRobot, hitRobot, melee, kick, facing, clamp, regions, whereHit, REGION };
+  return { G, BODY, HIT, ROBOT_PARTS, newSuit, styleSuit, cleanSuit, canAdd, skin, dogFlies, stats, newBody, stepBody, follow, loose, stepLoose, shot, stepShot, touches, hitSuit, robot, stepRobot, hitRobot, melee, kick, volley, aimAt, facing, clamp, regions, whereHit, REGION };
 })();
 if (typeof module === 'object') module.exports = AL;

@@ -16,6 +16,7 @@ import { roomEnv } from './env3d.js';
 import { makeCreator } from './creator3d.js';
 import { buildPart, wornForge } from './forge3d.js';
 import { buildFoe, foeGround, poseFoe } from './foes3d.js';
+import { buildCourse, buildFlag, buildPad, wave } from './courses3d.js';
 
 const T = THREE;
 const AL3D = { ok: false };
@@ -295,29 +296,32 @@ function start() {
     Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 50 }); sun.shadow.bias = -.0005;
     sc.add(sun);
     const S = 18, TOP = 14;
+    // the hall's own room, and the bits lying about in it: a course (courses3d.js)
+    // can bring its own, so they can be put away
+    const roomG = new T.Group(), bitsG = new T.Group(); sc.add(roomG, bitsG); let place = null, walls = [];
     // floor: big tiles with painted lines
     const tile = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#4a515c'; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#3a4049'; g.lineWidth = 4; g.strokeRect(0, 0, 256, 256); g.strokeStyle = '#59616d'; g.lineWidth = 2; g.strokeRect(10, 10, 236, 236); const tx = new T.CanvasTexture(c); tx.wrapS = tx.wrapT = T.RepeatWrapping; tx.repeat.set(18, 18); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 4; return tx; })();
     const floor = new T.Mesh(new T.PlaneGeometry(S * 2, S * 2), new T.MeshStandardMaterial({ map: tile, metalness: .2, roughness: .7 }));
-    floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor);
+    floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; roomG.add(floor);
     const lineM = new T.MeshBasicMaterial({ color: 0xf0c419 });
-    for (const [x, z, w, d] of [[0, 0, .15, S * 2 - 2], [0, 0, S * 2 - 2, .15]]) { const l = new T.Mesh(new T.PlaneGeometry(w, d), lineM); l.rotation.x = -Math.PI / 2; l.position.set(x, .005, z); sc.add(l); }
-    const ringL = new T.Mesh(new T.RingGeometry(2.6, 2.8, 64), lineM); ringL.rotation.x = -Math.PI / 2; ringL.position.y = .006; sc.add(ringL);
+    for (const [x, z, w, d] of [[0, 0, .15, S * 2 - 2], [0, 0, S * 2 - 2, .15]]) { const l = new T.Mesh(new T.PlaneGeometry(w, d), lineM); l.rotation.x = -Math.PI / 2; l.position.set(x, .005, z); roomG.add(l); }
+    const ringL = new T.Mesh(new T.RingGeometry(2.6, 2.8, 64), lineM); ringL.rotation.x = -Math.PI / 2; ringL.position.y = .006; roomG.add(ringL);
     // walls with lit panels, and a door the robots come out of
     const wallM = new T.MeshStandardMaterial({ color: 0x59626e, metalness: .3, roughness: .6 });
     const panelM = new T.MeshBasicMaterial({ color: 0xcfe6ff });
     for (let i = 0; i < 4; i++) {
       const w = new T.Mesh(new T.BoxGeometry(S * 2, TOP, .4), wallM), a = i * Math.PI / 2;
-      w.position.set(Math.sin(a) * (S + .2), TOP / 2, Math.cos(a) * (S + .2)); w.rotation.y = a; w.receiveShadow = true; sc.add(w);
-      for (let j = -3; j <= 3; j++) { const p = new T.Mesh(new T.PlaneGeometry(2.4, .25), panelM); p.position.set(Math.sin(a) * S + Math.cos(a) * j * 4.6, TOP - 1.2, Math.cos(a) * S - Math.sin(a) * j * 4.6); p.rotation.y = a + Math.PI; sc.add(p); }
-      for (let j = -2; j <= 2; j++) { const c = new T.Mesh(new T.BoxGeometry(.7, TOP, .7), wallM); c.position.set(Math.sin(a) * (S - .2) + Math.cos(a) * j * 7.5, TOP / 2, Math.cos(a) * (S - .2) - Math.sin(a) * j * 7.5); sc.add(c); }
+      w.position.set(Math.sin(a) * (S + .2), TOP / 2, Math.cos(a) * (S + .2)); w.rotation.y = a; w.receiveShadow = true; roomG.add(w);
+      for (let j = -3; j <= 3; j++) { const p = new T.Mesh(new T.PlaneGeometry(2.4, .25), panelM); p.position.set(Math.sin(a) * S + Math.cos(a) * j * 4.6, TOP - 1.2, Math.cos(a) * S - Math.sin(a) * j * 4.6); p.rotation.y = a + Math.PI; roomG.add(p); }
+      for (let j = -2; j <= 2; j++) { const c = new T.Mesh(new T.BoxGeometry(.7, TOP, .7), wallM); c.position.set(Math.sin(a) * (S - .2) + Math.cos(a) * j * 7.5, TOP / 2, Math.cos(a) * (S - .2) - Math.sin(a) * j * 7.5); roomG.add(c); }
     }
-    const door = new T.Mesh(new T.PlaneGeometry(3.4, 4), new T.MeshStandardMaterial({ color: 0x20252c, emissive: 0xf0c419, emissiveIntensity: .15 })); door.position.set(0, 2, -S + .02); sc.add(door);
-    const doorLight = new T.Mesh(new T.BoxGeometry(3.6, .15, .1), new T.MeshBasicMaterial({ color: 0xf0c419 })); doorLight.position.set(0, 4.1, -S + .1); sc.add(doorLight);
+    const door = new T.Mesh(new T.PlaneGeometry(3.4, 4), new T.MeshStandardMaterial({ color: 0x20252c, emissive: 0xf0c419, emissiveIntensity: .15 })); door.position.set(0, 2, -S + .02); roomG.add(door);
+    const doorLight = new T.Mesh(new T.BoxGeometry(3.6, .15, .1), new T.MeshBasicMaterial({ color: 0xf0c419 })); doorLight.position.set(0, 4.1, -S + .1); roomG.add(doorLight);
     // towers for the high targets, and crates against the walls
     const towerM = new T.MeshStandardMaterial({ color: 0x3e4651, metalness: .5, roughness: .5 });
     const crateM = new T.MeshStandardMaterial({ color: 0x8a6a3a, roughness: .8 });
-    for (const [x, z] of [[-14, -6], [14, -10], [-9, 13]]) { const tw = new T.Mesh(new T.BoxGeometry(1.4, 1, 1.4), towerM); tw.position.set(x, .5, z); tw.castShadow = tw.receiveShadow = true; sc.add(tw); }
-    for (const [x, z, s] of [[-16, 16, 1.2], [-14.6, 16.3, 1], [16, 15, 1.3], [16.2, -16, 1], [15, -16.2, 1.2], [-16, -15, 1.1]]) { const c = new T.Mesh(new T.BoxGeometry(s, s, s), crateM); c.position.set(x, s / 2, z); c.castShadow = c.receiveShadow = true; sc.add(c); }
+    for (const [x, z] of [[-14, -6], [14, -10], [-9, 13]]) { const tw = new T.Mesh(new T.BoxGeometry(1.4, 1, 1.4), towerM); tw.position.set(x, .5, z); tw.castShadow = tw.receiveShadow = true; bitsG.add(tw); }
+    for (const [x, z, s] of [[-16, 16, 1.2], [-14.6, 16.3, 1], [16, 15, 1.3], [16.2, -16, 1], [15, -16.2, 1.2], [-16, -15, 1.1]]) { const c = new T.Mesh(new T.BoxGeometry(s, s, s), crateM); c.position.set(x, s / 2, z); c.castShadow = c.receiveShadow = true; bitsG.add(c); }
 
     const sparks = sparkSystem(sc, 300);
     const smoke = sparkSystem(sc, 200, 0x8fd8ff);
@@ -395,15 +399,36 @@ function start() {
       if (b.jets) for (const s of M.jets) { const p = s.getWorldPosition(new T.Vector3()); smoke.burst(p, 1, .6, -1); }
     }
     const rivals = new Map();
+    function showDog(dog, g, d, now) {
+      g.position.set(d.x, d.y, d.z); g.rotation.y = d.yaw; buddyPose(dog, d.how, now / 1000);
+      for (const s of dog.jets) { s.material.opacity = d.how === 'fly' ? 1 : .2; s.scale.setScalar(s.userData.glow * (d.how === 'fly' ? 2 + Math.random() : 1)); }
+    }
+    // the arena's marks: a ring in his team's colour under each player with
+    // his number over his head, the flags, and the middle
+    const marks = new Map(), numTex = (n, c) => { const v = document.createElement('canvas'); v.width = v.height = 64; const g = v.getContext('2d'); g.fillStyle = c; g.beginPath(); g.arc(32, 32, 28, 0, 7); g.fill(); g.lineWidth = 5; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#fff'; g.font = '800 36px Lexend, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, 32, 35); const x = new T.CanvasTexture(v); x.colorSpace = T.SRGBColorSpace; return x; };
+    function mark(key, make) { let m = marks.get(key); if (!m) { m = make(); sc.add(m); marks.set(key, m); } m.userData.used = true; return m; }
+    function drawMarks(st, now) {
+      for (const m of marks.values()) m.userData.used = false;
+      for (const p of st.players || []) {
+        const r = mark('r' + p.id + p.color, () => buildPad(p.color, .62)); r.position.set(p.x, COURSES.floor(walls, p.x, p.z, p.y, .05) + .035, p.z);
+        if (p.n && !p.me) { const n = mark('n' + p.id + p.color + p.n, () => new T.Sprite(new T.SpriteMaterial({ map: numTex(p.n, p.color), depthTest: true }))); n.scale.setScalar(.5); n.position.set(p.x, p.y + 2.45, p.z); }
+      }
+      (st.flags || []).forEach((f, i) => {
+        const pad = mark('fp' + i, () => buildPad(f.color, 1.3)); pad.position.set(f.home[0], .03, f.home[1]);
+        const g = mark('f' + i, () => buildFlag(f.color)); g.position.set(f.x, f.y, f.z); g.rotation.set(0, f.held ? f.yaw : 0, f.down ? .9 : 0); wave(g.userData.cloth, now);
+      });
+      if (st.zone) { const z = mark('z' + st.zone.color, () => buildPad(st.zone.color, st.zone.r)); z.position.set(0, .04, 0); z.material.opacity = .55 + Math.sin(now * .004) * .25; }
+      for (const [k, m] of marks) if (!m.userData.used) { sc.remove(m); marks.delete(k); }
+    }
     return {
       sc, cam,
       // another player's suit in the hall, or (no suit) gone again
       setRival(id, suit, stats) {
-        const old = rivals.get(id); if (old) { sc.remove(old.g, old.disc); dispose(old.model.root); rivals.delete(id); }
+        const old = rivals.get(id); if (old) { sc.remove(old.g, old.disc, old.dogG); dispose(old.model.root); rivals.delete(id); }
         if (!suit) return;
-        const model = buildSuit(suit, { stats }), g = new T.Group(), disc = shadowDisc.clone(); model.stats = stats;
+        const model = buildSuit(suit, { stats, fine: .24 }), g = new T.Group(), disc = shadowDisc.clone(), dogG = new T.Group(), dog = buildBuddy(suit.buddy, suit, stats.power); model.stats = stats; if (dog) { dog.root.scale.setScalar(1.4); dogG.add(dog.root); }
         model.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
-        g.add(model.root); sc.add(g, disc); rivals.set(id, { model, g, disc });
+        g.add(model.root); sc.add(g, disc, dogG); rivals.set(id, { model, g, disc, dog, dogG });
       },
       setSuit(suit, stats) {
         if (model) { suitG.remove(model.root); dispose(model.root); }
@@ -418,7 +443,13 @@ function start() {
         for (const m of [...tgtMesh.values(), ...shotMesh.values(), ...looseMesh.values()]) sc.remove(m);
         tgtMesh.clear(); for (const v of foeMesh.values()) dropFoe(v); foeMesh.clear(); shotMesh.clear(); looseMesh.clear();
         if (duckM) { sc.remove(duckM); duckM = null; }
+        for (const m of marks.values()) sc.remove(m); marks.clear();
         shake = 0; camYaw = 0; camPos.set(0, 3, 12);
+      },
+      // the course to play on (courses.js)
+      setCourse(id) {
+        const c = buildCourse(id); if (place) sc.remove(place.g); place = c; sc.add(c.g); walls = COURSES.get(id).boxes;
+        roomG.visible = c.room; bitsG.visible = id === 'hall'; sc.background = new T.Color(c.sky); sc.fog = new T.Fog(c.sky, ...c.fog);
       },
       // behind a suit that starts somewhere else, facing another way
       behind(b) {
@@ -434,19 +465,16 @@ function start() {
         // the other players' suits (the arena): { id, body, shield, swing, aim }
         for (const r of st.rivals || []) {
           const v = rivals.get(r.id); if (!v) continue;
-          poseSuit(v.model, v.g, r.body, r, now); v.disc.position.set(r.body.x, .01, r.body.z);
+          poseSuit(v.model, v.g, r.body, r, now); v.disc.position.set(r.body.x, COURSES.floor(walls, r.body.x, r.body.z, r.body.y, .05) + .01, r.body.z); if (v.dog && r.dog) showDog(v.dog, v.dogG, r.dog, now);
         }
-        if (dog && st.dog) {
-          const d = st.dog; dogG.position.set(d.x, d.y, d.z); dogG.rotation.y = d.yaw;
-          buddyPose(dog, d.how, now / 1000);
-          for (const s of dog.jets) { s.material.opacity = d.how === 'fly' ? 1 : .2; s.scale.setScalar(s.userData.glow * (d.how === 'fly' ? 2 + Math.random() : 1)); }
-        }
+        if (dog && st.dog) showDog(dog, dogG, st.dog, now);
         if (st.duck) {
           if (!duckM) { duckM = buildDuck(2.2); sc.add(duckM); }
           duckM.position.set(st.duck.x, st.duck.y - (st.duck.r || 0), st.duck.z); duckM.rotation.set(st.duck.rx || 0, (st.duck.ry || 0) + 2.3, st.duck.rz || 0);
         }
-        shadowDisc.position.set(b.x, .01, b.z); shadowDisc.scale.setScalar(Math.max(.3, 1 - b.y * .06)); shadowDisc.material.opacity = .35 * Math.max(.1, 1 - b.y * .08);
+        const under = COURSES.floor(walls, b.x, b.z, b.y, .05); shadowDisc.position.set(b.x, under + .01, b.z); shadowDisc.scale.setScalar(Math.max(.3, 1 - (b.y - under) * .06)); shadowDisc.material.opacity = .35 * Math.max(.1, 1 - (b.y - under) * .08);
 
+        drawMarks(st, now);
         for (const tg of st.targets) {
           const g = targetMesh(tg);
           g.userData.pivot.rotation.x = tg.ang;
@@ -484,7 +512,9 @@ function start() {
         const narrow = W < H ? 1.35 : 1, back = (4.6 + Math.min(3, b.y * .15)) * narrow, up = (2.1 + b.y * .25) * narrow;
         const want = new T.Vector3(b.x + Math.sin(camYaw) * back, Math.max(.8, b.y + up), b.z + Math.cos(camYaw) * back);
         want.x = Math.max(-S + .6, Math.min(S - .6, want.x)); want.z = Math.max(-S + .6, Math.min(S - .6, want.z)); want.y = Math.min(TOP - .5, want.y);
-        camPos.lerp(want, 1 - Math.exp(-6 * dt));
+        // cover between him and the camera: come in closer, so he's never hidden
+        if (walls.length) { const eye = { x: b.x, y: b.y + 1.5, z: b.z }, k = COURSES.cut(eye, want, walls, .25); if (k !== null) { const q = Math.max(.12, k); want.set(eye.x + (want.x - eye.x) * q, eye.y + (want.y - eye.y) * q + (1 - q) * .7, eye.z + (want.z - eye.z) * q); } }
+        camPos.lerp(want, 1 - Math.exp(-(walls.length ? 9 : 6) * dt));
         cam.position.copy(camPos);
         if (shake > 0) { cam.position.x += (Math.random() - .5) * shake; cam.position.y += (Math.random() - .5) * shake; shake = Math.max(0, shake - dt * 1.5); }
         cam.lookAt(b.x, b.y + 1.25, b.z);

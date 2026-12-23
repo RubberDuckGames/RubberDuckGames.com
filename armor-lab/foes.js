@@ -13,6 +13,7 @@
 // { ...where it is, parts, wear, mode, mt: seconds in it, hide: 0 to 1 }.
 const FOES = (() => {
   const AL_ = typeof AL !== 'undefined' ? AL : require('./rules.js'), D = typeof AL_DATA !== 'undefined' ? AL_DATA : require('./data.js');
+  const C = typeof COURSES !== 'undefined' ? COURSES : require('./courses.js');
   const clamp = AL_.clamp, PARTS = AL_.ROBOT_PARTS, G = AL_.G;
   // speed in metres a second, tall in metres, guard: hits the shield takes
   // from in front before it breaks
@@ -68,18 +69,24 @@ const FOES = (() => {
     const dx = b.x - r.x, dz = b.z - r.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, S = world.size - .5, legs = r.parts.includes('legL') || r.parts.includes('legR');
     const to = m => { r.mode = m; r.mt = 0; }, go = (x, z, v) => { r.x += x * v * dt; r.z += z * v * dt; };
     const look = (rate = 99) => { const w = Math.atan2(dx, dz); let q = w - r.yaw; q = Math.atan2(Math.sin(q), Math.cos(q)); r.yaw += clamp(q, -rate * dt, rate * dt); };
-    const shoot = () => { if (r.gun === 'none' || !armed(r) || r.cd > 0) return; r.cd = r.every * (r.gun === 'three' ? 1.5 : r.gun === 'lob' ? 1.4 : 1) * (.85 + rnd() * .3); out.shots.push(...fire(r, b)); out.fx.push('shoot'); };
+    // a wall between them: it comes looking, a bit quicker, and saves its shots
+    const blind = !!world.boxes?.length && C.cut({ x: r.x, y: r.y + r.tall * .66, z: r.z }, { x: b.x, y: b.y + 1.2, z: b.z }, world.boxes) !== null;
+    // and it knows the way round (sliding along the walls was tried first, and
+    // left them stuck behind a castle's)
+    const way = () => C.way(world.boxes, r, b, r.wide) || { x: ux, z: uz };
+    const shoot = () => { if (r.gun === 'none' || (blind && r.gun !== 'lob') || !armed(r) || r.cd > 0) return; r.cd = r.every * (r.gun === 'three' ? 1.5 : r.gun === 'lob' ? 1.4 : 1) * (.85 + rnd() * .3); out.shots.push(...fire(r, b)); out.fx.push('shoot'); };
     const near = (k = 1) => d < r.wide + .55 * k && b.y < r.y + r.tall && b.y + 1.8 > r.y;
     const bump = (dmg, up = 0) => { out.bump = { dmg, x: ux, z: uz, up }; };
     // round him at a distance, the way the first robot does
-    const circle = (lo, hi) => { if (!legs) return; const f = d > hi ? 1 : d < lo ? -1 : 0, s = Math.sin(r.t * .7 + r.turn) * .6; go(ux * f + uz * s, uz * f - ux * s, r.pace); };
+    const circle = (lo, hi) => { if (!legs) return; if (blind) { const q = way(); return go(q.x, q.z, r.pace * 1.5); } const f = d > hi ? 1 : d < lo ? -1 : 0, s = Math.sin(r.t * .7 + r.turn) * .6; go(ux * f + uz * s, uz * f - ux * s, r.pace); };
     if (r.kind === 'walker') { look(); circle(5, 9); shoot(); }
     else if (r.kind === 'tank') {
       // turns slowly, so running round it gets him behind the shield
-      look(r.guard > 0 ? .75 * r.speed : 2); if (legs) { const f = d > 6 ? 1 : 0; go(Math.sin(r.yaw) * f, Math.cos(r.yaw) * f, r.pace); } shoot();
+      look(r.guard > 0 ? .75 * r.speed : 2); if (legs && blind) { const q = way(); go(q.x, q.z, r.pace * 1.5); } else if (legs && d > 6) go(Math.sin(r.yaw), Math.cos(r.yaw), r.pace); shoot();
       if (near(1.1) && r.mt > 1.4) { r.mt = 0; bump(2); out.fx.push('slam'); }
     } else if (r.kind === 'runner') {
-      if (r.mode === 'go') { look(); const s = Math.sin(r.t * 5 + r.turn) * 1.1, v = r.pace * (legs ? 1 : .35); go(ux + uz * s * .7, uz - ux * s * .7, v); shoot(); if (d < 1.9 + r.wide) { to('wind'); out.fx.push('wind'); } }
+      if (r.mode === 'go' && blind) { look(); const q = way(); go(q.x, q.z, r.pace * (legs ? 1 : .35)); }
+      else if (r.mode === 'go') { look(); const s = Math.sin(r.t * 5 + r.turn) * 1.1, v = r.pace * (legs ? 1 : .35); go(ux + uz * s * .7, uz - ux * s * .7, v); shoot(); if (d < 1.9 + r.wide) { to('wind'); out.fx.push('wind'); } }
       else if (r.mode === 'wind') { look(); if (r.mt > .4) { to('leap'); r.lx = ux; r.lz = uz; } }
       else if (r.mode === 'leap') { go(r.lx, r.lz, r.pace * 1.9); if (near() && !r.hit) { r.hit = true; bump(1); out.fx.push('slam'); } if (r.mt > .32) { to('away'); r.hit = false; } }
       else { go(-ux + uz * Math.sin(r.turn) * .8, -uz - ux * Math.sin(r.turn) * .8, r.pace * .9); r.yaw = Math.atan2(-dx, -dz); if (r.mt > .9) { r.turn += 2; to('go'); } }
@@ -110,6 +117,8 @@ const FOES = (() => {
       else { look(); r.hide = Math.max(0, 1 - r.mt / .35); if (r.mt > .35) { r.cd = 0; if (d < 1.6) { bump(1); out.fx.push('slam'); } to('go'); } }
     }
     if (r.kind !== 'flyer' && r.kind !== 'digger') r.y = 0;
+    // round the cover, not through it; a digger under the floor goes under it
+    if (world.boxes?.length && r.mode !== 'under') { const p = { x: r.x, y: r.y, z: r.z, vx: 0, vy: 0, vz: 0, ground: false }; C.solid(p, world.boxes, { r: r.wide, tall: r.tall, step: 0 }); r.x = p.x; r.z = p.z; }
     r.x = clamp(r.x, -S, S); r.z = clamp(r.z, -S, S); r.hurt = Math.max(0, (r.hurt || 0) - dt * 4);
     return out;
   }

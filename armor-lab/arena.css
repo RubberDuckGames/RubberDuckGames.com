@@ -1,7 +1,16 @@
-/* The battle ground test: on top of game.css. */
-.hud.duel{width:14rem}
-#foeM .track i{background:var(--warn)}
-.net{position:fixed;right:.7rem;top:3.8rem;z-index:8;margin:0;padding:.55rem .7rem;max-width:15rem;background:rgba(6,14,24,.8);border:1px solid var(--glow);border-radius:.7rem;font-size:.85rem;font-weight:700;white-space:pre-line;text-align:right}
+/* The arena: on top of game.css. */
+.hud.duel{width:13rem}
+.side,.foe{display:grid;grid-template-columns:1.4rem 1fr auto;gap:.4rem;align-items:center;margin-top:.25rem}
+.foe{grid-template-columns:1.4rem 1fr}
+.dot{display:flex;align-items:center;justify-content:center;width:1.3rem;height:1.3rem;border:2px solid #fff;border-radius:50%;font-style:normal;font-size:.75rem;font-weight:800;color:#fff}
+.pts{font-size:1.25rem;font-weight:800}
+.goal{margin:.2rem 0;font-size:.8rem;color:var(--soft)}
+.final{font-size:1.2rem;max-width:18rem}
+.opts{display:flex;flex-wrap:wrap;gap:.4rem;margin:.3rem 0}
+.opts .pill[aria-pressed="true"]{background:var(--glow);border-color:var(--glow);color:#06202b}
+.lab{margin:.6rem 0 .3rem;font-weight:700;font-size:.9rem;color:var(--soft)}
+.way{border-top:2px solid var(--line);margin-top:.8rem}.way h3{margin:.6rem 0 .3rem}
+.net{position:fixed;right:.7rem;top:3.8rem;z-index:8;margin:0;padding:.55rem .7rem;max-width:15rem;background:rgba(6,14,24,.8);border:1px solid var(--glow);border-radius:.7rem;font-size:.85rem;font-weight:700;white-space:pre-line;text-align:right;color:var(--ink);font-family:inherit;min-height:2.75rem;min-width:2.75rem}
 .net b{font-size:1.05rem}
 .suitpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(6.5rem,1fr));gap:.5rem;margin:.6rem 0}
 .suitpick button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;min-height:3.4rem;padding:.4rem;font-size:.85rem;font-weight:700;color:var(--ink);background:#0b131e;border:2px solid var(--line);border-radius:.7rem}
@@ -11,8 +20,6 @@
 .code{letter-spacing:.12em;color:var(--glow)}
 .code.big{font-size:2.4rem;font-weight:800;text-align:center;margin:.3rem 0;letter-spacing:.2em}
 .codeRow{display:flex;gap:.5rem}.codeRow .linkbox{flex:1;font-size:1.3rem;letter-spacing:.12em;text-transform:uppercase}
-.ways{display:grid;grid-template-columns:1fr 1fr;gap:.4rem 1.2rem;border-top:2px solid var(--line);margin-top:.8rem}
-.ways h3{margin:.6rem 0 .3rem}.ways p{margin:0 0 .5rem}
-@media (max-width:40rem){.ways{grid-template-columns:1fr}.suitpick{grid-template-columns:repeat(3,1fr)}}
-@media (max-width:40rem){.net{top:auto;bottom:auto;top:9.2rem;font-size:.75rem;max-width:11rem}.hud.duel{width:auto;grid-template-columns:1fr 1fr}}
+@media (max-width:40rem){.suitpick{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:40rem){.hud.duel{width:9.5rem;right:auto;grid-template-columns:1fr}.hud.duel .side b{font-size:.8rem}}
 @media (max-height:26rem){.net{top:3.8rem}}

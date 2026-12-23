@@ -441,7 +441,7 @@ const FAR = { head: .55, chest: .55, shoulders: .5, arms: .6, hands: .75, legs: 
 export function buildSuit(suit, opt = {}) {
   const R = rig(), power = opt.stats ? opt.stats.power : 1, blue = opt.blueprint || new Set();
   if (opt.mannequin !== false) mannequin(R, suit.pieces.chest?.shape === 'custom');
-  const parts = new Map(), lights = [], jets = [], spins = [];
+  const parts = new Map(), lights = [], jets = [], spins = [], fine = opt.fine;   // fine: coarser, for the other players' suits
   const chestPc = suit.pieces.chest;
   const put = (pid, side, boneKey, build, area, label) => {
     const g = new T.Group(), bone = R[boneKey];
@@ -464,7 +464,7 @@ export function buildSuit(suit, opt = {}) {
       if (!pc.custom) continue;
       const M = MAKE[p.id], rot = M.rot || [0, 0, 0];
       for (const side of p.side ? [1, -1] : [0]) put(p.id, side, boneFor(p.id, side), g => {
-        const f = wornForge(pc.custom, pc, power, glow), h = new T.Group(), k = side < 0 ? -1 : 1;
+        const f = wornForge(pc.custom, pc, power, glow, fine), h = new T.Group(), k = side < 0 ? -1 : 1;
         // the right one is the left one's mirror
         h.scale.x = k; h.position.set(M.pos[0] * k, M.pos[1], M.pos[2]);
         f.group.rotation.set(...rot); h.add(f.group); g.add(h); lights.push(...f.lights); jets.push(...f.jets); spins.push(...f.spins);
@@ -495,7 +495,7 @@ export function buildSuit(suit, opt = {}) {
     const pc = suit.weapons[h] === 'custom' && suit.made?.['w-' + h]; if (!pc) continue;
     const c = pc.custom, tube = FORGE.isTube(c.base), slab = FORGE.isSlab(c.base), a = FORGE.arm(c), blade = a.dmg > 0 && !a.guns.length;
     put('w-' + h, 0, h === 'mount' ? 'armR' : HAND_BONE[h], g => {
-      const f = wornForge(c, pc, power, glow), lv = new T.Group(), M = MAKE['w-' + h];
+      const f = wornForge(c, pc, power, glow, fine), lv = new T.Group(), M = MAKE['w-' + h];
       lv.position.set(M.pos[0] * (h === 'left' ? 1 : -1), M.pos[1], M.pos[2]); f.group.rotation.set(...MAKE.lie('w-' + h, c));
       // held by the grip, not the middle; a shield stands off the hand
       if (h !== 'mount' && tube) f.group.position.set(0, blade ? 0 : .055, c.base.h > .1 ? c.base.h * .5 : 0);

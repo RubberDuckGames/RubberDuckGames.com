@@ -13,7 +13,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 // A file is its rack of suits (up to six) and its best test. Sound, zoom and
 // How to play seen are the device's.
 const KEY = 'armor-lab';
-const DEF = () => ({ suits: [], at: 0, best: { targets: 0, bots: 0 }, nextN: 1, foes: FOES.tidy() });
+const DEF = () => ({ suits: [], at: 0, best: { targets: 0, bots: 0 }, nextN: 1, foes: FOES.tidy(), course: 'hall' });
 const DEV = { sound: true, seenHelp: false, zoom: 1 };
 const store = SaveFiles.split(KEY, Object.keys(DEV));
 const S = Object.assign(DEF(), DEV, store.settings());
@@ -446,6 +446,7 @@ function foeCard(note = '') {
     ${d ? `${full ? `<p class="note">${t('foeFull')}</p>` : ''}${slide('Size', 'wide', FOES.RANGE.size, .05)}${slide('Speed', 'fast', FOES.RANGE.speed, .05)}${slide('Armor', 'armor', FOES.RANGE.armor, 1)}
     <div class="frow"><p>${t('foeGun')}</p><div class="foeRow">${FOES.GUNS.map(k => `<button class="pill" type="button" data-foegun="${k}" aria-pressed="${k === d.gun}"${off}>${t('foeGuns.' + k)}</button>`).join('')}</div></div>
     <div class="frow"><p>${t('foeColor')}</p><div class="sws">${FOES.PAINTS.map(k => `<button class="sw" type="button" data-foecolor="${k}" style="--c:${D.PAINTS.find(p => p.id === k).c}" aria-pressed="${k === d.color}" aria-label="${t('paints.' + k)}" title="${t('paints.' + k)}"${off}></button>`).join('')}</div></div>` : ''}
+    <div class="frow"><p>${t('foeWhere')}</p><div class="courses">${COURSES.IDS.map(k => `<button type="button" data-course="${k}" aria-pressed="${k === S.course}">${COURSES.map(k)}<span>${t('courses.' + k)}</span></button>`).join('')}</div></div>
     <div class="frow"><p>${t('foeMany')}</p><div class="foeRow">${Array.from({ length: FOES.MOST }, (_, i) => `<button class="pill" type="button" data-foemany="${i + 1}" aria-pressed="${f.n === i + 1}">${i + 1}</button>`).join('')}</div></div></div></div>
     <p class="note" role="status">${note}</p>
     <div class="row">${own ? `<button class="btn" type="button" data-act="foeBin">${t('rackDelete')}</button>` : ''}<button class="btn" type="button" data-act="close">${t('close')}</button><button class="btn go" type="button" data-act="foeGo">${t('foeGo')}</button></div>`, { keep: true });
@@ -461,6 +462,7 @@ $('#card').addEventListener('click', e => {
   const b = e.target.closest('button'), d = b?.dataset; if (!d || b.disabled) return; const f = S.foes;
   if (d.foe) { f.pick = d.foe; save(); SFX.pick(); foeCard(); }
   else if (d.foegun) foeSet('gun', d.foegun); else if (d.foecolor) foeSet('color', d.foecolor);
+  else if (d.course) { S.course = d.course; save(); SFX.pick(); foeCard(); }
   else if (d.foemany) { f.n = +d.foemany; save(); SFX.pick(); foeCard(); }
   else if (d.act === 'foeBin') { const i = +f.pick[1], was = f.mine.splice(i, 1)[0]; f.pick = was.kind; save(); SFX.none(); foeCard(`${t('foeGone')} <button class="pill" type="button" data-act="foeBack">${t('forge.undo')}</button>`); foeCard.was = [i, was]; }
   else if (d.act === 'foeBack' && foeCard.was) { const [i, x] = foeCard.was; foeCard.was = null; f.mine.splice(i, 0, x); f.pick = 'm' + i; save(); foeCard(); }
@@ -484,7 +486,7 @@ function useFile(n, m) {
   me = n;
   for (const k in S) delete S[k];
   Object.assign(S, DEF(), DEV, store.load(n));
-  S.foes = FOES.tidy(S.foes);
+  S.foes = FOES.tidy(S.foes); if (!COURSES.IDS.includes(S.course)) S.course = 'hall';
   if (!S.suits.length) { const s = AL.styleSuit('power', S.nextN++); S.suits.push(s); S.at = 0; }
   S.at = Math.min(S.at, S.suits.length - 1);
   for (const x of S.suits) { x.made = x.made || {}; for (const [k, m] of Object.entries(x.made)) if (m.custom && !(m.custom = FORGE.clean(m.custom))) { delete x.made[k]; if (k.startsWith('w-')) { if (x.weapons[k.slice(2)] === 'custom') x.weapons[k.slice(2)] = 'none'; } else if (x.dog?.[k] === 'custom') x.dog[k] = 'none'; } }
@@ -567,7 +569,7 @@ function idleFart(dt) {
 // ---------- The test hall ----------
 // Everything here is rules.js (the suit's flight, shots, the robot, loose
 // pieces); this loop reads the controls and keeps score.
-const WORLD = { size: 17.4, top: 13 };
+const WORLD = { size: 17.4, top: 13, boxes: [] };   // boxes: the course's cover (courses.js)
 let H = null;    // the hall's state while testing
 const TARGET_SPOTS = [[-6, -4, 1.6], [6, -5, 1.6], [-10, 6, 1.6], [10, 4, 1.6], [0, -12, 1.6], [-14, -6, 2.6, 1], [14, -10, 2.6, 1], [-9, 13, 2.6, 1]];
 function goHall() {
@@ -579,11 +581,12 @@ function goHall() {
   $('#pad').hidden = !matchMedia('(pointer: coarse)').matches;
   btns.el.hidden = false;
   stats = AL.stats(suit());
-  AL3D.hall.reset();
+  const course = COURSES.get(S.course), plain = S.course === 'hall'; WORLD.boxes = course.boxes;
+  AL3D.hall.reset(); AL3D.hall.setCourse(S.course);
   AL3D.hall.setSuit(suit(), stats);
   H = {
     body: AL.newBody(stats), shots: [], loose: [], robots: FOES.squad(S.foes, 1), level: 1, next: 0,
-    targets: TARGET_SPOTS.map(([x, z, h, high]) => ({ x, z, h: h + (high ? 1 : 0), base: 0, face: Math.atan2(-x, -z), ang: 0, w: 0, down: false, back: 0, high: !!high })),
+    targets: TARGET_SPOTS.filter(([x, z, , high]) => plain || (!high && !COURSES.covered(x, z, WORLD.boxes, .6))).map(([x, z, h, high]) => ({ x, z, h: h + (high ? 1 : 0), base: 0, face: Math.atan2(-x, -z), ang: 0, w: 0, down: false, back: 0, high: !!high })),
     tally: { targets: 0, bots: 0, blocks: 0, ducks: 0 },
     dog: { x: -1.2, y: 0, z: 7.5, yaw: Math.PI, how: 'stand', vy: 0 }, dogFlies: AL.dogFlies(suit()), barkT: 4,
     // the rubber duck, hiding on a crate in a far corner
@@ -591,6 +594,8 @@ function goHall() {
     // how it held up, for the report at the end
     regions: AL.regions(suit()), log: { where: {}, fired: 0, landed: 0, dealt: 0, took: 0 },
   };
+  // on a course he starts at his end of it, where the cover is his
+  if (!plain) { const p = course.spots[0]; Object.assign(H.body, { x: p[0], z: p[1], yaw: COURSES.facing(p) }); AL3D.hall.behind(H.body); Object.assign(H.dog, { x: p[0] - 1, z: p[1] + .5 }); Object.assign(H.duck, { y: H.duck.r }); }
   // what each made weapon can do, worked out once for the test
   H.made = {}; for (const h of D.HANDS) { const m = suit().weapons[h] === 'custom' && suit().made['w-' + h]; if (m) { const a = FORGE.arm(m.custom); H.made[h] = { ...a, c: m.custom, cd: a.guns.map(() => 0), every: .32 + FORGE.weigh(m.custom, m, D.mat).kg * .05 }; } }
   const all = Object.values(H.made), guns = all.flatMap(a => a.guns), r = suit().weapons.right;
@@ -685,28 +690,12 @@ function useWeapon(hand) {
 // and kicks him the other way. Only the ones pointing ahead are helped onto
 // a target. A weapon with a blade swings as well.
 function useMade(hand) {
-  const m = H.made[hand], b = H.body, f = AL.facing(b.yaw), S_ = Math.sin(b.yaw), C_ = Math.cos(b.yaw), turn = v => [v[0] * C_ + v[2] * S_, v[1], v[2] * C_ - v[0] * S_];
+  const m = H.made[hand], b = H.body, f = AL.facing(b.yaw);
   if (m.dmg && H.cd[hand] <= 0) { H.cd[hand] = m.every; swingAt({ reach: m.reach, dmg: m.dmg }, b, f, hand); }
-  let heard = false, best = Infinity, aim = null; const shove = [0, 0, 0];   // the whole volley's kick, so barrels facing opposite ways cancel
-  const see = (x, y, z) => { const dx = x - b.x, dz = z - b.z, d = Math.hypot(dx, dz); if (d < 1 || d > 30 || (f.x * dx + f.z * dz) / d < .82 || d >= best) return; best = d; aim = [x, y, z]; };
-  H.robots.forEach(r => { if (!FOES.hidden(r)) see(r.x, FOES.mid(r), r.z); }); H.targets.forEach(tg => { if (!tg.down) see(tg.x, tg.h - .03, tg.z); });
-  m.guns.forEach((g, i) => {
-    if (m.cd[i] > 0) return;
-    const G_ = g.gun; m.cd[i] = G_.every * (.9 + Math.random() * .2);
-    const l = MAKE.ahead(m.c, g.at), o = MAKE.HOLD[hand], p = turn([o[0] + l[0], o[1] + l[1], o[2] + l[2]]), from = [b.x + p[0], b.y + p[1], b.z + p[2]], ld = MAKE.ahead(m.c, g.dir); let d = turn(ld);
-    if (G_.gas) { gasCloud(from[0] + d[0] * G_.range, from[2] + d[2] * G_.range, G_.radius * Math.min(1.6, g.big), G_.dmg); d.forEach((k, n) => { shove[n] += k * G_.kick * g.big; }); return; }
-    let v = d.map(k => k * G_.speed);
-    if (G_.lob && ld[2] > .7) v[1] += G_.speed * .4;
-    if (aim && ld[2] > .85) { const w = aim.map((k, n) => k - from[n]), tt = Math.hypot(w[0], w[2]) / G_.speed; v = [w[0] / tt, w[1] / tt + AL.G * G_.grav * tt / 2, w[2] / tt]; }
-    if (from[1] < .1) from[1] = .1;
-    H.log.fired++;
-    H.shots.push(AL.shot(...from, ...v, { from: 'me', dmg: G_.dmg + (g.big > 1.4 ? 1 : 0), grav: G_.grav, look: G_.look, lob: !!G_.lob, big: Math.max(.6, g.big), r: .12 * Math.max(1, g.big), life: m.guns.length > 8 ? 1.4 : 3 }));
-    d.forEach((k, n) => { shove[n] += k * G_.kick * g.big * g.big; });
-    if (!heard) { heard = true; SFX.fire(); }
-  });
-  if (shove.some(k => k)) AL.kick(b, stats, shove, 1);
+  const v = AL.volley(m, hand, b, stats, AL.aimAt(b, [...H.robots.filter(r => !FOES.hidden(r)).map(r => ({ x: r.x, y: FOES.mid(r), z: r.z })), ...H.targets.filter(tg => !tg.down).map(tg => ({ x: tg.x, y: tg.h - .03, z: tg.z }))], WORLD.boxes));
+  for (const g of v.gas) gasCloud(g.x, g.z, g.r, g.dmg);
+  if (v.shots.length) { H.shots.push(...v.shots); H.log.fired += v.shots.length; SFX.fire(); H.aimT = .25; }
   while (H.shots.length > 150) H.shots.splice(H.shots.findIndex(s => s.from === 'me'), 1);
-  if (heard) H.aimT = .25;
 }
 function swingAt(w, b, f, hand) {
   if (hand !== 'left') H.swing = 0; SFX.swing();
@@ -877,17 +866,7 @@ function foeSound(f, r) {
 // The corgi keeps beside the suit, a little behind on its right. With
 // jets it flies up alongside; without, it waits underneath and barks.
 function stepDog(dt) {
-  const b = H.body, d = H.dog, f = AL.facing(b.yaw);
-  const gx = b.x - f.x * 1.1 - f.z * .9, gz = b.z - f.z * 1.1 + f.x * .9;
-  const dx = gx - d.x, dz = gz - d.z, dist = Math.hypot(dx, dz);
-  const sp = Math.min(dist * 3, 7);
-  if (dist > .05) { d.x += dx / dist * sp * dt; d.z += dz / dist * sp * dt; }
-  let ty = d.yaw; if (dist > .3) ty = Math.atan2(dx, dz); else ty = b.yaw;
-  let dy = ty - d.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); d.yaw += dy * Math.min(1, dt * 8);
-  const want = H.dogFlies ? Math.max(0, b.y) : 0;
-  d.y += (want - d.y) * Math.min(1, dt * 3);
-  d.how = d.y > .2 ? 'fly' : dist > .3 ? 'run' : 'stand';
-  d.x = Math.max(-WORLD.size, Math.min(WORLD.size, d.x)); d.z = Math.max(-WORLD.size, Math.min(WORLD.size, d.z));
+  const b = H.body, d = H.dog; AL.follow(d, b, H.dogFlies, dt, WORLD);
   d.barkT -= dt;
   if (d.barkT <= 0) {
     d.barkT = 3 + Math.random() * 4;
