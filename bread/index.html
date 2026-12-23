@@ -27,7 +27,7 @@
     <canvas id="cv" data-hold></canvas>
     <div class="tops">
       <div class="info" id="info" hidden>
-        <p><b id="infoGoal"></b> Walk: <b>arrows</b>, <b>WASD</b>, the stick or hold the mouse · Paw: <b>Space</b> (it also digs, jumps and dives where Bread can; the button shows which) · Bark: <b>Shift</b><span id="digHelp" hidden> · Dig: <b>Z</b></span><span id="sniffHelp" hidden> · Sniff: <b>C</b></span><span id="jumpHelp" hidden> · Jump: <b>V</b></span><span id="diveHelp" hidden> · Dive: <b>B</b></span><span id="pushHelp" hidden> · Push: walk into hay</span> <button class="pill" id="hayBtn" hidden>Put the hay back</button> · Help: <b>H</b></p>
+        <p><b id="infoGoal"></b> Walk: <b>arrows</b>, <b>WASD</b>, the stick or hold the mouse · Dig, jump, dive, go in: <b>Space</b>, when the green button is there · Bark, or Paw by a baddie: <b>X</b><span id="sniffHelp" hidden> · Sniff: <b>C</b></span><span id="pushHelp" hidden> · Push: walk into hay</span> <button class="pill" id="hayBtn" hidden>Put the hay back</button> · Help: <b>H</b></p>
         <button class="pill" id="infoClose" aria-label="Close help">✕</button>
       </div>
       <div class="goal" id="goal" hidden></div>
@@ -65,14 +65,7 @@
   </div>
   <div class="row" id="levelBtns" hidden>
     <div class="pad stickpad" id="pad" aria-label="Steering stick"><i id="knob"></i></div>
-    <div class="acts">
-      <button class="btn go" id="barkBtn">🐶 Bark</button>
-      <button class="btn go" id="pawBtn">🐾 Paw</button>
-      <button class="btn go" id="digBtn" hidden>⛏️ Dig</button>
-      <button class="btn go" id="sniffBtn" hidden>👃 Sniff</button>
-      <button class="btn go" id="jumpBtn" hidden>🦘 Jump</button>
-      <button class="btn go" id="diveBtn" hidden>🤿 Dive</button>
-    </div>
+    <div class="acts" id="acts"></div>
     <button class="btn" data-home>🚗 Map</button>
   </div>
 </div>

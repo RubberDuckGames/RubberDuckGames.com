@@ -33,8 +33,8 @@ const STR = {
   stash: 'Pepper\'s stash under the porch', notYet: 'Not found yet',
   help: [
     '<b>Walk:</b> arrow keys, WASD, the stick, or hold a finger on the ranch.',
-    '<b>Pounce, Read, Fill a hole:</b> Space or the big button. The button says which.',
-    '<b>Bark:</b> X or the Bark button.',
+    '<b>Read, Fill a hole, Sleep:</b> Space or the green button, when one is in reach.',
+    '<b>Bark, or Pounce next to a lizard:</b> X or the red button. The button says which.',
     '<b>Stay:</b> hold C, Z or Shift, or hold the Stay button.',
     '<b>Wake Izzy:</b> sit beside her on the porch (hold Stay).',
     '<b>Help:</b> H or ?. A controller works too.',
@@ -716,7 +716,7 @@ addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 // They press the keys (Space, X and C; a held button holds its key, which is
 // how Stay works), so the keys above are the one way in. Before, each was
 // wired to its own function. They keep their ids for the zoom block.
-const BTNS = RDG.buttons({ host: '#btns', a: t('actPounce'), b: t('bark'), x: t('stay') });
+const BTNS = RDG.buttons({ host: '#btns', a: '', b: t('bark'), x: t('stay') });
 for (const [k, id] of [['a', 'actBtn'], ['b', 'barkBtn'], ['x', 'stayBtn']]) BTNS.el.querySelector(`[data-btn="${k}"]`).id = id;
 // holding a finger or the mouse on the ranch walks Pepper toward it, as in Bread
 cv.addEventListener('pointerdown', e => { if (mode !== 'play') return; hold = { id: e.pointerId, cx: e.clientX, cy: e.clientY }; try { cv.setPointerCapture(e.pointerId); } catch (err) { } });
@@ -789,16 +789,16 @@ function onJob(id, face) {
 function nearBoard() { return dist(P, BOARD) < 1.4; }
 function nearHole() { return holes.find(h => dist(P, h) < TUNE.fill); }
 // A is the gentle button and B the forceful one (the controls standard). The
-// gentle things are Sleep, Read and Fill. Bark and Pounce are both forceful,
-// and there is one B, so there are two ways to share them, kept side by side
-// until Randi has tried both (19 Dec):
-//   as it was (the default): Pounce stays on A when nothing gentle is in
-//     reach, and B is Bark. This is how the game has always played.
-//   ?b=shared in the address: A is only gentle (and isn't there when nothing
-//     gentle is in reach), and B is Pounce when a critter is close enough to
-//     land on, else Bark.
-// The one not picked comes out, with this switch.
-const SHARED_B = new URLSearchParams(location.search).get('b') === 'shared';
+// gentle things are Sleep, Read and Fill, and A isn't there when none is in
+// reach. Bark and Pounce are both forceful and share B: Pounce next to a
+// lizard, else Bark. From 19 to 22 Dec two ways sat side by side for Randi to
+// try: Pounce left on A with B always Bark (how the game had always played),
+// and this one behind ?b=shared, which she picked. The trial's B was Pounce
+// next to any critter, and on the live site a squirrel was in reach at the
+// start, so the first press pounced where a bark was meant: on the Squirrel
+// Gang job, close to a squirrel is exactly where she barks. A pounce only
+// catches lizards (a bark does everything a pounce does to a squirrel or a
+// mouse, from farther off), so only a lizard turns B into Pounce.
 function gentleNow() {
   if (scene === 'night') return (ROOM[Math.floor(P.y)] || [])[Math.floor(P.x)] === 'Q' ? 'actSleep' : null;
   if (P.carry) return 'actMmf';
@@ -806,14 +806,14 @@ function gentleNow() {
   if (nearHole()) return 'actFill';
   return null;
 }
-// a critter she could land on: a leap is TUNE.pounce long and catches within TUNE.pounceHit
-function critterNear() {
+// a lizard she could land on: a leap is TUNE.pounce long and catches within TUNE.pounceHit
+function lizardNear() {
   const r = TUNE.pounce + TUNE.pounceHit;
-  return [...lizards, ...squirrels, ...mice].some(c => !gone(c) && dist(P, c) < r);
+  return lizards.some(c => !gone(c) && dist(P, c) < r);
 }
 // A's word ('' is no button) and B's
-function actionNow() { return gentleNow() || (SHARED_B ? '' : 'actPounce'); }
-function forceNow() { return SHARED_B && scene !== 'night' && !P.carry && critterNear() ? 'actPounce' : 'bark'; }
+function actionNow() { return gentleNow() || ''; }
+function forceNow() { return scene !== 'night' && !P.carry && lizardNear() ? 'actPounce' : 'bark'; }
 function forceful() { if (forceNow() === 'actPounce') { if (!busy()) pounce(); } else bark(); }
 function busy() { return P.pounce || P.knock || P.chase || P.eat > 0; }
 function act() {
@@ -823,8 +823,7 @@ function act() {
   if (a === 'actSleep') { startDawn(); return; }
   if (a === 'actMmf') { SFX.mmf(); say('pepper', t('mmf')); return; }
   if (a === 'actRead') { boardCard(); return; }
-  if (a === 'actFill') { const h = nearHole(); holes.splice(holes.indexOf(h), 1); SFX.fill(); puff(h.x, h.y, 6); if (!holes.length || Math.random() < .3) say('pepper', t('holeFilled')); return; }
-  pounce();
+  if (a === 'actFill') { const h = nearHole(); holes.splice(holes.indexOf(h), 1); SFX.fill(); puff(h.x, h.y, 6); if (!holes.length || Math.random() < .3) say('pepper', t('holeFilled')); }
 }
 // a leap the way she faces
 function pounce() {

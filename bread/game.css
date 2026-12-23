@@ -53,26 +53,31 @@ canvas{display:block;width:100%;border-radius:18px;background:#8fd17a;box-shadow
 .stickpad i{position:absolute;left:50%;top:50%;width:3.6rem;height:3.6rem;margin:-1.8rem;border-radius:50%;background:#3b2a1a;opacity:.85;pointer-events:none}
 #levelBtns{align-items:flex-end}
 /* Decided 7 Nov: on the map, the play controls drive the car: the pad points the way, Paw goes in */
-#levelBtns.mapmode #barkBtn,#levelBtns.mapmode #digBtn,#levelBtns.mapmode #sniffBtn,#levelBtns.mapmode #jumpBtn,#levelBtns.mapmode #diveBtn,#levelBtns.mapmode [data-home]{display:none!important}
-.acts{display:contents}
+#levelBtns.mapmode [data-home]{display:none!important}
+/* The round buttons are the kit's (RDG.buttons, the controls standard): A on
+   the right, B below it, X above it, the same colours as every game. Their
+   box sits in the row here, not pinned to the window's corner, and lets a
+   finger through to the world between them. Until 22 Dec they were Bread's
+   own six, round and red on a phone. */
+.acts.rdg-btns{position:relative;right:auto;bottom:auto;flex:none}
+#levelBtns>.acts{pointer-events:none}
+.rdg-btn{font-family:"Press Start 2P",monospace;font-size:.5rem;line-height:1.6}
 @media (pointer:coarse) and (min-width:43.76rem) and (orientation:portrait){#levelBtns{left:1rem}}
 /* Decided 28 Oct: a phone turned sideways plays like a Switch. The game sits
-   in the middle; the thumb pad is on a dark controller on the left, and Paw,
-   Bark and Dig are round buttons in a diamond on a dark controller on the
-   right. Our own colors, not Nintendo's. */
+   in the middle; the thumb pad is on a dark controller on the left, and the
+   round buttons are on the right (in a diamond on a dark controller of
+   their own until 22 Dec, when they became the kit's). */
 @media (pointer:coarse) and (orientation:landscape){
   html,body{background:#202230}
   canvas{border:3px solid #111}
   #levelBtns{position:fixed;inset:0;display:block;margin:0;pointer-events:none;z-index:7}
   #levelBtns>*,#levelBtns .acts>*{pointer-events:auto}
-  .pad,.acts{position:fixed;top:50%;transform:translateY(-50%);background:#33364a;border-radius:2.5rem;padding:1rem .7rem;box-shadow:inset 0 0 0 3px #262839}
+  .pad{position:fixed;top:50%;transform:translateY(-50%);background:#33364a;border-radius:2.5rem;padding:1rem .7rem;box-shadow:inset 0 0 0 3px #262839}
   .pad{left:.6rem;grid-template-columns:repeat(3,3rem);grid-template-rows:repeat(3,3rem);gap:0;margin:0}
   .pad .btn{background:#1d1f2b;color:#cfd1dc;border:0;border-radius:.3rem;box-shadow:0 .2rem 0 #111}
   .pad.stickpad{width:8rem;height:8rem;border-radius:50%;background:#1d1f2b;border:3px solid #262839;box-shadow:none}
   .stickpad i{background:#cfd1dc}
-  .acts{right:.6rem;display:grid;grid-template-columns:repeat(3,3rem);grid-template-rows:repeat(3,3rem);gap:0}
-  #pawBtn{grid-area:2/3}#barkBtn{grid-area:3/2}#digBtn{grid-area:2/1}#sniffBtn{grid-area:1/2}#jumpBtn{grid-area:1/3}#diveBtn{grid-area:3/3}
-  #barkBtn,#pawBtn,#digBtn,#sniffBtn,#jumpBtn,#diveBtn{width:3.4rem;height:3.4rem;margin:-.2rem;border-radius:50%;padding:0;background:#a3244a;border:0;color:#fff;font-size:.45rem;box-shadow:0 .25rem 0 #6e1631}
+  .acts.rdg-btns{position:fixed;right:.8rem;top:50%;transform:translateY(-50%)}
   #levelBtns>[data-home]{position:fixed;right:.8rem;bottom:.6rem;border-radius:999px;font-size:.5rem;padding:.4rem .8rem}
 }
 /* Arrows are drawn shapes, not ◀ ▶ characters: iPhones turn those two into
@@ -140,7 +145,8 @@ canvas{box-shadow:none}
 }
 /* Decided 28 Oct: on a phone held upright, Bread looks like a Game Boy. The
    game sits in a dark screen frame, the arrow pad is a black cross on the
-   left, and Paw, Bark and Dig are round red buttons on the right. */
+   left, and the round buttons are on the right (red ones until 22 Dec, when
+   they became the kit's). */
 @media (max-width:43.75rem) and (orientation:portrait) and (pointer:coarse){
   html,body{background:#c9c4b8}
   .bar .pill{background:#e2ddd2;border-color:#a8a294;box-shadow:.2rem .2rem 0 #a8a294}
@@ -154,13 +160,10 @@ canvas{box-shadow:none}
   .pad.stickpad{width:9rem;height:9rem;background:#b3ae9f;border-color:#a8a294}
   .stickpad i{background:#2a2a33;opacity:1}
   .pad .btn.on{transform:translateY(.15rem);box-shadow:0 .1rem 0 #15151b}
-  #barkBtn,#pawBtn,#digBtn,#sniffBtn,#jumpBtn,#diveBtn{width:4.4rem;height:4.4rem;border-radius:50%;padding:0;background:#a3244a;border:0;color:#fff;font-size:.55rem;box-shadow:0 .3rem 0 #6e1631}
-  #barkBtn:active,#pawBtn:active,#digBtn:active,#sniffBtn:active,#jumpBtn:active,#diveBtn:active{transform:translateY(.2rem);box-shadow:0 .1rem 0 #6e1631}
   #pressBtns{justify-content:center;margin-top:2.5rem}
   #startBtn{border-radius:999px;background:#8f8a80;border:0;color:#fff;font-size:.6rem;padding:.6rem 1.6rem;box-shadow:0 .2rem 0 #6f6b63}
   #levelBtns>[data-home]{grid-area:home;justify-self:center;border-radius:999px;background:#8f8a80;border:0;color:#fff;font-size:.55rem;padding:.5rem 1.1rem;box-shadow:0 .2rem 0 #6f6b63}
-  .acts{grid-area:acts;display:flex;justify-content:flex-end;align-items:flex-start;gap:.7rem;flex-wrap:wrap}
-  #barkBtn{margin-top:1.8rem}   /* staggered, like the A and B buttons */
+  .acts{grid-area:acts;justify-self:end}
 }
 @media (max-width:37.5rem){.bar h1{font-size:1.125rem}.btn{font-size:1.0625rem;padding:0.625rem 0.875rem}.toast{font-size:0.875rem}}
 /* 8-bit look: pixel font for buttons and titles, square corners, chunky

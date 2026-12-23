@@ -2592,7 +2592,7 @@ function stageTarget() {
 // Decided 28 Oct: digging, learned from the farm pig. It works next to soft
 // dirt (treats, the rubber chicken, the gold paw at the farm) and on the
 // fence where Crumb dug under. Back at the pond there's soft dirt waiting.
-function showDig() { $('#pushHelp').hidden = !S.moves.push; $('#sniffBtn').hidden = !S.moves.sniff; $('#sniffHelp').hidden = !S.moves.sniff; ['#digBtn', '#digHelp', '#jumpBtn', '#jumpHelp', '#diveBtn', '#diveHelp'].forEach(q => $(q).hidden = true); }   // dig, jump and dive are on the action button now
+function showDig() { $('#pushHelp').hidden = !S.moves.push; $('#sniffHelp').hidden = !S.moves.sniff; }   // dig, jump and dive are on the A button
 function digSpot() {
   const b = G.bread; let best = null, bd = 1.5;
   for (let y = Math.floor(b.y) - 1; y <= Math.floor(b.y) + 1; y++) for (let x = Math.floor(b.x) - 1; x <= Math.floor(b.x) + 1; x++) {
@@ -2602,39 +2602,63 @@ function digSpot() {
   return best;
 }
 // Decided 15 Nov, after Bread had six move buttons: one action button, like
-// the A button on a Nintendo controller. It does what fits where Bread is:
-// paw a baddie in reach, dig on soft dirt, dive in deep water (and come back
-// up), jump a rope she's facing, and otherwise paw. The button's label shows
-// what it will do (decided 15 Nov: no arrow over Bread; the kids don't need it). Bark and Sniff keep buttons of
-// their own; Z, X and V still dig and jump on a keyboard.
+// the A button on a Nintendo controller, doing what fits where Bread is, with
+// its label saying what (no arrow over Bread; the kids don't need it). It
+// pawed a baddie in reach, dug, dived, jumped, and otherwise pawed the air;
+// Bark and Sniff had buttons of their own.
+// 22 Dec, the controls standard (#68): A is gentle, B is forceful, X is the
+// one special. So the paw swipe left A for B, which it shares with Bark:
+// Randi tried B both ways in The Mighty Pepper and picked the shared one for
+// both games ("go with the shared B for Pepper and Bread"). A is dig, dive,
+// up, jump, hop off, pick a shell, pour, go in, and isn't there when none of
+// those is in reach. B is Paw when a baddie (or the dazed goose) is in reach,
+// else Bark; in the rocket it's Zap. X is Sniff. Z and V still dig and jump.
 function ropeAhead() {
   const b = G.bread, [dx, dy] = Math.abs(b.dx) >= Math.abs(b.dy) ? [Math.sign(b.dx) || b.face, 0] : [0, Math.sign(b.dy)];
   return tileAt(b.x + dx * .8, b.y + dy * .8) === 'J' || tileAt(b.x + dx * 1.3, b.y + dy * 1.3) === 'J';
 }
-function actionNow() {
-  if (screen !== 'level' || !G || G.done) return 'paw';
+function shellNear() { const s = G.shells, b = G.bread; return !!s && s.state === 'pick' && s.pos.some(p => Math.hypot(p[0] - b.x, p[1] - b.y) < 1.5); }
+function gooseNear() { const g = G.goose, b = G.bread; return !!g && g.stun > 0 && Math.hypot(g.x - b.x, g.y - b.y) <= 2.2; }
+// A's move ('' is none) and B's
+function gentleNow() {
+  if (screen === 'map') return mapNear >= 0 ? 'go' : '';
+  if (screen !== 'level' || !G || G.done) return '';
   const b = G.bread;
-  if (G.flight) return 'shoot';
+  if (G.flight) return '';
   if (G.lab && G.lab.open) return 'pour';
   if (G.riding) return 'off';
   if (G.under) return 'up';
-  if (pawTarget() || (G.shells && G.shells.state === 'pick')) return 'paw';
+  if (shellNear()) return 'pick';
   if (S.moves.dig && digSpot()) return 'dig';
   if (S.moves.dive && b.swim && !hits(b.x, b.y, .3, UNDER_SOLID)) return 'dive';
   if (S.moves.jump && !b.swim && ropeAhead()) return 'jump';
-  return 'paw';
+  return '';
+}
+function forceNow() {
+  if (screen !== 'level' || !G || G.done || (G.lab && G.lab.open)) return '';
+  if (G.flight) return 'shoot';
+  if (!G.riding && !G.under && (pawTarget() || gooseNear())) return 'paw';
+  return 'bark';
 }
 function act() {
-  if (screen !== 'level') return paw();
-  const a = actionNow();
-  if (a === 'pour') pourAction(); else if (a === 'shoot') zap(); else if (a === 'dig') dig(); else if (a === 'dive' || a === 'up') dive(); else if (a === 'jump') jump(); else paw();
+  if (screen === 'map') return mapGo();
+  if (screen !== 'level' || !G) return;
+  if (G.flight) return zap();                 // A zaps too: it was the only button until 22 Dec
+  const a = gentleNow();
+  if (a === 'pour') pourAction(); else if (a === 'off' || a === 'pick') paw(); else if (a === 'dig') dig(); else if (a === 'dive' || a === 'up') dive(); else if (a === 'jump') jump();
 }
-const ACT_LABEL = { paw: '🐾 Paw', off: '🐾 Hop off', up: '⬆️ Up', dig: '⛏️ Dig', dive: '🤿 Dive', jump: '🦘 Jump', shoot: '💥 Zap', pour: '🧪 Pour', go: '🚪 Go in', drive: '🚗 Drive' };
+function forceful() {
+  if (screen === 'home') return bark();
+  const f = forceNow();
+  if (f === 'shoot') zap(); else if (f === 'paw') paw(); else if (f === 'bark') bark();
+}
+const ACT_LABEL = { '': '', paw: '🐾 Paw', bark: '🐶 Bark', sniff: '👃 Sniff', off: '🐾 Hop off', pick: '🐾 Pick', up: '⬆️ Up', dig: '⛏️ Dig', dive: '🤿 Dive', jump: '🦘 Jump', shoot: '💥 Zap', pour: '🧪 Pour', go: '🚪 Go in' };
 let shownAct = '';
-function showAct() {                           // the action button says what it will do
-  const a = screen === 'level' ? actionNow() : screen === 'map' ? (mapNear >= 0 ? 'go' : 'drive') : 'paw';
-  if (a !== shownAct) { shownAct = a; $('#pawBtn').textContent = ACT_LABEL[a]; }
-  return a;
+function showAct() {                           // each button says what it will do; one with no word isn't there
+  const inLevel = screen === 'level' && G && !G.done;
+  const a = gentleNow(), b = forceNow(), x = inLevel && S.moves.sniff && !G.flight && !(G.lab && G.lab.open) ? 'sniff' : '';
+  const k = a + '|' + b + '|' + x;
+  if (k !== shownAct) { shownAct = k; BTNS.label('a', ACT_LABEL[a]); BTNS.label('b', ACT_LABEL[b]); BTNS.label('x', ACT_LABEL[x]); }
 }
 function dig() {
   if (screen !== 'level' || !G || G.done || G.digT > 0) return;
@@ -2834,7 +2858,6 @@ function bark() {
   if (G.goose && Math.hypot(G.goose.x - b.x, G.goose.y - b.y) < 4.5) G.goose.stun = 1.3;
   if (G.frogs) barkFrog(b);
 }
-$('#barkBtn').addEventListener('pointerdown', e => { e.preventDefault(); bark(); });
 // Crumb: runs off at the start (up the path and under the gate), waits on the
 // floating dock, yipping, then follows Bread back. Crumb can't be hurt or lost; a
 // flea only makes Crumb stop and scratch.
@@ -2883,7 +2906,6 @@ function pawTarget() {
 // so there was nothing to press but Bark. The paw reaches about two tiles in
 // front of Bread, the way she last walked, so a frozen squirrel is easy to get.
 function paw() {
-  if (screen === 'map') return mapGo();
   if (screen !== 'level' || !G || G.done || G.pawT > performance.now()) return;
   if (G.riding) { G.riding = false; G.race = null; G.pony.home = true; G.pony.x = G.bread.x + 1.8; G.pawT = performance.now() + 900; toast('Bread hopped off.'); return; }
   if (W.paw && W.paw(G.bread)) return;      // the world's own use for the paw (the octopus's shells)
@@ -2897,19 +2919,20 @@ function paw() {
   if (!last) { hitGoose(); return; }
   sfx.catch(); hudLevel();
 }
-$('#pawBtn').addEventListener('pointerdown', e => { e.preventDefault(); act(); });
-$('#digBtn').addEventListener('pointerdown', e => { e.preventDefault(); dig(); });
-$('#sniffBtn').addEventListener('pointerdown', e => { e.preventDefault(); sniff(); });
-$('#jumpBtn').addEventListener('pointerdown', e => { e.preventDefault(); jump(); });
-$('#diveBtn').addEventListener('pointerdown', e => { e.preventDefault(); dive(); });
+// The round buttons are the kit's (the controls standard): A on the right, B
+// below it, X above it, as on a Nintendo controller. They press Space, X and
+// C, so the keys below are the one way in. Until 22 Dec they were six buttons
+// of Bread's own, each wired to its function, round and red on a phone.
+const BTNS = RDG.buttons({ host: '#acts' });
 // The stick, like Math Force's. Decided 28 Oct the cross became a pad you slide
 // a thumb on; decided 2 Nov, after more play-tests, it's a round stick: Bread
 // walks the way it's pushed, any direction. Lifting the thumb stops her.
 const stick = RDG.stick('#pad', '#knob');
-// a game controller: A is Paw (the action), B Bark, X Sniff, Y Dig, Select the ? help
-RDG.pad({ a: ' ', b: 'b', x: 'c', y: 'z', select: 'h', stick });
+// a game controller, on the standard: A (Space), B (X), X is Sniff (C), Select
+// the ? help, Start the Menu, except on PRESS START, where it starts the game
+RDG.pad({ standard: true, start: () => (screen === 'press' ? 'Enter' : 'menu'), stick });
 // pinch and double-tap zoom are blocked while playing a world (seen 2 Nov, as in Rodeo)
-RDG.noZoom(() => screen === 'level' && G && !G.done && !G.ask, ['#pad', '#barkBtn', '#pawBtn', '#digBtn', '#sniffBtn', '#jumpBtn', '#diveBtn']);
+RDG.noZoom(() => screen === 'level' && G && !G.done && !G.ask, ['#pad', '#acts']);
 
 function drawTreat(x, y, v, t) {
   if (v === 10) { put(sprite(GOLD_PAW), x - 4, y - 4); twinkle(x + 5, y - 5, t); return; }
@@ -3556,12 +3579,15 @@ addEventListener('keydown', e => {
   }
   // Decided 2 Nov: the moves sit together by the space bar, so a hand on the
   // arrows and a hand by Space can play without looking. Space was Bark and P
-  // was Paw, which was a stretch. The old letters still work.
+  // was Paw, which was a stretch. Since 22 Dec (the controls standard) Space
+  // is A and X is B (Bark, or Paw by a baddie); X dug until then, and Z still
+  // does. Shift and B always bark, and P is B too.
   if (e.repeat) return;
   if (k === 'shift' || k === 'b' || (k === ' ' && screen !== 'level')) bark();
-  if ((k === ' ' || k === 'p' || k === 'enter') && screen === 'level') { e.preventDefault(); act(); }
+  if ((k === ' ' || k === 'enter') && screen === 'level') { e.preventDefault(); act(); }
+  if (k === 'x' || (k === 'p' && screen === 'level')) forceful();
   if (k === 'h' && screen === 'level') help();
-  if ((k === 'z' || k === 'x') && screen === 'level') dig();
+  if (k === 'z' && screen === 'level') dig();
   if (k === 'c' && screen === 'level') sniff();
   if (k === 'v' && screen === 'level') jump();
 });
@@ -3632,13 +3658,14 @@ function loop(t) {
   if (screen === 'press') drawPress(t);
   else if (screen === 'title' || screen === 'home') drawHome(t);
   else if (screen === 'map') {
-    stepMapCar(dt); drawMap(t);
+    if (!RDG.menuOpen()) stepMapCar(dt);
+    drawMap(t);
   }
   else if (screen === 'drive') {
     ride.t = Math.min(1, ride.t + dt / ride.dur);
     drawMap(t);
     if (ride.t >= 1) { const then = ride.then; ride = null; then(); }
-  } else if (screen === 'level' && G) { if ($('#cover').hidden) stepLevel(dt, t); drawLevel(t); }
+  } else if (screen === 'level' && G) { if ($('#cover').hidden && !RDG.menuOpen()) stepLevel(dt, t); drawLevel(t); }
   showAct();
   snap();
   out.imageSmoothingEnabled = false;
