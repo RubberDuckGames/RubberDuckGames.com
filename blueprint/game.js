@@ -146,16 +146,20 @@ const STR = {
   book: {
     labels: { title: 'How to play', page: 'Page {n} of {of}', next: 'Next', back: 'Back', done: 'Done', close: 'Close' },
     open: 'How to play',
-    start: 'Start playing',
-    welcomeT: 'Welcome!',
-    welcome: 'New here? How to play is {n} short pictures.',
-    client: ['A client', 'Someone needs a home. Their bubble shows what they want.'],
-    plan: ['Floor plan', 'Drag a box to draw each room from above.'],
-    decorate: ['Decorate', 'Look from the side and put things in the rooms.'],
-    up: ['Going up', 'Stairs go up from the floor below.'],
-    shake: ['Shake test', 'Anything with nothing under it falls.'],
-    walk: ['Walk through', 'Walk around inside the house you built.'],
-    move: ['Move in', 'Show the client. If it\'s all there, they move in!'],
+    // the pages, in the order a player meets things (book.js)
+    client: ['A client', 'See what they want. Tap Start building.'],
+    room: ['Draw a room', 'Tap a room. Drag a box on the lot.'],
+    stairs: ['Stairs', 'Tap Stairs. Tap a square in the house.'],
+    up: ['Up a floor', 'Tap ▲ for the next floor. Draw on top.'],
+    yard: ['Yard', 'On Floor 1, tap Pond. Drag it on the grass.'],
+    decorate: ['Decorate', 'Tap Decorate. Tap Bed, then tap the bedroom.'],
+    back: ['Further back', 'Tap ▶ to see the rooms behind.'],
+    colors: ['Colors', 'Tap a color for the roof and the walls.'],
+    shake: ['Shake test', 'Tap Shake test. Red squares need something under them.'],
+    show: ['Show the client', 'Tap Show the client. Get all three stars.'],
+    walk: ['Walk through', 'Tap Walk through. Push the stick to walk and turn.'],
+    upstairs: ['Upstairs', 'Stand on the stairs. Tap Upstairs.'],
+    zoom: ['Zoom', 'Tap + to look closer. Tap − to see it all.'],
   },
 };
 const t = (key, v = {}) => {
@@ -762,15 +766,6 @@ function drawSide(g, b, o = {}) {
 }
 const firstCol = row => row.findIndex(Boolean);
 
-// a thought bubble with pictures, for the picture book
-function bubble(g, x, y, keys) {
-  const wdt = keys.length * 16 + 6;
-  g.fillStyle = '#1b1410'; g.fillRect(x - 1, y - 1, wdt + 2, 20);
-  g.fillStyle = '#fbf8ef'; g.fillRect(x, y, wdt, 18);
-  g.fillRect(x + 6, y + 19, 4, 3); g.fillRect(x + 3, y + 23, 2, 2);
-  keys.forEach((k, i) => { const s = spr(k); const kk = Math.min(1, 14 / Math.max(s.width, s.height)); g.drawImage(s, x + 4 + i * 16, y + 2, s.width * kk | 0, s.height * kk | 0); });
-}
-
 // ---------- The screen ----------
 const cv = $('#cv');
 const cx = cv.getContext('2d');
@@ -1370,7 +1365,6 @@ $('#card').addEventListener('click', e => {
   if (a === 'close') closeCard();
   else if (a === 'board') boardCard();
   else if (a === 'job') startJob(b.dataset.job);
-  else if (a === 'book') openBook('welcome');
   else if (a === 'toTitle') titleScreen();
   else if (a === 'plot') { const P = PLOTS[b.dataset.k]; if (P && resizeBuild(B, P.w, P.dp)) { SFX.place(); floor = 0; cut = 0; save(); renderPanel(); clientCard(job); } }
 });
@@ -1406,8 +1400,9 @@ function pickCard() {
   SaveFiles.mount($('#who'), { game: KEY, summary: fileSum, onPick: (n, m) => {
     useFile(n, m);
     startJob(S.at, false);
-    if (!S.seenHelp) { S.seenHelp = true; save(); cardBack = () => clientCard(job); welcomeCard(); }
-    else clientCard(job);
+    // a first-time card offered How to play here until 23 Dec; the title
+    // screen has it now, so Randi dropped the card (as in Bread and Zoo Doom)
+    clientCard(job);
   } });
   const f = $('#who button'); if (f) f.focus();
 }
@@ -1425,79 +1420,8 @@ $('#helpClose').setAttribute('aria-label', t('closeHelp'));
 $('#soundBtn').addEventListener('click', () => { S.sound = !S.sound; save(); hud(); });
 
 // ---------- How to play: the picture book ----------
-// The 6 Dec standard (RDG.book). Each page is a little scene drawn with the
-// game's own drawPlan and drawSide on a small made-up building.
-const BKW = 192, BKH = 144;
-const demo = (rows, w = 6) => { const b = newBuild(w); rows.forEach((r, f) => { b.floors[f] = r; }); return b; };
-// the ground floor of the demo house, row by row from the back: bedroom and bathroom, then the kitchen at the front
-const G0 = '......' + '......' + 'bbbttt' + 'bbbttt' + 'kkkkks' + 'kkkkks';
-const G1 = '......' + '......' + '......' + '......' + 'bbbbbb' + 'bbbbbb';
-function inSide(g, b, o, now) {
-  const s = sideSize(b, o.nf || shownFloors(b));
-  g.fillStyle = '#9fd2f2'; g.fillRect(0, 0, BKW, BKH);
-  g.save(); g.translate((BKW - s.w) / 2 | 0, BKH - s.h); drawSide(g, b, o); g.restore();
-}
-const BOOK = [
-  { key: 'client', loop: 4, draw(g, k) {
-    const b = demo([]);
-    const x = 96 + Math.round(Math.sin(k * 1.6) * 10);
-    inSide(g, b, { walker: { who: 'bunny', x: x - 0, hop: Math.abs(Math.sin(k * 6)) * 2 } });
-    const icons = ['bed', 'stove', 'toilet'].slice(0, Math.min(3, Math.floor(k / .6)));
-    if (icons.length) bubble(g, x + 4, BKH - 62, icons);
-  } },
-  { key: 'plan', loop: 5, draw(g, k) {
-    const cells = [...G0].map((c, i) => [c, i]).filter(([c]) => c !== '.');
-    const n = Math.min(cells.length, Math.floor(k / 3.6 * cells.length));
-    const row = Array(36).fill('.'); cells.slice(0, n).forEach(([c, i]) => { row[i] = c; });
-    const b = demo([row.join('')]);
-    g.fillStyle = '#24548f'; g.fillRect(0, 0, BKW, BKH);
-    g.save(); g.translate(16, 0); drawPlan(g, b, { f: 0, cursor: n < cells.length ? { x: cells[n][1] % 6, y: cells[n][1] / 6 | 0 } : null }); g.restore();
-  } },
-  { key: 'decorate', loop: 5, draw(g, k) {
-    const b = demo([G0]);
-    const put = [{ k: 'stove', f: 0, x: 1, d: 5 }, { k: 'fridge', f: 0, x: 3, d: 5 }, { k: 'window', f: 0, x: 2, d: 5 }, { k: 'plant', f: 0, x: 4, d: 5 }];
-    b.items = put.slice(0, Math.floor(k / 1));
-    inSide(g, b, { nf: 2 });
-  } },
-  { key: 'up', loop: 5, draw(g, k) {
-    const row = [...G1], n = Math.min(12, Math.floor(k / 3 * 12)), up = Array(36).fill('.');
-    for (let i = 0; i < n; i++) up[24 + (i % 2 ? 6 : 0) + (i >> 1)] = row[24];
-    const b = demo([G0, up.join('')]);
-    b.items = [{ k: 'stove', f: 0, x: 1, d: 5 }, { k: 'bed', f: 1, x: 2, d: 5 }].filter(it => it.f === 0 || n >= 12);
-    inSide(g, b, { nf: 2 });
-  } },
-  { key: 'shake', loop: 4.5, draw(g, k) {
-    // the upstairs sticks out two squares past the downstairs: the far one falls
-    const b = demo([], 8);
-    b.floors[0] = '........' + '........' + 'bbbttt..' + 'bbbttt..' + 'kkkkks..' + 'kkkkks..';
-    b.floors[1] = '........' + '........' + '........' + '........' + '..bbbbbb' + '..bbbbbb';
-    const u = unsupported(b), hide = new Set(u.map(p => p.f + ',' + p.x + ',' + p.d));
-    const amp = k < 1.6 ? 2 * Math.sin(k * 40) : 0, drop = Math.max(0, k - .6);
-    if (k < .6) inSide(g, b, { nf: 2, shake: amp });
-    else if (k < 3) inSide(g, b, { nf: 2, shake: amp, hide, falls: u.map(p => ({ ...p, y: 300 * drop * drop, a: k > 2 ? Math.max(0, 1 - (k - 2) * 2) : 1 })) });
-    else { b.wobbly = u; inSide(g, b, { nf: 2 }); }
-  } },
-  { key: 'walk', loop: 6, draw(g, k) {
-    const b = demo([G0]);
-    b.items = [{ k: 'stove', f: 0, x: 1, d: 5 }, { k: 'fridge', f: 0, x: 3, d: 4 }, { k: 'bed', f: 0, x: 2, d: 2 }, { k: 'plant', f: 0, x: 0, d: 2 }, { k: 'tub', f: 0, x: 4, d: 2 }, { k: 'window', f: 0, x: 1, d: 2 }, { k: 'picture', f: 0, x: 2, d: 3 }];
-    // from the kitchen through the doorway into the bedroom, then a look round
-    const z = 5.4 - Math.min(2, k * .8), a = -Math.PI / 2 + (k > 2.6 ? Math.min(1, (k - 2.6) * .8) * 1.2 : 0);
-    renderWalk(g, 0, 0, BKW, BKH, b, { f: 0, x: .55, z, a });
-  } },
-  { key: 'move', loop: 5, draw(g, k) {
-    const b = demo([G0]);
-    b.items = [{ k: 'stove', f: 0, x: 1, d: 5 }, { k: 'window', f: 0, x: 3, d: 5 }];
-    const s = sideSize(b, 1), door = (s.w - 6 * T) / 2 - 2, x = Math.min(door, -10 + k * 60);
-    inSide(g, b, { nf: 1, walker: { who: 'bunny', x, hop: x >= door ? 0 : Math.abs(Math.sin(k * 8)) * 3, a: x >= door ? Math.max(0, 1 - (k - 2.2) * 2) : 1 } });
-    if (k > 2.8) { const st = spr('star'); for (let i = 0; i < 3; i++) if (k > 2.8 + i * .4) g.drawImage(st, 70 + i * 18, 20); }
-  } },
-].map(p => ({ title: STR.book[p.key][0], text: STR.book[p.key][1], loop: p.loop, draw: (g, k) => p.draw(g, k) }));
-let bookFrom = null;
-const book = RDG.book({ w: BKW, h: BKH, pages: BOOK, labels: STR.book.labels, onClose: () => bookFrom === 'title' ? titleScreen() : closeCard() });
-function openBook(from) { bookFrom = from; openCard('<div id="book"></div>'); book.show($('#book'), 0); }
-function welcomeCard() {
-  openCard(`<h2 id="cardTitle">${t('book.welcomeT')}</h2><p>${t('book.welcome', { n: BOOK.length })}</p><div class="row"><button class="btn" type="button" data-act="close">${t('book.start')}</button><button class="btn go" type="button" data-act="book">${t('book.open')}</button></div>`);
-}
+// The book itself is book.js (loaded after this file): `openBook(from)`,
+// and RDG.howto, so Menu's How to play opens it too.
 
 // ---------- Keys and controller ----------
 addEventListener('keydown', e => {

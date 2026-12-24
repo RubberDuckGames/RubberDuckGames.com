@@ -94,13 +94,13 @@ Object.assign(T, {
 // scene stays up under it (its card out of sight, its dimming kept), so every
 // key guard that checks #startCover still holds while the title is up; it's
 // inert so Tab and a screen reader stay on the title. The scene's own ← All games link (Randi, 22 Nov: "no exit on
-// that screen") is on the title now, and Back takes its place. No picture
-// book yet, so no How to play button.
+// that screen") is on the title now, and Back takes its place. How to play
+// (book.js, loaded after this file) opens the picture book and comes back here.
 const TITLE = RDG.card({ cover: '#titleCover', card: '#titleCard',
   onOpen: () => { $('#startCover').inert = true; $('#startCover').classList.add('underTitle'); },
   onClose: () => { $('#startCover').inert = false; $('#startCover').classList.remove('underTitle'); } });
 function titleScreen() {
-  RDG.title(TITLE, { name: 'Feed the Fart', text: T.titleText, onPlay: () => { TITLE.close(); $('#startBtn').focus(); }, labels: { home: T.titleHome } });
+  RDG.title(TITLE, { name: 'Feed the Fart', text: T.titleText, onPlay: () => { TITLE.close(); $('#startBtn').focus(); }, onHowto: () => openBook('title'), labels: { home: T.titleHome } });
 }
 $('#toTitle').textContent = T.titleBack;
 $('#toTitle').onclick = titleScreen;

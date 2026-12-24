@@ -54,16 +54,8 @@ const ALBOOK = (() => {
     if (o.shield) { g.fillStyle = '#2f6fd1'; g.beginPath(); g.arc(-18, -36, 10, 0, Math.PI * 2); g.fill(); g.strokeStyle = '#f1f1ee'; g.lineWidth = 2; g.beginPath(); g.arc(-18, -36, 6, 0, Math.PI * 2); g.stroke(); }
     g.restore();
   }
-  // ---- the hand. way: [seconds, x, y, down] in order; it glides from one to
-  // the next and presses while down is set. Returns whether it's down.
-  function hand(g, way, k) {
-    let a = way[0], b = way[0]; for (const w of way) { if (w[0] <= k) a = w; b = w; if (w[0] > k) break; } if (b[0] <= k) b = a;
-    const q = b === a ? 1 : ease((k - a[0]) / (b[0] - a[0])), x = a[1] + (b[1] - a[1]) * q, y = a[2] + (b[2] - a[2]) * q, down = !!a[3];
-    if (down) { const r = 5 + ((k - a[0]) * 14) % 7; g.strokeStyle = `rgba(255,255,255,${1 - (r - 5) / 8})`; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); }
-    g.save(); g.translate(x, y + (down ? 0 : 3)); g.rotate(-.35); g.fillStyle = '#e8c9a8'; g.strokeStyle = '#3d2a1c'; g.lineWidth = 1.2;
-    g.beginPath(); g.moveTo(-3, 2); g.arc(0, 2, 3, Math.PI, 0); g.lineTo(3, 11); g.lineTo(11, 13); g.quadraticCurveTo(14, 14, 13, 18); g.lineTo(11, 27); g.lineTo(-1, 27); g.quadraticCurveTo(-8, 20, -9, 15); g.quadraticCurveTo(-8, 12, -3, 16); g.closePath(); g.fill(); g.stroke();
-    g.beginPath(); for (const n of [6.3, 9.6]) { g.moveTo(n, 13); g.lineTo(n - .6, 18); } g.stroke(); g.restore(); return down;
-  }
+  // ---- the hand was drawn here first (23 Dec); it moved into the kit as
+  // RDG.book's page.way the same day, so every game's book has the same one.
   // ---- the real buttons, small
   function icon(g, k, x, y, size, c) { g.save(); g.translate(x - size / 2, y - size / 2); g.scale(size / 24, size / 24); g.strokeStyle = c; g.lineWidth = 1.7; g.lineCap = g.lineJoin = 'round'; g.stroke(new Path2D(ICON.path(k))); g.restore(); }
   function key(g, k, x, y, on, w = 20, h = 17) { g.beginPath(); g.roundRect(x - w / 2, y - h / 2, w, h, 4); g.fillStyle = on ? CY : '#101a28'; g.fill(); g.strokeStyle = on ? '#fff' : '#2a6f8a'; g.lineWidth = 1; g.stroke(); if (k) icon(g, k, x, y, Math.min(w, h) - 4, on ? '#06202b' : CY); }
@@ -225,7 +217,7 @@ const ALBOOK = (() => {
       draw(g, k) { bg(g); g.strokeStyle = '#5b7080'; g.lineWidth = 2; for (const [x, y, w, h] of [[14, 14, 72, 90], [134, 22, 48, 82]]) { g.fillStyle = '#0b131e'; g.beginPath(); g.roundRect(x, y, w, h, 6); g.fill(); g.stroke(); } suit(g, 50, 78, .9, { plates: '#b3261e' }); g.fillStyle = k > .95 && k < 1.5 ? CY : '#1f8a5a'; g.beginPath(); g.roundRect(34, 85, 32, 13, 4); g.fill(); g.fillStyle = '#fff'; g.font = '700 7px Lexend, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(STR.rackSend, 50, 92);
         const q = ease((k - 1.3) / 1), here = ease((k - 3) / .5), lx = 50 + 108 * q, ly = 92 - Math.sin(q * Math.PI) * 50; if (k > 1.3 && k < 3) { g.strokeStyle = CY; g.lineWidth = 2; for (const s of [-1, 1]) { g.beginPath(); g.roundRect(lx + s * 5 - 6, ly - 4, 12, 8, 4); g.stroke(); } } if (here > 0) { g.globalAlpha = here; suit(g, 158, 96, .9 * (.7 + .3 * here), { plates: '#b3261e' }); g.globalAlpha = 1; } } },
   };
-  // the hand goes on top of its scene, and it's all drawn at twice the size
-  const pages = () => STR.book.pages.map(p => { const s = SCENES[p.id]; return { ...p, loop: s.loop, draw(g, k) { g.save(); g.scale(2, 2); s.draw(g, k); hand(g, s.way, k); g.restore(); } }; });
+  // the kit draws each page at twice the size (scale) and the hand on top
+  const pages = () => STR.book.pages.map(p => { const s = SCENES[p.id]; return { ...p, loop: s.loop, way: s.way, draw: (g, k) => s.draw(g, k) }; });
   return { pages, suit, SCENES };
 })();

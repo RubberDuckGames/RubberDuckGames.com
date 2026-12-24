@@ -87,6 +87,9 @@ body.housePlay #goalsBtn{display:inline-block}
 body.outPlay #goalsBtn{display:none}
 body.wedPlay #hStick{visibility:hidden}
 .helpBox{position:fixed;z-index:12;top:calc(3.6rem + env(safe-area-inset-top));right:max(.75rem,env(safe-area-inset-right));max-width:min(24rem,calc(100vw - 1.5rem));background:var(--panel);border:3px solid var(--ink);padding:.7rem .9rem;box-shadow:.3rem .3rem 0 rgba(0,0,0,.3);line-height:1.45}
+/* How to play sits at the top of the ? help, the place's own rules under it (23 Dec) */
+.helpBox .row{margin:0 0 .5rem;justify-content:flex-start}
+.helpBox .helpText{margin:0}
 .hdList{list-style:none;padding:0;margin:.6rem 0;display:flex;flex-wrap:wrap;gap:.4rem}
 .hdList img{width:2.5rem;height:2.5rem;image-rendering:pixelated;display:block}
 .cover{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(40,24,12,.6);z-index:20;padding:1rem;overflow:auto}

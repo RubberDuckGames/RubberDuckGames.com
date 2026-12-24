@@ -862,14 +862,19 @@ function toggleHelp(show, kind = 'help') {
   const box = $('#helpBox');
   if (show === undefined) show = box.hidden || box.dataset.kind !== kind;
   box.dataset.kind = kind;
-  if (kind === 'goals') box.innerHTML = HOUSE.goalsHTML(); else box.textContent = mode === 'house' ? T.houseHint : mode === 'car' || mode === 'rest' ? T.outHint : mode === 'wed' ? T.wedHint : mode === 'movie' ? T.movHint : mode === 'date' ? T.dateHint : mode === 'job' ? T.jobHint : T.dinnerHint;
+  if (kind === 'goals') box.innerHTML = HOUSE.goalsHTML();
+  else {   // How to play (the picture book, book.js) at the top; each place's own rules and keys stay under it as the reference
+    box.innerHTML = '<div class="row"><button class="btn go" type="button" id="helpBook"></button></div><p class="helpText"></p>';
+    $('#helpBook').textContent = T.bookOpen; $('#helpBook').onclick = () => openBook('help');
+    box.querySelector('.helpText').textContent = mode === 'house' ? T.houseHint : mode === 'car' || mode === 'rest' ? T.outHint : mode === 'wed' ? T.wedHint : mode === 'movie' ? T.movHint : mode === 'date' ? T.dateHint : mode === 'job' ? T.jobHint : T.dinnerHint;
+  }
   box.hidden = !show;
   $('#helpBtn').setAttribute('aria-expanded', String(show && kind === 'help')); $('#goalsBtn').setAttribute('aria-expanded', String(show && kind === 'goals'));
 }
 $('#helpBtn').onclick = () => toggleHelp();
 $('#goalsBtn').onclick = () => toggleHelp(undefined, 'goals');
 $('#goalsBtn').textContent = T.goalsBtn;
-document.addEventListener('keydown', e => { if ((e.key === 'h' || e.key === 'H') && $('#startCover').hidden && !document.querySelector('dialog[open]')) toggleHelp(); });
+document.addEventListener('keydown', e => { if ((e.key === 'h' || e.key === 'H') && $('#startCover').hidden && !TITLE.isOpen() && !document.querySelector('dialog[open]')) toggleHelp(); });
 document.addEventListener('pointerdown', e => { if (!$('#helpBox').hidden && !e.target.closest('#helpBox, #helpBtn, #goalsBtn')) toggleHelp(false); });
 $('#hMeter').setAttribute('aria-label', T.barLabel);
 $('#hdAgain').textContent = T.again; $('#hdDinner').textContent = T.toDinner;

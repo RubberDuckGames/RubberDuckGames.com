@@ -48,8 +48,7 @@ const STR = {
   day: { open: 'Open', end: 'Day {d} is over', visitors: 'Visitors', happy: 'Happy', sick: 'Sick', grumpy: 'Grumpy', money: 'Money', wages: 'Helpers', next: 'Next day', rival: 'Gloom Park' },
   rentT: { title: 'Rent day!', due: 'Rent ${r}', pay: 'Pay ${r}', short: 'Pay ${m} now, ${r} later', paid: 'Paid!', late: 'Late fee +${f}' },
   closeEarlyAsk: 'Close the park now?',
-  keep: 'Keep going', yes: 'Yes', close: 'Close', back: 'Back', play: 'Play', start: 'Start playing',
-  welcome: { title: 'Welcome!', text: 'Your own park! Want to see how it works?' },
+  keep: 'Keep going', yes: 'Yes', close: 'Close', back: 'Back', play: 'Play',
   book: { open: '📖 How to play', labels: { title: 'How to play', page: 'Page {n} of {of}', next: 'Next', back: 'Back', done: 'Done', close: 'Close' } },
 };
 function t(key, v = {}) {
@@ -456,28 +455,29 @@ function drawRun(c, run, how, riders) {
   }
 }
 
-// a ride on the map: posts, track and its station, back to front
-function rideItems(r, items) {
+// a ride on the map: posts, track and its station, back to front. c and
+// door are for How to play (book.js), which draws a made-up ride on its own
+// canvas, where the park's own paths mustn't decide the door.
+function rideItems(r, items, c = w, door = rideDoor(r)) {
   const pts = pointsOf(r), kind0 = r.k === 'train' ? 'train' : '';
   let s = 0;
   for (let k = 1; k < pts.length; k++) {
     const a = pts[k - 1], b = pts[k], kind = a.stn && b.stn ? 'stn' : a.chain ? 'chain' : kind0;
     const s0 = s; s += Math.ceil(Math.hypot(b.x - a.x, b.y - a.y));
-    items.push({ y: Math.max(a.y, b.y) + .1, f: () => { if (a.tile != null) posts(w, a.x, a.y, a.z * VS); trackPiece(w, a, b, topScreen, kind, s0); } });
+    items.push({ y: Math.max(a.y, b.y) + .1, f: () => { if (a.tile != null) posts(c, a.x, a.y, a.z * VS); trackPiece(c, a, b, topScreen, kind, s0); } });
   }
-  for (const i of r.loops) { const p = pts.find(q => q.tile === i); if (p) items.push({ y: p.y + .2, f: () => ring(w, p.x, p.y - p.z * VS - 12, 12, D && D.fx.flip === r.id) }); }
+  for (const i of r.loops) { const p = pts.find(q => q.tile === i); if (p) items.push({ y: p.y + .2, f: () => ring(c, p.x, p.y - p.z * VS - 12, 12, D && D.fx.flip === r.id) }); }
   // the station's roof, in the ride's colour, and a flag: green open, red not tested
   const p0 = r.path[0], sx = p0.x * T, sy = p0.y * T;
   items.push({
     y: sy + 15, f: () => {
-      w.fillStyle = '#4a2c14'; w.fillRect(sx + 1, sy - 6, 2, 10); w.fillRect(sx + 3 * T - 3, sy - 6, 2, 10);
+      c.fillStyle = '#4a2c14'; c.fillRect(sx + 1, sy - 6, 2, 10); c.fillRect(sx + 3 * T - 3, sy - 6, 2, 10);
       const c1 = r.k === 'train' ? '#2f7d4f' : '#c8372d';
-      for (let i = 0; i < 3 * T + 4; i++) { w.fillStyle = (i >> 2) % 2 ? '#fff' : c1; w.fillRect(sx - 2 + i, sy - 11, 1, 5); }
-      w.fillStyle = '#2b2b2b'; w.fillRect(sx + 3 * T + 1, sy - 19, 1, 9);
-      w.fillStyle = r.tested ? '#3fbf5a' : '#e83a3a'; w.fillRect(sx + 3 * T + 2, sy - 19, 5, 4);
-      if (D && D.fx.broken === r.id) RDG.text(w, '!', sx + 22, sy - 20, (performance.now() / 250 | 0) % 2 ? '#e83a3a' : '#fff');
-      const door = rideDoor(r);
-      if (door) { w.fillStyle = '#f2c14e'; w.fillRect(door.x * T + 6, door.y * T + (door.y > p0.y ? 1 : 12), 4, 3); }
+      for (let i = 0; i < 3 * T + 4; i++) { c.fillStyle = (i >> 2) % 2 ? '#fff' : c1; c.fillRect(sx - 2 + i, sy - 11, 1, 5); }
+      c.fillStyle = '#2b2b2b'; c.fillRect(sx + 3 * T + 1, sy - 19, 1, 9);
+      c.fillStyle = r.tested ? '#3fbf5a' : '#e83a3a'; c.fillRect(sx + 3 * T + 2, sy - 19, 5, 4);
+      if (D && D.fx.broken === r.id) RDG.text(c, '!', sx + 22, sy - 20, (performance.now() / 250 | 0) % 2 ? '#e83a3a' : '#fff');
+      if (door) { c.fillStyle = '#f2c14e'; c.fillRect(door.x * T + 6, door.y * T + (door.y > p0.y ? 1 : 12), 4, 3); }
     },
   });
 }
@@ -1165,10 +1165,8 @@ function startBuild() {
   closeCard(); mode = 'build'; group = null; tool = null; edit = null;
   resize(); camOn(WW / 2, (GATE[0].y - 5) * T);
   buildPanel(); hud();
-  if (!S.seenWelcome) { S.seenWelcome = true; save(); welcomeCard(); }
-}
-function welcomeCard() {
-  openCard(`<h2 id="cardTitle">${t('welcome.title')}</h2><img class="bigpic" src="${titlePic()}" alt=""><p class="big">${t('welcome.text')}</p><div class="row"><button class="btn" type="button" data-act="close">${t('start')}</button><button class="btn go" type="button" data-act="welcomeBook">${t('book.open')}</button></div>`, '.go', false, 'close');
+  // The first-time card offering How to play went on 23 Dec: the title
+  // screen has How to play now, so Randi dropped these cards across the games.
 }
 $('#helpBtn').addEventListener('click', () => openBook('help'));
 

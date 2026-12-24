@@ -555,7 +555,7 @@ soundLabel();
 
 // How to play: the picture book (book.js)
 let bookFrom = 'help';
-const book = RDG.book({ w: 400, h: 240, pages: ALBOOK.pages(), labels: STR.book.labels, onClose: () => { closeCard(); if (bookFrom === 'title') titleScreen(); } });
+const book = RDG.book({ w: 200, h: 120, scale: 2, pages: ALBOOK.pages(), labels: STR.book.labels, onClose: () => { closeCard(); if (bookFrom === 'title') titleScreen(); } });
 function openBook(from) { bookFrom = from; openCard('<div id="book"></div>'); book.show($('#book'), 0); }
 
 // ---------- The lab ----------
