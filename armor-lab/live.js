@@ -61,15 +61,18 @@ const LIVE = (() => {
   // join(id, hello), leave(id), news(id, data, sentAt) } }
   function open(o) {
     const id = code(8), topic = 'realtime:arena-' + o.room, peers = new Map();
-    let ws = null, up = false, over = false, tries = 0, beat = 0, seq = 0, last = 0, ref = 1;
+    let ws = null, up = false, over = false, tries = 0, beat = 0, seq = 0, last = 0, ref = 1, heardAt = 0;
     const say = (k, p = {}) => { if (up && ws.readyState === 1) ws.send(JSON.stringify({ topic, event: 'broadcast', ref: null, join_ref: '1', payload: { type: 'broadcast', event: k, payload: { from: id, ...p } } })); };
+    // who he still has goes along, so someone who lost him while he had us asleep
+    // (or the other way round) starts over instead of each thinking it's fine
+    const hi = () => say('hi', { hello: o.hello, have: [...peers.keys()] });
     function dial() {
       if (over) return; o.on.state('joining'); up = false;
       const w = ws = new WebSocket(URL_), tm = setTimeout(() => w.close(), JOIN);
       w.onopen = () => w.send(JSON.stringify({ topic, event: 'phx_join', ref: '1', join_ref: '1', payload: { config: { broadcast: { ack: false, self: false }, presence: { key: '' }, postgres_changes: [], private: false } } }));
       w.onmessage = e => {
-        let m; try { m = JSON.parse(e.data); } catch (x) { return; }
-        if (m.event === 'phx_reply' && m.ref === '1') { clearTimeout(tm); if (m.payload?.status !== 'ok') return w.close(); up = true; tries = 0; o.on.state('in'); say('hi', { hello: o.hello }); }
+        let m; try { m = JSON.parse(e.data); } catch (x) { return; } heardAt = now();
+        if (m.event === 'phx_reply' && m.ref === '1') { clearTimeout(tm); if (m.payload?.status !== 'ok') return w.close(); up = true; tries = 0; o.on.state('in'); hi(); }
         else if (m.event === 'phx_error' || m.event === 'phx_close') w.close();
         else if (m.event === 'broadcast' && m.topic === topic) heard(m.payload?.event, m.payload?.payload);
       };
@@ -80,7 +83,8 @@ const LIVE = (() => {
       const from = p.from;
       if (k === 'hi' || k === 'here') {
         const old = peers.get(from);
-        if (old) { old.heard = now(); return; }
+        if (old && !(k === 'hi' && Array.isArray(p.have) && !p.have.includes(id))) { old.heard = now(); return; }
+        if (old) drop(from);
         if (peers.size >= o.max - 1) { if (k === 'hi') say('full', { to: from }); return; }
         const peer = { id: from, way: 'server', heard: now(), rtt: [], times: [], got: 0, first: null, top: -1, seen: null, pc: null, dc: null, wait: [] };
         peers.set(from, peer); if (k === 'hi') say('here', { to: from, hello: o.hello });
@@ -144,6 +148,15 @@ const LIVE = (() => {
         const p = peers.get(pid); if (!p) return null;
         const r = p.rtt.slice().sort((a, b) => a - b), at = now(), g = p.times.map((t, i, a) => (a[i + 1] ?? at) - t), span = p.times.length > 1 ? at - p.times[0] : 0, sent = p.first === null ? 0 : p.top - p.first + 1;
         return { way: p.way, delay: r.length ? Math.round(r[r.length >> 1]) : null, hz: span ? Math.round(p.times.length * 1000 / span) : 0, wait: g.length ? Math.round(Math.max(...g)) : null, lost: sent ? Math.max(0, Math.round((1 - p.got / sent) * 100)) : 0 };
+      },
+      // Back from another app (a phone stops the page there): the others gave up
+      // on him after GONE, and nothing used to bring him back. fresh: start over
+      // with everyone. A line that died meanwhile doesn't always say so, so if
+      // nothing answers it's dialled again.
+      wake(fresh) {
+        if (over) return; if (fresh) for (const p of [...peers.values()]) drop(p.id); if (!up) return;
+        const t = now(), w = ws; hi(); try { w.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(++ref) })); } catch (e) { }
+        setTimeout(() => { if (w === ws && !over && heardAt < t) { w.close(); if (w.readyState !== 3) w.onclose?.(); } }, 3000);
       },
       close() { over = true; bye(); clearInterval(beat); clearInterval(watch); removeEventListener('pagehide', bye); for (const p of [...peers.values()]) drop(p.id); setTimeout(() => ws.close(), 100); },
     };
