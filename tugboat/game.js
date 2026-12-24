@@ -544,14 +544,33 @@ function showPress() { screen = 'press'; G = null; pressT = 0; $('#docket').hidd
 function pressStart() {
   if (screen !== 'press' || pressT || !$('#cover').hidden) return;
   pressT = performance.now(); sfx.start();
-  setTimeout(showWho, 900);
+  setTimeout(titleScreen, 900);
+}
+// The title screen (#68, 23 Dec, Randi: every game opens on its name, its
+// home card picture and what it's about). PRESS START stays as the way in and
+// the title screen comes after it, over the same harbor; Play goes on to Pick
+// a file. It's the kit's look (.rdg-title) on Tugboat's own card, since its
+// cards aren't on RDG.card yet. How to play (23 Dec) opens the picture book
+// (book.js) over it and closes back to it. The name stays the public one,
+// never the boat's name a family typed in.
+const TITLE_STR = {
+  name: 'Tugboat Deliveries',
+  text: 'Drive a little tugboat around the harbor. Pick up animals and crates of fruit, and take them to the right dock. Just the arrow keys and the space bar. Designed by our youngest kid tester.',
+  allGames: '← All games', howto: 'How to play', play: 'Play', back: 'Back',
+};
+function titleScreen() {
+  showPress(); resize();
+  $('#card').innerHTML = `<div class="rdg-title"><h2>${TITLE_STR.name}</h2><img class="rdg-title-art" src="card.png" alt=""><p class="rdg-title-text">${TITLE_STR.text}</p>
+    <div class="row"><a class="btn rdg-title-home" href="../">${TITLE_STR.allGames}</a><button class="btn" type="button" id="titleHowto">${TITLE_STR.howto}</button><button class="btn go" type="button" id="titlePlay">${TITLE_STR.play}</button></div></div>`;
+  $('#cover').hidden = false;
+  $('#titlePlay').onclick = showWho; $('#titleHowto').onclick = () => openBook(); $('#titlePlay').focus({ preventScroll: true });
 }
 // Pick a file comes after PRESS START, as in Bread; a new boat is asked its
 // name first.
 function showWho() {
   showPress(); resize();
-  $('#card').innerHTML = '<h2>Pick a file</h2><div id="who"></div>';
-  $('#cover').hidden = false;
+  $('#card').innerHTML = `<h2>Pick a file</h2><div id="who"></div><div class="row"><button class="btn" type="button" id="whoBack">${TITLE_STR.back}</button></div>`;
+  $('#cover').hidden = false; $('#whoBack').onclick = titleScreen;
   SaveFiles.mount($('#who'), { game: KEY, summary: d => `⭐ ${d.trips || 0} · ✨ ${d.sparkles || 0}`, onPick: (n, m) => {
     useFile(n, m);
     if (!S.name && !S.asked) askName(play); else play();
@@ -599,7 +618,7 @@ addEventListener('keydown', e => {
     if ((k === ' ' || k === 'enter') && i < 0) { e.preventDefault(); picks[0].click(); }
     return;
   }
-  if (!$('#cover').hidden) return;
+  if (!$('#cover').hidden) { if (k === 'escape' && $('#who')) titleScreen(); return; }   // Pick a file goes back to the title screen
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
   if (screen === 'press') { if (k === ' ' || k === 'x' || k === 'enter' || k.startsWith('arrow')) pressStart(); return; }
   keys[k] = true;

@@ -3574,6 +3574,7 @@ addEventListener('keydown', e => {
   if (bookUp()) return;
   if (endLeave && !$('#cover').hidden) { e.preventDefault(); endLeave(); return; }
   if (screen === 'press') { if (!e.metaKey && !e.ctrlKey && k !== 'tab') { e.preventDefault(); pressStart(); } return; }
+  if (screen === 'title' && k === 'escape' && $('#who') && !$('#cover').hidden) { e.preventDefault(); titleScreen(); return; }   // Pick a file goes back to the title screen
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k) && screen !== 'title') e.preventDefault();
   keys[k] = true;
   if (screen === 'map' && !e.repeat) {
@@ -3611,6 +3612,24 @@ cv.addEventListener('pointerup', () => goal = null);
 cv.addEventListener('pointercancel', () => goal = null);
 
 const TITLE = $('#card').innerHTML;
+// The title screen (#68, 23 Dec, Randi: every game opens on its name, its
+// home card picture and what it's about, with How to play there). PRESS START
+// stays as the way in and the title screen comes after it, in place of Pick a
+// file, which Play opens. It's the kit's look (.rdg-title) on Bread's own
+// card, since Bread's cards aren't on RDG.card yet; How to play sets the card
+// aside and puts it back on Close (book.js), so it comes back here.
+const TITLE_STR = {
+  text: 'Bread and her puppy friend Crumb ride to the pond, and Crumb runs off! Get through the park, swim out to find Crumb, and bring Crumb back. Win costumes and dress Bread up at home. Designed by one of our kid testers.',
+  allGames: '← All games', play: 'Play', back: 'Back',
+};
+function titleScreen() {
+  screen = 'title'; G = null; ride = null; showRow(null);
+  $('#card').innerHTML = `<div class="rdg-title"><h2>Bread the Corgi</h2><img class="rdg-title-art" src="card.png" alt=""><p class="rdg-title-text">${TITLE_STR.text}</p>
+    <div class="row"><a class="btn rdg-title-home" href="../">${TITLE_STR.allGames}</a><button class="btn" type="button" id="titleBook">${HOWTO.WORDS.open}</button><button class="btn go" type="button" id="titlePlay">${TITLE_STR.play}</button></div></div>`;
+  $('#cover').hidden = false;
+  $('#titleBook').onclick = openBook; $('#titlePlay').onclick = showTitle;
+  $('#titlePlay').focus({ preventScroll: true });
+}
 function showTitle() {
   screen = 'title'; G = null; ride = null; showRow(null);
   $('#card').innerHTML = TITLE; $('#cover').hidden = false;
@@ -3618,9 +3637,10 @@ function showTitle() {
     useFile(n, m);
     $('#cover').hidden = true; resize();
     goHome(S.pond.beat ? `Hi, ${m.name}!` : 'This is Bread! Pat her, then go for a ride.');
-    howtoFirst();
   } });
-  titleBook();
+  const row = document.createElement('div'); row.className = 'row';
+  row.innerHTML = `<button class="btn" type="button" id="whoBack">${TITLE_STR.back}</button>`;
+  $('#card').append(row); $('#whoBack').onclick = titleScreen;
 }
 $('#whoBtn').onclick = showTitle;
 // Decided 28 Oct: the game opens like a console game. A title screen with the
@@ -3632,7 +3652,7 @@ function showPress() { screen = 'press'; G = null; ride = null; showRow('pressBt
 function pressStart() {
   if (screen !== 'press' || pressT) return;
   pressT = performance.now(); sfx.start();
-  setTimeout(showTitle, 900);
+  setTimeout(titleScreen, 900);
 }
 function drawPress(t) {
   const W = VW * T, H = VH * T, ground = 118;

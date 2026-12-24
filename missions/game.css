@@ -85,4 +85,7 @@ html.help-open .ctrl{visibility:hidden}
 /* the picture book uses the game's card; Close and Back look like the plain buttons */
 .card.bookCard{max-width:36rem}
 .book .btn:not(.go){background:#e7e1cf;color:var(--ink);box-shadow:.25rem .25rem 0 var(--line)}
+/* the title screen (RDG.title) marks only Play as .go; the others take the
+   plain look, as How to play had on the old title card */
+.rdg-title .btn:not(.go){background:#e7e1cf;color:var(--ink);box-shadow:.25rem .25rem 0 var(--line)}
 .book .book-step{font-size:.85rem}

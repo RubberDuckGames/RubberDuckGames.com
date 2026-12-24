@@ -22,6 +22,11 @@ canvas{display:block;width:100%;image-rendering:pixelated;background:#5bb8e8;tou
 .card label{display:block;text-align:left;font-weight:600;margin-top:.6rem}
 .row{display:flex;gap:.6rem;justify-content:flex-end;flex-wrap:wrap;margin-top:.75rem}
 .btn{background:var(--panel);border:4px solid var(--line);padding:.7rem 1rem;font-family:"Press Start 2P",monospace;font-size:.75rem;line-height:1.6;box-shadow:.25rem .25rem 0 var(--line)}
+/* A phone held upright: the harbor is a short strip, and a tall card (the
+   title screen, the boat name) centred in it ran off the top. The card
+   covers the screen under the bar and scrolls instead; the bar stays on top
+   so Menu is still in reach. */
+@media (max-width:30rem){.cover{position:fixed;overflow:auto;align-items:flex-start;padding-top:3.6rem}.bar{z-index:10}}
 @media (max-width:30rem){#pickBtn .lbl{display:none}.bar{gap:.35rem;padding-left:.5rem;padding-right:.5rem}.bar .pill{padding:.3rem .5rem;font-size:.6rem}}   /* the bar has to fit a phone held upright */
 .picks{display:grid;gap:.7rem;margin-top:.8rem}
 .picks .btn{font-size:1rem;padding:1rem;text-align:left}

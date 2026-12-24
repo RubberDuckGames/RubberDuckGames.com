@@ -30,7 +30,9 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 // new product). Few and short: pictures carry the rest.
 const STR = {
   title: 'Coasters of Chaos',
-  intro: 'Build rides. Open the gates. Laugh when it goes wrong.',
+  // the home card's line, which lives on the title screen now (23 Dec)
+  titleText: 'Lay coaster track round your park, draw the hills and drops, and test it with a little car. Then open the gates. The coaster cars turn into bathtubs, a goat drives the steam train, and the snack stand erupts. Fix it, or make it sillier. Then ride your coaster yourself.',
+  allGames: '← All games',
   pickFile: 'Pick a file',
   fileSum: 'Day {d} · ⭐ {s}', fileNew: 'New park',
   t: { rides: 'Rides', coaster: 'Coaster', train: 'Train', path: 'Path', stands: 'Food', snack: 'Snacks', drink: 'Drinks', loo: 'Restroom', decor: 'Pretty', tree: 'Tree', flowers: 'Flowers', bench: 'Bench', fountain: 'Fountain', helpers: 'Helpers', doze: 'Remove', track: 'Track', undo: 'Undo', hills: 'Hills', test: 'Test', done: 'Done', draw: 'Draw', loop: 'Loop', flat: 'Flat', map: 'Map', stop: 'Stop', open: 'Open', closeEarly: 'Close', look: 'Look' },
@@ -1136,11 +1138,19 @@ function useFile(n, m) {
   SaveFiles.badge($('#whoBtn'), n, m);
   save();
 }
+// The game opens on the kit's title screen (23 Dec): what the game is, How
+// to play and Play, then Pick a file. The intro and How to play used to sit
+// on top of Pick a file.
+function titleScreen() {
+  mode = 'title'; hud(); buildPanel(); D = null;
+  RDG.title(CARD, { name: t('title'), text: t('titleText'), onPlay: titleCard, onHowto: () => openBook('title'), labels: { play: t('play'), howto: t('book.open'), home: t('allGames') } });
+}
 function titleCard() {
   mode = 'title'; hud(); buildPanel(); D = null;
-  openCard(`<h2 id="cardTitle">🎢 ${t('title')}</h2><img class="bigpic" src="${titlePic()}" alt=""><p>${t('intro')}</p><div class="row"><button class="btn" type="button" data-act="titleBook">${t('book.open')}</button></div><h3>${t('pickFile')}</h3><div id="who"></div>`, '#who button', false, false);
+  openCard(`<h2 id="cardTitle">🎢 ${t('title')}</h2><img class="bigpic" src="${titlePic()}" alt=""><h3>${t('pickFile')}</h3><div id="who"></div><div class="row"><button class="btn" type="button" data-act="toTitle">${t('back')}</button></div>`, '#who button', false, 'toTitle');
   SaveFiles.mount($('#who'), { game: KEY, summary: fileSum, onPick: (n, m) => { useFile(n, m); startBuild(); } });
 }
+ACT.toTitle = () => titleScreen();
 $('#whoBtn').addEventListener('click', () => { if (mode === 'day') return; titleCard(); });
 function titlePic() {
   if (PIC.title) return PIC.title;

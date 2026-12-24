@@ -101,9 +101,27 @@ const WEAVE = (() => { const end = POLE.n - 1, s = []; for (let g = end; g >= -1
 const courseLength = () => C === EVENTS.poles ? WEAVE.length : G.barrels.length;
 function showMenu() {
   G.state = 'menu'; document.documentElement.classList.remove('title');
-  $('#card').innerHTML = `<h2>Rodeo</h2><div class="row">${Object.keys(EVENTS).map(k => `<button class="btn" data-ev="${k}">${EVENTS[k].title}</button>`).join('')}</div>`;
+  $('#card').innerHTML = `<h2>Rodeo</h2><div class="row">${Object.keys(EVENTS).map(k => `<button class="btn" data-ev="${k}">${EVENTS[k].title}</button>`).join('')}</div>
+    <div class="row"><button class="btn" type="button" id="evBack">${TITLE_STR.back}</button></div>`;
   $('#cover').hidden = false;
   $('#card').querySelectorAll('[data-ev]').forEach(b => b.onclick = () => newRun(EVENTS[b.dataset.ev]));
+  $('#evBack').onclick = titleScreen;
+}
+// The title screen (#68, 23 Dec, Randi: every game opens on its name, its
+// home card picture and what it's about). PRESS START stays as the way in and
+// the title screen comes after it; Play goes on to the events. It's the
+// kit's look (.rdg-title) on Rodeo's own card, since Rodeo's cards aren't on
+// RDG.card yet. No How to play: Rodeo has no picture book yet.
+const TITLE_STR = {
+  text: 'Race the barrels, weave the poles and rope a steer against the clock. Best on a phone, turned sideways. Tested by real barrel racers.',
+  allGames: '← All games', play: 'Play', back: 'Back',
+};
+function titleScreen() {
+  G.state = 'menu'; document.documentElement.classList.remove('title');   // 'menu': keys go to the card's buttons, not the horse
+  $('#card').innerHTML = `<div class="rdg-title"><h2>Rodeo</h2><img class="rdg-title-art" src="card.png" alt=""><p class="rdg-title-text">${TITLE_STR.text}</p>
+    <div class="row"><a class="btn rdg-title-home" href="../">${TITLE_STR.allGames}</a><button class="btn go" type="button" id="titlePlay">${TITLE_STR.play}</button></div></div>`;
+  $('#cover').hidden = false;
+  $('#titlePlay').onclick = showMenu; $('#titlePlay').focus({ preventScroll: true });
 }
 function urge() {
   if (!G || G.state === 'menu') return;
@@ -366,7 +384,7 @@ const TITLE = { still: false, at: 0 };   // still: held in the middle, for the p
 function pressStart() {
   if (TITLE.at) return;
   TITLE.at = performance.now(); sfx.win();
-  setTimeout(showMenu, 700);
+  setTimeout(titleScreen, 700);
 }
 function drawTitle(t) {
   const ground = 118, track = 134;
@@ -479,7 +497,7 @@ addEventListener('keydown', e => {
     if (!e.metaKey && !e.ctrlKey && k !== 'tab' && !document.activeElement.closest?.('a,button')) { e.preventDefault(); pressStart(); }
     return;
   }
-  if (G?.state === 'menu') return;   // Space and Enter press the event buttons
+  if (G?.state === 'menu') { if (k === 'escape' && $('#evBack')) titleScreen(); return; }   // Space and Enter press the event buttons; Escape goes back from the events
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
   keys[k] = true;
   // Space is A and X is B on the controls standard (#68); here both are GO

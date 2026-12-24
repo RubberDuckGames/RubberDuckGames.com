@@ -437,6 +437,7 @@ $('#card').addEventListener('click', e => {
   if (d.act === 'shareLink') { navigator.share({ url: $('.linkbox').value }).catch(() => { }); return; }
   if (d.act === 'book') return openBook('welcome');
   if (d.act === 'titleBook') return openBook('title');
+  if (d.act === 'toTitle') return titleScreen();
   if (d.act === 'toLab') { closeCard(); return goLab(); }
   if (d.act === 'again') { closeCard(); return goHall(); }
 });
@@ -511,11 +512,20 @@ function useFile(n, m) {
   SaveFiles.badge($('#whoBtn'), n, m);
   save();
 }
+// The game opens on the kit's title screen (23 Dec): what Armor Lab is, How
+// to play and Play, then Pick a file. The intro and How to play used to sit
+// on top of Pick a file.
+function titleScreen() {
+  if (busy) return;
+  if (mode === 'hall') leaveHall();
+  mode = 'title'; showLab(false);
+  RDG.title(CARD, { name: t('title'), text: t('titleText'), onPlay: pickCard, onHowto: () => openBook('title'), labels: { play: t('play'), howto: t('book.open'), home: t('allGames') } });
+}
 function pickCard() {
   if (busy) return;
   if (mode === 'hall') leaveHall();
   mode = 'title'; showLab(false);
-  openCard(`<h2 id="cardTitle">${t('title')}</h2><p class="intro">${t('intro')}</p><div class="row"><button class="btn" type="button" data-act="titleBook">${t('book.open')}</button></div><h3>${t('pickFile')}</h3><div id="who"></div>`, { esc: false });
+  openCard(`<h2 id="cardTitle">${t('pickFile')}</h2><div id="who"></div><div class="row"><button class="btn" type="button" data-act="toTitle">${t('back')}</button></div>`, { esc: 'toTitle' });
   SaveFiles.mount($('#who'), { game: KEY, summary: fileSum, onPick: (n, m) => {
     useFile(n, m);
     closeCard();
@@ -545,7 +555,7 @@ soundLabel();
 
 // How to play: the picture book (book.js)
 let bookFrom = 'help';
-const book = RDG.book({ w: 400, h: 240, pages: ALBOOK.pages(), labels: STR.book.labels, onClose: () => { closeCard(); if (bookFrom === 'title') pickCard(); } });
+const book = RDG.book({ w: 400, h: 240, pages: ALBOOK.pages(), labels: STR.book.labels, onClose: () => { closeCard(); if (bookFrom === 'title') titleScreen(); } });
 function openBook(from) { bookFrom = from; openCard('<div id="book"></div>'); book.show($('#book'), 0); }
 
 // ---------- The lab ----------
@@ -951,7 +961,7 @@ function ready() {
   const near = () => mode === 'creator', far = () => AL3D.creator.far;
   zoomer = RDG.zoom({ get: () => near() ? far() / AL3D.creator.tt.dist : base / AL3D.lab.tt.dist, set: z => { if (near()) { AL3D.creator.tt.dist = far() / z; return; } AL3D.lab.tt.dist = base / z; S.zoom = z; save(); }, buttons: ['#zoomIn', '#zoomOut'], active: () => (mode === 'lab' || near()) && !busy });
   requestAnimationFrame(frame);
-  pickCard();
+  titleScreen();
 }
 let started = false;
 const go = () => { if (started) return; started = true; ready(); };

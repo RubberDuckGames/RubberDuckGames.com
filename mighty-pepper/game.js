@@ -24,6 +24,8 @@ const $ = s => document.querySelector(s);
 const STR = {
   title: 'The Mighty Pepper',
   intro: 'Pepper is a cowgirl pup. Take a job from the Wanted board by the barn, wrangle the critters that plague the ranch, and win over the ranch cats.',
+  titleText: 'Pepper the cowgirl pup takes jobs from the Wanted board and wrangles the critters on the ranch, if she can keep her mind off tumbleweeds and boots. The ranch cats are not impressed. Starring our real pets.',
+  allGames: '← All games', back: 'Back',
   play: 'Play', startOver: 'Start over', pickFile: 'Pick a file',
   fileSum: 'Respect {r} · Jobs {j}', fileStar: '{sum} · ⭐', cancel: 'Cancel', close: 'Close', keepPlaying: 'Keep playing',
   startOverAsk: 'Start over? Respect, the jobs and the sneak go back to the start. Pepper keeps her stash and Izzy\'s stories.',
@@ -1703,6 +1705,7 @@ $('#card').addEventListener('click', e => {
   if (a === 'play') startPlay();
   else if (a === 'over') openCard(`<h2 id="cardTitle">${t('startOver')}</h2><p>${t('startOverAsk')}</p><div class="row"><button class="btn" data-act="title">${t('cancel')}</button><button class="btn go" data-act="reset">${t('startOver')}</button></div>`, null, 'title');
   else if (a === 'title') titleCard();
+  else if (a === 'toTitle') titleScreen();
   else if (a === 'reset') { Object.assign(S, { respect: TUNE.respect.start, star: false, sneak: false, job: null, done: {}, started: false }); save(); freshDay(); startPlay(); }
   else if (a === 'job') takeJob(b.dataset.job);
   else if (a === 'again') { S.done = {}; S.job = null; save(); spawn(); boardCard(); }
@@ -1717,8 +1720,8 @@ $('#card').addEventListener('click', e => {
 function pickCard() {
   mode = 'title'; if (!$('#help').hidden) toggleHelp(false);
   $('#helpBtn').hidden = true; $('#ctrl').hidden = true; $('#zoom').hidden = true; showRespect(); showJob();
-  openCard(`<h2 id="cardTitle">${t('title')}</h2><img class="bigpic" src="${picSrc(PEPPER.a)}" alt=""><h3>${t('pickFile')}</h3><div id="who"></div>`);
-  SaveFiles.mount($('#who'), { game: KEY, summary: fileSum, onPick: (n, m) => { useFile(n, m); titleCard(); } });
+  openCard(`<h2 id="cardTitle">${t('title')}</h2><img class="bigpic" src="${picSrc(PEPPER.a)}" alt=""><h3>${t('pickFile')}</h3><div id="who"></div><div class="row"><button class="btn" data-act="toTitle">${t('back')}</button></div>`, null, 'toTitle');
+  SaveFiles.mount($('#who'), { game: KEY, summary: fileSum, onPick: (n, m) => { useFile(n, m); S.started ? titleCard() : startPlay(); } });
   const f = $('#who button'); if (f) f.focus();
 }
 function fileSum(d) {
@@ -1736,6 +1739,14 @@ $('#whoBtn').addEventListener('click', pickCard);
 // a new morning on the ranch: the critters the open file hasn't run out yet,
 // and nothing in Pepper's mouth
 function freshDay() { P.carry = null; spawn(); startDawn(); phase = 'day'; rabbitsLeft = 0; queue.length = 0; }
+// The game opens on the kit's title screen (23 Dec): what Pepper is, How to
+// play and Play, before Pick a file. A file already played still gets this
+// card after it's picked, since Start over lives here; a new one goes
+// straight onto the ranch.
+function titleScreen() {
+  mode = 'title'; $('#helpBtn').hidden = true; $('#ctrl').hidden = true; $('#zoom').hidden = true;
+  RDG.title(CARD, { name: t('title'), text: t('titleText'), onPlay: pickCard, onHowto: () => openBook('title'), labels: { play: t('play'), howto: t('book.open'), home: t('allGames') } });
+}
 function titleCard() {
   openCard(`<h2 id="cardTitle">${t('title')}</h2><img class="bigpic" src="${picSrc(PEPPER.a)}" alt=""><p>${t('intro')}</p><div class="row">${S.started ? `<button class="btn" data-act="over">${t('startOver')}</button>` : ''}<button class="btn" data-act="titleBook">${t('book.open')}</button><button class="btn go" data-act="play">${t('play')}</button></div>`);
 }
@@ -1820,7 +1831,8 @@ function openBook(from) {
   openCard('<div id="book"></div>'); book.show($('#book'), 0);
 }
 function closeBook() {
-  if (bookFrom === 'title' || (mode !== 'play' && me)) titleCard();
+  if (bookFrom === 'title') titleScreen();
+  else if (mode !== 'play' && me) titleCard();
   else if (mode !== 'play') pickCard();
   else closeCard();
 }
@@ -1857,7 +1869,7 @@ function stepRanch(dt, now) {
 document.querySelectorAll('[data-s]').forEach(e => e.textContent = t(e.dataset.s));
 document.querySelectorAll('[data-s-label]').forEach(e => { e.setAttribute('aria-label', t(e.dataset.sLabel)); e.title = t(e.dataset.sLabel); });
 $('#soundBtn').textContent = S.sound ? '🔔' : '🔕';
-spawn(); resize(); pickCard();
+spawn(); resize(); titleScreen();
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;

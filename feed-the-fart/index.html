@@ -22,7 +22,7 @@
 <link rel="stylesheet" href="game.css">
 <script src="../shared/no-menu.js"></script>
 <script src="../shared/menu.js"></script>
-<script src="../shared/kit.js?v=20261223"></script>
+<script src="../shared/kit.js?v=2026122318"></script>
 </head>
 <body>
 <div class="bar">
@@ -321,9 +321,12 @@
       <button class="item" id="wedBtn"></button>
       <button class="item" id="dateBtn"></button><button class="item" id="jobBtn"></button>
     </div>
-    <div class="row"><a class="btn plain" href="../">← All games</a></div>
+    <div class="row"><button class="btn plain" id="toTitle"></button></div>
   </div>
 </div>
+
+<!-- The title screen (start.js), over the scene until Play -->
+<div class="cover" id="titleCover" hidden><div class="card" id="titleCard" role="dialog" aria-modal="true" aria-labelledby="cardTitle"></div></div>
 
 <div class="cover" id="collCover" hidden>
   <div class="card" role="dialog" aria-modal="true" aria-labelledby="collTitle">

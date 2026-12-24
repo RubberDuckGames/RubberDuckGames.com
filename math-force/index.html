@@ -22,7 +22,7 @@
 <link rel="stylesheet" href="game.css">
 <script src="../shared/no-menu.js"></script>
 <script src="../shared/menu.js"></script>
-<script src="../shared/kit.js?v=20261223"></script>
+<script src="../shared/kit.js?v=2026122318"></script>
 </head>
 <body>
 <div class="bar" id="bar">
@@ -76,10 +76,10 @@
     <div class="cover" id="start">
       <div class="card">
         <h2>MATH FORCE</h2>
-        <p>The maze has been corrupted. Errors are wandering the halls. Restore them with your Debug Blaster and Wrench. Your blaster runs on math.</p>
         <div id="whoStep">
           <p class="pickhead">Pick a file</p>
           <div id="who"></div>
+          <div class="row"><button class="btn" id="toTitle">Back</button></div>
         </div>
         <div id="setup" hidden>
           <p class="pickhead">Pick your math level</p>
@@ -90,6 +90,9 @@
         <div class="keys" id="keys"><b>WASD</b> or <b>arrows</b> move · <b>mouse</b> aims · <b>click</b> or <b>Space</b> fires · <b>E</b> wrench · <b>F</b> use (drill, doors, wire, terminal) · <b>R</b> reload</div>
       </div>
     </div>
+
+    <!-- The title screen (game.js), the way in before Pick a file -->
+    <div class="cover" id="titleCover" hidden><div class="card" id="titleCard" role="dialog" aria-modal="true" aria-labelledby="cardTitle"></div></div>
 
     <div class="cover" id="clear" hidden>
       <div class="card">

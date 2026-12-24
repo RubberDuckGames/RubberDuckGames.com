@@ -51,6 +51,11 @@ const STR = {
   again: 'Play again',
   changeTable: 'Change table',
   allGames: '← All games',
+  // the title screen's line, the home card's (its "best score for each table
+  // on each save file" went with the save files on 18 Dec)
+  titleText: 'Two pinball tables: The Mighty Pepper\'s ranch and Zombies of Tomorrow. Ride the ramp, find the lost things under the house, and knock down the targets to reach the secret holes. Three balls, and a high score list for each table. Our oldest kid tester asked for this one.',
+  titlePlay: 'Play',
+  back: 'Back',
   overH: 'Game over',
   toBeat: 'Score to beat: {best}',
   liveBall: 'Ball {n} of 3',
@@ -1579,7 +1584,9 @@ addEventListener('resize', fit);
 
 // ---------- Cards ----------
 const card = $('#card'), cover = $('#cover');
-function showCard(html) {
+let onCard = '';   // which card is up: 'title', 'tables', or another
+function showCard(html, which = '') {
+  onCard = which;
   card.innerHTML = html;
   cover.hidden = false;
   const first = card.querySelector('.btn.go') || card.querySelector('button');
@@ -1591,10 +1598,21 @@ function how() {
   const touch = matchMedia('(pointer:coarse)').matches;
   return `<h3 class="sr">${STR.howH}</h3><ul><li>${touch ? STR.howTouch : STR.howKeys}</li><li>${STR.howPad}</li><li>${STR.howBalls}</li><li>${STR.howMissions}</li><li>${STR.howTilt}</li></ul>`;
 }
-// Pick a table, the first card: each is a big button with its name, a few
+// The title screen (decided 23 Dec, #68): the game opens on its name, its
+// home card picture and line, then Play goes on to Pick a table. Pinball's
+// cards aren't on RDG.card, so this is RDG.title's markup in the game's own
+// card (the same classes, so base.css lays it out the same). No picture book
+// yet, so no How to play button.
+function showTitle() {
+  menuState();
+  showCard(`<div class="rdg-title"><h2 id="cardTitle">${STR.title}</h2><img class="rdg-title-art" src="card.png" alt=""><p class="rdg-title-text">${STR.titleText}</p>
+    <div class="row"><a class="btn rdg-title-home" href="../">${STR.allGames}</a><button class="btn go" type="button" data-do="tables">${STR.titlePlay}</button></div></div>`, 'title');
+}
+const menuState = () => { state = 'menu'; G = null; B = null; BALLS = []; RK = null; SMOKE.length = 0; letGoAll(); };
+// Pick a table, after the title: each is a big button with its name, a few
 // words about it and the top score on its list
 function showTables() {
-  state = 'menu'; G = null; B = null; BALLS = []; RK = null; SMOKE.length = 0; letGoAll();
+  menuState();
   const btns = Object.keys(TABLES).map(id => {
     const top = highs(id)[0], tb = TABLES[id].str;
     return `<button class="btn table go" type="button" data-do="play" data-table="${id}"><span class="tname">${tb.name}</span><span class="tblurb">${tb.blurb}</span><span class="tbest">${top ? t('tableTop', { best: fmt(top.s), i: top.i }) : STR.tableNone}</span></button>`;
@@ -1604,8 +1622,13 @@ function showTables() {
   // rules are behind How to play, as on the game over card.
   showCard(`<h2 id="cardTitle">${STR.pickTable}</h2><div class="tables">${btns}</div>
     <details><summary>${STR.hsH}</summary>${Object.keys(TABLES).map(id => `<h3>${tableName(id)}</h3>${hsList(id, 0)}`).join('')}</details>
-    <details><summary>${STR.howH}</summary>${how()}</details>${home()}`);
+    <details><summary>${STR.howH}</summary>${how()}</details>
+    <div class="row"><button class="btn" type="button" data-do="title">${STR.back}</button></div>`, 'tables');
 }
+// Escape on Pick a table goes back to the title, like Back
+addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !cover.hidden && onCard === 'tables' && !document.querySelector('dialog[open]')) { e.preventDefault(); showTitle(); }
+});
 // three letter wheels: ▲ and ▼ under each (a controller's cross pad moves
 // between the buttons and A presses), or type the letters; Backspace goes
 // back one. The last initials entered on this device come up first, else AAA.
@@ -1665,6 +1688,7 @@ function showOver(mine) {
 card.addEventListener('click', e => {
   const el = e.target.closest('[data-do]'), d = el && el.dataset.do;
   if (d === 'tables') showTables();
+  if (d === 'title') showTitle();
   if (d === 'play') startGame(el.dataset.table);
 });
 function startGame(id) {
@@ -1691,6 +1715,6 @@ addEventListener('DOMContentLoaded', () => {
   showSound();
   fit();
   foldOldFiles();
-  showTables();
+  showTitle();
   requestAnimationFrame(loop);
 });

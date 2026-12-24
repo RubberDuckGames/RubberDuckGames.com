@@ -19,8 +19,6 @@ const HOWTO = (() => {
   const WORDS = {
     labels: { title: 'How to play', page: 'Page {n} of {of}', next: 'Next', back: 'Back', done: 'Done', close: 'Close' },
     open: 'How to play',
-    ask: 'Want to see how to play?',
-    play: 'Start playing',
     card: { ask: 'Get in the car?', stay: 'Not yet', go: 'Get in' },   // the game's own card, drawn small
     pops: { found: 'Found!', got: 'Got it!', woof: 'Woof!', yip: 'Yip!', sniff: 'Sniff!', treat: 'A treat!' },
     pages: {
@@ -254,25 +252,11 @@ function closeBook() {
   $('#card').replaceChildren(...nodes); $('#cover').hidden = hidden; $('#cover').classList.remove('booking');
   if (focus && focus.isConnected) focus.focus({ preventScroll: true });
 }
-// The first time a file plays, after Pick a file: one short line, one tap to
-// close. Once per save file (Bread's session, 23 Dec): each kid has a file.
-// The help bar stopped opening by itself on 5 Nov because testers who skip
-// words had to close it first, so this asks and gets out of the way.
-function howtoFirst() {
-  if (S.howtoAsked) return;
-  S.howtoAsked = true; persist();
-  const W = HOWTO.WORDS;
-  $('#card').innerHTML = `<h2>${W.ask}</h2><div class="row"><button class="btn" type="button" id="howtoNo">${W.play}</button><button class="btn go" type="button" id="howtoGo">${W.open}</button></div>`;
-  $('#cover').hidden = false; $('#howtoGo').focus();
-  $('#howtoNo').onclick = () => { $('#cover').hidden = true; };
-  $('#howtoGo').onclick = () => { openBook(); bookSaved.hidden = true; };   // Close goes back to the game, not to this card
-}
-// the title card (Pick a file) gets its own How to play, under the files
-function titleBook() {
-  const row = document.createElement('div'); row.className = 'row';
-  row.innerHTML = `<button class="btn" type="button" id="titleBook">${HOWTO.WORDS.open}</button>`;
-  $('#card').append(row); $('#titleBook').onclick = openBook;
-}
+// A first-time card offered the book once per save file until 23 Dec; with
+// How to play on the title screen it only got in the way, and Randi dropped
+// it ("drop Bread's how-to card").
+// How to play on the way in is on the title screen (titleScreen in game.js,
+// 23 Dec); Pick a file no longer has its own
 // at the top of the ? bar, before the goal; the bar keeps its goal, the keys
 // and Put the hay back, and closing it still makes the next thing flash
 {

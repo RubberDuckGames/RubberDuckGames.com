@@ -15,12 +15,50 @@ button{font:inherit;color:inherit;cursor:pointer;border:none;background:none}
 .book .book-dots i.on{opacity:1}
 .book .row{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:flex-end}
 
+/* RDG.title (kit.js): the title screen every game opens on. The picture is
+   the game's home card picture; ← All games on the left, Play on the right. */
+/* never taller than 38% of the screen, so a phone held sideways still shows
+   Play without scrolling (Armor Lab's picture filled the card there) */
+.rdg-title .rdg-title-art{display:block;width:auto;max-width:min(100%,30rem);max-height:38vh;height:auto;margin:.2rem auto .6rem;image-rendering:pixelated;border:3px solid currentColor}
+.rdg-title .rdg-title-text{font-size:1.05rem;margin:.4rem 0 .6rem}
+.rdg-title .rdg-title-list{margin:0 0 .8rem;padding-left:1.2rem}
+/* The buttons stay in view at the card's foot even when the card has to
+   scroll (a small iPhone held sideways in Safari cut them off, found in
+   Armor Lab), on the card's own background. div.row outranks a game's own
+   .row rules. */
+.rdg-title{background:inherit}
+.rdg-title div.row{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:flex-end;align-items:center;position:sticky;bottom:0;background:inherit;padding:.3rem 0}
+.rdg-title .rdg-title-home{margin-right:auto;text-decoration:none;color:inherit}
+/* a small phone held upright (an SE in Safari leaves 375 x 549): a smaller
+   picture, or Play wrapped below the card's edge (found in Armor Lab) */
+@media (orientation:portrait) and (max-height:42rem){
+  .rdg-title .rdg-title-art{max-height:22vh}
+  .rdg-title h2{margin:0 0 .3rem}
+  .rdg-title .rdg-title-text{font-size:.95rem;margin:.2rem 0 .5rem}
+}
+/* a phone held sideways: the picture on the left, the name, words and
+   buttons on the right, so Play shows without scrolling. Safari on an
+   iPhone held sideways leaves 310 to 335 px of height (found in Armor Lab,
+   23 Dec), so this is checked at 812 x 320, not 375. */
+@media (orientation:landscape) and (max-height:30rem){
+  .rdg-title{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);column-gap:1rem;align-items:start}
+  .rdg-title .rdg-title-art{grid-column:1;grid-row:1/span 4;max-height:calc(100vh - 7rem);margin:0}
+  .rdg-title h2,.rdg-title .rdg-title-text,.rdg-title .rdg-title-list,.rdg-title .row{grid-column:2}
+  .rdg-title h2{margin:0 0 .3rem;font-size:1.15rem}
+  .rdg-title .rdg-title-text{font-size:.85rem;line-height:1.35;margin:0 0 .5rem}
+  .rdg-title div.row{flex-wrap:nowrap;gap:.4rem}
+  .rdg-title .row .btn{white-space:nowrap}
+}
+
 /* RDG.card (kit.js): the frame every game's card shares. The card never
    spills past the screen and scrolls inside; the top bar stays in reach above
    it. Each game's game.css gives the tint, the card's colours and its type. */
 /* .rdg-cover and .rdg-card are put on by the kit, so a game that still has
    its own card (and its own .cover and .card rules) is left as it was. */
-.rdg-cover{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:20;padding:3.6rem 1rem 1rem;overflow:auto}
+/* the sides keep clear of a phone's camera cutout when it's held sideways
+   (pages with viewport-fit=cover) */
+.rdg-cover{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:20;padding:3.6rem max(1rem,env(safe-area-inset-right)) 1rem max(1rem,env(safe-area-inset-left));overflow:auto}
+@media (orientation:landscape) and (max-height:30rem){.rdg-cover{padding-top:3.2rem;padding-bottom:.5rem}}
 .rdg-card{width:100%;max-width:38rem;max-height:100%;overflow:auto}
 /* the stick, action buttons and zoom buttons, so none sits on a card's button */
 html.card-open .under-card,html.help-open .under-card{visibility:hidden}

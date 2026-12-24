@@ -40,25 +40,33 @@ const STR = {
     again: ['Somewhere, Uncle Barnaby giggles.', 'A safari hat floats past with nobody under it.', 'You hear a ghostly "Gotcha!"', 'The air goes cold and smells like old peppermints.', 'Somebody whispers "Boo." It\'s Uncle Barnaby.'],
     slip: 'The order slip is crossed out. In wobbly writing it now says {pl}.',
   },
+  titleText: 'Build a zoo with paths, pens, a pool and snack stands, then open the gates and watch it all go wrong. You ordered a lion and got five octopuses. The snack stand is on fire. Make it work anyway. Our oldest kid tester\'s idea.',
+  allGames: '← All games', back: 'Back',
   play: 'Play', pickFile: 'Pick a file', close: 'Close', cancel: 'Cancel',
   fileSum: 'Day {d} · Best day {b}', fileNew: 'Day 1',
-  // How to play, the picture book (RDG.book, `BOOK`)
+  // How to play, the picture book (RDG.book, `ZDBOOK` in book.js)
   book: {
     labels: { title: 'How to play', page: 'Page {n} of {of}', next: 'Next', back: 'Back', done: 'Done', close: 'Close' },
     open: 'How to play', start: 'Start playing',
-    welcomeT: 'Your zoo', welcome: 'Want a quick look at how it works first? It\'s {n} short pages, and How to play is in the ? help any time.',
-    build: ['Paths and exhibits', 'Build a path from the gate, then an exhibit next to it. Visitors only walk on paths.'],
-    order: ['Animals', 'Tap an exhibit to order animals. The truck brings them when you open the gates.'],
-    feed: ['Feeding', 'In the exhibit, tap the food its animals eat. A hungry animal shows its food in a bubble. Food costs $2 a day.'],
-    likes: ['Happy animals', 'Every animal likes one thing, like rocks, water or a tree. A happy animal gets a WOW.'],
-    money: ['Money', 'Every visitor pays $4 at the gate. Hire someone for a stand, and visitors buy snacks and toys too.'],
-    design: ['Design it', 'Pick an exhibit\'s size, small, medium or big. Then tap Design it and paint water, rocks and plants. They count for what animals like.'],
-    staff: ['Staff', 'Exhibits get messy. Tap the STAFF building to hire a zookeeper, who cleans them, and a janitor for the paths.'],
-    shop: ['Shops', 'Tap a stand to set its prices and order more stock. A fair price sells best.'],
-    loo: ['Restrooms', 'Visitors need restrooms. With none, they go home early.'],
-    brown: ['Code brown', 'With no restrooms, accidents happen. CODE BROWN! A janitor cleans it up.'],
-    land: ['More land', 'Tap a FOR SALE sign to buy more land. Drag the map to look around.'],
-    oops: ['Oops', 'Every day something goes wrong. Fix it, or make it part of the fun: a laugh counts twice as much as a wow.'],
+    // the pages, in the order a player meets things (23 Dec, on the How to
+    // play standard): [title, line]. The line names the button to press.
+    paths: ['Paths', 'Tap Path. Drag from the gate. Visitors walk on paths.'],
+    exhibits: ['Exhibits', 'Tap Exhibits. Pick a size and a kind. Tap by the path.'],
+    order: ['Animals', 'Tap the exhibit. Tap an animal. The truck brings it.'],
+    feed: ['Feeding', 'Tap the exhibit, then the food it wants. Food is $2 a day.'],
+    design: ['Design it', 'Tap Design it, then Water. Paint what the animal likes.'],
+    gates: ['Open the gates', 'Tap Open the gates. Each visitor pays $4. Close early ends the day.'],
+    stand: ['Stands', 'Tap a stand. Hire someone. Set prices with − and +.'],
+    loo: ['Restrooms', 'No restrooms? CODE BROWN! Tap Stands, then Restrooms.'],
+    bowls: ['Food bowls', 'Bowls run out. Tap the exhibit, or a zookeeper fills them.'],
+    staff: ['Staff', 'Tap STAFF to hire crew. Their stars grow with every day worked.'],
+    vet: ['Vet', 'A red cross means sick. Tap Medicine, or hire a vet.'],
+    oops: ['Oops', 'Something goes wrong. Pick a fix. The red one gets laughs.'],
+    own: ['Your own fix', 'Tap Make your own fix. Pick who, and with what.'],
+    gator: ['Alligators', 'Alligators turn up everywhere. Tap one to send it off.'],
+    move: ['Move animals', 'Tap the exhibit, then the animal. Move it or sell it.'],
+    land: ['More land', 'Tap a FOR SALE sign, then Buy it. Your zoo gets bigger.'],
+    look: ['Look around', 'Drag the map to look around. Tap + or − to zoom.'],
   },
   helpBtn: 'How to play', soundBtn: 'Sounds on or off', closeHelp: 'Close help', zoomIn: 'Zoom in', zoomOut: 'Zoom out', map: 'Your zoo. Arrow keys move, Space taps. Drag to look around.',
   // more land (8 Dec, "bigger zoos")
@@ -546,7 +554,8 @@ const palOf = job => job === 'keeper' ? KEEPER : job === 'vet' ? VET : JANITOR;
 const crewApplicant = (job, prev) => ({ name: pick(STR.names.filter(n => n !== prev?.name && !S.crew.some(c => c.name === n))), job, q: pick(CREW_QUIRKS.filter(q => q !== prev?.q && (job === 'keeper' || q !== 'clumsy'))) });
 // Bowls run down during the day (`D.bowl`, 100 full each morning); an empty
 // one is as good as no food. Between days there's no bowl to run out.
-const bowlOf = o => D?.bowl?.[o.id] ?? 100;
+// o.bowl: the picture book's made-up exhibits, which have no day of their own
+const bowlOf = o => o.bowl ?? D?.bowl?.[o.id] ?? 100;
 const fedOk = (o, f) => !!o.food[f] && bowlOf(o) > 0;
 const sickIn = o => animalsIn(o).filter(a => a.sick);
 const dirtOf = o => o.dirt || 0;
@@ -984,6 +993,12 @@ const grass = (v) => RDG.tile('grass' + v, T, T, (set, fill, r) => {
 });
 const pathTile = RDG.tile('path', T, T, (set, fill, r) => { fill(0, 0, T, T, '#e2c98e'); for (let i = 0; i < 10; i++) set(r() * 16 | 0, r() * 16 | 0, r() < .5 ? '#c9ad72' : '#f0dcae'); });
 const roadTile = RDG.tile('road', T, T, (set, fill, r) => { fill(0, 0, T, T, '#5a5a60'); for (let i = 0; i < 8; i++) set(r() * 16 | 0, r() * 16 | 0, '#4c4c52'); fill(0, 0, T, 1, '#9a9690'); });
+// the FOR SALE sign on land not bought yet (the picture book draws it too)
+function saleSign(g, sx, sy, price) {
+  g.fillStyle = '#4e2d14'; g.fillRect(sx + 16, sy + 12, 3, 10);
+  g.fillStyle = '#1b1410'; g.fillRect(sx - 1, sy - 1, 38, 15); g.fillStyle = '#fbf8ef'; g.fillRect(sx, sy, 36, 13);
+  RDG.text(g, t('land.sale'), sx + 2, sy + 1, '#d0453a'); RDG.text(g, price, sx + 18 - RDG.textWidth(price) / 2, sy + 7, '#1b1410');
+}
 function paintGround() {
   ground = ground || document.createElement('canvas'); ground.width = LW; ground.height = LH;
   const g = ground.getContext('2d');
@@ -1007,10 +1022,7 @@ function paintGround() {
     g.fillStyle = 'rgba(20,40,10,.32)'; g.fillRect(l.x * T, l.y * T, l.w * T, h * T);
     for (let i = 0; i < l.w * h / 5; i++) { const x = l.x * T + (i * 53 % (l.w * T)), y = l.y * T + (i * 29 % (h * T)); g.fillStyle = '#4e8a36'; g.fillRect(x, y, 1, 4); g.fillRect(x + 2, y + 1, 1, 3); }
     for (let i = 0; i < l.w * h / 24; i++) g.drawImage(spr('tree'), l.x * T + (i * 71 % (l.w * T - 10)), l.y * T + (i * 43 % (h * T - 10)));
-    const sx = (l.x + l.w / 2) * T - 18, sy = (l.y + h / 2) * T - 8, price = '$' + landCost();
-    g.fillStyle = '#4e2d14'; g.fillRect(sx + 16, sy + 12, 3, 10);
-    g.fillStyle = '#1b1410'; g.fillRect(sx - 1, sy - 1, 38, 15); g.fillStyle = '#fbf8ef'; g.fillRect(sx, sy, 36, 13);
-    RDG.text(g, t('land.sale'), sx + 2, sy + 1, '#d0453a'); RDG.text(g, price, sx + 18 - RDG.textWidth(price) / 2, sy + 7, '#1b1410');
+    saleSign(g, (l.x + l.w / 2) * T - 18, (l.y + h / 2) * T - 8, '$' + landCost());
   }
   // the edge of the zoo: a hedge where owned land meets land for sale
   for (let y = 0; y < ROAD; y++) for (let x = 0; x < W; x++) {
@@ -1321,6 +1333,7 @@ $('#card').addEventListener('click', e => {
   const a = b.dataset.act, o = b.dataset.id && thingById(+b.dataset.id);
   if (a === 'close') closeCard();
   else if (a === 'play') startBuild();
+  else if (a === 'toTitle') titleScreen();
   else if (a === 'doze') dozeThing(+b.dataset.id);
   else if (a === 'order' && o) { const sp = b.dataset.sp; if (S.money >= ANIMALS[sp].cost) { S.money -= ANIMALS[sp].cost; S.orders.push({ sp, home: o.id }); SFX.coin(); save(); hud(); exhibitCard(o, true); } }
   else if (a === 'unorder' && o) { for (const r of ordersFor(o)) S.money += ANIMALS[r.sp].cost; S.orders = S.orders.filter(r => r.home !== o.id); save(); hud(); exhibitCard(o, true); }
@@ -1379,10 +1392,17 @@ function useFile(n, m) {
   SaveFiles.badge($('#whoBtn'), n, m);
   save();
 }
+// The game opens on the kit's title screen (23 Dec): what the zoo is, How to
+// play and Play, then Pick a file. The intro and How to play used to sit on
+// top of Pick a file.
+function titleScreen() {
+  mode = 'title'; hud(); $('#panel').hidden = true; $('#zoom').hidden = true; toggleHelp(false);
+  RDG.title(CARD, { name: t('title'), text: t('titleText'), onPlay: pickCard, onHowto: () => openBook('title'), labels: { play: t('play'), howto: t('book.open'), home: t('allGames') } });
+}
 function pickCard() {
   if (mode === 'day') return;   // a day can't be left halfway; Menu can
   mode = 'title'; hud(); $('#panel').hidden = true; $('#zoom').hidden = true; toggleHelp(false);
-  openCard(`<h2 id="cardTitle">${t('title')}</h2><img class="bigpic" src="${picSrc('octopus')}" alt=""><p>${t('intro')}</p><div class="row"><button class="btn" type="button" data-act="titleBook">${t('book.open')}</button></div><h3>${t('pickFile')}</h3><div id="who"></div>`);
+  openCard(`<h2 id="cardTitle">${t('title')}</h2><img class="bigpic" src="${picSrc('octopus')}" alt=""><h3>${t('pickFile')}</h3><div id="who"></div><div class="row"><button class="btn" type="button" data-act="toTitle">${t('back')}</button></div>`, null, false, 'toTitle');
   SaveFiles.mount($('#who'), { game: KEY, summary: fileSum, onPick: (n, m) => { useFile(n, m); S.letter || S.day > 1 ? startBuild() : letterCard(); } });
   const f = $('#who button'); if (f) f.focus();
 }
@@ -1407,146 +1427,16 @@ function startBuild() {
   closeCard(); mode = 'build'; D = null; setTool(null); hud(); buildPanel();
   if (!startBuild.once) { startBuild.once = true; resize(); camOn(GATE[0][0] + 1, ROAD - 5); }
   if (!S.sawLand) { S.sawLand = true; save(); say(t('land.hint'), null, 4200); }
-  if (!S.seenHelp) { S.seenHelp = true; save(); welcomeCard(); }
+  // a first-time card offered the book here until 23 Dec; How to play is on
+  // the title screen now, and Randi dropped the card
   resize();
 }
 
 // ---------- How to play: the picture book ----------
-// Decided 6 Dec: How to play is a picture book (RDG.book in the kit), not the
-// list of rules that used to open by itself the first time; the oldest kid
-// tester had to ask how to make money and feed the animals. Each page is a
-// little scene drawn with the game's own drawing code (`onBook` points cx at
-// the book's canvas while it draws). The rules list stays behind the ? help.
-const BW = 10, BH = 6, BROAD = 5;   // the book's scene, in tiles: road along the bottom
+// The book itself is book.js (loaded after this file): `openBook(from)`,
+// the pages, drawn with this file's drawing code:
+// onBook points cx at the book's canvas while a page draws.
 function onBook(g, f) { const keep = cx; cx = g; try { f(); } finally { cx = keep; } }
-function bScene(paths, extra) {
-  for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) {
-    if (y === BROAD) { cx.drawImage(roadTile, x * T, y * T); if (x % 2) { cx.fillStyle = '#e8e0b0'; cx.fillRect(x * T + 2, y * T + 8, 10, 2); } continue; }
-    cx.drawImage(grass((x * 7 + y * 3) % 2), x * T, y * T);
-  }
-  for (const [x, y] of paths) cx.drawImage(pathTile, x * T, y * T);
-  cx.fillStyle = '#4e2d14'; cx.fillRect(4 * T - 3, 4 * T + 6, 3, 10); cx.fillRect(5 * T, 4 * T + 6, 3, 10);
-  if (extra) extra();
-}
-const BPATH = [[4, 4], [4, 3], [5, 3], [5, 2], [5, 1]];
-const bPen = (food = {}, extras = {}) => ({ x: 6, y: 0, kind: 'savanna', food, extras });
-function bPenDraw(o, now, sp, think) {
-  drawExhibit(o, now);
-  if (sp) { const s = spr(sp, { flip: Math.sin(now / 900) < 0 }); const px = o.x * T + 24 + Math.round(Math.sin(now / 900) * 8), py = o.y * T + 34; cx.drawImage(s, px - s.width / 2, py - s.height); if (think) drawThought(px, py - s.height - 2, think); }
-  drawExhibitTop(o, now);
-}
-function bCoin(text, x, y, k) { bubble(x * T + 8, y * T - 2 - Math.min(1, k) * 4, text, 'wow'); }
-const BOOK = [
-  { key: 'build', loop: 5, draw(k, now) {
-    const n = Math.min(BPATH.length, Math.floor(k / .45));
-    bScene(BPATH.slice(0, n));
-    if (k > 2.6) { const o = bPen(); drawExhibit(o, now); drawExhibitTop(o, now); }
-    if (k < 2.6) { const [x, y] = BPATH[Math.min(n, BPATH.length - 1)]; cx.strokeStyle = '#fff'; cx.strokeRect(x * T + .5, y * T + .5, T - 1, T - 1); }
-  } },
-  { key: 'order', loop: 5, draw(k, now) {
-    bScene(BPATH);
-    bPenDraw(bPen(), now, k > 3 ? 'zebra' : null);
-    const tx = k < 2.4 ? -2 + k / 2.4 * 6 : k < 3 ? 4 : 4 + (k - 3) * 5;
-    const X = Math.round(tx * T), Y = BROAD * T + 1;
-    cx.fillStyle = '#1b1410'; cx.fillRect(X - 1, Y - 1, 30, 13); cx.fillStyle = '#fbf8ef'; cx.fillRect(X, Y, 20, 10); cx.fillStyle = '#d0453a'; cx.fillRect(X + 20, Y + 3, 8, 7); cx.fillStyle = '#9be0f0'; cx.fillRect(X + 23, Y + 4, 4, 3);
-    RDG.text(cx, 'ZOO', X + 4, Y + 2, '#2f8a4a');
-    if (k < 3) cx.drawImage(spr('crate'), 7 * T + 4, 1 * T + 4);
-  } },
-  { key: 'feed', loop: 5.5, draw(k, now) {
-    bScene(BPATH);
-    const fed = k > 2.4;
-    bPenDraw(bPen(fed ? { plants: true } : {}), now, 'zebra', fed ? null : 'plants');
-    if (k > 2.4 && k < 3.4) bubble(7 * T + 8, 3 * T - 6, '$2', 'meh');
-  } },
-  { key: 'likes', loop: 5.5, draw(k, now) {
-    bScene(BPATH);
-    const happy = k > 2.4;
-    bPenDraw(bPen({ plants: true }, happy ? { water: true } : {}), now, 'zebra', happy ? null : 'water');
-    drawPerson(5, 2, PALS[2], 1, happy ? 'WOW' : null, 'wow');
-  } },
-  { key: 'money', loop: 6, draw(k, now) {
-    const paths = [[4, 4], [4, 3], [3, 3], [2, 3]];
-    bScene(paths);
-    drawStand({ x: 1, y: 1, kind: 'snack', staff: true }, now);
-    // a visitor walks up the road to the gate, pays, then goes to the stand
-    let x, y;
-    if (k < 1.8) { x = k / 1.8 * 4; y = BROAD; } else if (k < 2.6) { x = 4; y = BROAD - (k - 1.8) / .8; } else if (k < 3.4) { x = 4; y = 4 - (k - 2.6) / .8; } else { x = Math.max(2, 4 - (k - 3.4) / .6 * 2); y = 3; }
-    drawPerson(x, y, PALS[5], x < 4 && k > 3.4 ? -1 : 1);
-    if (k > 1.8 && k < 3) bCoin('$4', 4, 4, k - 1.8);
-    if (k > 4.6) bCoin('$3', 2, 3, k - 4.6);
-  } },
-  // the pages for what came on 12 Dec: designing, staff, shops, restrooms, land
-  { key: 'design', loop: 6, draw(k, now) {
-    bScene(BPATH);
-    // water squares painted one by one, then the zebra is happy
-    const n = Math.min(4, Math.floor(k / .7)), cells = '.'.repeat(36).split('');
-    [27, 28, 33, 34].slice(0, n).forEach(i => { cells[i] = 'w'; }); if (k > 3.2) cells[5] = 't';
-    const o = { ...bPen({ plants: true }), id: 1, paint: cells.join('') };
-    bPenDraw(o, now, 'zebra', n < 4 ? 'water' : null);
-    if (n < 4) { const i = [27, 28, 33, 34][n], X = o.x * T + (i % 6) * 8, Y = Math.floor(i / 6) * 8; cx.strokeStyle = '#fff'; cx.strokeRect(X + .5, Y + .5, 7, 7); }
-    if (k > 3.6) drawPerson(5, 2, PALS[2], 1, 'WOW', 'wow');
-  } },
-  { key: 'staff', loop: 6.5, draw(k, now) {
-    bScene(BPATH);
-    // a keeper walks up the path and the poop piles go one by one
-    const dirt = k < 2.4 ? 75 : Math.max(0, 75 - (k - 2.4) * 25);
-    bPenDraw({ ...bPen({ plants: true }, { water: true }), id: 3, dirt }, now, 'zebra', dirt >= TUNE.dirty ? 'poop' : null);
-    const y = k < 2.4 ? 4.6 - k / 2.4 * 2.6 : 2;
-    drawPerson(5, y, KEEPER, 1, k > 2.4 && dirt > 0 ? t('crew.say.clean') : null, 'meh');
-  } },
-  { key: 'shop', loop: 6, draw(k, now) {
-    const paths = [[4, 4], [4, 3], [3, 3], [2, 3]];
-    bScene(paths);
-    drawStand({ x: 1, y: 1, kind: 'snack', staff: true }, now);
-    // a box of stock arrives, then a visitor buys popcorn
-    if (k < 2) { const s = spr('crate'); cx.drawImage(s, Math.round((6 - k * 2) * T), 2 * T + 4); }
-    const x = k < 2.5 ? 4 : Math.max(2, 4 - (k - 2.5) / .8 * 2);
-    drawPerson(x, 3, PALS[4], -1);
-    if (k > 3.6) { cx.drawImage(spr('popcorn'), 2 * T + 4, 3 * T - 6); bCoin('$3', 2, 3, k - 3.6); }
-  } },
-  { key: 'loo', loop: 6, draw(k, now) {
-    const paths = [[4, 4], [4, 3], [5, 3], [6, 3], [7, 3]];
-    bScene(paths);
-    drawLoo({ x: 7, y: 1, kind: 'loo', dirt: 0 }, now);
-    // a visitor does the dance, hurries to the restroom, comes out happy
-    let x = 4, y = 3, word = '!!', kind = 'grumble';
-    if (k > 1.2 && k < 3) x = 4 + (k - 1.2) / 1.8 * 3;
-    else if (k >= 3 && k < 4.2) { x = 7; y = 2.6; word = null; }
-    else if (k >= 4.2) { x = 7; y = 3; word = 'AHH'; kind = 'meh'; }
-    if (!(k >= 3 && k < 4.2)) drawPerson(x, y, PALS[6], 1, word, kind);
-  } },
-  { key: 'brown', loop: 6.5, draw(k, now) {
-    const paths = [[4, 4], [4, 3], [5, 3], [6, 3], [7, 3]];
-    bScene(paths);
-    // no restroom: a visitor dances, too late, a code brown, then the janitor
-    if (k < 2.6) drawPerson(6, 3, PALS[3], Math.sin(now / 120) > 0 ? 1 : -1, '!!', 'grumble');
-    else if (k < 4) { const s = spr('poop'); cx.drawImage(s, 6 * T + 4, 3 * T + 5); drawPerson(6 + (k - 2.6) * 2, 3, PALS[3], 1, 'CODE BROWN', 'grumble'); }
-    else { const jx = Math.min(6, 4 + (k - 4) * 2.5); if (k < 5.2) { const s = spr('poop'); cx.drawImage(s, 6 * T + 4, 3 * T + 5); } drawPerson(jx, 3, JANITOR, 1, k > 4.8 ? t('crew.say.mop') : null, 'meh'); }
-  } },
-  { key: 'land', loop: 5.5, draw(k, now) {
-    bScene(BPATH);
-    // land for sale is darker with a sign, and bright once it's bought
-    const bought = k > 3;
-    if (!bought) { cx.fillStyle = 'rgba(20,40,10,.32)'; cx.fillRect(6 * T, 0, 4 * T, BROAD * T); cx.drawImage(spr('tree'), 8 * T, T); }
-    cx.fillStyle = '#2f6b22'; if (!bought) cx.fillRect(6 * T, 0, 2, BROAD * T);
-    if (!bought) { const sx = 7 * T - 4, sy = 2 * T; cx.fillStyle = '#4e2d14'; cx.fillRect(sx + 16, sy + 12, 3, 10); cx.fillStyle = '#1b1410'; cx.fillRect(sx - 1, sy - 1, 38, 15); cx.fillStyle = '#fbf8ef'; cx.fillRect(sx, sy, 36, 13); RDG.text(cx, t('land.sale'), sx + 2, sy + 1, '#d0453a'); RDG.text(cx, '$150', sx + 10, sy + 7, '#1b1410'); }
-    else { const o = { x: 6, y: 0, kind: 'pool', food: {}, extras: {}, id: 5 }; bPenDraw(o, now, 'sealion'); }
-  } },
-  { key: 'oops', loop: 6, draw(k, now) {
-    bScene(BPATH);
-    bPenDraw(bPen({ plants: true }, { water: true }), now, 'zebra');
-    const gx = -1 + k / 6 * 12, s = spr('gator');
-    cx.drawImage(s, Math.round(gx * T), BROAD * T + 13 - s.height + (Math.sin(now / 90) > 0 ? -1 : 0));
-    drawPerson(4, 3, PALS[7], -1, gx > 1.5 && gx < 6 ? 'HA' : null, 'laugh');
-    if (k > 3) { cx.globalAlpha = .6; cx.drawImage(spr('uncle'), 8 * T + Math.round(Math.sin(k * 3) * 4), Math.round((3.4 - (k - 3) * .6) * T)); cx.globalAlpha = 1; }
-  } },
-].map(p => ({ title: STR.book[p.key][0], text: STR.book[p.key][1], loop: p.loop, draw: (g, k, now) => onBook(g, () => p.draw(k, now)) }));
-let bookFrom = 'help';
-const book = RDG.book({ w: BW * T, h: BH * T, pages: BOOK, labels: STR.book.labels, onClose: () => bookFrom === 'title' ? pickCard() : closeCard() });
-function openBook(from) { bookFrom = from; openCard('<div id="book"></div>'); book.show($('#book'), 0); }
-function welcomeCard() {
-  openCard(`<h2 id="cardTitle">${t('book.welcomeT')}</h2><p>${t('book.welcome', { n: BOOK.length })}</p><div class="row"><button class="btn" type="button" data-act="close">${t('book.start')}</button><button class="btn go" type="button" data-act="book">${t('book.open')}</button></div>`);
-}
 
 // ---------- The day ----------
 // Opening the gates: the truck brings what was ordered, visitors start to
@@ -2780,15 +2670,15 @@ function flame(x, y, s, now) {
   cx.fillStyle = '#ff6a1a'; cx.beginPath(); cx.moveTo(x - s, y); cx.lineTo(x + f, y - s * 2.2); cx.lineTo(x + s, y); cx.fill();
   cx.fillStyle = '#ffd23a'; cx.beginPath(); cx.moveTo(x - s / 2, y); cx.lineTo(x + f / 2, y - s * 1.2); cx.lineTo(x + s / 2, y); cx.fill();
 }
-function drawBack(now) {
-  const X = BACK.x * T, Y = BACK.y * T, g = cx;
+// X, Y: where to draw it; the picture book puts it on its own little map
+function drawBack(now, X = BACK.x * T, Y = BACK.y * T) {
+  const g = cx;
   g.fillStyle = '#62676d'; g.fillRect(X + 1, Y + 4, 30, 26); g.fillStyle = '#8a8f96'; g.fillRect(X + 3, Y + 8, 26, 20);
   g.fillStyle = '#3a3a40'; g.fillRect(X, Y + 2, 32, 4); g.fillStyle = '#4e2d14'; g.fillRect(X + 12, Y + 18, 8, 12);
   RDG.text(g, 'STAFF', X + 6, Y + 10, '#fbf8ef');
   if (D?.baby?.on) { const s = spr(D.baby.who); g.drawImage(s, X + 22, Y + 17 + (Math.sin(now / 150) > 0 ? -1 : 0)); if (D.music) { RDG.text(g, '♪', X + 30, Y + 2, '#fff'); g.fillStyle = '#fff'; g.fillRect(X + 28 + Math.sin(now / 200) * 3, Y + 1, 2, 4); } }
 }
-function drawGate() {
-  const X = GATE[0][0] * T, Y = GATE[0][1] * T;
+function drawGate(X = GATE[0][0] * T, Y = GATE[0][1] * T) {
   cx.fillStyle = '#4e2d14'; cx.fillRect(X - 3, Y - 6, 4, 22); cx.fillRect(X + 31, Y - 6, 4, 22);
   cx.fillStyle = '#2f8a4a'; cx.fillRect(X - 4, Y - 10, 40, 7);
   RDG.text(cx, 'ZOO', X + 10, Y - 9, '#f2d06a');
@@ -2811,8 +2701,7 @@ function drawBrella(v) {
   cx.fillStyle = '#1b1410'; cx.fillRect(X - 2, Y - 4, 9, 3); cx.fillRect(X + 2, Y - 1, 1, 2);
   cx.fillStyle = v.pal.c; cx.fillRect(X - 1, Y - 4, 7, 2); cx.fillRect(X, Y - 5, 5, 1);
 }
-function drawTruck() {
-  const X = Math.round(D.truck.x * T), Y = ROAD * T + 1;
+function drawTruck(X = Math.round(D.truck.x * T), Y = ROAD * T + 1) {
   cx.fillStyle = '#1b1410'; cx.fillRect(X - 1, Y - 1, 30, 13);
   cx.fillStyle = '#fbf8ef'; cx.fillRect(X, Y, 20, 10); cx.fillStyle = '#d0453a'; cx.fillRect(X + 20, Y + 3, 8, 7); cx.fillStyle = '#9be0f0'; cx.fillRect(X + 23, Y + 4, 4, 3);
   RDG.text(cx, 'ZOO', X + 4, Y + 2, '#2f8a4a');
@@ -2979,5 +2868,5 @@ RDG.noZoom(() => mode === 'day' && !cardOpen(), ['#cv']);
 RDG.pad({ a: ' ', b: 'Escape', x: 't', l: 'q', r: 'e', zl: 'q', zr: 'e', y: 'h', select: 'h', start: 'g' });
 
 // ---------- Start ----------
-hud(); resize(); pickCard();
+hud(); resize(); titleScreen();
 requestAnimationFrame(frame);

@@ -5,92 +5,54 @@
 }
 *{box-sizing:border-box}
 body{margin:0;color:var(--ink);font-size:1.15rem;line-height:1.6;background:linear-gradient(#cfeaff,#eaf6ff 55%,#f3fbe9);min-height:100vh}
-main{max-width:52rem;margin:0 auto;padding:2.5rem 1rem 3rem}
+main{max-width:76rem;margin:0 auto;padding:2.5rem 1rem 3rem}
 header{text-align:center}
 .duck{width:8rem;height:auto;animation:bob 3s ease-in-out infinite}
 h1{font-size:2.6rem;margin:.5rem 0 0;line-height:1.2}
 .tag{color:var(--soft);font-size:1.3rem;margin:.4rem 0 2rem}
-/* Decided 28 Oct: each game is an arcade cabinet. A marquee with the name, a
-   screen showing a real picture from the game, and the whole cabinet is the
-   link in (the Play link stretches over it). Play sits on the right. */
+/* Decided 28 Oct: each game is an arcade cabinet, the whole cabinet the link
+   in. Decided 23 Dec (Randi): small cabinets, the screen on top and the
+   marquee with the name under it, three to a row, two on a phone, in a
+   section for each kind of game. The words about a game are on its own
+   title screen now. The name's link stretches over the whole card. */
 .game{--lit:var(--gold);--bezel:#241a3a;position:relative;background:var(--bezel);color:#f4efff;border-radius:1.1rem;padding:.9rem;box-shadow:0 .5rem 0 #120c20,0 .9rem 1.6rem rgba(35,50,74,.25);transition:transform .15s,box-shadow .15s}
-.game + .game{margin-top:1.8rem}
 .game:hover,.game:has(:focus-visible){transform:translateY(-.25rem);box-shadow:0 .75rem 0 #120c20,0 1.2rem 2rem rgba(35,50,74,.3)}
 /* Decided 5 Nov: the outline is for the Tab key only; a click (or coming back
    to the page) left a box round the card */
 .game:has(:focus-visible){outline:.25rem solid var(--ink);outline-offset:.35rem}
-.marquee{margin:0 0 .9rem;background:var(--lit);color:#1d1430;border-radius:.6rem;padding:.8rem 1rem;font-family:"Press Start 2P",monospace;font-size:1.15rem;line-height:1.5;text-align:center;box-shadow:inset 0 -.3rem 0 rgba(0,0,0,.18),0 0 1.2rem color-mix(in srgb,var(--lit) 55%,transparent)}
-.cab{display:grid;gap:1rem}
-@media (min-width: 44rem){.cab{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:stretch}}
 .screen{position:relative;margin:0;width:100%;align-self:center;border-radius:.8rem;overflow:hidden;background:#000;border:.35rem solid #0d0816;box-shadow:inset 0 0 0 .15rem #3a2d57;aspect-ratio:16/10}
 .screen img{display:block;width:100%;height:100%;object-fit:cover}
 .screen.pixel img{image-rendering:pixelated}
 .screen::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(rgba(0,0,0,.14) 0 1px,transparent 1px 3px);box-shadow:inset 0 0 2.5rem rgba(0,0,0,.45)}
-.info{display:flex;flex-direction:column;gap:.9rem}
-.info p{margin:0;color:#d9d0ee}
-.game .play{align-self:flex-end;margin-top:auto}
-.play::after{content:"";position:absolute;inset:0;border-radius:1.1rem}
 .game.tt{--lit:#ffc93c}
 .game.mf{--lit:#41e3ff;--bezel:#18254a}
 .game.mf .screen img{transform:scale(1.18)}
 .game.ant{--lit:#e8c07a;--bezel:#3a2414}
-.game.ant .info p{color:#f3e2cf}
 .game.armor{--lit:#4fe3ff;--bezel:#0c1828}
-.game.armor .info p{color:#e8f6ff}
 .game.room{--lit:#e8c45a;--bezel:#2a1a10}
-.game.room .info p{color:#f3e2cf}
 .game.bp{--lit:#7fb8f0;--bezel:#14243a}
-.game.bp .info p{color:#dce8f6}
 .game.bread{--lit:#ff9f43;--bezel:#3a2414}
-.game.bread .info p{color:#f3e2cf}
 .game.tug{--lit:#5bb8e8;--bezel:#1f3a55}
-.game.tug .info p{color:#d4e9f7}
 .game.fart{--lit:#9fd356;--bezel:#3a2414}
-.game.fart .info p{color:#f3e2cf}
 .game.flip{--lit:#5fc27a;--bezel:#2b1d14}
-.game.flip .info p{color:#f3e2cf}
 .game.frost{--lit:#b4d8f6;--bezel:#1b2230}
-.game.frost .info p{color:#e6f4ff}
 .game.pin{--lit:#f2c230;--bezel:#3a2616}
-.game.pin .info p{color:#fff6e4}
 .game.pepper{--lit:#e8823a;--bezel:#3a2414}
-.game.pepper .info p{color:#f3e2cf}
 .game.coc{--lit:#f2c14e;--bezel:#3a1418}
-.game.coc .info p{color:#f6e4dc}
 .game.steam{--lit:#e8a85a;--bezel:#2e2416}
-.game.steam .info p{color:#f3e2cf}
 .game.zoo{--lit:#8fd45a;--bezel:#1f3313}
-.game.zoo .info p{color:#e6f0d4}
 .game.md{--lit:#e6c77a;--bezel:#26301c}
-.game.md .info p{color:#e6ecd8}
 .game.pol{--lit:#7fd8b4;--bezel:#163b31}
-.game.pol .info p{color:#dcf2e9}
 .game.rodeo{--lit:#ffd23f;--bezel:#4a2c14}
-.game.rodeo .info p{color:#f6e6c8}
 .game.cq{--lit:#c9a44a;--bezel:#2b2a22}
-.game.cq .info p{color:#e8dfc8}
 .game.zot{--lit:#3f9c96;--bezel:#1b1a2e}
-.game.zot .info p{color:#d6efe9}
-.places{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
-.places li{background:rgba(255,255,255,.08);border-radius:.7rem;padding:.5rem .7rem;display:flex;gap:.5rem;align-items:center;line-height:1.3;font-size:.95rem}
-.places .i{font-size:1.4rem;line-height:1}
-.places b{display:block}
-.places span.what{color:#c9bfe0;font-size:.85rem}
-.play .go{width:.8em;height:.8em;fill:currentColor;vertical-align:-.05em}   /* a drawn arrow: iPhones turn the ▶ character into an emoji */
-.play{display:inline-block;background:var(--lit);color:#1d1430;font-family:"Press Start 2P",monospace;font-size:.95rem;line-height:1.4;text-decoration:none;padding:.9rem 1.2rem;border-radius:.6rem;box-shadow:0 .3rem 0 rgba(0,0,0,.45)}
-/* Decided 14 Nov: the press moves Play down with a negative bottom margin, not a
-   transform. A transform makes Play the box its ::after stretches over, so
-   while the card was held down the click area shrank to the button, and a
-   press that let go anywhere else on the card opened nothing. */
-.game:active .play{margin-bottom:-.2rem;box-shadow:0 .1rem 0 rgba(0,0,0,.45)}
 .game{cursor:pointer}
 a:focus-visible{outline:.25rem solid var(--ink);outline-offset:.25rem}
-.game a.play:focus-visible{outline:none}
 .good{margin-top:2.2rem}
 .good h2{font-family:"Press Start 2P",monospace;font-size:1rem;line-height:1.6;text-align:center;margin:0 0 1rem}
 .dream{text-align:center;max-width:38rem;margin:0 auto 1.2rem}
 .tiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
-@media (max-width: 36rem){.places,.tiles{grid-template-columns:1fr}}
+@media (max-width: 36rem){.tiles{grid-template-columns:1fr}}
 .tiles li{background:#1d1430;color:#fff;border-radius:.6rem;padding:.9rem 1rem;box-shadow:var(--shadow);display:flex;gap:.7rem;align-items:flex-start;line-height:1.4}
 .tiles .i{font-size:1.5rem;line-height:1.2}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -105,22 +67,18 @@ footer{text-align:center;color:var(--soft);font-size:.95rem;margin-top:3rem}
    sticker as loose text; they hear it in the Play link instead (the .sr
    line below), as "Play Ant Farm, still building". Browsers without the alt
    syntax drop that line and use the plain one before it. */
-.game[data-building] .screen::before{content:"Still building";content:"Still building" / "";position:absolute;z-index:1;top:.7rem;right:.6rem;max-width:7.5rem;padding:.45rem .55rem .4rem;background:#ffd84a;color:#1d1430;font-family:"Press Start 2P",monospace;font-size:.7rem;line-height:1.5;text-align:center;text-transform:uppercase;border:.15rem solid #1d1430;border-radius:.3rem;box-shadow:.2rem .25rem 0 rgba(0,0,0,.45);transform:rotate(6deg);pointer-events:none}
+.game[data-building] .screen::before{content:"Still building";content:"Still building" / "";position:absolute;z-index:1;top:.45rem;right:.4rem;max-width:6rem;padding:.35rem .45rem .3rem;background:#ffd84a;color:#1d1430;font-family:"Press Start 2P",monospace;font-size:.55rem;line-height:1.5;text-align:center;text-transform:uppercase;border:.15rem solid #1d1430;border-radius:.3rem;box-shadow:.2rem .25rem 0 rgba(0,0,0,.45);transform:rotate(6deg);pointer-events:none}
 .game[data-building] .play .sr::after{content:", still building"}
-/* Decided 28 Nov: two cabinets to a row on wide screens, since 15 cabinets
-   one under another was a long scroll on a laptop. The page widens so each
-   cabinet keeps a good size, and inside one the picture sits above the words
-   (side by side at half width the picture was too small). Cabinets in a row
-   stretch to the taller one; Play stays at the bottom right of both. An odd
-   game out on the last row is centred. Phones and narrow windows keep the
-   one column above. index.html is unchanged: main is the grid, and the
-   header, the Dreamed up by kids part and the footer span both columns. */
-@media (min-width: 64rem){
-  main{max-width:76rem;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.8rem}
-  main > :not(.game){grid-column:1 / -1}
-  .game + .game{margin-top:0}
-  .game{display:flex;flex-direction:column}
-  .cab{flex:1;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
-  .game:nth-child(odd of .game):nth-last-child(1 of .game){grid-column:1 / -1;justify-self:center;width:calc(50% - .9rem)}
-  .good{margin-top:.4rem}
-}
+.shelf + .shelf{margin-top:2.4rem}
+.kind{font-family:"Press Start 2P",monospace;font-size:1rem;line-height:1.5;margin:0 0 1rem;padding-left:.2rem}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+@media (min-width: 48rem){.row{grid-template-columns:repeat(3,minmax(0,1fr));gap:1.6rem}}
+.game{display:flex;flex-direction:column;gap:.7rem;padding:.6rem}
+.marquee{margin:0;background:var(--lit);color:#1d1430;border-radius:.5rem;padding:.6rem .5rem;font-family:"Press Start 2P",monospace;font-size:.85rem;line-height:1.5;text-align:center;box-shadow:inset 0 -.25rem 0 rgba(0,0,0,.18),0 0 1rem color-mix(in srgb,var(--lit) 55%,transparent)}
+@media (max-width: 30rem){.marquee{font-size:.62rem;padding:.5rem .3rem}.game{padding:.45rem;gap:.5rem}.screen{border-width:.25rem}}
+.marquee a{color:inherit;text-decoration:none}
+.marquee a::after{content:"";position:absolute;inset:0;border-radius:1.1rem}
+.game:active{transform:translateY(.1rem)}
+.game a:focus-visible{outline:none}
+.good{margin-top:3rem}
+@media (max-width: 30rem){.game[data-building] .screen::before{font-size:.42rem;max-width:4.6rem;padding:.25rem .3rem .2rem;top:.3rem;right:.25rem}}

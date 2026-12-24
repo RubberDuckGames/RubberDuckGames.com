@@ -64,6 +64,8 @@ const GRADES = ['peewee', 'small', 'medium', 'large', 'jumbo'];   // egg grades,
 // ---------- Strings ----------
 const STR = {
   title: 'Barn Secrets',
+  titleText: 'A puzzle box of a barn, for older kids and grown-ups. Turn over fifty years of ranch and farm finds, find their hidden drawers, dials and latches, and put Doc, the old dentist’s machine, back together. He gives hints if you crank him.',
+  play: 'Play', allGames: '← All games',
   shop: 'Cottonwood Barn',
   soundBtn: 'Sound on', soundOff: 'Sound off',
   inv: "Things you're carrying", invEmpty: 'Nothing in your pockets yet.',
@@ -1819,6 +1821,7 @@ const ACTS = {
   showDoc: () => { closeCard(); giveDoc('ledger'); },
   wipe: () => { S = fresh(S); S.started = true; save(); resetView(); closeCard(); setMsg(STR.startHow); },
   startCard: () => startCard(),
+  toTitle: () => titleScreen(),
 };
 // back to the barn floor with the needles and the scale where the save has them
 function resetView() {
@@ -1826,19 +1829,33 @@ function resetView() {
   A.meters.forEach((m, i) => { AN.needles[i] = S.meters[i] ? m.reads : 0; });
   AN.tilt = Math.max(-1, Math.min(1, A.sack - panWeight())) * 10;
 }
-// Pick a file comes first on every load (Menu reloads the page), before the
-// barn's own start card. With a file open, the file pill in the bar brings it
-// back. It can't be closed without picking one: Erase could have taken the
-// open file away underneath the barn.
+// The game opens on the kit's title screen (23 Dec): the home card's picture
+// and line, then Play goes on to Pick a file. There's no picture book yet, so
+// no How to play. This game's cards aren't on RDG.card, and RDG.title only
+// calls open(), so it's handed one that draws into the game's own card, which
+// Escape can't close.
+function titleScreen() {
+  if (me) save();
+  RDG.title({ open: html => card(html, false) }, { name: STR.title, text: STR.titleText, onPlay: showWho, labels: { play: STR.play, home: STR.allGames } });
+}
+// Pick a file comes after the title screen on every load (Menu reloads the
+// page), before the barn's own start card. With a file open, the file pill in
+// the bar brings it back. It can't be closed without picking one, since Erase
+// could have taken the open file away underneath the barn: Back and Escape go
+// to the title screen instead.
 function showWho() {
   if (me) save();
-  card(`<h2 id="cardTitle">${esc(STR.pickFile)}</h2><div id="who"></div>`, false);
+  card(`<h2 id="cardTitle">${esc(STR.pickFile)}</h2><div id="who"></div><div class="row"><button class="btn" type="button" data-act="toTitle">${esc(STR.back)}</button></div>`, false);
+  onClose = titleScreen;
   SaveFiles.mount($('#who'), {
     game: KEY,
     summary: d => fmt(STR.fileSum, { n: d.v === 3 ? PARTS_OF_DOC.filter(p => d.parts && d.parts[p]).length : 0 }) + (d.v === 3 && d.duck ? STR.fileDuck : ''),
     onPick: (n, m) => {
       me = n; S = loadFile(n); resetView(); setMsg(''); refresh();
-      SaveFiles.badge($('#whoBtn'), n, m); fit(); startCard();
+      // a file already played gets the start card, since Start over lives
+      // there; a new one goes straight into the barn, as its line is on the
+      // title screen now
+      SaveFiles.badge($('#whoBtn'), n, m); fit(); S.started ? startCard() : ACTS.start();
     },
   });
   const f = $('#who .file'); if (f) f.focus();
@@ -1993,4 +2010,4 @@ addEventListener('resize', fit);
 resetView();
 refresh(); fit();
 requestAnimationFrame(frame);
-showWho();
+titleScreen();

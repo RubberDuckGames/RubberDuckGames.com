@@ -23,7 +23,8 @@ const $ = s => document.querySelector(s);
 // (the parent rule for a new product). Lists are picked from at random.
 const STR = {
   title: 'The Flip Shop',
-  intro: 'Buy old finds at yard sales, work out what they\'re really worth, and sell them in your own little shop. Make the rent.',
+  titleText: 'Run your own little shop. Buy old finds at yard sales, spot the real treasure by eye, snap a photo to see what it’s worth, then price it and haggle with customers. Make the rent. An idea from our oldest kid tester.',
+  play: 'Play', allGames: '← All games',
   pickFile: 'Pick a file', fileSum: 'Day {day} · ${pocket}', cancel: 'Cancel', close: 'Close', done: 'Done', back: 'Back', keepPlaying: 'Keep playing',
   shop: 'The shop', stick: 'Walking stick', helpBtn: 'Help', closeHelp: 'Close help', soundBtn: 'Sounds on or off', zoomIn: 'Zoom in', zoomOut: 'Zoom out',
   // How to play, the picture book
@@ -1582,7 +1583,7 @@ $('#card').addEventListener('click', e => {
   else if (a === 'gBack') guideCard(guideAt - 1);
   else if (a === 'gDone') guideDone();
   else if (a === 'gSkip') { closeCard(); say(t('morning', { n: S.day })); }
-  else if (a === 'titleHow') guideCard(0, 'title');
+  else if (a === 'toTitle') titleScreen();
   // the door
   else if (a === 'go') goBuying(b.dataset.sale);
   else if (a === 'openShop') openShop();
@@ -1670,18 +1671,29 @@ $('#card').addEventListener('input', e => {
 // a find out on a table always has a tag, or it would go for nothing
 function setTag(f, n) { f.tag = clamp(Math.round(n), spotOf(f) >= 0 ? 1 : 0, 99999); save(); }
 
-// The title card is Pick a file, and the file pill in the bar comes back to
-// it. Leaving a shop is a reload without the reload: customers holding a find
-// put it back, and the scene, mice and help are cleared for the next file.
-function titleCard() {
+// Leaving a shop is a reload without the reload: customers holding a find put
+// it back, and the scene, mice and help are cleared for the next file.
+function shutShop() {
   if (mode === 'play') { for (const c of custs) putBack(c); save(); }
   mode = 'title'; regCust = null; hg = null; mice = []; enterShop(); P.x = 10; P.y = 9.5;
   toggleHelp(false); $('#ctrl').hidden = true; $('#zoom').hidden = true; showBar();
-  openCard(`${h2(t('title'))}<p>${t('intro')}</p><div class="row start">${btn('titleHow', t('howBtn'))}</div><h3>${t('pickFile')}</h3><div id="who"></div>`, null, 'none');
+}
+// The game opens on the kit's title screen (23 Dec): what the shop is, How to
+// play and Play, then Pick a file. The intro and How to play used to sit on
+// top of Pick a file, which was the first card.
+function titleScreen() {
+  shutShop();
+  RDG.title(CARD, { name: t('title'), text: t('titleText'), onPlay: fileCard, onHowto: () => guideCard(0, 'title'), labels: { play: t('play'), howto: t('howBtn'), home: t('allGames') } });
+}
+// Pick a file; the file pill in the bar comes back to it, and Back or Escape
+// goes to the title screen
+function fileCard() {
+  shutShop();
+  openCard(`${h2(t('title'))}<h3>${t('pickFile')}</h3><div id="who"></div><div class="row">${btn('toTitle', t('back'))}</div>`, null, 'toTitle');
   SaveFiles.mount($('#who'), { game: KEY, summary: d => t('fileSum', { day: d.day || 1, pocket: d.pocket ?? TUNE.start }), onPick: (n, m) => { useFile(n, m); startPlay(); } });
   $('#who').querySelector('button').focus();
 }
-$('#whoBtn').addEventListener('click', titleCard);
+$('#whoBtn').addEventListener('click', fileCard);
 
 // ----- the door -----
 function doorCard() {
@@ -3553,7 +3565,7 @@ function guideCard(i = 0, from = guideFrom) {
 }
 // Close or Done goes back to where How to play was opened from
 function guideDone() {
-  if (guideFrom === 'title') return titleCard();
+  if (guideFrom === 'title') return titleScreen();
   closeCard();
   if (guideFrom === 'welcome') say(S.phase === 'open' ? t('openMsg') : t('morning', { n: S.day }));
 }
@@ -3931,7 +3943,7 @@ function step(dt, now) {
 document.querySelectorAll('[data-s-label]').forEach(e => { e.setAttribute('aria-label', t(e.dataset.sLabel)); e.title = t(e.dataset.sLabel); });
 document.querySelectorAll('[data-s-text]').forEach(e => { e.textContent = t(e.dataset.sText); });
 $('#soundBtn').textContent = S.sound ? '🔔' : '🔕';
-resize(); titleCard();
+resize(); titleScreen();
 let last = performance.now();
 function frame(now) {
   // asked for first, so one bad frame can't stop the game (Mission Directive, 16 Nov)

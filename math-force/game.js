@@ -1102,6 +1102,7 @@ function toast(m, ms = m.length > 40 ? 3500 : 1800) { const t = $('#toast'); t.t
 
 // ---------- Input ----------
 addEventListener('keydown', e => {
+  if (TITLE.isOpen()) return;   // the title screen: nothing to fire or pause yet
   const k = e.key.toLowerCase();
   if (!$('#reload').hidden) {
     if (['1', '2', '3'].includes(k) && $('#ra').value === '') { const b = $('#rc').children[+k - 1]; if (b) { e.preventDefault(); answerReload(b.dataset.v); } }
@@ -1160,7 +1161,7 @@ $('#helpBtn').onclick = () => help();
 $('#infoClose').onclick = () => help(false);
 // Pause: everything that isn't the game lives here.
 function pause() {
-  if (!G || $('#start').hidden === false || !$('#clear').hidden) return;
+  if (!G || $('#start').hidden === false || !$('#clear').hidden || TITLE.isOpen()) return;
   G.running = false;
   $('#pInfo').textContent = `Sector ${G.n} · math ${LEVELS[S.level - 1].name} · ${G.errs.length} Errors left`;
   $('#pSound').textContent = S.sound ? '🔊 Sound on' : '🔇 Sound off';
@@ -1184,7 +1185,23 @@ function showWho() {
   } });
 }
 $('#whoBtn').onclick = showWho;
-showWho();
+// The title screen (decided 23 Dec, #68): the game opens on its name, its
+// home card picture and line, then Play goes on to Pick a file. The line that
+// opened the start card ("The maze has been corrupted...") moved here as the
+// home card's. No picture book yet, so no How to play button.
+const TITLE = RDG.card({ cover: '#titleCover', card: '#titleCard' });
+function titleScreen() {
+  if (G) G.running = false;
+  document.body.classList.remove('playing'); resize();
+  $('#start').hidden = true;
+  RDG.title(TITLE, { name: 'Math Force', text: 'The maze is glitching. Restore the Errors with your Debug Blaster and Wrench, and power every reload with quick math. Designed by one of our kid testers, for older kids.', onPlay: () => { TITLE.close(); showWho(); } });
+}
+$('#toTitle').onclick = titleScreen;
+// Escape on Pick a file goes back to the title, like Back
+addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('#start').hidden && !$('#whoStep').hidden && !document.querySelector('dialog[open]')) { e.preventDefault(); titleScreen(); }
+});
+titleScreen();
 
 // ---------- Loop ----------
 let last = 0;

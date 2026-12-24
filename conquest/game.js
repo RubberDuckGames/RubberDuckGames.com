@@ -41,6 +41,8 @@ const STR = {
   endTurn: 'End turn',
   teamTurn: '{team} turn…',
   title: 'Conquest',
+  titleText: 'A war game you play in turns, like chess. Move your soldiers, tanks and big guns, take the cities to earn money, and win the whole map. Designed by our oldest kid tester, who drew every unit.',
+  play: 'Play', backBtn: 'Back',
   howBtn: 'How to play',
   gCured: 'Cured', gFallout: 'Fallout', gTurns: 'Turns left: {n}', gStandoff: 'Standoff', gTreaty: 'Treaty', gRunway: 'Runway: {n} of {of}',
   gBack: 'Back', gNext: 'Next', gClose: 'Close', gPage: '{n} of {of}',
@@ -2581,15 +2583,26 @@ async function fillOnlineList() {
   }).join('');
   box.hidden = false;
 }
-// Pick a file comes first on a plain load (the Menu button reloads to it). A
-// ?game= link skips it, since the online game is the link's, not a file's;
-// a ?map= link asks for a file first, because playing the map saves there.
+// The title screen comes first on a plain load (the Menu button reloads to
+// it), then Pick a file. A ?game= link skips both, since the link is the way
+// in and the online game is the link's, not a file's; a ?map= link gets the
+// title screen and then asks for a file, because playing the map saves there.
+// This game's cards aren't on RDG.card, and RDG.title only calls open(), so
+// it's handed one that draws into the game's own card (23 Dec).
+function titleScreen(then) {
+  G = null; sel = null;
+  RDG.title({ open: html => cardShow(html) }, { name: t('title'), text: t('titleText'), onPlay: () => showWho(then), onHowto: () => guideCard(0, () => titleScreen(then)), labels: { play: t('play'), howto: t('howBtn'), home: t('back') } });
+}
 const fileLine = d => { const g = d.game; return g && g.v === SAVE_V && !g.over ? t('fileTurn', { n: g.turn, level: t(g.level in LEVELS ? g.level : 'normal') }) : t('fileNone'); };
+// Back and Escape go to the title screen; after it, Play comes back here
+// with the same next step (the shared map's, or the start card)
 function showWho(then = titleCard) {
-  cardShow(`<h2>${t('pickFile')}</h2><div id="who"></div>`);
+  cardShow(`<h2>${t('pickFile')}</h2><div id="who"></div><div class="row"><button class="btn quiet" id="toTitle">${t('backBtn')}</button></div>`);
   SaveFiles.mount($('#who'), { game: KEY, summary: fileLine, onPick: (n, m) => { useFile(n, m); then(); } });
+  $('#toTitle').onclick = () => titleScreen(then);
   $('#who .file')?.focus({ preventScroll: true });
 }
+$('#card').addEventListener('keydown', e => { if (e.key === 'Escape' && $('#toTitle')) { e.preventDefault(); $('#toTitle').click(); } });
 function useFile(n, m) {
   me = n; loadPrefs(read().prefs); hud();
   SaveFiles.badge($('#whoBtn'), n, m);
@@ -2686,5 +2699,5 @@ $('#inviteBtn').onclick = () => { if (ONLINE && $('#cover').hidden) shareCard();
 hud();
 loadArt().then(() => { fitView(); paintGround(); requestAnimationFrame(frame);
   const q = new URLSearchParams(location.search), gid = q.get('game'), mid = q.get('map');
-  if (gid) joinOnline(gid); else if (mid) showWho(() => openSharedMap(mid)); else showWho();
+  if (gid) joinOnline(gid); else if (mid) titleScreen(() => openSharedMap(mid)); else titleScreen();
 });

@@ -17,6 +17,8 @@ canvas{display:block;width:100%;margin:0 auto;image-rendering:pixelated;backgrou
 .card p{margin:.3rem 0;color:var(--soft)}
 .row{display:flex;gap:.6rem;justify-content:flex-end;flex-wrap:wrap;margin-top:.9rem}
 .btn{background:var(--accent);color:#fff;padding:.8rem 1.1rem;font-family:"Press Start 2P",monospace;font-size:.75rem;line-height:1.6;box-shadow:.25rem .25rem 0 var(--line)}
+/* the title screen's ← All games is a link: the kit gives it the card's ink, which was dark on Rodeo's red buttons */
+.rdg-title .rdg-title-home{color:#fff}
 /* touch: the stick on the left, a big Go on the right, only on touch screens */
 .ctrl{display:none;position:fixed;left:0;right:0;bottom:0;z-index:7;justify-content:space-between;align-items:center;padding:1.2rem;pointer-events:none}
 @media (pointer:coarse){.ctrl{display:flex}}

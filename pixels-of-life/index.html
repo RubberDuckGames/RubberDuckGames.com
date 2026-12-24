@@ -27,7 +27,7 @@
 <div class="bar">
   <a class="pill" href="../">← All games</a>
   <h1>Pixels of Life</h1>
-  <button class="pill" id="helpBtn" type="button" aria-label="How to play">?</button>
+  <button class="pill" id="helpBtn" type="button" aria-label="Help">?</button>
 </div>
 
 <div id="stage">
@@ -86,6 +86,16 @@
   </div>
 </div>
 
+<!-- The title screen, the way in: Play goes on to the builder (game.js) -->
+<dialog id="titleDlg" aria-labelledby="titleH">
+  <div class="rdg-title">
+    <h2 id="titleH">Pixels of Life</h2>
+    <img class="rdg-title-art" src="card.png" alt="">
+    <p class="rdg-title-text">Build a creature out of cells, then let it live. It eats, moves, has babies, and some babies are born a little different. Change its world and watch what happens. Designed by our oldest kid tester.</p>
+    <div class="row"><a class="btn plain rdg-title-home" href="../">← All games</a><button class="btn plain" type="button" id="titleBook">How to play</button><button class="btn" type="button" id="titlePlay">Play</button></div>
+  </div>
+</dialog>
+
 <dialog id="buildDlg" aria-labelledby="buildTitle">
   <div class="dlgTop">
     <a class="pill homeIn" href="../">← All games</a>
@@ -111,7 +121,8 @@
 </dialog>
 
 <dialog id="helpDlg" aria-labelledby="helpTitle">
-  <h2 id="helpTitle">How to play</h2>
+  <h2 id="helpTitle">Help</h2>
+  <div class="row helpTop"><button class="btn" type="button" id="helpBook">How to play</button></div>
   <p>Build a creature out of cells, then add it to the world.</p>
   <p>Every cell uses a little energy all the time. A mouth eats the green food next to it. When a creature runs out of energy, it dies.</p>
   <p>When a creature is full of energy, it has a baby and gives it half. With Babies change turned up, some babies are born with one cell added, taken away or swapped.</p>
@@ -130,7 +141,11 @@
   <div class="row"><button class="btn" type="button" id="helpClose">Close</button></div>
 </dialog>
 
-<script src="../shared/kit.js?v=20261223"></script>
+<!-- How to play, the picture book (book.js); RDG.book fills #book -->
+<dialog id="bookDlg" aria-labelledby="cardTitle"><div id="book"></div></dialog>
+
+<script src="../shared/kit.js?v=2026122318"></script>
 <script src="game.js"></script>
+<script src="book.js"></script>
 </body>
 </html>

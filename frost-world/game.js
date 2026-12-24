@@ -263,8 +263,9 @@ $('#soundBtn').addEventListener('click', () => { S.sound = !S.sound; save(); hud
 // ---------- Cards ----------
 // The card is the kit's (RDG.card, #68), since 20 Dec: it holds the focus,
 // keeps itself above the stick and buttons, and Escape (a controller's B)
-// presses its Close button, or Start the day on the day card. The title card,
-// with Pick a file, has to be answered. Until then this game had its own.
+// presses its Close button, or Start the day on the day card. The title
+// screen has to be answered; Escape on Pick a file goes back to it. Until
+// then this game had its own.
 let cardKind = null;
 const CARD = RDG.card({
   // turning a page draws the card again; the thumb stays on the stick then
@@ -279,7 +280,7 @@ function openCard(html, kind, focusSel) {
   if (ending && kind !== 'day' && mode !== 'title') wakeUp();
   const same = kind === cardKind && CARD.isOpen();
   cardKind = kind; $('#card').classList.remove('book', 'journal'); document.documentElement.classList.toggle('journal-open', kind === 'journal');
-  CARD.open(html, { focus: focusSel, keep: same, esc: kind === 'title' ? false : kind === 'day' ? 'newDay' : 'close' });
+  CARD.open(html, { focus: focusSel, keep: same, esc: kind === 'title' ? false : kind === 'day' ? 'newDay' : kind === 'files' ? 'toTitle' : 'close' });
 }
 // The round buttons say what A and B would do with what's in reach (the
 // controls standard: A gentle, B the pick); nothing in reach hides them.
@@ -316,9 +317,10 @@ function closeCard() {
 }
 function cardEscape() {
   if (cardKind === 'title') return;
+  if (cardKind === 'files') return titleScreen();
   if (cardKind === 'day') return newDay();
   // the kit closes the book itself only when its own buttons have focus
-  if (cardKind === 'book') { $('#card').classList.remove('book'); return bookFrom === 'title' ? titleCard() : closeCard(); }
+  if (cardKind === 'book') { $('#card').classList.remove('book'); return bookFrom === 'title' ? titleScreen() : closeCard(); }
   closeCard();
 }
 const thingTile = (id, n, acts, extra = '') => `<div class="thing"><img src="${picURL(id)}" alt=""><span>${esc(itemName(id))}${n > 1 ? ` × ${n}` : ''}</span>${extra}<span class="acts">${acts}</span></div>`;
@@ -437,6 +439,7 @@ $('#card').addEventListener('click', e => {
   else if (a === 'newDay') newDay();
   else if (a === 'goto') { closeCard(); travel(id); }
   else if (a === 'book') openBook(b.dataset.from || 'welcome');
+  else if (a === 'toTitle') titleScreen();
 });
 
 // ---------- The day ----------
@@ -503,13 +506,25 @@ function useFile(n, m) {
   SaveFiles.badge($('#whoBtn'), n, m);
   save();
 }
-function titleCard() {
+function titleOff() {
   // Erase or Copy may change the open file under us, so nothing saves into
   // it until a file is picked again
   if (ending) wakeUp();
   save(); me = null;
   mode = 'title'; toggleHelp(false); hud();
-  openCard(`<h2 id="cardTitle">${t('title')}</h2><p>${t('intro')}</p><div class="row" style="justify-content:flex-start"><button class="btn" type="button" data-act="book" data-from="title">${t('book.open')}</button></div><h3>${t('pickFile')}</h3><div id="who"></div>`, 'title', '#who button');
+}
+// The game opens on the kit's title screen (23 Dec): what the game is, How
+// to play and Play, then Pick a file. The intro and How to play used to sit
+// on top of Pick a file. RDG.title opens the kit's card itself, so the
+// card's kind is set here the way openCard would.
+function titleScreen() {
+  titleOff();
+  cardKind = 'title'; $('#card').classList.remove('book', 'journal'); document.documentElement.classList.remove('journal-open');
+  RDG.title(CARD, { name: t('title'), text: t('titleText'), onPlay: titleCard, onHowto: () => openBook('title'), labels: { play: t('play'), howto: t('book.open'), home: t('allGames') } });
+}
+function titleCard() {
+  titleOff();
+  openCard(`<h2 id="cardTitle">${t('title')}</h2><h3>${t('pickFile')}</h3><div id="who"></div><div class="row"><button class="btn" type="button" data-act="toTitle">${t('back')}</button></div>`, 'files', '#who button');
   SaveFiles.mount($('#who'), { game: KEY, summary: fileSum, onPick: (n, m) => { useFile(n, m); startPlay(); } });
   const f = $('#who button'); if (f) f.focus();
 }
@@ -533,7 +548,7 @@ $('#pad').setAttribute('aria-label', t('ctrl.move')); $('#lookPad').setAttribute
 cv.setAttribute('aria-label', t('title'));
 
 let bookFrom = 'help';
-const book = RDG.book({ w: 160, h: 96, pages: BOOK_PAGES(), labels: STR.book.labels, onClose: () => { $('#card').classList.remove('book'); bookFrom === 'title' ? titleCard() : closeCard(); } });
+const book = RDG.book({ w: 160, h: 96, pages: BOOK_PAGES(), labels: STR.book.labels, onClose: () => { $('#card').classList.remove('book'); bookFrom === 'title' ? titleScreen() : closeCard(); } });
 const BOOK = STR.book.pages;
 function openBook(from) { bookFrom = from; openCard('<div id="book"></div>', 'book'); book.show($('#book'), 0); }
 
@@ -594,7 +609,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) save(
 
 fit();
 VIEWS.top.enter('base', null);
-titleCard();
+titleScreen();
 requestAnimationFrame(frame);
 
 // ---------- How to play: the picture book ----------

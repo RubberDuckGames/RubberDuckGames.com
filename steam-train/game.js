@@ -37,7 +37,9 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 // ---------- Words ----------
 const STR = {
   title: 'Steam Line',
-  intro: 'Lay track over hills and rivers, pick your steam engines, and carry cargo between the towns, the farm, the mine and the port.',
+  // the home card's line, which lives on the title screen now (23 Dec)
+  titleText: 'Lay track over hills and rivers, with tunnels, bridges and switches. Pick your steam engines and carry coal, logs, grain and crates between the towns, the farm, the mine and the port, where the ships come in. Run the trains, or hop in and drive one. Make your own maps and share them.',
+  play: 'Play', allGames: '← All games',
   pickFile: 'Pick a file', close: 'Close', back: 'Back',
   fileSum: '{s} stars · {c} coins', fileFree: 'Free build', fileNew: 'A new line',
   modeT: 'How do you want to play?',
@@ -48,24 +50,26 @@ const STR = {
   book: {
     labels: { title: 'How to play', page: 'Page {n} of {of}', next: 'Next', back: 'Back', done: 'Done', close: 'Close' },
     open: 'How to play', start: 'Start playing',
-    welcomeT: 'All aboard', welcome: 'Want a quick look at how it works first? It\'s {n} short pages, and How to play is in the ? help any time.',
-    track: ['Lay track', 'Pick Track, then drag across the land from one place to another.'],
-    trains: ['Trains', 'Put a train on the track. It runs by itself and turns back at the end.'],
-    cargo: ['Cargo', 'Places make cargo. A train takes it to a place that wants it.'],
-    land: ['Hills and rivers', 'Track goes through a hill in a tunnel and over the river on a bridge. They cost more.'],
-    switch: ['Switches', 'Where tracks meet, tap the switch to change the way trains go.'],
-    port: ['The port', 'Ships bring crates to the port and take coal and logs away.'],
-    drive: ['Drive', 'Tap a train, then Drive it. Go faster or slower, and pick the way at switches.'],
-    newland: ['New land', 'Tap a FOR SALE sign to buy more land: mountains, a city that grows, and the coast.'],
-    maker: ['Make a map', 'In the Map maker, paint the land and put down towns, farms and mines. Then play it, or share a link.'],
-    trials: ['Speed trials', 'Race your engine in the speed trials: tap to keep the pressure in the green. A horse engine always races too.'],
-    rival: ['The rival', 'The Red Road Company builds roads, and its trucks take your cargo. The Deconstruction train tears their roads up.'],
-    duty: ['Duties', 'Each train has a job: freight, passengers, mail, or a work train that clears the line.'],
-    crew: ['The crew', 'Every train needs a driver and a fireman. They get paid at midnight.'],
+    // the pages (redrawn 23 Dec on the How to play standard: the tool
+    // panel and a hand doing each move); `newT` and `news` are the card for
+    // a device shown an older book
+    track: ['Lay track', 'Tap Track. Drag from one place to another.'],
+    trains: ['Trains', 'Tap Trains, then Buy an engine. Pick one and tap the track.'],
+    places: ['Places', 'Tap a place to see what it makes and wants.'],
+    land: ['Hills and rivers', 'Drag track over a hill for a tunnel, over water for a bridge.'],
+    switch: ['Switches', 'Tap a switch to change which way trains go.'],
+    drive: ['Drive', 'Tap a train, then Drive it. Tap Faster to go.'],
+    cars: ['Cars', 'On a train\'s card, tap a car to change what it carries.'],
+    duty: ['Duties', 'Tap Work train. It goes and clears trouble off the line.'],
+    sched: ['Schedules', 'In Schedule, tap Add a stop and pick a place.'],
+    crew: ['The crew', 'Tap Crew. Tap Hire for another driver or fireman.'],
+    trouble: ['Trouble', 'Tap a rock slide. Send a repair crew to clear it.'],
+    shed: ['Engine sheds', 'Tap Engine shed, then a track. Worn engines get mended.'],
+    newland: ['New land', 'Tap a FOR SALE sign. Tap Buy it.'],
+    maker: ['Make a map', 'Map maker: pick a ground and drag. Pick a town and tap.'],
+    rival: ['The rival', 'Put on the Deconstruction train. It tears up Red Road roads.'],
+    trials: ['Speed trials', 'Tap Shovel coal. Keep the pressure in the green.'],
     newT: 'New on the line', news: 'There\'s something new on the line. Want to see how it works?',
-    sched: ['Schedules', 'Give a train a schedule: a list of stops. It goes to each one in order and finds its own way.'],
-    trouble: ['Trouble on the line', 'Rock slides and fallen trees block the line. A work train or a repair crew clears them.'],
-    shed: ['Engine sheds', 'Engines wear out and can break down. Run them through an engine shed to mend them.'],
   },
   tools: { look: 'Look', track: 'Track', up: 'Take up', shed: 'Engine shed', trains: 'Trains', crew: 'Crew' },
   toolSay: {
@@ -739,9 +743,13 @@ const troubleSprite = k => spr(k === 'tree' ? 'tree' : 'rock');
 // his engines are long and thin, so their picture is cut to the shape of
 // the picture boxes instead of a square, or they came out tiny
 const engPic = k => ENGINES[k].parts ? pic('e' + k, () => engSpr(k), 1.7) : pic('e' + k, () => engSpr(k));
-// the tool icons, drawn small
-function toolPic(k) {
-  return pic('t' + k, () => {
+// the tool icons, drawn small (toolCanvas is the picture itself, which the
+// picture book draws on its copy of the tool panel)
+const toolPic = k => pic('t' + k, () => toolCanvas(k));
+const TOOL_ICON = {};
+function toolCanvas(k) {
+  if (TOOL_ICON[k]) return TOOL_ICON[k];
+  return TOOL_ICON[k] = (() => {
     const c = document.createElement('canvas'); c.width = 20; c.height = 16; const g = c.getContext('2d');
     if (k === 'track' || k === 'up') {
       g.drawImage(trackTile(5 << 0 | 0), 2, 0);
@@ -752,7 +760,7 @@ function toolPic(k) {
     else if (k === 'crew') { g.drawImage(spr('worker'), 2, 3); g.drawImage(spr('worker', { colors: { ...C, b: C.r, y: C.D } }), 11, 3); }
     else g.drawImage(spr('look'), 5, 3);
     return c;
-  });
+  })();
 }
 
 // ---------- Painted ground ----------
@@ -2042,7 +2050,7 @@ $('#card').addEventListener('click', e => {
   else if (a === 'maker') makerList();
   else if (a === 'book') openBook('welcome');
   else if (a === 'bookNew') openBook('welcome', NEW_PAGE);
-  else if (a === 'titleBook') openBook('title');
+  else if (a === 'toTitle') titleScreen();
   else if (a === 'files') pickCard();
 });
 
@@ -2059,11 +2067,21 @@ function useFile(n, m) {
   SaveFiles.badge($('#whoBtn'), n, m);
   save();
 }
-function pickCard() {
+// The game opens on the kit's title screen (23 Dec): what the game is, How
+// to play and Play, then Pick a file. The intro and How to play used to sit
+// on top of Pick a file; the Map maker stays there, beside Back.
+function titleOff() {
   if (driving) hopOut();
   save();
   screen = 'title'; G = null; groundDirty = true; $('#panel').hidden = true; $('#panel').classList.remove('mk'); toggleHelp(false); hud();
-  openCard(`<h2 id="cardTitle">${t('title')}</h2><img class="bigpic" src="${engPic('express')}" alt=""><p>${t('intro')}</p><div class="row"><button class="btn" type="button" data-act="maker">${t('makerBtn')}</button><button class="btn" type="button" data-act="titleBook">${t('book.open')}</button></div><h3>${t('pickFile')}</h3><div id="who"></div>`);
+}
+function titleScreen() {
+  titleOff();
+  RDG.title(CARD, { name: t('title'), text: t('titleText'), onPlay: pickCard, onHowto: () => openBook('title'), labels: { play: t('play'), howto: t('book.open'), home: t('allGames') } });
+}
+function pickCard() {
+  titleOff();
+  openCard(`<h2 id="cardTitle">${t('title')}</h2><img class="bigpic" src="${engPic('express')}" alt=""><h3>${t('pickFile')}</h3><div id="who"></div><div class="row"><button class="btn" type="button" data-act="toTitle">${t('back')}</button><button class="btn" type="button" data-act="maker">${t('makerBtn')}</button></div>`, null, 'toTitle');
   SaveFiles.mount($('#who'), { game: KEY, summary: fileSum, onPick: (n, m) => { useFile(n, m); modeCard(); } });
   const f = $('#who button'); if (f) f.focus();
 }
@@ -2099,7 +2117,10 @@ function startLine(mode, def = chosenMap) {
   if (!MAP) camOn((16 + OX) * T, (10 + OY) * T);
   else { const p = PLACES.find(q => q.kind === 'town') || PLACES[0]; p ? camOn((p.x + 1) * T, (p.y + 1) * T) : camOn(LW / 2, LH / 2); }
   const ver = S.seenVer || (S.seenNew ? 2 : 1);
-  if (!S.seenBook) { S.seenBook = true; S.seenVer = BOOK_VER; save(); welcomeCard(); }
+  // a first-time card offered the book here until 23 Dec; How to play is on
+  // the title screen now, and Randi dropped the card. A device that saw an
+  // older book still gets the news card.
+  if (!S.seenBook) { S.seenBook = true; S.seenVer = BOOK_VER; save(); }
   else if (ver < BOOK_VER) { NEW_PAGE = BOOK.findIndex(p => p.id === (NEW_FROM[ver] || 'land')); S.seenVer = BOOK_VER; save(); newsCard(); }
 }
 function toggleHelp(open = $('#help').hidden) {
@@ -2116,215 +2137,8 @@ $('#zoomIn').setAttribute('aria-label', t('zoomIn')); $('#zoomOut').setAttribute
 $('#soundBtn').setAttribute('aria-label', t('soundBtn'));
 $('#soundBtn').addEventListener('click', () => { S.sound = !S.sound; save(); hud(); });
 
-// ---------- How to play, the picture book ----------
-// Each page is a little scene of 10 x 6 tiles drawn with the game's own
-// painters: the land and track (paintCell), the places (drawPlace) and the
-// trains (drawVehicle). The trains in it are moved by the page's clock, not
-// by the real track code, so a scene always plays out the same way.
-const BW = 10, BH = 6;
-function bScene(g, rows, track = {}) {
-  const at = (x, y) => (rows[y] || '')[x] || null;
-  for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) {
-    const ch = at(x, y) === 'P' ? '.' : at(x, y) || '.';
-    paintCell(g, x * T, y * T, ch, track[x + ',' + y] || 0, d => { const c = at(x + DX[d], y + DY[d]); return c === 'P' ? '.' : c; });
-  }
-}
-// a straight line of track along row y, from x0 to x1, with buffer stops
-function bLine(y, x0, x1, into = {}) { for (let x = x0; x <= x1; x++) into[x + ',' + y] = (x > x0 ? 8 : 0) | (x < x1 ? 2 : 0); return into; }
-// a train facing right (dir 1) or left, its front at x tiles along row y
-// (back: the engine faces the other way, pushing, as it does after turning back)
-function bTrain(g, kind, x, y, dir, cars, hide, back) {
-  const vs = [{ eng: true, back }, ...cars.map(c => ({ car: c }))];
-  if (back) vs.reverse();
-  vs.forEach((v, k) => {
-    v.x = (x - dir * (HALF + k * SP)) * T; v.y = y * T + 8; v.ang = dir > 0 ? 0 : Math.PI;
-    if (!hide || !hide(v.x / T)) drawVehicle(g, v, kind);
-  });
-}
-const pingpong = (k, a, b) => { const u = k % 2 < 1 ? k % 1 : 1 - k % 1; return a + (b - a) * (u < .1 ? 0 : u > .9 ? 1 : (u - .1) / .8); };
-const B6 = ['..........', '..........', '..........', '..........', '..........', '..........'];
-const BOOK = [
-  { title: STR.book.track[0], text: STR.book.track[1], loop: 5, draw(g, k) {
-    const n = Math.min(6, Math.floor(k / 3.6 * 7)), tr = {};
-    for (let x = 2; x < 2 + n; x++) tr[x + ',3'] = (x > 2 ? 8 : 0) | (x < 1 + n ? 2 : 0);
-    bScene(g, B6, tr); drawPlace(g, 'farm', 0, 32); drawPlace(g, 'oak', 128, 32);
-    const cx0 = (1 + Math.max(1, n)) * T; g.strokeStyle = C.y; g.lineWidth = 2; g.strokeRect(cx0 + 1, 3 * T + 1, T - 2, T - 2);
-  } },
-  { title: STR.book.trains[0], text: STR.book.trains[1], loop: 6, draw(g, k) {
-    bScene(g, B6, bLine(3, 2, 7)); drawPlace(g, 'farm', 0, 32); drawPlace(g, 'oak', 128, 32);
-    const u = (k / 6) * 2, x = pingpong(u, 4.4, 8);
-    if (u < 1) bTrain(g, 'tank', x, 3, 1, [{ k: 'grain' }]);
-    else bTrain(g, 'tank', x - trainLen({ kind: 'tank', cars: [{ k: 'grain' }] }), 3, -1, [{ k: 'grain' }], null, true);
-  } },
-  { title: STR.book.cargo[0], text: STR.book.cargo[1], loop: 6, draw(g, k) {
-    bScene(g, B6, bLine(3, 2, 7)); drawPlace(g, 'farm', 0, 32); drawPlace(g, 'oak', 128, 32);
-    const x = 4.4 + clamp((k - 1) / 3, 0, 1) * 3.6, full = k < 4.2;
-    bTrain(g, 'tank', x, 3, 1, [{ k: 'grain', load: full ? 1 : null }]);
-    const st = k < 1 ? 3 : 2, s = spr('grain'); g.fillStyle = 'rgba(29,26,22,.85)'; g.fillRect(0, 55, 22, 9); g.drawImage(s, 1, 56); RDG.text(g, String(st), 14, 57, '#f6dfa6');
-    if (k > 4.2) { const up = (k - 4.2) * 8, txt = '+' + (TUNE.pay + 3); g.fillStyle = C.k; g.fillRect(118, 40 - up, RDG.textWidth(txt) + 2, 7); RDG.text(g, txt, 119, 41 - up, C.y); }
-  } },
-  { title: STR.book.land[0], text: STR.book.land[1], loop: 6, draw(g, k) {
-    const rows = ['...hh.w...', '...hh.w...', '...hh.w...', '...hh.w...', '...hh.w...', '...hh.w...'];
-    bScene(g, rows, bLine(2, 0, 9));
-    const x = -1 + k / 6 * 12;
-    bTrain(g, 'express', x, 2, 1, [{ k: 'people', load: 1 }, { k: 'people', load: 1 }], fx => fx >= 3 && fx < 5);
-  } },
-  { title: STR.book.switch[0], text: STR.book.switch[1], loop: 8, draw(g, k) {
-    // a T at (5,1): track from the left, on to the right, and down
-    const tr = bLine(1, 0, 9); tr['5,1'] = 2 | 4 | 8; for (let y = 2; y <= 5; y++) tr['5,' + y] = 1 | (y < 5 ? 4 : 0);
-    bScene(g, B6, tr);
-    const down = k >= 4, kk = k % 4, X = 5 * T, Y = T;
-    g.fillStyle = C.k; g.fillRect(X + 6, Y + 6, 4, 4); g.fillStyle = C.y; g.fillRect(X + 7, Y + 7, 2, 2);
-    const m = down ? [8, 12] : [12, 8]; g.fillStyle = C.k; g.fillRect(X + m[0] - 2, Y + m[1] - 2, 4, 4); g.fillStyle = C.y; g.fillRect(X + m[0] - 1, Y + m[1] - 1, 2, 2);
-    const s = kk / 4 * 7.5;   // tiles travelled from x = 0
-    if (!down || s < 5.5) bTrain(g, 'tank', s, 1, 1, [{ k: 'coal', load: 1 }]);
-    else { const along = s - 5.5; const v = [{ eng: true, x: X + 8, y: Y + 8 + along * T, ang: Math.PI / 2 }, { car: { k: 'coal', load: 1 }, x: X + 8, y: Y + 8 + (along - SP) * T, ang: Math.PI / 2 }]; for (const q of v) if (q.y > Y + 8) drawVehicle(g, q, 'tank'); else drawVehicle(g, { ...q, x: X + 8 - (Y + 8 - q.y), y: Y + 8, ang: 0 }, 'tank'); }
-    if (kk < .6) { g.strokeStyle = C.y; g.lineWidth = 1; g.strokeRect(X + .5, Y + .5, T - 1, T - 1); }
-  } },
-  { title: STR.book.port[0], text: STR.book.port[1], loop: 8, draw(g, k, now) {
-    const rows = ['......bsss', '......bsss', '......bsss', '......bsss', '......bsss', '......bsss'];
-    bScene(g, rows, bLine(2, 0, 5));
-    drawPlace(g, 'port', 4 * T, 0);
-    for (let x = 6; x <= 8; x++) { g.fillStyle = '#b07a46'; g.fillRect(x * T, 1 * T + 3, T, 10); g.fillStyle = C.k; g.fillRect(x * T, T + 12, T, 1); }
-    const sx = k < 3 ? 10.5 - k / 3 * 3 : k < 6 ? 7.5 : 7.5 + (k - 6) * 2, img = spr('ship', { flip: true });
-    g.drawImage(img, Math.round(sx * T - 8), 2 * T - 1 + Math.round(Math.sin(now / 400)));
-    const crates = k >= 3 ? 2 : 0, s = spr('goods'); for (let c = 0; c < crates; c++) g.drawImage(s, 6 * T + 2 + c * 9, T + 4);
-    bTrain(g, 'mogul', 3.4 - clamp((k - 4) / 3, 0, 1) * 3, 2, -1, [{ k: 'goods', load: k > 4 ? 1 : null }, { k: 'coal' }]);
-  } },
-  { id: 'land', title: STR.book.newland[0], text: STR.book.newland[1], loop: 6, draw(g, k) {
-    // land for sale beside yours: the sign, then it's bought and the shade lifts
-    const rows = ['mmmmm.....', 'mmmmm.....', '..........', '..........', '.c........', '.c........'];
-    bScene(g, rows, bLine(3, 5, 9));
-    drawPlace(g, 'quarry', 0, 2 * T);
-    if (k < 3.5) {
-      g.fillStyle = 'rgba(30,26,16,.45)'; g.fillRect(0, 0, 5 * T, BH * T);
-      const s = t('forSale'), w = RDG.textWidth(s), X = 40 - w / 2;
-      g.fillStyle = C.k; g.fillRect(X - 3, 41, w + 6, 11); g.fillStyle = C.r; g.fillRect(X - 2, 42, w + 4, 9); RDG.text(g, s, X, 44, '#fff');
-      if (k > 2.6) { g.strokeStyle = C.y; g.lineWidth = 1; g.strokeRect(X - 3.5, 40.5, w + 7, 12); }
-    } else { const n = Math.min(4, Math.floor((k - 3.5) * 4)), tr = bLine(3, 5 - n, 9); bScene(g, rows, tr); drawPlace(g, 'quarry', 0, 2 * T); }
-  } },
-  { id: 'maker', title: STR.book.maker[0], text: STR.book.maker[1], loop: 7, draw(g, k) {
-    // the land gets painted a square at a time, then a town and a farm go down
-    const rows = B6.map(r => r.split(''));
-    const n = Math.min(10, Math.floor(k * 4));
-    for (let i = 0; i < n; i++) rows[i < 5 ? 0 : 1][i < 5 ? i + 5 : i] = 'm';
-    const w = Math.min(4, Math.max(0, Math.floor((k - 2.5) * 4)));
-    for (let i = 0; i < w; i++) rows[5][i] = 's';
-    bScene(g, rows.map(r => r.join('')));
-    if (k > 4) drawPlace(g, 'oak', 6 * T, 2 * T);
-    if (k > 5) drawPlace(g, 'farm', 1 * T, 2 * T);
-    const bx = k < 2.5 ? (n < 5 ? n + 5 : n - 1) : k < 4 ? w : k < 5 ? 6 : 1, by = k < 2.5 ? (n < 5 ? 0 : 1) : k < 4 ? 5 : 2;
-    g.strokeStyle = C.y; g.lineWidth = 1; g.strokeRect(bx * T + .5, by * T + .5, (k >= 4 ? 2 : 1) * T - 1, (k >= 4 ? 2 : 1) * T - 1);
-  } },
-  { id: 'trials', title: STR.book.trials[0], text: STR.book.trials[1], loop: 7, draw(g, k) {
-    // three lanes of test track, side on: your engine, a rival, the horse engine
-    g.fillStyle = '#8fd17a'; g.fillRect(0, 0, BW * T, BH * T);
-    for (let y = 0; y < BH * T; y += 4) { g.fillStyle = (y / 4) % 2 ? '#fff' : C.k; g.fillRect(150, y, 3, 4); }
-    const lanes = [['express', 1.15], ['american', 1], ['horse', 1.05]];
-    lanes.forEach(([kind, sp], n) => {
-      const y = 12 + n * 26; g.fillStyle = '#6b4423'; for (let x = 0; x < 160; x += 5) g.fillRect(x, y + 13, 2, 7); g.fillStyle = '#c8ccd4'; g.fillRect(0, y + 14, 160, 1); g.fillRect(0, y + 18, 160, 1);
-      const s = engSpr(kind, true), x = Math.min(148, 30 + k * 18 * sp);
-      g.drawImage(s, Math.round(x - s.width), y + 20 - s.height);
-    });
-    // the pressure gauge, kept in the green by tapping
-    const p = 60 + Math.sin(k * 5) * 18;
-    g.fillStyle = C.k; g.fillRect(10, 86, 102, 7); g.fillStyle = '#5a3818'; g.fillRect(11, 87, 100, 5); g.fillStyle = '#3f8a3c'; g.fillRect(66, 87, 35, 5); g.fillStyle = C.y; g.fillRect(11 + p, 85, 2, 9);
-  } },
-  { id: 'rival', title: STR.book.rival[0], text: STR.book.rival[1], loop: 8, draw(g, k) {
-    // a road grows from the farm toward the town across your track, a truck
-    // drives it; then the Deconstruction train comes down the track and the
-    // road where it crosses is gone
-    const tr = {}; for (let y = 0; y <= 5; y++) tr['5,' + y] = (y > 0 ? 1 : 0) | (y < 5 ? 4 : 0);
-    bScene(g, B6, tr);
-    drawPlace(g, 'farm', 0, 2 * T); drawPlace(g, 'oak', 8 * T, 2 * T);
-    const built = Math.min(6, Math.floor(k * 2)), torn = k > 5.6;
-    const rd = { roads: {} }; for (let x = 2; x < 2 + built; x++) if (!(torn && x >= 4 && x <= 6)) rd.roads[x + ',3'] = 1;
-    for (const key in rd.roads) { const [x, y] = key.split(',').map(Number); g.fillStyle = '#7a7468'; g.fillRect(x * T, y * T + 3, T, 10); g.fillStyle = C.y; g.fillRect(x * T + 2, y * T + 7.5, 12, 1); if (x === 5) g.drawImage(trackTile(5), x * T, y * T); }
-    if (built >= 6 && k < 5.4) drawTruck(g, (2 + ((k - 3) % 2.4) * 2.5) * T, 3 * T + 8, 0, 'grain');
-    const dy = -1 + (k - 4) * 2.4;
-    if (k > 4) drawVehicle(g, { eng: true, x: 5 * T + 8, y: dy * T, ang: Math.PI / 2 }, 'deco');
-    if (k > 5.6 && k < 6.6) { RDG.text(g, 'CRUNCH', 4 * T, 2 * T + 4, C.r); }
-  } },
-  { id: 'duty', title: STR.book.duty[0], text: STR.book.duty[1], loop: 7, draw(g, k) {
-    const tr = { ...bLine(1, 0, 9), ...bLine(3, 0, 9), ...bLine(5, 0, 9) };
-    bScene(g, ['..........', '..........', '..........', '..........', '.......ttt', '.......ttt'], tr);
-    const x = -1 + (k % 7) / 7 * 13;
-    bTrain(g, 'american', x, 1, 1, [{ k: 'mail', load: 1 }, { k: 'mail', load: 1 }]);
-    bTrain(g, 'express', x * 1.2 - 1, 3, 1, [{ k: 'people', load: 1 }, { k: 'people', load: 1 }]);
-    // the work train drives up to a fallen tree, works on it, and it's gone
-    const wx = k < 2.5 ? 1 + k * 1.6 : 5;
-    bTrain(g, 'tank', wx, 5, 1, [{ k: 'crane' }]);
-    if (k < 4.5) { const s = spr('tree'); g.drawImage(s, 5 * T + 8 - (s.width >> 1), 5 * T + 8 - (s.height >> 1)); }
-    if (k >= 2.5 && k < 4.5) g.drawImage(spr('crane'), (wx - 1.4) * T, 5 * T - 10 + Math.round(Math.sin(k * 8)));
-  } },
-  { title: STR.book.crew[0], text: STR.book.crew[1], loop: 7, draw(g, k, now) {
-    bScene(g, B6, bLine(3, 0, 9));
-    // the driver and the fireman walk up and climb aboard, then off it goes
-    const go = Math.max(0, k - 3), x = 5 + go * go * .6;
-    bTrain(g, 'ten', x, 3, 1, [{ k: 'coal', load: 1 }]);
-    if (k < 3) {
-      const wx = Math.min(4.1, .5 + k * 1.4), b = Math.round(Math.sin(now / 120));
-      g.drawImage(spr('worker'), Math.round(wx * T), 3 * T - 6 + b);
-      g.drawImage(spr('worker', { colors: { ...C, b: C.r, y: C.D } }), Math.round((wx - .6) * T), 3 * T - 6 - b);
-    }
-    // the clock at midnight: payday
-    g.fillStyle = C.k; g.fillRect(118, 3, 38, 12); g.fillStyle = '#3a3228'; g.fillRect(119, 4, 36, 10);
-    RDG.text(g, k < 5 ? '11:00' : '0:00', 122, 7, C.y);
-    if (k >= 5) { const up = (k - 5) * 6; g.fillStyle = C.k; g.fillRect(124, 20 - up, 22, 7); RDG.text(g, '-5', 129, 21 - up, '#ffb0a0'); }
-  } },
-  { title: STR.book.sched[0], text: STR.book.sched[1], loop: 8, draw(g, k) {
-    bScene(g, B6, bLine(3, 2, 7)); drawPlace(g, 'farm', 0, 32); drawPlace(g, 'oak', 128, 32);
-    // the schedule board: two stops, the next one marked
-    const toTown = k % 8 < 4, x = toTown ? 4.4 + clamp((k % 4) / 3, 0, 1) * 3.6 : 8 - clamp((k % 4) / 3, 0, 1) * 3.6;
-    g.fillStyle = C.k; g.fillRect(52, 2, 56, 22); g.fillStyle = '#3a3228'; g.fillRect(53, 3, 54, 20);
-    RDG.text(g, '1 FARM', 58, 6, toTown ? '#8a8478' : C.y); RDG.text(g, '2 OAKVILLE', 58, 14, toTown ? C.y : '#8a8478');
-    g.fillStyle = C.y; g.fillRect(55, toTown ? 15 : 7, 2, 3);
-    if (toTown) bTrain(g, 'american', x, 3, 1, [{ k: 'grain', load: 1 }]);
-    else bTrain(g, 'american', x - trainLen({ kind: 'american', cars: [{ k: 'grain' }] }), 3, -1, [{ k: 'grain' }], null, true);
-  } },
-  { title: STR.book.trouble[0], text: STR.book.trouble[1], loop: 7, draw(g, k, now) {
-    const rows = ['hhhh......', 'hhhhh.....', 'hhhhh.....', '..........', '..........', '..........'];
-    bScene(g, rows, bLine(3, 0, 9));
-    const rock = k < 4.2, x = k < 1 ? 1 + k * 3 : k < 4.6 ? 4 : 4 + (k - 4.6) * 3;
-    bTrain(g, 'ten', x, 3, 1, [{ k: 'coal', load: 1 }, { k: 'logs', load: 1 }]);
-    if (rock) { const s = spr('rock'); g.drawImage(s, 5 * T + 8 - (s.width >> 1), 3 * T + 8 - (s.height >> 1) - (k < .6 ? Math.round((.6 - k) * 30) : 0)); }
-    if (k > 1.4 && k < 4.4) { const b = Math.round(Math.sin(now / 200)); g.drawImage(spr('worker'), 5 * T - 3, 3 * T + 2 + b); g.drawImage(spr('worker'), 6 * T - 2, 3 * T + 4 - b); }
-  } },
-  { title: STR.book.shed[0], text: STR.book.shed[1], loop: 6, draw(g, k, now) {
-    const tr = bLine(3, 0, 9);
-    bScene(g, B6, tr);
-    const x = -1 + k / 6 * 12, past = x - HALF > 5.5;
-    // the train goes in one end of the shed and comes out mended
-    bTrain(g, 'mogul', x, 3, 1, [{ k: 'goods', load: 1 }], fx => fx >= 5 && fx < 6);
-    drawShed(g, 5 * T, 3 * T, 10);
-    const ex = (x - HALF) * T;
-    if (ex < 5 * T || ex > 6 * T) g.drawImage(spr(past ? 'star' : 'wrench'), Math.round(ex) - 3, 3 * T - 8 + Math.round(Math.sin(now / 250)));
-  } },
-  { title: STR.book.drive[0], text: STR.book.drive[1], loop: 6, draw(g, k) {
-    bScene(g, B6, bLine(3, 0, 9));
-    const x = -1 + (k / 6) ** 2 * 12;
-    bTrain(g, 'express', x, 3, 1, [{ k: 'people', load: 1 }]);
-    for (let i = 0; i < 4; i++) { const px = (x - .2 - i * .4) * T, r = 1.5 + i; g.fillStyle = `rgba(240,240,236,${.8 - i * .18})`; g.fillRect(Math.round(px - r), Math.round(3 * T + 8 - r - i * 3), Math.round(r * 2), Math.round(r * 2)); }
-    const lvl = Math.min(3, Math.floor(k / 1.6)); g.fillStyle = C.k; g.fillRect(4, 4, 40, 8); g.fillStyle = C.r; g.fillRect(5, 5, lvl / 3 * 38, 6);
-  } },
-];
-let bookFrom = 'help';
-const book = RDG.book({ w: BW * T, h: BH * T, pages: BOOK, labels: STR.book.labels, onClose: () => bookFrom === 'title' ? pickCard() : closeCard() });
-function openBook(from, page = 0) { bookFrom = from; openCard('<div id="book"></div>'); book.show($('#book'), page); }
-// Someone who saw the book before round 3 (12 Dec) gets one card about
-// what's new, which opens the book at the first new page: the land, then
-// round 2's duties, crew, schedules, trouble and sheds after it. `seenVer`
-// is the round of the book a device has been shown (round 2 kept `seenNew`).
-// Round 4 added the Make a map page: a device shown round 3's book starts
-// the news there instead.
-const BOOK_VER = 6, NEW_FROM = { 3: 'maker', 4: 'trials', 5: 'trials' };
-let NEW_PAGE = BOOK.findIndex(p => p.id === 'land');
-function newsCard() {
-  openCard(`<h2 id="cardTitle">${t('book.newT')}</h2><p>${t('book.news')}</p><div class="row"><button class="btn" type="button" data-act="close">${t('book.start')}</button><button class="btn go" type="button" data-act="bookNew">${t('book.open')}</button></div>`);
-}
-function welcomeCard() {
-  openCard(`<h2 id="cardTitle">${t('book.welcomeT')}</h2><p>${t('book.welcome', { n: BOOK.length })}</p><div class="row"><button class="btn" type="button" data-act="close">${t('book.start')}</button><button class="btn go" type="button" data-act="book">${t('book.open')}</button></div>`);
-}
+// How to play (the picture book, BOOK, openBook, the welcome and news
+// cards) is in book.js, loaded last (23 Dec).
 
 // ---------- The loop ----------
 let makeT = {}, last = 0, saveT = 0;
@@ -2483,5 +2297,5 @@ addEventListener('pagehide', save);
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
 // ---------- Start ----------
-useMap(null); hud(); resize(); pickCard();
+useMap(null); hud(); resize(); titleScreen();
 requestAnimationFrame(frame);

@@ -8,6 +8,8 @@
 // picture and moves the name into a label under it.
 Object.assign(T, {
   poke: 'Poke him',
+  titleText: `Thanksgiving with ${NAME}. Feed him, pull his finger, and fart your way through the house, a restaurant, a wedding, the movies, date night and his night shift as a plumber. He says it wasn't the cheese.`,
+  titleHome: '← All games', titleBack: 'Back',
   pokeLines: ['Excuse me.', 'It wasn\'t the cheese.', 'Pull my finger next time.', 'Better out than in.', 'That one\'s been waiting.', 'Must be the turkey.'],
 });
 
@@ -86,3 +88,24 @@ Object.assign(T, {
     clearTimeout(busy); busy = setTimeout(() => { pim.src = FACE; say.hidden = true; }, 1800);
   };
 })();
+
+// The title screen (decided 23 Dec, #68): the game opens on its name, its
+// home card picture and line, then Play goes on to the scene of places. The
+// scene stays up under it (its card out of sight, its dimming kept), so every
+// key guard that checks #startCover still holds while the title is up; it's
+// inert so Tab and a screen reader stay on the title. The scene's own ← All games link (Randi, 22 Nov: "no exit on
+// that screen") is on the title now, and Back takes its place. No picture
+// book yet, so no How to play button.
+const TITLE = RDG.card({ cover: '#titleCover', card: '#titleCard',
+  onOpen: () => { $('#startCover').inert = true; $('#startCover').classList.add('underTitle'); },
+  onClose: () => { $('#startCover').inert = false; $('#startCover').classList.remove('underTitle'); } });
+function titleScreen() {
+  RDG.title(TITLE, { name: 'Feed the Fart', text: T.titleText, onPlay: () => { TITLE.close(); $('#startBtn').focus(); }, labels: { home: T.titleHome } });
+}
+$('#toTitle').textContent = T.titleBack;
+$('#toTitle').onclick = titleScreen;
+// Escape on the scene goes back to the title, like Back
+addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('#startCover').hidden && !TITLE.isOpen() && !document.querySelector('dialog[open]')) { e.preventDefault(); titleScreen(); }
+});
+titleScreen();

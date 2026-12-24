@@ -380,7 +380,11 @@ function dirInput() {
 }
 const playing = () => screen === 'play' && $('#cover').hidden;
 addEventListener('keydown', e => {
-  if (screen === 'title') { if ($('#cover').hidden) { if (!e.repeat) startPressed(); e.preventDefault(); } return; }
+  if (screen === 'title') {
+    if ($('#cover').hidden) { if (!e.repeat) startPressed(); e.preventDefault(); }
+    else if (e.key === 'Escape' && $('#who')) { titleScreen(); e.preventDefault(); }   // Pick a file goes back to the title screen
+    return;
+  }
   if (!playing()) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (KEYDIR[k]) { held.add(k); lastDir = k; if (!e.repeat && P) P.queued = KEYDIR[k]; e.preventDefault(); return; }
@@ -937,14 +941,32 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) save(
 let screen = 'title';
 function startPressed() {
   if (screen !== 'title' || !$('#cover').hidden) return;
-  sfx.start(); showWho();
+  sfx.start(); titleScreen();
+}
+// The title screen (#68, 23 Dec, Randi: every game opens on its name, its
+// home card picture and what it's about, with How to play there). PRESS START
+// stays as the way in and the title screen comes up over it, then Play goes
+// on to Pick a file. It's the kit's look (.rdg-title) on this game's own
+// card, since Ant Farm's cards aren't on RDG.card yet.
+const TITLE = {
+  name: 'Ant Farm',
+  text: 'Be a worker ant in a glass ant farm. Dig tunnels, bring food home and raise the colony, and fill a field notebook with real ant facts. Designed by our oldest kid tester.',
+  allGames: '← All games', howto: 'How ants live', play: 'Play', back: 'Back',
+};
+function titleScreen() {
+  card(`<div class="rdg-title"><h2>${TITLE.name}</h2><img class="rdg-title-art" src="card.png" alt=""><p class="rdg-title-text">${TITLE.text}</p>
+    <div class="row"><a class="btn rdg-title-home" href="../">${TITLE.allGames}</a><button class="btn" type="button" id="tHow">${TITLE.howto}</button><button class="btn go" type="button" id="tPlay">${TITLE.play}</button></div></div>`);
+  $('#tHow').onclick = () => openGuide(0, titleScreen);
+  $('#tPlay').onclick = showWho;
+  setTimeout(() => $('#tPlay')?.focus(), 0);   // card() focuses the first button; Play is the way in
 }
 // Pick a file comes after PRESS START, as in Bread, and never opens the last
 // file by itself, so Menu (a reload) brings it back. The file pill goes back
 // to it from a farm: the farm is saved and play stops first.
 function showWho() {
   if (screen === 'play') { save(); screen = 'title'; $('#help').hidden = true; $('#helpBtn').setAttribute('aria-expanded', 'false'); ['#hAnts', '#hFood', '#bookBtn', '#helpBtn', '#ctrl'].forEach(s => $(s).hidden = true); }
-  card('<h2>Pick a file</h2><div id="who"></div>');
+  card(`<h2>Pick a file</h2><div id="who"></div>${screen === 'title' ? `<div class="row"><button class="btn" type="button" id="whoTitle">${TITLE.back}</button></div>` : ''}`);
+  if ($('#whoTitle')) $('#whoTitle').onclick = titleScreen;
   SaveFiles.mount($('#who'), {
     game: KEY,
     summary: d => {

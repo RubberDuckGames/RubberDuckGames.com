@@ -2,7 +2,9 @@
 // {placeholders} so a translation can reorder them.
 const STR = {
   title: 'Frost Runes',
-  intro: 'You are a tiny forager on a frosted log at sunrise. Gather the ice crystals before the sun melts them, and find out where the paths go.',
+  // the home card's line, which lives on the title screen now (23 Dec)
+  titleText: 'A tiny forager on a frosted log at sunrise. Walk the road and its hidden ways down, follow the runes into a tangle of moss and stone, pick the crystals before the sun melts them, and free the frostbit beetles or shatter them.',
+  play: 'Play', allGames: '← All games', back: 'Back',
   pickFile: 'Pick a file',
   fileNew: 'New',
   fileSum: 'Day {d} · {m} coins',

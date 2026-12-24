@@ -74,14 +74,13 @@ function rideItemsOn(c, r, items) {
   items.push({ y: sy + 15, f: () => { c.fillStyle = '#4a2c14'; c.fillRect(sx + 1, sy - 6, 2, 10); c.fillRect(sx + 3 * T - 3, sy - 6, 2, 10); for (let i = 0; i < 3 * T + 4; i++) { c.fillStyle = (i >> 2) % 2 ? '#fff' : '#c8372d'; c.fillRect(sx - 2 + i, sy - 11, 1, 5); } } });
 }
 let bookFrom = 'help';
-const book = RDG.book({ w: BW, h: BH, pages: BOOK.map((p, i) => ({ ...p, title: STR.bookP[i][0], text: STR.bookP[i][1] })), labels: STR.book.labels, onClose: () => { if (bookFrom === 'title') titleCard(); else closeCard(); } });
+const book = RDG.book({ w: BW, h: BH, pages: BOOK.map((p, i) => ({ ...p, title: STR.bookP[i][0], text: STR.bookP[i][1] })), labels: STR.book.labels, onClose: () => { if (bookFrom === 'title') titleScreen(); else closeCard(); } });
 function openBook(from) {
   if (mode === 'ride') return;
   bookFrom = from;
   openCard('<div id="book"></div>', '[data-book=next]', false, '[data-book=close]');
   book.show($('#book'), 0);
 }
-ACT.titleBook = () => openBook('title');
 ACT.welcomeBook = () => openBook('welcome');
 
 // ---------- the start ----------
@@ -89,4 +88,4 @@ ACT.welcomeBook = () => openBook('welcome');
 // puts the tool down or leaves Hills, Start is Menu, Select is How to play.
 RDG.pad({ standard: true, l: 'q', r: 'e', zl: 'q', zr: 'e' });
 $('#zoomIn').setAttribute('aria-label', t('zoomIn')); $('#zoomOut').setAttribute('aria-label', t('zoomOut'));
-resize(); hud(); titleCard(); requestAnimationFrame(frame);
+resize(); hud(); titleScreen(); requestAnimationFrame(frame);

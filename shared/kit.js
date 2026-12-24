@@ -12,6 +12,7 @@
 //   RDG.text(ctx, '$250', x, y, '#fff');                // the 3 x 5 pixel font
 //   RDG.book({ pages }).show(el, 0);                     // How to play, a picture book
 //   RDG.howto(() => openBook('help'));                   // Menu's How to play opens it
+//   RDG.title(card, { name, text, onPlay, onHowto });    // the title screen every game opens on
 //   const card = RDG.card(); card.open(html);            // a card over the game
 //   RDG.zoom({ get, set, buttons: ['#zoomIn', '#zoomOut'], on: '#cv' }); // zoom in and out
 const RDG = (() => {
@@ -510,6 +511,37 @@ const RDG = (() => {
   let howtoFn = null;
   const howto = fn => { if (fn) howtoFn = fn; return howtoFn; };
 
+  // ---------- The title screen ----------
+  // Every game opens here (decided 23 Dec, Randi: "instead of landing in the
+  // game with a pick a plyer, they land on game title screen with more info
+  // and the how to play books"). The home page's cards went down to a
+  // picture and a name, so the lines that said what a game is moved here.
+  //   RDG.title(card, { name, text, list, art, onPlay, onHowto, labels })
+  //   card:    the game's RDG.card
+  //   name:    the game's name; text: one or two lines on what you do
+  //   list:    places or modes, optional (Treasure Trail's four places)
+  //   art:     a picture's address, the game's card.png by default (its home
+  //            card picture), or false for none
+  //   onPlay:  Play, which goes on to Pick a file
+  //   onHowto: How to play, the picture book; no button if there's no book
+  //   labels:  { play, howto, home } in the game's own words
+  // ← All games sits on the left and Play on the right, the go button,
+  // focused. The card can't be closed by Escape: it's the way in.
+  function title(cardKit, opt = {}) {
+    const L = { play: 'Play', howto: 'How to play', home: '← All games', ...(opt.labels || {}) };
+    const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const art = opt.art === false ? '' : `<img class="rdg-title-art" src="${esc(opt.art || 'card.png')}" alt="">`;
+    const list = opt.list && opt.list.length ? `<ul class="rdg-title-list">${opt.list.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+    cardKit.open(`<div class="rdg-title"><h2 id="cardTitle">${esc(opt.name || document.title.split(' · ')[0])}</h2>${art}<p class="rdg-title-text">${esc(opt.text || '')}</p>${list}
+      <div class="row"><a class="btn rdg-title-home" href="../">${esc(L.home)}</a>${opt.onHowto ? `<button class="btn" type="button" data-rdgt="howto">${esc(L.howto)}</button>` : ''}<button class="btn go" type="button" data-rdgt="play">${esc(L.play)}</button></div></div>`, { esc: false, focus: '[data-rdgt="play"]' });
+    const box = document.querySelector('.rdg-title');
+    box.addEventListener('click', e => {
+      const a = e.target.closest('[data-rdgt]')?.dataset.rdgt; if (!a) return;
+      e.stopPropagation();
+      if (a === 'play') opt.onPlay && opt.onPlay(); else opt.onHowto && opt.onHowto();
+    });
+  }
+
   // ---------- Cards ----------
   // One card for every game (#68, 18 Dec). A review of all 18 games found 17
   // home-made card systems that disagreed on Escape (it worked in 4), on a
@@ -649,5 +681,5 @@ const RDG = (() => {
     return { step, update, pinching: () => !!p };
   }
 
-  return { sound, stick, noZoom, pad, buttons, sprite, tile, text, textWidth, rpc, played, book, howto, card, menuOpen, zoom };
+  return { sound, stick, noZoom, pad, buttons, sprite, tile, text, textWidth, rpc, played, book, howto, title, card, menuOpen, zoom };
 })();

@@ -50,6 +50,10 @@ canvas{display:block;width:100%;min-width:46rem;height:auto;image-rendering:pixe
 .card h3{margin:0;font-family:"Press Start 2P",monospace;font-size:.7rem;line-height:1.6}
 .card p{margin:.4rem 0}
 .card ul{margin:.4rem 0;padding-left:1.2rem}
+/* the title screen (RDG.title, 23 Dec): only Play is .go, so the others take
+   the quiet look, and the card is wider so its three buttons fit on a row */
+.card:has(.rdg-title){max-width:36rem}
+.rdg-title .btn:not(.go){background:var(--panel);color:var(--ink);border:2px solid var(--line)}
 .lvl{border:2px solid var(--line);margin:.8rem 0 0;padding:.5rem .8rem}
 .lvl legend{font-family:"Press Start 2P",monospace;font-size:.6rem;color:var(--accent);padding:0 .3rem}
 .lvl label{display:block;padding:.3rem 0;cursor:pointer}

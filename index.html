@@ -33,221 +33,115 @@
     <p class="tag">Games for kids, by kids.</p>
   </header>
 
-  <!-- Decided 5 Nov: the games are in order by name.
+  <!-- Decided 23 Dec (Randi): the games sit in sections by kind (Battle,
+       Build and run, Explore, Quick play), in order by name inside each
+       (decided 5 Nov), on small cards three to a row (two on a phone): the
+       picture and the name, the whole card the link in. The descriptions
+       moved to each game's own title screen. A new game goes into the
+       section it fits.
        Decided 28 Nov: data-building on a card puts the Still building sticker
-       on its screen and adds "still building" to its Play link for screen
+       on its picture and adds "still building" to its link for screen
        readers (home.css). No sticker means the game is complete.
-       Decided 9 Dec: Frost Runes, Treasure Trail and Zombies of Tomorrow are
-       off the home page while their builds run long. They are still released
-       and play at their own links (frost-world/, treasure-trail/,
-       zombies-of-tomorrow/); to bring one back, restore its card from git.
-       20 Dec: Frost Runes is back (Randi, for a tester), with the sticker. -->
-  <section class="game ant">
-    <h2 class="marquee">Ant Farm</h2>
-    <div class="cab">
-      <figure class="screen pixel"><img src="ant-farm/card.png" alt="" width="640" height="384"></figure>
-      <div class="info">
-        <p>Be a worker ant in a glass ant farm. Dig tunnels, bring food home and raise the colony, and fill a field notebook with real ant facts. Designed by our oldest kid tester.</p>
-        <a class="play" href="ant-farm/">Play <svg class="go" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1.5 8.5 5 2 8.5z"/></svg><span class="sr"> Ant Farm</span></a>
-      </div>
+       Decided 9 Dec: Treasure Trail and Zombies of Tomorrow are off the home
+       page while their builds run long; they still play at their own links.
+       Frost Runes came back on 20 Dec, with the sticker. -->
+  <section class="shelf">
+    <h2 class="kind">Battle</h2>
+    <div class="row">
+      <article class="game armor">
+        <figure class="screen"><img src="armor-lab/card.png" alt="" width="640" height="384"></figure>
+        <h3 class="marquee"><a class="play" href="armor-lab/">Armor Lab<span class="sr"></span></a></h3>
+      </article>
+      <article class="game cq">
+        <figure class="screen pixel"><img src="conquest/card.png" alt="" width="640" height="384"></figure>
+        <h3 class="marquee"><a class="play" href="conquest/">Conquest<span class="sr"></span></a></h3>
+      </article>
+      <article class="game mf">
+        <figure class="screen"><img src="math-force/card.png" alt="" width="800" height="500"></figure>
+        <h3 class="marquee"><a class="play" href="math-force/">Math Force<span class="sr"></span></a></h3>
+      </article>
+      <article class="game md">
+        <figure class="screen pixel"><img src="missions/card.png" alt="" width="640" height="384"></figure>
+        <h3 class="marquee"><a class="play" href="missions/">Mission Directive<span class="sr"></span></a></h3>
+      </article>
     </div>
   </section>
 
-  <section class="game armor">
-    <h2 class="marquee">Armor Lab</h2>
-    <div class="cab">
-      <figure class="screen"><img src="armor-lab/card.png" alt="" width="640" height="384"></figure>
-      <div class="info">
-        <p>Design your own suit of armor in a glowing 3D lab: knight, soldier, trooper or flying power suit, with a buddy in armor too. Build it, then test it against a practice robot. Designed with our middle kid tester.</p>
-        <a class="play" href="armor-lab/">Play <svg class="go" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1.5 8.5 5 2 8.5z"/></svg><span class="sr"> Armor Lab</span></a>
-      </div>
+  <section class="shelf">
+    <h2 class="kind">Build and run</h2>
+    <div class="row">
+      <article class="game ant">
+        <figure class="screen pixel"><img src="ant-farm/card.png" alt="" width="640" height="384"></figure>
+        <h3 class="marquee"><a class="play" href="ant-farm/">Ant Farm<span class="sr"></span></a></h3>
+      </article>
+      <article class="game bp">
+        <figure class="screen pixel"><img src="blueprint/card.png" alt="" width="640" height="384"></figure>
+        <h3 class="marquee"><a class="play" href="blueprint/">Blueprint<span class="sr"></span></a></h3>
+      </article>
+      <article class="game coc">
+        <figure class="screen pixel"><img src="coasters-of-chaos/card.png" alt="" width="640" height="384"></figure>
+        <h3 class="marquee"><a class="play" href="coasters-of-chaos/">Coasters of Chaos<span class="sr"></span></a></h3>
+      </article>
+      <article class="game flip">
+        <figure class="screen pixel"><img src="pawn-shop/card.png" alt="" width="640" height="384"></figure>
+        <h3 class="marquee"><a class="play" href="pawn-shop/">The Flip Shop<span class="sr"></span></a></h3>
+      </article>
+      <article class="game pol">
+        <figure class="screen pixel"><img src="pixels-of-life/card.png" alt="" width="640" height="384"></figure>
+        <h3 class="marquee"><a class="play" href="pixels-of-life/">Pixels of Life<span class="sr"></span></a></h3>
+      </article>
+      <article class="game steam">
+        <figure class="screen pixel"><img src="steam-train/card.png" alt="" width="640" height="384"></figure>
+        <h3 class="marquee"><a class="play" href="steam-train/">Steam Line<span class="sr"></span></a></h3>
+      </article>
+      <article class="game zoo" data-building>
+        <figure class="screen pixel"><img src="zoo-doom/card.png" alt="" width="640" height="384"></figure>
+        <h3 class="marquee"><a class="play" href="zoo-doom/">Zoo Doom<span class="sr"></span></a></h3>
+      </article>
     </div>
   </section>
 
-  <section class="game room" data-building>
-    <h2 class="marquee">Barn Secrets</h2>
-    <div class="cab">
-      <figure class="screen pixel"><img src="barn-secrets/card.png" alt="" width="640" height="384"></figure>
-      <div class="info">
-        <p>A puzzle box of a barn, for older kids and grown-ups. Turn over fifty years of ranch and farm finds, find their hidden drawers, dials and latches, and put Doc, the old dentist&rsquo;s machine, back together. He gives hints if you crank him.</p>
-        <a class="play" href="barn-secrets/">Play <svg class="go" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1.5 8.5 5 2 8.5z"/></svg><span class="sr"> Barn Secrets</span></a>
-      </div>
+  <section class="shelf">
+    <h2 class="kind">Explore</h2>
+    <div class="row">
+      <article class="game room" data-building>
+        <figure class="screen pixel"><img src="barn-secrets/card.png" alt="" width="640" height="384"></figure>
+        <h3 class="marquee"><a class="play" href="barn-secrets/">Barn Secrets<span class="sr"></span></a></h3>
+      </article>
+      <article class="game bread">
+        <figure class="screen pixel"><img src="bread/card.png" alt="" width="576" height="352"></figure>
+        <h3 class="marquee"><a class="play" href="bread/">Bread the Corgi<span class="sr"></span></a></h3>
+      </article>
+      <article class="game frost" data-building>
+        <figure class="screen pixel"><img src="frost-world/card.png" alt="" width="640" height="384"></figure>
+        <h3 class="marquee"><a class="play" href="frost-world/">Frost Runes<span class="sr"></span></a></h3>
+      </article>
+      <article class="game pepper">
+        <figure class="screen pixel"><img src="mighty-pepper/card.png" alt="" width="640" height="384"></figure>
+        <h3 class="marquee"><a class="play" href="mighty-pepper/">The Mighty Pepper<span class="sr"></span></a></h3>
+      </article>
     </div>
   </section>
 
-  <section class="game bp">
-    <h2 class="marquee">Blueprint</h2>
-    <div class="cab">
-      <figure class="screen pixel"><img src="blueprint/card.png" alt="" width="640" height="384"></figure>
-      <div class="info">
-        <p>Design homes for picky clients. Draw the floor plan from above, then look from the side to put beds, stoves and windows in every room. Give the house a shake: anything with nothing under it falls down. Then walk through it in first person. A kid tester's idea.</p>
-        <a class="play" href="blueprint/">Play <svg class="go" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1.5 8.5 5 2 8.5z"/></svg><span class="sr"> Blueprint</span></a>
-      </div>
-    </div>
-  </section>
-
-  <section class="game bread">
-    <h2 class="marquee">Bread the Corgi</h2>
-    <div class="cab">
-      <figure class="screen pixel"><img src="bread/card.png" alt="" width="576" height="352"></figure>
-      <div class="info">
-        <p>Bread and her puppy friend Crumb ride to the pond, and Crumb runs off! Get through the park, swim out to find Crumb, and bring Crumb back. Win costumes and dress Bread up at home. Designed by one of our kid testers.</p>
-        <a class="play" href="bread/">Play <svg class="go" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1.5 8.5 5 2 8.5z"/></svg><span class="sr"> Bread the Corgi</span></a>
-      </div>
-    </div>
-  </section>
-
-  <section class="game coc">
-    <h2 class="marquee">Coasters of Chaos</h2>
-    <div class="cab">
-      <figure class="screen pixel"><img src="coasters-of-chaos/card.png" alt="" width="640" height="384"></figure>
-      <div class="info">
-        <p>Lay coaster track round your park, draw the hills and drops, and test it with a little car. Then open the gates. The coaster cars turn into bathtubs, a goat drives the steam train, and the snack stand erupts. Fix it, or make it sillier. Then ride your coaster yourself.</p>
-        <a class="play" href="coasters-of-chaos/">Play <svg class="go" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1.5 8.5 5 2 8.5z"/></svg><span class="sr"> Coasters of Chaos</span></a>
-      </div>
-    </div>
-  </section>
-
-  <section class="game cq">
-    <h2 class="marquee">Conquest</h2>
-    <div class="cab">
-      <figure class="screen pixel"><img src="conquest/card.png" alt="" width="640" height="384"></figure>
-      <div class="info">
-        <p>A war game you play in turns, like chess. Move your soldiers, tanks and big guns, take the cities to earn money, and win the whole map. Designed by our oldest kid tester, who drew every unit.</p>
-        <a class="play" href="conquest/">Play <svg class="go" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1.5 8.5 5 2 8.5z"/></svg><span class="sr"> Conquest</span></a>
-      </div>
-    </div>
-  </section>
-
-  <section class="game fart">
-    <h2 class="marquee">Feed the Fart</h2>
-    <div class="cab">
-      <figure class="screen pixel"><img src="feed-the-fart/card.png" alt="" width="640" height="384"></figure>
-      <div class="info">
-        <p>Thanksgiving with Uncle Stinky Butt. Feed him, pull his finger, and fart your way through the house, a restaurant, a wedding, the movies, date night and his night shift as a plumber. He says it wasn't the cheese.</p>
-        <a class="play" href="feed-the-fart/">Play <svg class="go" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1.5 8.5 5 2 8.5z"/></svg><span class="sr"> Feed the Fart</span></a>
-      </div>
-    </div>
-  </section>
-
-  <section class="game flip">
-    <h2 class="marquee">The Flip Shop</h2>
-    <div class="cab">
-      <figure class="screen pixel"><img src="pawn-shop/card.png" alt="" width="640" height="384"></figure>
-      <div class="info">
-        <p>Run your own little shop. Buy old finds at yard sales, spot the real treasure by eye, snap a photo to see what it&rsquo;s worth, then price it and haggle with customers. Make the rent. An idea from our oldest kid tester.</p>
-        <a class="play" href="pawn-shop/">Play <svg class="go" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1.5 8.5 5 2 8.5z"/></svg><span class="sr"> The Flip Shop</span></a>
-      </div>
-    </div>
-  </section>
-
-  <section class="game frost" data-building>
-    <h2 class="marquee">Frost Runes</h2>
-    <div class="cab">
-      <figure class="screen pixel"><img src="frost-world/card.png" alt="" width="640" height="384"></figure>
-      <div class="info">
-        <p>A tiny forager on a frosted log at sunrise. Walk the road and its hidden ways down, follow the runes into a tangle of moss and stone, pick the crystals before the sun melts them, and free the frostbit beetles or shatter them.</p>
-        <a class="play" href="frost-world/">Play <svg class="go" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1.5 8.5 5 2 8.5z"/></svg><span class="sr"> Frost Runes</span></a>
-      </div>
-    </div>
-  </section>
-
-  <section class="game mf">
-    <h2 class="marquee">Math Force</h2>
-    <div class="cab">
-      <figure class="screen"><img src="math-force/card.png" alt="" width="800" height="500"></figure>
-      <div class="info">
-        <p>The maze is glitching. Restore the Errors with your Debug Blaster and Wrench, and power every reload with quick math. Designed by one of our kid testers, for older kids.</p>
-        <a class="play" href="math-force/">Play <svg class="go" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1.5 8.5 5 2 8.5z"/></svg><span class="sr"> Math Force</span></a>
-      </div>
-    </div>
-  </section>
-
-  <section class="game pepper">
-    <h2 class="marquee">The Mighty Pepper</h2>
-    <div class="cab">
-      <figure class="screen pixel"><img src="mighty-pepper/card.png" alt="" width="640" height="384"></figure>
-      <div class="info">
-        <p>Pepper the cowgirl pup takes jobs from the Wanted board and wrangles the critters on the ranch, if she can keep her mind off tumbleweeds and boots. The ranch cats are not impressed. Starring our real pets.</p>
-        <a class="play" href="mighty-pepper/">Play <svg class="go" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1.5 8.5 5 2 8.5z"/></svg><span class="sr"> The Mighty Pepper</span></a>
-      </div>
-    </div>
-  </section>
-
-  <section class="game md">
-    <h2 class="marquee">Mission Directive</h2>
-    <div class="cab">
-      <figure class="screen pixel"><img src="missions/card.png" alt="" width="640" height="384"></figure>
-      <div class="info">
-        <p>Start at headquarters. Get the mission folder from the desk, pick your weapons off the wall, fly in by helicopter, blow up the target and fly back out. Designed by our oldest kid tester, who drew every soldier, weapon and building.</p>
-        <a class="play" href="missions/">Play <svg class="go" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1.5 8.5 5 2 8.5z"/></svg><span class="sr"> Mission Directive</span></a>
-      </div>
-    </div>
-  </section>
-
-  <section class="game pin">
-    <h2 class="marquee">Pinball</h2>
-    <div class="cab">
-      <figure class="screen pixel"><img src="pinball/card.png" alt="" width="640" height="384"></figure>
-      <div class="info">
-        <p>Two pinball tables: The Mighty Pepper's ranch and Zombies of Tomorrow. Ride the ramp, find the lost things under the house, and knock down the targets to reach the secret holes. Three balls, and a best score for each table on each save file. Our oldest kid tester asked for this one.</p>
-        <a class="play" href="pinball/">Play <svg class="go" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1.5 8.5 5 2 8.5z"/></svg><span class="sr"> Pinball</span></a>
-      </div>
-    </div>
-  </section>
-
-  <section class="game pol">
-    <h2 class="marquee">Pixels of Life</h2>
-    <div class="cab">
-      <figure class="screen pixel"><img src="pixels-of-life/card.png" alt="" width="640" height="384"></figure>
-      <div class="info">
-        <p>Build a creature out of cells, then let it live. It eats, moves, has babies, and some babies are born a little different. Change its world and watch what happens. Designed by our oldest kid tester.</p>
-        <a class="play" href="pixels-of-life/">Play <svg class="go" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1.5 8.5 5 2 8.5z"/></svg><span class="sr"> Pixels of Life</span></a>
-      </div>
-    </div>
-  </section>
-
-  <section class="game rodeo">
-    <h2 class="marquee">Rodeo</h2>
-    <div class="cab">
-      <figure class="screen pixel"><img src="rodeo/card.png" alt="" width="640" height="384"></figure>
-      <div class="info">
-        <p>Race the barrels, weave the poles and rope a steer against the clock. Best on a phone, turned sideways. Tested by real barrel racers.</p>
-        <a class="play" href="rodeo/">Play <svg class="go" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1.5 8.5 5 2 8.5z"/></svg><span class="sr"> Rodeo</span></a>
-      </div>
-    </div>
-  </section>
-
-  <section class="game steam">
-    <h2 class="marquee">Steam Line</h2>
-    <div class="cab">
-      <figure class="screen pixel"><img src="steam-train/card.png" alt="" width="640" height="384"></figure>
-      <div class="info">
-        <p>Lay track over hills and rivers, with tunnels, bridges and switches. Pick your steam engines and carry coal, logs, grain and crates between the towns, the farm, the mine and the port, where the ships come in. Run the trains, or hop in and drive one. Make your own maps and share them.</p>
-        <a class="play" href="steam-train/">Play <svg class="go" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1.5 8.5 5 2 8.5z"/></svg><span class="sr"> Steam Line</span></a>
-      </div>
-    </div>
-  </section>
-
-  <section class="game tug">
-    <h2 class="marquee">Tugboat Deliveries</h2>
-    <div class="cab">
-      <figure class="screen pixel"><img src="tugboat/card.png" alt="" width="640" height="384"></figure>
-      <div class="info">
-        <p>Drive a little tugboat around the harbor. Pick up animals and crates of fruit, and take them to the right dock. Just the arrow keys and the space bar. Designed by our youngest kid tester.</p>
-        <a class="play" href="tugboat/">Play <svg class="go" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1.5 8.5 5 2 8.5z"/></svg><span class="sr"> Tugboat Deliveries</span></a>
-      </div>
-    </div>
-  </section>
-
-  <section class="game zoo" data-building>
-    <h2 class="marquee">Zoo Doom</h2>
-    <div class="cab">
-      <figure class="screen pixel"><img src="zoo-doom/card.png" alt="" width="640" height="384"></figure>
-      <div class="info">
-        <p>Build a zoo with paths, pens, a pool and snack stands, then open the gates and watch it all go wrong. You ordered a lion and got five octopuses. The snack stand is on fire. Make it work anyway. Our oldest kid tester's idea.</p>
-        <a class="play" href="zoo-doom/">Play <svg class="go" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1.5 8.5 5 2 8.5z"/></svg><span class="sr"> Zoo Doom</span></a>
-      </div>
+  <section class="shelf">
+    <h2 class="kind">Quick play</h2>
+    <div class="row">
+      <article class="game fart">
+        <figure class="screen pixel"><img src="feed-the-fart/card.png" alt="" width="640" height="384"></figure>
+        <h3 class="marquee"><a class="play" href="feed-the-fart/">Feed the Fart<span class="sr"></span></a></h3>
+      </article>
+      <article class="game pin">
+        <figure class="screen pixel"><img src="pinball/card.png" alt="" width="640" height="384"></figure>
+        <h3 class="marquee"><a class="play" href="pinball/">Pinball<span class="sr"></span></a></h3>
+      </article>
+      <article class="game rodeo">
+        <figure class="screen pixel"><img src="rodeo/card.png" alt="" width="640" height="384"></figure>
+        <h3 class="marquee"><a class="play" href="rodeo/">Rodeo<span class="sr"></span></a></h3>
+      </article>
+      <article class="game tug">
+        <figure class="screen pixel"><img src="tugboat/card.png" alt="" width="640" height="384"></figure>
+        <h3 class="marquee"><a class="play" href="tugboat/">Tugboat Deliveries<span class="sr"></span></a></h3>
+      </article>
     </div>
   </section>
 

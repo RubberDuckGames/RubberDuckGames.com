@@ -200,3 +200,9 @@ svg.coma #him{display:none}
 .poke .puff{position:absolute;left:30%;top:62%;width:2rem;height:1.4rem;border-radius:50%;opacity:.75;pointer-events:none;animation:pokePuff 1.2s ease-out forwards}
 @keyframes pokePuff{to{transform:translate(-1.6rem,-1rem) scale(2.6);opacity:0}}
 @media (prefers-reduced-motion:reduce){.poke .puff{animation-duration:.01s}.item img{transition:none}}
+/* The title screen (start.js): the scene's cover under it already dims the
+   page, so only the scene's card is hidden; its All games link wears the
+   plain button, as on the scene */
+#titleCover{background:none}
+#startCover.underTitle>.card{visibility:hidden}
+.rdg-title .rdg-title-home{background:var(--panel);color:var(--ink);border:2px solid var(--ink)}

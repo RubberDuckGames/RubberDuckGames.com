@@ -50,7 +50,9 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 // ---------- Words ----------
 const STR = {
   title: 'Blueprint',
-  intro: 'Design homes for picky clients. Draw the floor plan, decorate the rooms, and make sure it stands up.',
+  // the home card's line, which lives on the title screen now (23 Dec)
+  titleText: 'Design homes for picky clients. Draw the floor plan from above, then look from the side to put beds, stoves and windows in every room. Give the house a shake: anything with nothing under it falls down. Then walk through it in first person. A kid tester\'s idea.',
+  play: 'Play', allGames: '← All games', back: 'Back',
   pickFile: 'Pick a file',
   fileNew: 'Nobody has moved in yet',
   fileSum: '{n} of {of} clients moved in · {s} ★',
@@ -1369,7 +1371,7 @@ $('#card').addEventListener('click', e => {
   else if (a === 'board') boardCard();
   else if (a === 'job') startJob(b.dataset.job);
   else if (a === 'book') openBook('welcome');
-  else if (a === 'titleBook') openBook('title');
+  else if (a === 'toTitle') titleScreen();
   else if (a === 'plot') { const P = PLOTS[b.dataset.k]; if (P && resizeBuild(B, P.w, P.dp)) { SFX.place(); floor = 0; cut = 0; save(); renderPanel(); clientCard(job); } }
 });
 
@@ -1385,11 +1387,22 @@ function useFile(n, m) {
   SaveFiles.badge($('#whoBtn'), n, m);
   save();
 }
-function pickCard() {
-  if (anim) return;
+// The game opens on the kit's title screen (23 Dec): what the game is, How
+// to play and Play, then Pick a file. The intro and How to play used to sit
+// on top of Pick a file.
+function titleOff() {
   mode = 'title'; B = null; hud(); renderPanel(); toggleHelp(false);
   stage.hidden = true; $('#zoom').hidden = true; $('#pad').hidden = true;
-  openCard(`<h2 id="cardTitle">${t('title')}</h2><img class="bigpic" src="${picSrc('floors')}" alt=""><p>${t('intro')}</p><div class="row"><button class="btn" type="button" data-act="titleBook">${t('book.open')}</button></div><h3>${t('pickFile')}</h3><div id="who"></div>`);
+}
+function titleScreen() {
+  if (anim) return;
+  titleOff();
+  RDG.title(CARD, { name: t('title'), text: t('titleText'), onPlay: pickCard, onHowto: () => openBook('title'), labels: { play: t('play'), howto: t('book.open'), home: t('allGames') } });
+}
+function pickCard() {
+  if (anim) return;
+  titleOff();
+  openCard(`<h2 id="cardTitle">${t('title')}</h2><img class="bigpic" src="${picSrc('floors')}" alt=""><h3>${t('pickFile')}</h3><div id="who"></div><div class="row"><button class="btn" type="button" data-act="toTitle">${t('back')}</button></div>`, null, 'toTitle');
   SaveFiles.mount($('#who'), { game: KEY, summary: fileSum, onPick: (n, m) => {
     useFile(n, m);
     startJob(S.at, false);
@@ -1480,7 +1493,7 @@ const BOOK = [
   } },
 ].map(p => ({ title: STR.book[p.key][0], text: STR.book[p.key][1], loop: p.loop, draw: (g, k) => p.draw(g, k) }));
 let bookFrom = null;
-const book = RDG.book({ w: BKW, h: BKH, pages: BOOK, labels: STR.book.labels, onClose: () => bookFrom === 'title' ? pickCard() : closeCard() });
+const book = RDG.book({ w: BKW, h: BKH, pages: BOOK, labels: STR.book.labels, onClose: () => bookFrom === 'title' ? titleScreen() : closeCard() });
 function openBook(from) { bookFrom = from; openCard('<div id="book"></div>'); book.show($('#book'), 0); }
 function welcomeCard() {
   openCard(`<h2 id="cardTitle">${t('book.welcomeT')}</h2><p>${t('book.welcome', { n: BOOK.length })}</p><div class="row"><button class="btn" type="button" data-act="close">${t('book.start')}</button><button class="btn go" type="button" data-act="book">${t('book.open')}</button></div>`);
@@ -1553,5 +1566,5 @@ RDG.noZoom(() => mode === 'build' && !cardOpen(), ['#cv', '#pad']);
 RDG.pad({ a: ' ', b: 'Escape', x: 'v', y: 'h', select: 'h', l: '[', r: ']', zl: 'q', zr: 'e', start: 't', stick: walkStick });
 
 // ---------- Start ----------
-hud(); pickCard();
+hud(); titleScreen();
 requestAnimationFrame(frame);

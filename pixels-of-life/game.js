@@ -1035,4 +1035,40 @@ function runFrame(now) {
 }
 newWorld(); fit(); showStats();
 requestAnimationFrame(frame);
-openBuilder();
+// The title screen (decided 23 Dec, #68): the game opens on its name, its
+// home card picture and line, then Play goes on to the builder, where it
+// used to open. The game's cards are <dialog>s, not RDG.card, so this is
+// RDG.title's markup in a dialog of its own. Escape can't close it: it's the
+// way in. How to play opens the picture book over it (since 23 Dec).
+const titleDlg = $('#titleDlg');
+// Chrome lets a second Escape close a dialog whatever cancel says, so a close
+// that wasn't Play opens it again.
+let played = false;
+titleDlg.addEventListener('cancel', e => e.preventDefault());
+titleDlg.addEventListener('close', () => { if (!played) { titleDlg.showModal(); $('#titlePlay').focus(); } });
+$('#titlePlay').onclick = () => { played = true; titleDlg.close(); openBuilder(); };
+titleDlg.showModal(); $('#titlePlay').focus();
+
+// How to play, the picture book (book.js, 23 Dec). The game's cards are
+// <dialog>s, so the book gets one of its own, opened over whatever it came
+// from (the title, the ? help, or nothing, from Menu), and closing it lands
+// back there. The book is made on first open, since book.js loads after this.
+const bookDlg = $('#bookDlg');
+let book = null, bookBack = null;
+function openBook(from) {
+  book = book || RDG.book({ w: 200, h: 120, scale: 2, pages: POLBOOK.pages(), labels: POLBOOK.labels, onClose: closeBook });
+  bookBack = from === 'title' ? $('#titleBook') : from === 'help' && $('#helpDlg').open ? $('#helpBook') : null;
+  if (!bookDlg.open) bookDlg.showModal();
+  book.show($('#book'), 0);
+}
+function closeBook() {
+  if (!bookDlg.open) return;
+  bookDlg.close();
+  if (bookBack && bookBack.isConnected) bookBack.focus(); else cv.focus();
+}
+// Escape is the book's own Close; the dialog's cancel would close it a
+// second way, without the focus going back
+bookDlg.addEventListener('cancel', e => { e.preventDefault(); closeBook(); });
+$('#titleBook').onclick = () => openBook('title');
+$('#helpBook').onclick = () => openBook('help');
+RDG.howto(() => openBook('help'));

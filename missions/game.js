@@ -135,8 +135,8 @@ const TUNE = {
 // ---- Words on screen ----
 const STR = {
   title: 'Mission Directive',
-  titleSub: 'Start at headquarters. Get the mission folder, pick your weapons, fly in, hit the target and fly out.',
-  start: 'Start',
+  titleText: 'Start at headquarters. Get the mission folder from the desk, pick your weapons off the wall, fly in by helicopter, blow up the target and fly back out. Designed by our oldest kid tester, who drew every soldier, weapon and building.',
+  play: 'Play', allGames: '← All games', backBtn: 'Back',
   pickFile: 'Pick a file',
   fileSum: '${money} · Missions: {n}',
   folderTab: 'Mission {n}',
@@ -872,6 +872,9 @@ addEventListener('keydown', e => {
   // on a card, E (Use in play) presses the card's main button too
   if (!cover.hidden) {
     if (e.key.toLowerCase() === 'e' && !e.repeat) { const b = card.querySelector('.row .btn:last-child'); if (b && !b.disabled) b.click(); }
+    // Escape on Pick a file goes back to the title screen (a controller's B
+    // is Escape through RDG.pad); no other card here answers Escape yet
+    if (e.key === 'Escape' && !e.repeat) { const b = document.getElementById('toTitle'); if (b) b.click(); }
     return;
   }
   if (RDG.menuOpen()) return;
@@ -1803,20 +1806,23 @@ function hud() {
   if (on) al.textContent = t('alarmPill');
 }
 
-function titleCard() {
+// The game opens on the kit's title screen (23 Dec), in place of its own
+// title card: the home card's picture and line, How to play and Play. This
+// game's cards aren't on RDG.card, and RDG.title only calls open(), so it's
+// handed one that draws into the game's own card. The keys line the old
+// title card had is in the ? help and on the weapons wall.
+function titleScreen() {
   phase = 'title'; G = null; L = MAPL; showHud(false);
-  const touch = matchMedia('(pointer:coarse)').matches;
-  showCard(`<h1 id="cardTitle">${t('title')}</h1><p class="soft" style="text-align:center">${t('titleSub')}</p><p class="keys">${touch ? t('keysTouch') : t('keysDesk')}</p><div class="row">${btn('titleBook', t('howTo'), true)}${btn('go', t('start'))}</div>`);
-  on('titleBook', () => openBook('title'));
-  on('go', fileCard);
+  RDG.title({ open: html => showCard(html, 'title') }, { name: t('title'), text: t('titleText'), onPlay: fileCard, onHowto: () => openBook('title'), labels: { play: t('play'), howto: t('howTo'), home: t('allGames') } });
 }
-// Pick a file comes after the title card and before headquarters, every time
-// the page loads (Menu reloads it, so that's the way to another file). The
-// file pill in the bar comes back here, but only at headquarters: mid-mission
-// it would throw the mission away.
+// Pick a file comes after the title screen and before headquarters, every
+// time the page loads (Menu reloads it, so that's the way to another file).
+// The file pill in the bar comes back here, but only at headquarters:
+// mid-mission it would throw the mission away.
 function fileCard() {
   phase = 'title'; G = null; L = MAPL; showHud(false);
-  showCard(`<h2 id="cardTitle">${t('pickFile')}</h2><div id="who"></div>`);
+  showCard(`<h2 id="cardTitle">${t('pickFile')}</h2><div id="who"></div><div class="row">${btn('toTitle', t('backBtn'), true)}</div>`);
+  on('toTitle', titleScreen);
   SaveFiles.mount(document.getElementById('who'), { game: KEY, summary: d => t('fileSum', { money: d.money || 0, n: d.count || 0 }), onPick: (n, m) => { useFile(n, m); enterHq(); } });
   const f = card.querySelector('.file'); if (f) f.focus();
 }
@@ -2034,5 +2040,5 @@ function frame(now) {
     draw(now);
   } catch (e) { console.error(e); }
 }
-titleCard();
+titleScreen();
 requestAnimationFrame(frame);
