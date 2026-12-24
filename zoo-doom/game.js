@@ -73,6 +73,9 @@ const STR = {
     'Pick something to build, then tap the map. Visitors walk on paths, so every exhibit and stand needs a path next to it.',
     'Your zoo can get bigger: tap land with a FOR SALE sign to buy it. Drag the map to look around.',
     'Visitors need restrooms (under Stands). With none they go home early. Restrooms get messy too, so hire a janitor.',
+    'Food bowls get eaten up during the day. A zookeeper fills them, or tap the exhibit.',
+    'Animals get sick now and then, more in a messy exhibit. Hire a vet, or buy medicine on the exhibit\'s card.',
+    'Your crew get better the more days they work.',
     'Exhibits get dirty. Tap the STAFF building to hire zookeepers, who clean them, and janitors, who clean the paths.',
     'Move: tap an exhibit or a stand, then tap where it goes. It\'s free, and its animals, food, things and staff go with it.',
     'Tap an exhibit to order animals, put out food, and add rocks, water, a tree, a heat lamp, climbing ropes or a cave.',
@@ -145,11 +148,12 @@ const STR = {
   // the staff room: zookeepers and janitors (12 Dec, the testers' asks)
   crew: {
     title: 'Staff room', none: 'Nobody works here yet.',
-    jobs: { keeper: 'Zookeeper', janitor: 'Janitor' },
-    jobWhat: { keeper: 'Cleans the exhibits and catches loose animals.', janitor: 'Cleans up the paths (puddles, poop and litter) and the restrooms.' },
+    jobs: { keeper: 'Zookeeper', janitor: 'Janitor', vet: 'Vet' },
+    jobWhat: { keeper: 'Feeds the animals, cleans the exhibits and catches loose ones.', vet: 'Makes sick animals better.', janitor: 'Cleans up the paths (puddles, poop and litter) and the restrooms.' },
     hire: 'Hire {n} · ${c} a day', other: 'Someone else', letGo: 'Let go', wants: '{n} wants to be a {j}: "{line}"',
     looks: 'Looks after: {k}', anywhere: 'Every exhibit', change: 'Change', wageLine: '${c} a day',
-    say: { clean: 'SCRUB', caught: 'GOTCHA', mop: 'MOP', talk: 'WOW' },
+    say: { clean: 'SCRUB', caught: 'GOTCHA', mop: 'MOP', talk: 'WOW', feed: 'YUM', heal: 'GET WELL' },
+    level: 'Level {n}', levelUp: '{n} got better at the job! Level {l}.',
     quirks: {
       speedy: { line: 'I run everywhere. Even to the bathroom.', what: 'Walks twice as fast.' },
       sleepy: { line: 'I can sleep standing up.', what: 'Naps now and then. Tap them to wake them up.' },
@@ -160,6 +164,8 @@ const STR = {
     woke: '{n} woke up!', escaped: 'Oops! {n} left the gate open.',
   },
   loo: { codeBrown: 'Attention, zoo staff: we have a CODE BROWN on the paths!', accidents: 'Accidents on the paths: {n}. Build restrooms!', wentHome: '{n} visitors went home early. There was no bathroom!', oneHome: '1 visitor went home early. There was no bathroom!', clean: 'Restrooms: clean', messy: 'Restrooms: messy! A janitor cleans them, or tap them during the day.' },
+  // `ill`, not `sick`: STR.sick is the throwing-up mishap's, and the later key won
+  ill: { one: 'One animal here is sick.', some: '{n} animals here are sick.', medicine: 'Medicine · ${c}', better: 'All better!', caught: 'Achoo! {n} sick overnight. A vet can help.' },
   dirty: 'Messy! Poop is piling up. Tap the piles during the day, or tap the STAFF building to hire a zookeeper.',
   clean: 'Clean', staffBtn: 'Staff room',
   quirks: {
@@ -359,6 +365,7 @@ const STR = {
     // skipped itself, so visitors said "say.dirty" until the restrooms
     dirty: ['Ew, it smells in there.', 'Somebody needs to clean that.', 'So much poop!'],
     litter: ['Who dropped that?', 'Litter! Gross.'],
+    sickLook: ['Is that {s} okay?', 'Aw, the {s} has the sniffles.'],
     keeperTalk: ['A keeper told me a fun fact!', 'I learned something!'],
     soldOut: ['Aw, they\'re sold out.', 'Nothing left to buy!'],
     tooMuch: ['${p} for that?!', 'Way too much money.'],
@@ -443,7 +450,15 @@ const TUNE = {
   dirty: 45,         // from here an exhibit is Messy
   pile: 15,          // dirt in one poop pile; tapping one takes it away
   cleanRate: 8,      // dirt a keeper scrubs away a second
-  keeperWage: 12, janitorWage: 10,
+  keeperWage: 12, janitorWage: 10, vetWage: 15,
+  // the crew's second round (23 Dec, Randi's picks: feed, get better, a vet)
+  eatRate: .35,      // of a full bowl (100) a second, per animal
+  lowBowl: 30,       // a keeper comes to fill a bowl below this
+  levelAt: [3, 7, 12],   // days worked for levels 2, 3 and 4
+  levelPay: 2,       // more a day for each level
+  sickOdds: .04,     // each animal, each night (3 times in a messy exhibit)
+  medicine: 10,      // a dose from the exhibit's card
+  healTime: 3,       // seconds a vet spends on one animal
   litterOdds: .3,    // a visitor who buys something drops litter later
   // Restrooms (12 Dec, the testers: "we cant forget bathrooms for the guests")
   needOdds: .6,      // visitors who need to go, some time after paying
@@ -520,8 +535,20 @@ const priceOdds = (it, p) => clamp((it.fair / Math.max(1, p)) ** 1.3, .15, 1.4);
 // exhibits, janitors mop up what a mop could clear and pick up litter.
 // Without them it's tapping: piles in exhibits and litter on the paths.
 const CREW_QUIRKS = ['speedy', 'sleepy', 'talker', 'clumsy', 'tidy'];
-const crewWage = c => c.job === 'keeper' ? TUNE.keeperWage : TUNE.janitorWage;
+// Levels: every crew member gets better with days worked (`c.days`, one each
+// closing): faster on their feet and quicker at the job, and paid a little
+// more. Numbers ours.
+const lvl = c => 1 + TUNE.levelAt.filter(n => (c.days || 0) >= n).length;
+const crewWage = c => ({ keeper: TUNE.keeperWage, janitor: TUNE.janitorWage, vet: TUNE.vetWage })[c.job] + TUNE.levelPay * (lvl(c) - 1);
+const crewSpeed = c => 1 + .15 * (lvl(c) - 1);
+const crewSkill = c => 1 + .25 * (lvl(c) - 1);
+const palOf = job => job === 'keeper' ? KEEPER : job === 'vet' ? VET : JANITOR;
 const crewApplicant = (job, prev) => ({ name: pick(STR.names.filter(n => n !== prev?.name && !S.crew.some(c => c.name === n))), job, q: pick(CREW_QUIRKS.filter(q => q !== prev?.q && (job === 'keeper' || q !== 'clumsy'))) });
+// Bowls run down during the day (`D.bowl`, 100 full each morning); an empty
+// one is as good as no food. Between days there's no bowl to run out.
+const bowlOf = o => D?.bowl?.[o.id] ?? 100;
+const fedOk = (o, f) => !!o.food[f] && bowlOf(o) > 0;
+const sickIn = o => animalsIn(o).filter(a => a.sick);
 const dirtOf = o => o.dirt || 0;
 const dirty = o => dirtOf(o) >= TUNE.dirty;
 
@@ -778,6 +805,7 @@ const STAFF = { ...C, c: '#2f8a4a', h: '#f2c230', s: '#e8b890' };
 // the crew's uniforms: khaki keepers, blue janitors
 const KEEPER = { ...C, c: '#b89a48', h: '#3d6a2c', d: '#6a5a3a' };
 const JANITOR = { ...C, c: '#4a6ab0', h: '#5a4038', d: '#2c3e6e' };
+const VET = { ...C, c: '#f4f4f0', h: '#3a2a20', d: '#3a5a8a' };
 const STONE = { ...C, u: '#8a8680', w: '#b8b4ac', k: '#4a4a4a', g: '#6e6a64' };
 const spr = (k, o = {}) => RDG.sprite(ART[k], o.colors || C, { flip: !!o.flip });
 function picSrc(k, colors = C) {
@@ -856,10 +884,11 @@ function cool(o) { return o.kind === 'pool' || o.kind === 'arctic' || has(o, 'wa
 function mood(a) {
   const o = thingById(a.home); if (!o) return 0;
   const A = ANIMALS[a.sp];
-  let m = (o.kind === A.home) + !!o.food[A.food] + has(o, A.likes);
+  let m = (o.kind === A.home) + fedOk(o, A.food) + has(o, A.likes);
   if (D && D.heat === 'hot' && !cool(o) && A.home !== 'reptile' && !D.iced) m--;
   if (crowded(o)) m--;
   if (dirty(o)) m--;
+  if (a.sick) m--;
   return clamp(m, 0, 3);
 }
 // what a sad animal is thinking about: the first thing it's missing
@@ -868,7 +897,8 @@ function wants(a) {
   if (o.kind !== A.home) return 'home:' + A.home;
   if (crowded(o)) return 'crowd';
   if (dirty(o)) return 'poop';
-  if (!o.food[A.food]) return A.food;
+  if (a.sick) return 'sick';
+  if (!fedOk(o, A.food)) return A.food;
   if (!has(o, A.likes)) return A.likes;
   if (D && D.heat === 'hot' && !cool(o)) return 'water';
   return null;
@@ -1158,16 +1188,16 @@ function buyLand(k) {
 // The staff room: who works here, and someone who'd like each job.
 function crewCard(keep) {
   S.apps = S.apps || {};
-  for (const job of ['keeper', 'janitor']) if (!S.apps[job]) S.apps[job] = crewApplicant(job);
-  const pal = c => c.job === 'keeper' ? KEEPER : JANITOR;
+  for (const job of ['keeper', 'janitor', 'vet']) if (!S.apps[job]) S.apps[job] = crewApplicant(job);
+  const pal = c => palOf(c.job);
   const row = c => {
     const home = c.at != null && thingById(c.at);
-    return `<div class="crewRow"><img src="${picSrc('person', pal(c))}" alt=""><div><b>${c.name}</b>, ${t('crew.jobs.' + c.job)} · ${t('crew.wageLine', { c: crewWage(c) })}<br><span class="soft">${t('crew.quirks.' + c.q + '.what')}</span>${c.job === 'keeper' ? `<br>${t('crew.looks', { k: home ? t('kinds.' + home.kind) : t('crew.anywhere') })} <button class="btn small" data-act="crewAt" data-cid="${c.id}">${t('crew.change')}</button>` : ''}</div><button class="btn small" data-act="crewFire" data-cid="${c.id}">${t('crew.letGo')}</button></div>`;
+    return `<div class="crewRow"><img src="${picSrc('person', pal(c))}" alt=""><div><b>${c.name}</b>, ${t('crew.jobs.' + c.job)} · ${t('crew.level', { n: lvl(c) })} ${'★'.repeat(lvl(c))} · ${t('crew.wageLine', { c: crewWage(c) })}<br><span class="soft">${t('crew.quirks.' + c.q + '.what')}</span>${c.job === 'keeper' ? `<br>${t('crew.looks', { k: home ? t('kinds.' + home.kind) : t('crew.anywhere') })} <button class="btn small" data-act="crewAt" data-cid="${c.id}">${t('crew.change')}</button>` : ''}</div><button class="btn small" data-act="crewFire" data-cid="${c.id}">${t('crew.letGo')}</button></div>`;
   };
-  const app = job => { const a = S.apps[job]; return `<div class="crewRow"><img src="${picSrc('person', job === 'keeper' ? KEEPER : JANITOR)}" alt=""><div><b>${t('crew.jobs.' + job)}</b>: ${t('crew.jobWhat.' + job)}<br>${t('crew.wants', { n: a.name, j: t('crew.jobs.' + job).toLowerCase(), line: t('crew.quirks.' + a.q + '.line') })}<br><span class="soft">${t('crew.quirks.' + a.q + '.what')}</span></div></div>
-    <div class="row"><button class="btn" data-act="crewNext" data-job="${job}">${t('crew.other')}</button><button class="btn go" data-act="crewHire" data-job="${job}">${t('crew.hire', { n: a.name, c: job === 'keeper' ? TUNE.keeperWage : TUNE.janitorWage })}</button></div>`; };
+  const app = job => { const a = S.apps[job]; return `<div class="crewRow"><img src="${picSrc('person', palOf(job))}" alt=""><div><b>${t('crew.jobs.' + job)}</b>: ${t('crew.jobWhat.' + job)}<br>${t('crew.wants', { n: a.name, j: t('crew.jobs.' + job).toLowerCase(), line: t('crew.quirks.' + a.q + '.line') })}<br><span class="soft">${t('crew.quirks.' + a.q + '.what')}</span></div></div>
+    <div class="row"><button class="btn" data-act="crewNext" data-job="${job}">${t('crew.other')}</button><button class="btn go" data-act="crewHire" data-job="${job}">${t('crew.hire', { n: a.name, c: crewWage({ job }) })}</button></div>`; };
   openCard(`<h2 id="cardTitle">${t('crew.title')}</h2>${S.crew.length ? S.crew.map(row).join('') : `<p class="soft">${t('crew.none')}</p>`}
-    <h3>${t('crew.jobs.keeper')}</h3>${app('keeper')}<h3>${t('crew.jobs.janitor')}</h3>${app('janitor')}
+    <h3>${t('crew.jobs.keeper')}</h3>${app('keeper')}<h3>${t('crew.jobs.janitor')}</h3>${app('janitor')}<h3>${t('crew.jobs.vet')}</h3>${app('vet')}
     <div class="row"><button class="btn go" data-act="close">${t('close')}</button></div>`, '.btn.go', keep);
 }
 // Tapping something with no tool picked opens its card; land for sale offers itself.
@@ -1195,7 +1225,7 @@ function exhibitCard(o, keep) {
   const byPaint = f => !o.extras[f] && has(o, f);
   const stuff = EXTRAS.map(f => `<button class="pick" type="button" data-act="extra" data-f="${f}" data-id="${o.id}" aria-pressed="${has(o, f)}"${byPaint(f) || (!o.extras[f] && S.money < TUNE.extra) ? ' disabled' : ''}><img src="${picSrc(f)}" alt="">${t('extras.' + f)}<span class="cost">${byPaint(f) ? t('painted') : t('stuffCost', { c: TUNE.extra })}</span></button>`).join('');
   const sign = o.sign ? `<p>${t('signSays', { a: ANIMALS[o.sign].a })}</p><div class="row"><button class="btn" data-act="unsign" data-id="${o.id}">${t('takeSign')}</button></div>` : '';
-  openCard(`<h2 id="cardTitle">${t('kinds.' + o.kind)}</h2>${sign}<h3>${t('inHere')}</h3>${crowded(o) ? `<p class="warn">${t('crowded', { n: animalsIn(o).length, m: capOf(o) })}</p>` : ''}${dirty(o) ? `<p class="warn">${t('dirty')}</p>` : ''}${who}${truck}
+  openCard(`<h2 id="cardTitle">${t('kinds.' + o.kind)}</h2>${sign}<h3>${t('inHere')}</h3>${crowded(o) ? `<p class="warn">${t('crowded', { n: animalsIn(o).length, m: capOf(o) })}</p>` : ''}${dirty(o) ? `<p class="warn">${t('dirty')}</p>` : ''}${sickIn(o).length ? `<p class="warn">${sickIn(o).length === 1 ? t('ill.one') : t('ill.some', { n: sickIn(o).length })}</p><div class="row start"><button class="btn" data-act="medicine" data-id="${o.id}"${S.money < TUNE.medicine * sickIn(o).length ? ' disabled' : ''}>${t('ill.medicine', { c: TUNE.medicine * sickIn(o).length })}</button></div>` : ''}${who}${truck}
     <h3>${t('order')}</h3>${room <= 0 ? `<p class="soft">${t('full')}</p>` : ''}<div class="grid">${shop}</div>
     <details class="else"><summary>${t('orderElse')}</summary><div class="grid">${elsewhere}</div></details>
     <h3>${t('food')}</h3><div class="grid">${food}</div>
@@ -1312,9 +1342,10 @@ $('#card').addEventListener('click', e => {
     if (an && to && animalsIn(to).length + ordersFor(to).length < capOf(to)) { an.home = to.id; SFX.place(); save(); exhibitCard(o); say(t('moved', { a: ANIMALS[an.sp].s }), picSrc(an.sp)); }
   }
   else if (a === 'design' && o) designCard(o);
+  else if (a === 'medicine' && o) { const ill = sickIn(o), c = TUNE.medicine * ill.length; if (ill.length && S.money >= c) { S.money -= c; ill.forEach(x => { x.sick = false; }); SFX.coin(); save(); hud(); exhibitCard(o, true); say(t('ill.better')); } }
   else if (a === 'price' && o) { const x = shelf(o)[b.dataset.it]; x.p = clamp(x.p + +b.dataset.d, 1, TUNE.maxPrice); save(); standCard(o, true); }
   else if (a === 'restock' && o) { const it = ITEMS[o.kind].find(i => i.id === b.dataset.it), c = it.buy * TUNE.box; if (S.money >= c) { S.money -= c; shelf(o)[it.id].n += TUNE.box; SFX.coin(); save(); hud(); standCard(o, true); } }
-  else if (a === 'crewHire') { const job = b.dataset.job, ap = S.apps[job]; S.crew.push({ id: newId(), name: ap.name, job, q: ap.q, at: null }); S.apps[job] = crewApplicant(job, ap); SFX.coin(); save(); crewCard(true); }
+  else if (a === 'crewHire') { const job = b.dataset.job, ap = S.apps[job]; S.crew.push({ id: newId(), name: ap.name, job, q: ap.q, at: null, days: 0 }); S.apps[job] = crewApplicant(job, ap); SFX.coin(); save(); crewCard(true); }
   else if (a === 'crewNext') { const job = b.dataset.job; S.apps[job] = crewApplicant(job, S.apps[job]); save(); crewCard(true); }
   else if (a === 'crewFire') { S.crew = S.crew.filter(c => c.id !== +b.dataset.cid); save(); crewCard(true); }
   else if (a === 'crewAt') { const c = S.crew.find(c => c.id === +b.dataset.cid), ex = exhibits(), i = ex.findIndex(o => o.id === c.at); c.at = i + 1 < ex.length ? ex[i + 1].id : null; save(); crewCard(true); }
@@ -1533,6 +1564,7 @@ function openGates() {
     truck: S.orders.length ? { x: -2, arrived: false } : null,
     spawnAt: [], lastMishap: null,
     // the crew start on the road by the staff room
+    bowl: Object.fromEntries(S.things.filter(o => KINDS[o.kind].pen).map(o => [o.id, 100])),
     crew: S.crew.map(s => ({ s, x: BACK.x, y: ROAD, path: [], job: null, asleep: false, wake: s.q === 'sleepy' ? rnd(...QUIRK.napEvery) : 0, slip: s.q === 'clumsy' ? rnd(20, 60) : 0, think: 0 })),
   };
   const n = Math.min(30 + 5 * (S.land.length - 1), 5 + 3 * exhibits().filter(o => animalsIn(o).length || ordersFor(o).length).length + 2 * Math.round(S.rep) + Math.min(5, S.day));
@@ -1647,6 +1679,7 @@ function look(v, o) {
   }
   const here = animalsIn(o).filter(a => !RT.get(a.id)?.out);
   if (dirty(o)) react(v, 'grumble', 'say.dirty', {}, 'EW');
+  const ill = sickIn(o)[0]; if (ill && !v.seen.has('sick' + o.id)) { v.seen.add('sick' + o.id); react(v, 'meh', 'say.sickLook', { s: ANIMALS[ill.sp].s }, 'AW'); }
   if (!here.length) return react(v, 'meh', 'say.nothing', {}, '?');
   const best = here.reduce((m, a) => Math.max(m, mood(a)), 0), a = here[0], A = ANIMALS[a.sp];
   const odd = o.sign && here.some(x => x.sp !== o.sign || ANIMALS[x.sp].home !== o.kind);
@@ -2214,7 +2247,7 @@ function stepDay(dt) {
   for (const q of D.queue) if (!q.done && D.t >= q.at && (!D.truck || D.truck.arrived)) { q.done = true; if (MISHAPS[q.id].ok()) { startMishap(q.id); return; } }
   for (const m of D.mish) { MISHAPS[m.id].tick?.(m); if (m.auto && D.t >= m.auto) autoFinish(m); }
   // the exhibits get dirtier with every animal in them
-  for (const o of exhibits()) { const n = animalsIn(o).length; if (n) o.dirt = Math.min(100, dirtOf(o) + n * TUNE.dirtPer * dt); }
+  for (const o of exhibits()) { const n = animalsIn(o).length; if (n) { o.dirt = Math.min(100, dirtOf(o) + n * TUNE.dirtPer * dt); if (FOODS.some(f => o.food[f])) D.bowl[o.id] = Math.max(0, bowlOf(o) - n * TUNE.eatRate * dt); } }
   for (const c of D.crew) stepCrew(c, dt);
   // visitors
   while (D.spawnAt.length && D.t >= D.spawnAt[0]) { D.spawnAt.shift(); spawnVisitor(); }
@@ -2370,11 +2403,13 @@ function tapDay(fx, fy) {
   if (best) return catchLoose(best);
   // a sleepy crew member: wake them
   const nap = (D.crew || []).find(c => c.asleep && Math.hypot(c.x + .5 - fx, c.y + .5 - fy) < 1);
-  if (nap) { nap.asleep = false; nap.wake = D.t + rnd(...QUIRK.napEvery); SFX.catch(); return say(t('crew.woke', { n: nap.s.name }), picSrc('person', nap.s.job === 'keeper' ? KEEPER : JANITOR)); }
+  if (nap) { nap.asleep = false; nap.wake = D.t + rnd(...QUIRK.napEvery); SFX.catch(); return say(t('crew.woke', { n: nap.s.name }), picSrc('person', palOf(nap.s.job))); }
   const x = Math.floor(fx), y = Math.floor(fy);
   const p = D.puddles.findIndex(q => q.x === x && q.y === y);
   if (p >= 0 && mopable(D.puddles[p])) return mopAt(p);
   const o = thingAt(x, y);
+  // a low bowl: fill it (before the poop, since hungry animals come first)
+  if (o && KINDS[o.kind].pen && FOODS.some(f => o.food[f]) && bowlOf(o) < TUNE.lowBowl) { D.bowl[o.id] = 100; SFX.catch(); burst(fx, fy, '#f2c230'); return; }
   // a pile of poop in an exhibit: tap it away
   if (o && (KINDS[o.kind].pen || KINDS[o.kind].loo) && dirtOf(o) >= 1 && !napping(o)) { o.dirt = Math.max(0, dirtOf(o) - TUNE.pile); SFX.catch(); burst(fx, fy, '#8a5a2e'); return; }
   if (o && napping(o)) { const n = D.nap[o.id]; n.asleep = false; n.at = D.t + rnd(...QUIRK.napEvery); SFX.catch(); say(t('woke', { n: o.staff.name }), picSrc('person', STAFF)); return; }
@@ -2403,10 +2438,15 @@ function crewJob(c) {
   if (c.s.job === 'keeper') {
     const l = D.loose.filter(l => (l.mode === 'wander' || l.mode === 'catch') && Math.hypot(l.x - c.x, l.y - c.y) < 10).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0];
     if (l) { const goals = pathsNear(l.x, l.y, 2); const path = goals.length && route(at, goals); if (path) return { kind: 'catch', l, path }; }
+    // hungry animals come before poop: the lowest bowl they look after
+    const low = exhibits().filter(o => (c.s.at == null || o.id === c.s.at) && FOODS.some(f => o.food[f]) && animalsIn(o).length && bowlOf(o) < TUNE.lowBowl).sort((a, b) => bowlOf(a) - bowlOf(b));
+    for (const o of low) { const path = route(at, viewTiles(o)); if (path) return { kind: 'feed', o, path }; }
     const mine = exhibits().filter(o => (c.s.at == null || o.id === c.s.at) && dirtOf(o) >= 8).sort((a, b) => dirtOf(b) - dirtOf(a));
     for (const o of mine) { const path = route(at, viewTiles(o)); if (path) return { kind: 'clean', o, path }; }
     const home = c.s.at != null && thingById(c.s.at);
     if (home) { const v = viewTiles(home); if (v.length) { const path = route(at, [pick(v)]); if (path) return { kind: 'idle', path }; } }
+  } else if (c.s.job === 'vet') {
+    for (const o of exhibits().filter(o => sickIn(o).length)) { const path = route(at, viewTiles(o)); if (path) return { kind: 'heal', o, path, t: 0 }; }
   } else {
     const ps = D.puddles.filter(mopable).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y));
     for (const q of ps) { const path = route(at, [[q.x, q.y]]); if (path) return { kind: 'mop', q, path }; }
@@ -2430,7 +2470,7 @@ function stepCrew(c, dt) {
   if ((c.think -= dt) <= 0 || !c.job) { c.think = 1.5; if (!c.job || c.job.kind === 'idle') c.job = crewJob(c); else if (c.job.kind === 'catch' && c.job.l.mode === 'wander') { const n = crewJob(c); if (n && n.kind === 'catch') c.job = n; } }
   const j = c.job; if (!j) return;
   if (j.path.length) {
-    const [tx, ty] = j.path[0], dx = tx - c.x, dy = ty - c.y, d = Math.hypot(dx, dy), sp = TUNE.walk * 1.2 * (c.s.q === 'speedy' ? 2 : 1) * dt;
+    const [tx, ty] = j.path[0], dx = tx - c.x, dy = ty - c.y, d = Math.hypot(dx, dy), sp = TUNE.walk * 1.2 * (c.s.q === 'speedy' ? 2 : 1) * crewSpeed(c.s) * dt;
     if (dx) c.face = dx > 0 ? 1 : -1;
     if (d <= sp) { c.x = tx; c.y = ty; j.path.shift(); } else { c.x += dx / d * sp; c.y += dy / d * sp; }
     return;
@@ -2438,11 +2478,17 @@ function stepCrew(c, dt) {
   if (j.kind === 'catch') { if ((j.l.mode === 'wander' || j.l.mode === 'catch') && Math.hypot(j.l.x - c.x, j.l.y - c.y) < 2.6) { catchLoose(j.l); c.bubble = { text: t('crew.say.caught'), until: D.t + 1.2, kind: 'wow' }; } c.job = null; }
   else if (j.kind === 'mop') { const i = D.puddles.indexOf(j.q); if (i >= 0) { mopAt(i); c.bubble = { text: t('crew.say.mop'), until: D.t + 1.2, kind: 'meh' }; } c.job = null; }
   else if (j.kind === 'clean') {
-    j.o.dirt = Math.max(0, dirtOf(j.o) - TUNE.cleanRate * (c.s.q === 'tidy' ? 2 : 1) * dt);
+    j.o.dirt = Math.max(0, dirtOf(j.o) - TUNE.cleanRate * (c.s.q === 'tidy' ? 2 : 1) * crewSkill(c.s) * dt);
     if (!c.bubble && Math.random() < dt) c.bubble = { text: t('crew.say.clean'), until: D.t + 1, kind: 'meh' };
     // the talker tells visitors walking by a fun fact
     if (c.s.q === 'talker') for (const v of D.visitors) if (!v.out && v.paid && !v.seen.has('talk') && Math.hypot(v.x - c.x, v.y - c.y) < 2) { v.seen.add('talk'); react(v, 'wow', 'say.keeperTalk', {}, t('crew.say.talk')); }
     if (dirtOf(j.o) <= 0) c.job = null;
+  } else if (j.kind === 'feed') { D.bowl[j.o.id] = 100; c.bubble = { text: t('crew.say.feed'), until: D.t + 1.2, kind: 'wow' }; c.job = null; }
+  else if (j.kind === 'heal') {
+    // one animal at a time, quicker as the vet gets better
+    j.t += dt * crewSkill(c.s) * (c.s.q === 'tidy' ? 1.5 : 1);
+    if (!c.bubble) c.bubble = { text: t('crew.say.heal'), until: D.t + 1, kind: 'meh' };
+    if (j.t >= TUNE.healTime) { const a = sickIn(j.o)[0]; if (a) { a.sick = false; SFX.catch(); } j.t = 0; if (!sickIn(j.o).length) c.job = null; }
   } else c.job = null;
 }
 
@@ -2556,6 +2602,12 @@ function endDay() {
   const wages = stands().reduce((n, o) => n + wage(o), 0) + S.crew.reduce((n, c) => n + crewWage(c), 0);
   const food = exhibits().reduce((n, o) => n + (animalsIn(o).length ? FOODS.filter(f => o.food[f]).length * TUNE.food : 0), 0);
   S.money -= wages + food;
+  // the crew get a day's work on them, and some get better at it
+  const ups = [];
+  for (const c of S.crew) { const was = lvl(c); c.days = (c.days || 0) + 1; if (lvl(c) > was) ups.push(t('crew.levelUp', { n: c.name, l: lvl(c) })); }
+  // a few animals catch a cold overnight, three times as likely in a messy exhibit
+  let caught = 0;
+  for (const a of S.animals) { const o = thingById(a.home); if (!o || a.sick) continue; if (Math.random() < TUNE.sickOdds * (dirty(o) ? 3 : 1)) { a.sick = true; caught++; } }
   const newBest = score > S.best;
   S.best = Math.max(S.best, score); S.total += score; S.rep = st;
   // three things visitors said: the happiest visitor, a laugh and a grumble
@@ -2575,6 +2627,8 @@ function endDay() {
     <ul class="quotes">${quotes.map(q => `<li>“${SaveFiles.esc(q)}”</li>`).join('')}</ul>
     <p class="score">${t('laughsWows', { l: D.laughs, w: D.wows, g: D.grumbles })}</p>
     ${bonusLine ? `<p><b>${bonusLine}</b></p>` : ''}
+    ${ups.map(u => `<p><b>${u}</b></p>`).join('')}
+    ${caught ? `<p class="warn">${t('ill.caught', { n: caught })}</p>` : ''}
     ${D.gatorTaps ? `<p>${t('gator.spotted', { n: D.gatorTaps, all: S.gators })}</p>` : ''}
     <p>${t('made', { t: D.tickets, s: D.snacks, g: D.gifts })}</p>${D.noLoo ? `<p class="warn">${D.noLoo === 1 ? t('loo.oneHome') : t('loo.wentHome', { n: D.noLoo })}</p>` : ''}${D.oops ? `<p class="warn">${t('loo.accidents', { n: D.oops })}</p>` : ''}${D.soldOut?.size ? `<p class="warn">${t('shelf.soldOut', { l: [...D.soldOut].map(i => t('shelf.items.' + i)).join(', ') })}</p>` : ''}<p>${t('spent', { w: wages, f: food })}</p>
     <p class="score">${t('dayScore', { n: score })}${newBest ? ' · ' + t('newBest') : ' · ' + t('bestScore', { n: S.best })}</p>
@@ -2640,7 +2694,7 @@ function drawExhibit(o, now, g = cx, X = o.x * T, Y = o.y * T) {
   if (e.cave) { g.fillStyle = '#62676d'; g.beginPath(); g.ellipse(X + 8, Y + P - 18, 7, 6, 0, Math.PI, 0); g.fill(); g.fillRect(X + 1, Y + P - 18, 14, 2); g.fillStyle = '#1b1410'; g.beginPath(); g.ellipse(X + 8, Y + P - 17, 4, 4, 0, Math.PI, 0); g.fill(); }
   if (e.ropes) { g.fillStyle = '#8a5a2e'; const rx = X + P / 2 - 8; g.fillRect(rx, Y + 5, 2, 18); g.fillRect(rx + 14, Y + 5, 2, 18); g.fillStyle = '#c7a26a'; for (let i = 0; i < 4; i++) g.fillRect(rx + 2, Y + 8 + i * 4, 12, 1); }
   // food bowls along the bottom edge
-  FOODS.filter(f => o.food[f]).forEach((f, i) => { g.fillStyle = '#6a6a70'; const fx = X + P / 2 - 11 + i * 5; g.fillRect(fx, Y + P - 6, 5, 3); g.drawImage(spr(f), 0, 0, spr(f).width, spr(f).height, fx, Y + P - 10, 5, 5); });
+  FOODS.filter(f => o.food[f]).forEach((f, i) => { g.fillStyle = '#6a6a70'; const fx = X + P / 2 - 11 + i * 5; g.fillRect(fx, Y + P - 6, 5, 3); const left = bowlOf(o); if (left > 0) { const h = left > 50 ? 5 : 3; g.drawImage(spr(f), 0, 0, spr(f).width, spr(f).height, fx, Y + P - 5 - h, 5, h); } });
 }
 function drawExhibitTop(o, now) {
   const X0 = o.x * T, Y0 = o.y * T, P = sizeOf(o) * T;
@@ -2680,6 +2734,7 @@ function drawThought(x, y, want) {
   x = Math.round(x); y = Math.round(y);
   cx.fillStyle = '#1b1410'; cx.fillRect(x - 7, y - 12, 14, 12); cx.fillStyle = '#fff'; cx.fillRect(x - 6, y - 11, 12, 10); cx.fillRect(x - 1, y - 1, 2, 2);
   if (want === 'crowd') RDG.text(cx, '!!', x - 4, y - 9, '#d0453a');
+  else if (want === 'sick') { cx.fillStyle = '#d0453a'; cx.fillRect(x - 1, y - 10, 3, 8); cx.fillRect(x - 4, y - 7, 9, 3); }
   else if (want.startsWith('home:')) { const k = want.slice(5); cx.fillStyle = SWATCH[k]; cx.fillRect(x - 4, y - 9, 8, 6); if (k === 'aviary') { cx.fillStyle = '#333'; cx.fillRect(x - 1, y - 9, 1, 6); cx.fillRect(x - 4, y - 7, 8, 1); } if (k === 'pool') { cx.fillStyle = '#8ed8ff'; cx.fillRect(x - 3, y - 7, 4, 1); } }
   else { const s = spr(want); const k = Math.min(10 / s.width, 8 / s.height); cx.drawImage(s, 0, 0, s.width, s.height, x - Math.round(s.width * k / 2), y - 10, Math.round(s.width * k), Math.round(s.height * k)); }
 }
@@ -2802,7 +2857,7 @@ function draw(now, dt) {
   if (D) {
     for (const p of D.puddles) drawPuddle(p);
     const people = D.visitors.filter(v => !v.out).map(v => ({ y: v.y, f: () => { drawPerson(v.x, v.y, v.sick ? SICK : v.pal, v.face, v.bubble?.text, v.bubble?.kind); if (D.rain === 'brella' && v.paid) drawBrella(v); } }));
-    for (const c of D.crew) people.push({ y: c.y, f: () => { drawPerson(c.x, c.y, c.s.job === 'keeper' ? KEEPER : JANITOR, c.face, c.asleep ? 'ZZZ' : c.bubble?.text, c.bubble?.kind || 'meh'); } });
+    for (const c of D.crew) people.push({ y: c.y, f: () => { drawPerson(c.x, c.y, palOf(c.s.job), c.face, c.asleep ? 'ZZZ' : c.bubble?.text, c.bubble?.kind || 'meh'); } });
     const loose = D.loose.map(l => ({ y: l.y, f: () => { const s = spr(l.sp, { flip: l.face < 0 }); cx.drawImage(s, Math.round(l.x * T + 8 - s.width / 2), Math.round(l.y * T + 13 - s.height)); if (l.mode === 'parade') { cx.fillStyle = '#f2c230'; cx.fillRect(Math.round(l.x * T + 6), Math.round(l.y * T + 13 - s.height - 3), 4, 2); } } }));
     [...people, ...loose].sort((a, b) => a.y - b.y).forEach(o => o.f());
     if (D.truck && D.truck.x < W + 2) drawTruck();
