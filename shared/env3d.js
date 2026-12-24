@@ -1,6 +1,7 @@
 // The room Armor Lab's metal reflects: a dark sphere with a few bright
 // panels, blurred into a light probe. In a file of its own since round 2,
-// so the lab, the hall and the helmet test sheet share it.
+// so the lab, the hall and the helmet test sheet share it. In shared/ since
+// Steam Line went 3D the same day.
 import * as THREE from 'three';
 const T = THREE;
 export function roomEnv(renderer, top = '#1b2436', bottom = '#05070c', panels = [[0, 14, 0, 12, 4, '#ffffff', 3], [-14, 4, 6, 4, 8, '#9fd8ff', 2], [14, 5, -4, 4, 10, '#ffffff', 2.2], [0, 3, -15, 16, 2, '#4fe3ff', 1.6], [6, -6, 12, 6, 2, '#ffb36b', .8]]) {

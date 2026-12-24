@@ -112,7 +112,7 @@
       if (act === 'keep') shut();
       else if (act === 'back') list('start');
       else if (act === 'start') ask();
-      else if (act === 'go') location.href = location.pathname;
+      else if (act === 'go') location.href = location.pathname + (new URLSearchParams(location.search).has('3d') ? '?3d' : '');   // Steam Line's 3D plays on copies of the files while it's being built
       else if (act === 'sound') { has('soundBtn').click(); list('sound'); }
       else if (act === 'help') { shut(); if (howto()) howto()(); else has('helpBtn').click(); }
       else if (act === 'file') { shut(); has('whoBtn').click(); }

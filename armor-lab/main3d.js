@@ -12,13 +12,13 @@ import * as THREE from 'three';
 import M3D from '../shared/model3d.js';
 import { buildSuit, pose, arms, steady, thumb, setGlow, picture, dispose } from './suit3d.js';
 import { buildBuddy, buddyPose, buildDuck } from './dog3d.js';
-import { roomEnv } from './env3d.js';
+import { roomEnv } from '../shared/env3d.js';
 import { makeCreator } from './creator3d.js';
 import { buildPart, grains, wornForge } from './forge3d.js';
 import { flare, powerUp, still, tick } from './lights3d.js';
 import { buildFoe, foeGround, poseFoe } from './foes3d.js';
 import { buildZombie, poseZombie } from './zombies3d.js';
-import { warm } from './stuff3d.js';
+import { warm } from '../shared/stuff3d.js';
 import { buildCourse, buildFlag, buildPad, wave } from './courses3d.js';
 
 const T = THREE;

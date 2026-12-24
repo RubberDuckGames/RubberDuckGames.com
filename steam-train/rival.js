@@ -98,7 +98,7 @@ function rivalStep(dt) {
       const p = r.plan, i = p.path[p.at];
       if (i == null || !roadable(i) && !isRoad(i)) { r.plan = null; r.next = 5; }
       else {
-        if (!isRoad(i)) { r.roads[i] = 1; groundDirty = true; }
+        if (!isRoad(i)) { r.roads[i] = 1; VIEW.changed(i); }
         if (++p.at >= p.path.length) {
           const route = r.routes.find(x => x.a === p.a && x.b === p.b && x.k === p.k);
           if (route) { route.path = p.path; route.broken = false; for (const tk of r.trucks) if (r.routes[tk.route] === route) tk.pos = Math.min(tk.pos, p.path.length - 1); say(t('mended')); }
@@ -187,7 +187,7 @@ function rivalGuns(dt) {
     tr.gunT = RIVAL.gunEvery;
     best.tk.out = RIVAL.knockOut;
     SHOTS.push({ x1: best.v.x, y1: best.v.y, x2: best.at.x, y2: best.at.y, at: performance.now() });
-    if (onScreen(best.at.x, best.at.y)) { tone(180, .12, 'sawtooth', 0, .05, 60); floater(best.at.x, best.at.y - 8, 'BANG', '#ffb0a0'); }
+    if (VIEW.seen(best.at.x, best.at.y)) { tone(180, .12, 'sawtooth', 0, .05, 60); floater(best.at.x, best.at.y - 8, 'BANG', '#ffb0a0'); }
     const now = performance.now();
     if (now - (r.saidKnock || 0) > 8000) { r.saidKnock = now; say(t('knocked'), engPic('deco')); }
   }
@@ -217,9 +217,8 @@ function raceLine() {
 function rivalWreck(i) {
   const r = R(); if (!r) return;
   let n = 0;
-  for (const j of [i, nb(i, 0), nb(i, 1), nb(i, 2), nb(i, 3)]) if (j >= 0 && r.roads[j]) { delete r.roads[j]; n++; }
+  for (const j of [i, nb(i, 0), nb(i, 1), nb(i, 2), nb(i, 3)]) if (j >= 0 && r.roads[j]) { delete r.roads[j]; VIEW.changed(j); n++; }
   if (!n) return;
-  groundDirty = true;
   for (const route of r.routes) if (!route.broken && route.path.some(j => !r.roads[j])) { route.broken = true; if (!r.plan) r.next = Math.max(r.next, RIVAL.mend); }
   const now = performance.now();
   if (now - (r.saidWreck || 0) > 6000) { r.saidWreck = now; say(t('wrecked'), engPic('deco')); }

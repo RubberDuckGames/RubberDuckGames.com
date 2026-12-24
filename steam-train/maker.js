@@ -44,7 +44,7 @@ Object.assign(STR, {
   pickToPlay: 'Pick a file to play {n}.',
 });
 
-const MAP_KEY = 'steam-train-maps', MAP_KEEP = 20;
+const MAP_KEY = KEY + '-maps', MAP_KEEP = 20;
 const SIZES = { s: [32, 20], m: [48, 30], l: [64, 42] };
 const MAP_MIN = [20, 14], MAP_MAX = [80, 60];
 const PAINT = { grass: '.', trees: 't', hills: 'h', mountains: 'm', cliffs: 'c', water: 'w', sea: 's', beach: 'b' };
@@ -149,7 +149,7 @@ function openMaker(e) {
   screen = 'maker'; G = null; driving = null;
   useMap(liveDef()); hud();
   $('#panel').hidden = false; $('#panel').classList.add('mk'); $('#drive').hidden = true; $('#tools').hidden = false;
-  renderMaker(); resize(); camOn(LW / 2, LH / 2);
+  renderMaker(); VIEW.resize(); VIEW.focus(LW / 2, LH / 2);
 }
 const liveDef = () => ({ ...MK.e.def, rows: MK.rows.join(''), key: MK.e.key });
 function renderMaker() {
@@ -225,9 +225,9 @@ function makerCursor() {
 let mkDrag = null;
 cv.addEventListener('pointerdown', e => {
   if (screen !== 'maker' || cardOpen()) return;
-  const { fx, fy } = tileAt(e), x = Math.floor(fx), y = Math.floor(fy);
+  const { fx, fy } = VIEW.pick(e.clientX, e.clientY, true), x = Math.floor(fx), y = Math.floor(fy);
   try { cv.setPointerCapture(e.pointerId); } catch (err) { }
-  mkDrag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y, x, y, moved: false };
+  mkDrag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, to: VIEW.grab(e.clientX, e.clientY), x, y, moved: false };
   if (PAINT[MK.tool]) paintAt(x, y);
 });
 cv.addEventListener('pointermove', e => {
@@ -235,10 +235,10 @@ cv.addEventListener('pointermove', e => {
   const dx = e.clientX - mkDrag.sx, dy = e.clientY - mkDrag.sy;
   if (Math.hypot(dx, dy) > 8) mkDrag.moved = true;
   if (MK.tool === 'move' || MK.tool.startsWith('place:') || MK.tool === 'erase') {
-    if (mkDrag.moved) { const k = cv.width / cv.clientWidth; cam.x = mkDrag.cx - dx * k; cam.y = mkDrag.cy - dy * k; camClamp(); }
+    if (mkDrag.moved) mkDrag.to(e.clientX, e.clientY);
     return;
   }
-  const { fx, fy } = tileAt(e), x = Math.floor(fx), y = Math.floor(fy);
+  const { fx, fy } = VIEW.pick(e.clientX, e.clientY, true), x = Math.floor(fx), y = Math.floor(fy);
   const n = Math.max(Math.abs(x - mkDrag.x), Math.abs(y - mkDrag.y));
   for (let s = 1; s <= n; s++) paintAt(Math.round(mkDrag.x + (x - mkDrag.x) * s / n), Math.round(mkDrag.y + (y - mkDrag.y) * s / n));
   mkDrag.x = x; mkDrag.y = y;
@@ -248,7 +248,7 @@ cv.addEventListener('pointerup', e => {
   const d = mkDrag; mkDrag = null;
   if (PAINT[MK.tool]) { keepMap(); return; }
   if (d.moved) return;
-  const { fx, fy } = tileAt(e), x = Math.floor(fx), y = Math.floor(fy);
+  const { fx, fy } = VIEW.pick(e.clientX, e.clientY, true), x = Math.floor(fx), y = Math.floor(fy);
   if (MK.tool.startsWith('place:')) placeAt(x, y); else if (MK.tool === 'erase') eraseAt(x, y);
   keepMap();
 });
@@ -256,7 +256,7 @@ cv.addEventListener('pointercancel', () => { mkDrag = null; });
 addEventListener('keydown', e => {
   if (screen !== 'maker' || cardOpen()) return;
   const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-  if (d) { e.preventDefault(); cam.x += d[0] * T * 2; cam.y += d[1] * T * 2; camClamp(); }
+  if (d) { e.preventDefault(); VIEW.slide(d[0] * T * 2, d[1] * T * 2); }
   if (e.key === 'Escape') { keepMap(); makerList(); }
 });
 

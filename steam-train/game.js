@@ -127,9 +127,11 @@ const STR = {
   driveIt: 'Drive it', takeOff: 'Take it off', takeOffBack: 'Take it off · +{c}',
   placeTrain: 'Tap a track to put the {e} on it.', placed: 'The {e} is on the line!',
   noTrack: 'Put it on a track.', trainThere: 'A train is already there.', tooMany: 'That\'s all the trains the line can hold.',
+  turnL: 'Turn the map left', turnR: 'Turn the map right',
+  no3d: 'The 3D map can\'t show here, so this is the flat one. Everything works the same.',
   poor: 'Not enough coins. Deliver cargo to earn more.', cantBuild: 'Track can\'t go there.', trainOn: 'A train is on that track.',
   lastTrain: 'Keep one train until you have coins for another.',
-  drive: { title: 'Driving the {e}', faster: 'Faster', slower: 'Slower', backUp: 'Back up', whistle: 'Whistle', left: '◀ Switch', right: 'Switch ▶', out: 'Hop out', speedL: 'Speed' },
+  drive: { title: 'Driving the {e}', faster: 'Faster', slower: 'Slower', backUp: 'Back up', whistle: 'Whistle', left: '◀ Switch', right: 'Switch ▶', out: 'Hop out', look: 'Look out', beside: 'Stand back', speedL: 'Speed' },
   driving: 'You\'re driving! Up and down change speed, left and right set the next switch.',
   end: 'End of the line. Back up to go the other way.', ahead: 'A train is in the way.',
   noSwitch: 'No switch ahead.', switchSet: 'The next switch is set.',
@@ -483,7 +485,7 @@ function useMap(def) {
     const i = idx(x, y), edge = (x === p.x - 1 || x === p.x + p.w) !== (y === p.y - 1 || y === p.y + p.h);
     if (edge && !OCC[i] && TER[i] !== 's') ADJ[i] = p;
   }
-  groundDirty = true;
+  VIEW.changed(null);
 }
 const buildable = i => i >= 0 && !OCC[i] && TER[i] !== 's' && TER[i] !== 'c' && owned(i);
 const dist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
@@ -493,7 +495,12 @@ const dist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 // way to play (Randi, 12 Dec: both, picked at the start), so switching
 // between Orders and Free build never throws a railway away. Sound, the zoom
 // and having seen How to play are the device's.
-const KEY = 'steam-train';
+// ?3d is the game in 3D while it's being built (23 Dec), and plays on copies
+// of the files, made the first time, so trying it can't touch a real railway
+const TRY3D = new URLSearchParams(location.search).has('3d'), KEY = TRY3D ? 'steam-train-3d' : 'steam-train';
+if (TRY3D) try {
+  if (!localStorage.getItem(KEY + '-device')) for (const k of Object.keys(localStorage)) if (/^steam-train(:|-device$|-maps$)/.test(k)) localStorage.setItem(KEY + k.slice('steam-train'.length), localStorage.getItem(k));
+} catch (e) { }
 const DEV = { sound: true, seenBook: false, seenNew: false, seenVer: 0, zoom: 1 };
 const store = SaveFiles.split(KEY, Object.keys(DEV));
 const S = Object.assign({ worlds: {}, mode: null }, DEV, store.settings());
@@ -939,35 +946,6 @@ function drawPlace(g, id, X, Y, level = 1) {
 
 // ---------- The world ----------
 const maskAt = i => (G && G.track[i]) || 0;
-let ground = null, groundDirty = true;
-function paintGround() {
-  ground = ground || document.createElement('canvas'); ground.width = LW; ground.height = LH;
-  const g = ground.getContext('2d');
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const i = idx(x, y);
-    paintCell(g, x * T, y * T, TER[i], maskAt(i), d => { const n = nb(i, d); return n < 0 ? null : TER[n]; });
-  }
-  // the pier, Tugboat's planks
-  for (const [x, y] of DOCK) { const X = x * T, Y = y * T; g.fillStyle = '#b07a46'; g.fillRect(X, Y + 3, T, 10); g.fillStyle = '#8d5c30'; for (let i = 1; i < T; i += 4) g.fillRect(X + i, Y + 3, 1, 10); g.fillStyle = C.k; g.fillRect(X, Y + 3, T, 1); g.fillRect(X, Y + 12, T, 1); g.fillRect(X + 3, Y + 13, 2, 3); g.fillRect(X + 11, Y + 13, 2, 3); }
-  if (typeof rivalRoads === 'function') rivalRoads(g);   // the rival's roads, under the track at a crossing
-  for (const p of PLACES) drawPlace(g, p.art, p.x * T, p.y * T, G?.city?.level || 1);
-  for (const p of PLACES) {   // the signs
-    const s = signOf(p), w = RDG.textWidth(s), X = Math.round(p.x * T + p.w * 8 - w / 2);
-    g.fillStyle = C.k; g.fillRect(X - 2, p.y * T - 8, w + 4, 8); RDG.text(g, s, X, p.y * T - 6, '#f6dfa6');
-  }
-  // land not bought yet is shaded, with a FOR SALE sign in the middle
-  if (G && !free()) for (const k in LAND) {
-    if (G.land.includes(k)) continue;
-    const l = LAND[k], s = t('forSale'), w = RDG.textWidth(s, 2);
-    g.fillStyle = 'rgba(30,26,16,.45)'; g.fillRect(l.x * T, l.y * T, l.w * T, l.h * T);
-    const X = Math.round((l.x + l.w / 2) * T - w / 2), Y = Math.round((l.y + l.h / 2) * T - 7);
-    g.fillStyle = C.k; g.fillRect(X - 5, Y - 5, w + 10, 20); g.fillStyle = canBuyLand(k) ? C.r : '#8a8478'; g.fillRect(X - 4, Y - 4, w + 8, 18);
-    RDG.text(g, s, X, Y, '#fff', 2);
-    g.fillStyle = C.N; g.fillRect(X + w / 2 - 1, Y + 14, 3, 8);
-  }
-  groundDirty = false;
-}
-
 // ---------- Trains ----------
 // A train is a path of steps along the track, oldest first: [tile, the side
 // it came in, the side it goes out]. The front of the train is `p` of the way
@@ -983,11 +961,15 @@ const vehicles = tr => 1 + tenders(tr).length + realCars(tr).length;
 // each vehicle's length, front first (the Mallet is long, round 2; his
 // engines have their tenders and his own cars, round 7)
 function lens(tr) {
+  if (tr.path && VIEW.lens) return VIEW.lens(tr);   // the 3D's trains are shorter
   const E = ENGINES[tr.kind];
   const l = [E.len, ...tenders(tr).map(p => p[1]), ...realCars(tr).map((c, n) => E.parts ? HIS_CARS[n % 3][1] : CAR)];
   return tr.rev ? l.reverse() : l;
 }
-const trainLen = tr => (lens(tr).reduce((a, b) => a + b, 0) + GAP * (vehicles(tr) - 1)) / T;
+const trainLen = tr => backBy(tr, lens(tr).reduce((a, b) => a + b, 0) + GAP * (vehicles(tr) - 1));
+// how many squares of track lie between a train's front and `px` map pixels
+// behind it. In 3D the track is rounded off, so the squares aren't all alike
+const backBy = (tr, px) => tr.path && VIEW.backBy ? VIEW.backBy(tr, px) : px / T;
 function newTrain(kind, i) {
   const cs = conns(maskAt(i)), b = cs[0];
   const a = cs.length > 1 ? (cs.includes(opp(b)) ? opp(b) : cs[1]) : opp(b);
@@ -1008,6 +990,8 @@ function backfill(tr) {
     tr.path.unshift([P, ex.includes(a) ? a : ex[0], b2]); hd += 1;
   }
 }
+// A train last played in the other view can have too little track behind it
+const stretch = tr => { if (headDist(tr) < trainLen(tr) - .01) backfill(tr); };
 // the ways out of a tile coming in at side e: a crossing only goes straight
 function exits(i, e) {
   const ex = conns(maskAt(i)).filter(d => d !== e);
@@ -1115,7 +1099,7 @@ function placeVehicles(tr) {
   if (tr.rev) list.reverse();
   const hd = headDist(tr), ls = lens(tr);
   let off = 0;
-  return list.map((v, k) => { const p = Object.assign(v, pointAt(tr, hd - (off + ls[k] / 2) / T), { len: ls[k] }); off += ls[k] + GAP; return p; });
+  return list.map((v, k) => { const p = Object.assign(v, pointAt(tr, hd - backBy(tr, off + ls[k] / 2)), { len: ls[k] }); off += ls[k] + GAP; return p; });
 }
 function reverseTrain(tr) {
   const P = tr.path.length, hd = headDist(tr), tail = Math.max(0, hd - trainLen(tr));
@@ -1185,7 +1169,7 @@ function atShed(tr, i) {
   G.coins -= c; tr.wear = 0; tr.broken = false; hud();
   const v = placeVehicles(tr)[0];
   say(t(free() ? 'mendedFree' : 'mended', { n: tr.num, c }), engPic(tr.kind));
-  if (onScreen(v.x, v.y)) SFX.place();
+  if (VIEW.seen(v.x, v.y)) SFX.place();
   if (!tr.driven) { tr.wait = TUNE.shedStop; tr.v = 0; tr.at = null; if (mine) tr.afterWait = true; }
 }
 function unload(tr, pl) {
@@ -1207,7 +1191,7 @@ function unload(tr, pl) {
   if (!n) return;
   const v = placeVehicles(tr)[0];
   if (!free()) { G.coins += paid; floater(v.x, v.y - 8, '+' + paid, C.y); hud(); }
-  if (onScreen(v.x, v.y)) SFX.coin();
+  if (VIEW.seen(v.x, v.y)) SFX.coin();
 }
 function load(tr, pl) {
   let got = 0;
@@ -1224,7 +1208,7 @@ const cityNeed = () => 10 * G.city.level;
 function cityGot() {
   if (G.city.level >= 5) return;
   if (++G.city.got < cityNeed()) return;
-  G.city.got = 0; G.city.level++; groundDirty = true;
+  G.city.got = 0; G.city.level++; { const c = PLACES.find(p => p.city); if (c) VIEW.changed(idx(c.x, c.y)); }
   say(t('cityGrew', { n: G.city.level }), pic('pcity' + G.city.level, () => { const c = document.createElement('canvas'); c.width = c.height = 48; drawPlace(c.getContext('2d'), 'city', 0, 0, G.city.level); return c; }), 3600);
   SFX.star();
 }
@@ -1399,7 +1383,7 @@ function workStep(tr, dt) {
   tr.fixing = null; tr.stuck = null; tr.homing = false;
   if (f.what.path) mendOnLine(f.what); else clearBlock(f.what);
 }
-function clearBlock(b) { G.blocks = G.blocks.filter(x => x !== b); say(t('cleared'), pic('tr' + b.kind, () => troubleSprite(b.kind))); SFX.star(); groundDirty = true; save(); }
+function clearBlock(b) { G.blocks = G.blocks.filter(x => x !== b); say(t('cleared'), pic('tr' + b.kind, () => troubleSprite(b.kind))); SFX.star(); save(); }
 function mendOnLine(o) { o.broken = false; o.crewFix = null; o.wear = Math.min(o.wear, TUNE.wornAt - 10); say(t('mendedFree', { n: o.num }), engPic(o.kind)); SFX.place(); save(); }
 // a repair crew sent by hand: it takes them TUNE.crewFix seconds (less if quick)
 function sendCrew(what) {
@@ -1428,14 +1412,14 @@ function stepShip(dt) {
   const s = L.ship;
   if (!SHIP_SAILS) {   // a made map: the ship turns up at the pier and goes again (round 4)
     if (!DOCK.length) return;
-    if (s.state === 'wait') { s.t -= dt; if (s.t <= 0) { s.state = 'dock'; s.x = SHIP_AT; s.t = TUNE.shipStay; if (PLACE.port) G.stock.port = Math.min(TUNE.goodsMax, (G.stock.port || 0) + TUNE.shipGoods); s.load = G.pile; G.pile = 0; if (onScreen(s.x * T, SHIP_Y * T)) SFX.horn(); } }
+    if (s.state === 'wait') { s.t -= dt; if (s.t <= 0) { s.state = 'dock'; s.x = SHIP_AT; s.t = TUNE.shipStay; if (PLACE.port) G.stock.port = Math.min(TUNE.goodsMax, (G.stock.port || 0) + TUNE.shipGoods); s.load = G.pile; G.pile = 0; if (VIEW.seen(s.x * T, SHIP_Y * T)) SFX.horn(); } }
     else if ((s.t -= dt) <= 0) { s.state = 'wait'; s.t = TUNE.shipEvery; s.load = 0; }
     return;
   }
-  if (s.state === 'wait') { s.t -= dt; if (s.t <= 0) { s.state = 'in'; s.x = W + 2; if (onScreen(SHIP_AT * T, SHIP_Y * T)) say(t('ship'), pic('ship', () => spr('ship'))); } }
+  if (s.state === 'wait') { s.t -= dt; if (s.t <= 0) { s.state = 'in'; s.x = W + 2; if (VIEW.seen(SHIP_AT * T, SHIP_Y * T)) say(t('ship'), pic('ship', () => spr('ship'))); } }
   else if (s.state === 'in') {
     s.x -= 1.6 * dt;
-    if (s.x <= SHIP_AT) { s.x = SHIP_AT; s.state = 'dock'; s.t = TUNE.shipStay; if (PLACE.port) G.stock.port = Math.min(TUNE.goodsMax, (G.stock.port || 0) + TUNE.shipGoods); s.load = G.pile; G.pile = 0; if (onScreen(s.x * T, SHIP_Y * T)) SFX.horn(); }
+    if (s.x <= SHIP_AT) { s.x = SHIP_AT; s.state = 'dock'; s.t = TUNE.shipStay; if (PLACE.port) G.stock.port = Math.min(TUNE.goodsMax, (G.stock.port || 0) + TUNE.shipGoods); s.load = G.pile; G.pile = 0; if (VIEW.seen(s.x * T, SHIP_Y * T)) SFX.horn(); }
   } else if (s.state === 'dock') { s.t -= dt; if (s.t <= 0) s.state = 'out'; }
   else { s.x += 1.6 * dt; if (s.x > W + 3) { s.state = 'wait'; s.t = TUNE.shipEvery; s.load = 0; } }
 }
@@ -1443,53 +1427,12 @@ function stepShip(dt) {
 // ---------- The screen ----------
 const cv = $('#cv'), cx = cv.getContext('2d');
 cv.setAttribute('aria-label', t('map'));
-let VW = 20, VH = 13, SCALE = 2;
-const cam = { x: 0, y: 0 }, IN = { t: 0, r: 0, b: 0 };
-function camClamp() {
-  const fit = (v, lo, hi) => hi < lo ? (lo + hi) / 2 : clamp(v, lo, hi);
-  cam.x = Math.round(fit(cam.x, 0, LW - VW * T + IN.r));
-  cam.y = Math.round(fit(cam.y, -IN.t, LH - VH * T + IN.b));
-}
-function camOn(x, y) { cam.x = x - (VW * T - IN.r) / 2; cam.y = y - (VH * T + IN.t - IN.b) / 2; camClamp(); }
-function camKeep(x, y) {
-  const m = 2 * T, X = x * T, Y = y * T;
-  if (X < cam.x + m) cam.x = X - m; if (X + T > cam.x + VW * T - IN.r - m) cam.x = X + T - VW * T + IN.r + m;
-  if (Y < cam.y + IN.t + m) cam.y = Y - IN.t - m; if (Y + T > cam.y + VH * T - IN.b - m) cam.y = Y + T - VH * T + IN.b + m;
-  camClamp();
-}
-const onScreen = (x, y) => x > cam.x - T && x < cam.x + VW * T + T && y > cam.y - T && y < cam.y + VH * T + T;
-// about 14 tiles across the short side of the window, never under 2 screen
-// pixels a game pixel, times the zoom (Zoo Doom's rule)
-const ZOOM = { min: .5, max: 3, steps: [.5, .75, 1, 1.5, 2, 3] };
-function resize() {
-  const w = innerWidth, h = innerHeight;
-  SCALE = Math.max(1, Math.max(2, Math.min(w, h) / (14 * T)) * (S.zoom || 1));
-  cv.width = Math.ceil(w / SCALE); cv.height = Math.ceil(h / SCALE);
-  cv.style.width = w + 'px'; cv.style.height = h + 'px';
-  VW = cv.width / T; VH = cv.height / T; cx.imageSmoothingEnabled = false;
-  insets();
-}
-function setZoom(z, sx = innerWidth / 2, sy = innerHeight / 2) {
-  z = clamp(z, ZOOM.min, ZOOM.max);
-  if (Math.abs(z - (S.zoom || 1)) < .001) return;
-  const mx = cam.x + sx / SCALE, my = cam.y + sy / SCALE;
-  S.zoom = z; resize();
-  cam.x = mx - sx / SCALE; cam.y = my - sy / SCALE; camClamp();
-  zoomButtons();
-}
-const zoomButtons = () => { $('#zoomIn').disabled = (S.zoom || 1) >= ZOOM.max; $('#zoomOut').disabled = (S.zoom || 1) <= ZOOM.min; };
-const zoomStep = dir => { const z = S.zoom || 1, st = ZOOM.steps; setZoom(dir > 0 ? st.find(v => v > z + .01) ?? ZOOM.max : [...st].reverse().find(v => v < z - .01) ?? ZOOM.min); save(); };
-function insets() {
-  const bar = $('.bar').getBoundingClientRect(), pn = $('#panel');
-  IN.t = bar.bottom / SCALE; IN.r = 0; IN.b = 0;
-  if (!pn.hidden) {
-    const r = pn.getBoundingClientRect();
-    if (r.left > innerWidth / 3) IN.r = (innerWidth - r.left) / SCALE; else IN.b = (innerHeight - r.top) / SCALE;
-  }
-  camClamp();
-}
-addEventListener('resize', resize);
-new ResizeObserver(insets).observe($('#panel'));
+// Drawing the map, looking about it and finding what's under a finger are the
+// view's (view2d.js, and view3d.js at ?3d): VIEW.
+const ZOOM2 = { min: .5, max: 3, steps: [.5, .75, 1, 1.5, 2, 3] };
+const setZoom = (z, sx = innerWidth / 2, sy = innerHeight / 2) => VIEW.zoomTo(clamp(z, VIEW.zooms.min, VIEW.zooms.max), sx, sy);
+const zoomButtons = () => { $('#zoomIn').disabled = (S.zoom || 1) >= VIEW.zooms.max; $('#zoomOut').disabled = (S.zoom || 1) <= VIEW.zooms.min; };
+const zoomStep = dir => { const z = S.zoom || 1, st = VIEW.zooms.steps; setZoom(dir > 0 ? st.find(v => v > z + .01) ?? VIEW.zooms.max : [...st].reverse().find(v => v < z - .01) ?? VIEW.zooms.min); save(); };
 
 // ---------- Drawing ----------
 // An engine or a car seen from above, turned to face `ang`. Drawn with plain
@@ -1578,31 +1521,6 @@ function drawHis(g, kind, f, v) {
   f(h - 3, -3.5, 1.5, 7, S.nose); f(h - 1.5, -2.5, 1, 5, S.nose); f(h - .5, -1.5, 1, 3, S.nose);
   if (v.broken) f(bx, -4, bl, 8, 'rgba(40,30,30,.45)');
 }
-function drawTrain(tr, now) {
-  const vs = placeVehicles(tr);
-  for (const v of vs) {
-    if (tunnel(TER[v.tile]) || G.sheds.includes(v.tile)) continue;   // in a tunnel or a shed
-    if (v.eng || v.tender) { v.back = tr.rev; v.broken = tr.broken; }
-    drawVehicle(cx, v, tr.kind, now);
-  }
-  const e = vs.find(v => v.eng);
-  if (e && !ENGINES[tr.kind].horse && !tunnel(TER[e.tile]) && tr.v > .1 && now - (tr.puff || 0) > 220 / Math.max(.6, tr.v)) {
-    tr.puff = now; const a = e.ang + (tr.rev ? Math.PI : 0), fwd = Math.max(4.5, ENGINES[tr.kind].len / 2 - 6);
-    L.puffs.push({ x: e.x + Math.cos(a) * fwd, y: e.y + Math.sin(a) * fwd, t: 0 });
-  }
-  if (tr.driven && e) { cx.strokeStyle = C.y; cx.lineWidth = 1; cx.strokeRect(Math.round(e.x) - 9.5, Math.round(e.y) - 9.5, 19, 19); }
-  // broken: dark smoke and a red mark; worn: a spanner; no crew: a "?"
-  if (e) {
-    const bob = Math.round(Math.sin(now / 250));
-    if (tr.broken) {
-      if (now - (tr.puff || 0) > 300) { tr.puff = now; L.puffs.push({ x: e.x, y: e.y, t: 0, dark: true }); }
-      cx.drawImage(spr('bang'), Math.round(e.x) - 2, Math.round(e.y) - 16 + bob);
-      if (tr.crewFix) cx.drawImage(spr('worker'), Math.round(e.x) + 6, Math.round(e.y) - 4 + bob);
-    } else if (tr.fixing) cx.drawImage(spr('crane'), Math.round(e.x) - 5, Math.round(e.y) - 18 + bob);
-    else if (!crewed(tr)) RDG.text(cx, '?', e.x - 1, e.y - 15 + bob, C.y);
-    else if (tr.wear >= TUNE.wornAt) cx.drawImage(spr('wrench'), Math.round(e.x) - 3, Math.round(e.y) - 15 + bob);
-  }
-}
 function floater(x, y, text, col) { L.fx.push({ x, y, text, col, t: 0 }); }
 let msgUntil = 0;
 function say(text, img, ms = 2800) {
@@ -1610,72 +1528,6 @@ function say(text, img, ms = 2800) {
   const p = $('#msgPic'); if (img) { p.src = img; p.hidden = false; } else p.hidden = true;
   $('#msg').hidden = false; msgUntil = performance.now() + ms;
 }
-function draw(now, dt) {
-  if (groundDirty) paintGround();
-  cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = '#5d7f3a'; cx.fillRect(0, 0, cv.width, cv.height);
-  cx.setTransform(1, 0, 0, 1, -cam.x, -cam.y);
-  cx.drawImage(ground, 0, 0);
-  // ripples on the water, Tugboat's way
-  cx.fillStyle = C.l;
-  const x0 = Math.max(0, Math.floor(cam.x / T)), x1 = Math.min(W, Math.ceil((cam.x + VW * T) / T)), y0 = Math.max(0, Math.floor(cam.y / T)), y1 = Math.min(H, Math.ceil((cam.y + VH * T) / T));
-  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
-    const i = idx(x, y); if ((TER[i] !== 's' && TER[i] !== 'w') || maskAt(i) || (x * 3 + y * 5) % 4) continue;
-    const o = Math.floor(now / 500 + x + y) % 4; cx.fillRect(x * T + 4 + o, y * T + 8, 5, 1);
-  }
-  if (G) {
-    // switches: a yellow mark on the way each one is set
-    for (const k in G.track) {
-      const i = +k, cs = conns(G.track[k]); if (cs.length !== 3) continue;
-      const s = cs.includes(G.sw[i]) ? G.sw[i] : null, X = tx(i) * T, Y = ty(i) * T;
-      cx.fillStyle = C.k; cx.fillRect(X + 6, Y + 6, 4, 4); cx.fillStyle = C.y; cx.fillRect(X + 7, Y + 7, 2, 2);
-      if (s != null) { const [ex, ey] = EDGE[s]; cx.fillStyle = C.k; cx.fillRect(X + (ex + 8) / 2 - 2, Y + (ey + 8) / 2 - 2, 4, 4); cx.fillStyle = C.y; cx.fillRect(X + (ex + 8) / 2 - 1, Y + (ey + 8) / 2 - 1, 2, 2); }
-    }
-    // what each place has waiting, and a star on the places with an order
-    for (const p of PLACES) {
-      const X = p.x * T, Y = p.y * T;
-      makesOf(p).forEach((k, j) => {
-        const n = G.stock[skey(p, k)] || 0, s = spr(k), y = Y + p.h * T - 9 - j * 10;
-        cx.fillStyle = 'rgba(29,26,22,.85)'; cx.fillRect(X, y, 22, 9);
-        cx.drawImage(s, X + 1, y + 1 + Math.round((7 - Math.min(s.height, 8)) / 2), Math.min(s.width, 11), Math.min(s.height, 8));
-        RDG.text(cx, String(n), X + 14, y + 2, n ? '#f6dfa6' : '#8a8478');
-      });
-      if (!free() && G.orders.some(o => o.p === p.id)) { const st = spr('star'); cx.drawImage(st, X + p.w * T - 6, Y - 13 + Math.round(Math.sin(now / 300) * 1.5)); }
-    }
-    if (G.pile) for (let k = 0; k < Math.min(4, G.pile); k++) { const s = spr(k % 2 ? 'logs' : 'coal'); cx.drawImage(s, DOCK[0][0] * T + 1 + k * 4, DOCK[0][1] * T + 2 - (k % 2) * 3); }
-    for (const tr of G.trains) drawTrain(tr, now);
-    if (typeof rivalDraw === 'function') rivalDraw(now);
-    for (const i of G.sheds) drawShed(cx, tx(i) * T, ty(i) * T, maskAt(i));
-    // rock slides and fallen trees, and the repair crew at work on one
-    for (const b of G.blocks) {
-      const X = tx(b.i) * T, Y = ty(b.i) * T, s = troubleSprite(b.kind);
-      cx.drawImage(s, X + 8 - (s.width >> 1), Y + 8 - (s.height >> 1));
-      if (b.crew) { const bob = Math.round(Math.sin(now / 200)); cx.drawImage(spr('worker'), X - 3, Y + 2 + bob); cx.drawImage(spr('worker'), X + 13, Y + 4 - bob); }
-      else if (Math.floor(now / 400) % 2) { cx.strokeStyle = C.r; cx.lineWidth = 1; cx.strokeRect(X + .5, Y + .5, T - 1, T - 1); }
-    }
-  }
-  // the ship and its tugboat
-  const s = L.ship;
-  if (s.state !== 'wait') {
-    const img = spr('ship', { flip: true }), tug = spr('tug', { flip: s.state === 'out' });
-    const bob = Math.round(Math.sin(now / 400)), X = Math.round(s.x * T), Y = SHIP_Y * T - 4 + bob;
-    cx.drawImage(img, X, Y);
-    if (s.state === 'dock' && s.load) RDG.text(cx, '+' + s.load, X + 4, Y - 7, '#fff');
-    if (SHIP_SAILS) cx.drawImage(tug, s.state === 'out' ? X - tug.width - 2 : X + img.width + 1, Y + 2);
-  }
-  // steam, and coins floating up
-  for (const p of L.puffs) { const r = 1.5 + p.t * 3; cx.fillStyle = p.dark ? `rgba(50,44,40,${Math.max(0, .8 - p.t)})` : `rgba(240,240,236,${Math.max(0, .85 - p.t)})`; cx.fillRect(Math.round(p.x - r + p.t * 3), Math.round(p.y - r - p.t * 4), Math.round(r * 2), Math.round(r * 2)); }
-  for (const f of L.fx) { const w = RDG.textWidth(f.text); cx.fillStyle = C.k; cx.fillRect(Math.round(f.x - w / 2) - 1, Math.round(f.y - f.t * 10) - 1, w + 2, 7); RDG.text(cx, f.text, f.x - w / 2, f.y - f.t * 10, f.col); }
-  drawCursor();
-  cx.setTransform(1, 0, 0, 1, 0, 0);
-}
-function drawCursor() {
-  if (screen === 'maker' && typeof makerCursor === 'function') { makerCursor(); return; }
-  const at = cur.on ? cur : hover; if (!at || screen !== 'play' || driving) return;
-  const ok = tool === 'track' ? buildable(idx(at.x, at.y)) : tool === 'up' ? !!maskAt(idx(at.x, at.y)) : true;
-  cx.strokeStyle = cur.lay ? C.r : ok ? C.y : '#8a8478'; cx.lineWidth = cur.on ? 2 : 1;
-  cx.strokeRect(at.x * T + 1, at.y * T + 1, T - 2, T - 2);
-}
-
 // ---------- Playing ----------
 let screen = 'title', tool = 'look', placing = null, driving = null;
 const cur = { x: 16, y: 10, on: false, lay: false };
@@ -1728,6 +1580,7 @@ function renderDrive() {
       <button class="btn" type="button" data-drive="right">${D.right}</button>
       <button class="btn" type="button" data-drive="whistle">${D.whistle}</button>
       <button class="btn" type="button" data-drive="out">${D.out}</button>
+      ${VIEW.look ? `<button class="btn wide" type="button" data-drive="look">${VIEW.look() ? D.beside : D.look}</button>` : ''}
     </div>`;
 }
 $('#drive').addEventListener('click', e => { const b = e.target.closest('[data-drive]'); if (b) driveAct(b.dataset.drive); });
@@ -1737,6 +1590,7 @@ function driveAct(a) {
   else if (a === 'slower') tr.throttle = Math.max(0, (tr.throttle || 0) - 1);
   else if (a === 'back') { reverseTrain(tr); say(t('drive.backUp') + '!'); }
   else if (a === 'whistle') SFX.whistle();
+  else if (a === 'look' && VIEW.look) VIEW.look(!VIEW.look());   // out of the window, or beside the train (3D)
   else if (a === 'left' || a === 'right') setNextSwitch(tr, a === 'left' ? -1 : 1);
   else if (a === 'out') { hopOut(); return; }
   const keep = document.activeElement?.dataset?.drive;
@@ -1791,7 +1645,7 @@ function layStep(a, b) {
   if (cost > G.coins) { say(t('poor')); SFX.thunk(); return false; }
   G.coins -= cost; G.track[a] = maskAt(a) | (1 << d); G.track[b] = maskAt(b) | (1 << opp(d));
   if (cost) floater(tx(b) * T + 8, ty(b) * T, '-' + cost, '#ffb0a0');
-  groundDirty = true; SFX.lay(); hud();
+  VIEW.changed(a); VIEW.changed(b); SFX.lay(); hud();
   return true;
 }
 // a line from one tile to another, one tile at a time (across, then down)
@@ -1809,7 +1663,7 @@ function takeUp(i) {
   const m = maskAt(i); if (!m) return;
   if (trainOnTile(i)) { say(t('trainOn')); return; }
   // a shed comes down first (half its cost back), then the track under it
-  if (G.sheds.includes(i)) { G.sheds = G.sheds.filter(x => x !== i); if (!free()) G.coins += Math.floor(TUNE.shedCost * TUNE.refund); SFX.up(); hud(); return; }
+  if (G.sheds.includes(i)) { G.sheds = G.sheds.filter(x => x !== i); VIEW.changed(i); if (!free()) G.coins += Math.floor(TUNE.shedCost * TUNE.refund); SFX.up(); hud(); return; }
   G.blocks = G.blocks.filter(b => b.i !== i);
   // a neighbour left joined to nothing goes too, and gives its half back
   const gone = [i];
@@ -1817,7 +1671,8 @@ function takeUp(i) {
   delete G.track[i];
   for (const k in G.sw) if (conns(maskAt(+k)).length !== 3) delete G.sw[k];
   if (!free()) for (const j of gone) { const back = Math.floor(COST[TER[j]] * TUNE.refund); G.coins += back; if (back) floater(tx(j) * T + 8, ty(j) * T, '+' + back, C.y); }
-  groundDirty = true; SFX.up(); hud();
+  for (const j of [i, ...[0, 1, 2, 3].map(d => nb(i, d))]) if (j >= 0) VIEW.changed(j);
+  SFX.up(); hud();
 }
 function putTrain(i) {
   if (!maskAt(i)) { say(t('noTrack')); return; }
@@ -1843,11 +1698,12 @@ function buildShed(i) {
   if (ADJ[i]) { say(t('shedNear')); return; }
   const c = free() ? 0 : TUNE.shedCost;
   if (c > G.coins) { say(t('poor')); return; }
-  G.coins -= c; G.sheds.push(i); if (c) floater(tx(i) * T + 8, ty(i) * T, '-' + c, '#ffb0a0');
+  G.coins -= c; G.sheds.push(i); VIEW.changed(i); if (c) floater(tx(i) * T + 8, ty(i) * T, '-' + c, '#ffb0a0');
   SFX.place(); hud(); save();
 }
 // a tap on the map, at (fx, fy) in tiles
-function tapMap(fx, fy) {
+// train: the one under the finger, when the view knows; null for none
+function tapMap(fx, fy, train = trainAt(fx * T, fy * T)) {
   const x = Math.floor(fx), y = Math.floor(fy); if (!inMap(x, y)) return;
   const i = idx(x, y);
   if (driving) { if (conns(maskAt(i)).length === 3) flipSwitch(i); return; }
@@ -1856,7 +1712,7 @@ function tapMap(fx, fy) {
   if (tool === 'shed') { buildShed(i); return; }
   if (!owned(i)) { landCard(LANDOF[i]); return; }
   if (tool === 'look') {
-    const tr = trainAt(fx * T, fy * T); if (tr) { trainCard(tr); return; }
+    if (train) { trainCard(train); return; }
     const b = G.blocks.find(b => b.i === i); if (b) { troubleCard(b); return; }
   }
   if (conns(maskAt(i)).length === 3) { flipSwitch(i); return; }
@@ -1971,7 +1827,7 @@ function landCard(k) {
 }
 function buyLand(k) {
   const l = LAND[k]; if (!canBuyLand(k) || G.coins < l.cost) return;
-  G.coins -= l.cost; G.land.push(k); groundDirty = true;
+  G.coins -= l.cost; G.land.push(k); VIEW.changed(null);
   say(t('landBought', { n: t('lands.' + k + '.0') }), null, 3600); SFX.star();
   // new land, new orders: swap one order for one from the new land when it can
   hud(); renderOrders(); save();
@@ -2004,7 +1860,7 @@ $('#card').addEventListener('click', e => {
   else if (a === 'shop') shopCard();
   else if (a === 'trials') trialsCard();
   else if (a === 'open') trainCard(trainById(b.dataset.id));
-  else if (a === 'find') { const o = trainById(b.dataset.id); closeCard(); const v = placeVehicles(o)[0]; camOn(v.x, v.y); }
+  else if (a === 'find') { const o = trainById(b.dataset.id); closeCard(); const v = placeVehicles(o)[0]; VIEW.focus(v.x, v.y); }
   else if (a === 'car' && tr) {
     const c = tr.cars[n], cyc = [...DUTY[tr.duty], null], was = vehicles(tr);
     c.k = cyc[(cyc.indexOf(c.k) + 1) % cyc.length]; c.load = null;
@@ -2073,7 +1929,7 @@ function useFile(n, m) {
 function titleOff() {
   if (driving) hopOut();
   save();
-  screen = 'title'; G = null; groundDirty = true; $('#panel').hidden = true; $('#panel').classList.remove('mk'); toggleHelp(false); hud();
+  screen = 'title'; G = null; VIEW.changed(null); $('#panel').hidden = true; $('#panel').classList.remove('mk'); toggleHelp(false); hud();
 }
 function titleScreen() {
   titleOff();
@@ -2108,14 +1964,16 @@ function startLine(mode, def = chosenMap) {
   G = S.worlds[key];
   useMap(G.map || null);
   upgrade(G);
+  if (VIEW.ready) { VIEW.changed(null); VIEW.ready(); }   // the 3D measures trains along the line it draws
+  for (const tr of G.trains) stretch(tr);
   for (const tr of G.trains) { tr.driven = false; tr.throttle = 0; tr.at = null; tr.wait = 0; tr.stop = null; tr.fixing = null; }
   save();
-  screen = 'play'; tool = 'look'; placing = null; driving = null; groundDirty = true;
+  screen = 'play'; tool = 'look'; placing = null; driving = null; VIEW.changed(null);
   L.ship = { state: 'wait', x: W + 3, t: 12, load: 0 }; L.fx = []; L.puffs = []; makeT = {};
   closeCard(); $('#panel').hidden = false; $('#panel').classList.remove('mk'); renderTools(); renderDrive(); renderOrders(); hud();
-  resize();
-  if (!MAP) camOn((16 + OX) * T, (10 + OY) * T);
-  else { const p = PLACES.find(q => q.kind === 'town') || PLACES[0]; p ? camOn((p.x + 1) * T, (p.y + 1) * T) : camOn(LW / 2, LH / 2); }
+  VIEW.resize();
+  if (!MAP) VIEW.focus((16 + OX) * T, (10 + OY) * T);
+  else { const p = PLACES.find(q => q.kind === 'town') || PLACES[0]; p ? VIEW.focus((p.x + 1) * T, (p.y + 1) * T) : VIEW.focus(LW / 2, LH / 2); }
   const ver = S.seenVer || (S.seenNew ? 2 : 1);
   // a first-time card offered the book here until 23 Dec; How to play is on
   // the title screen now, and Randi dropped the card. A device that saw an
@@ -2163,7 +2021,7 @@ function step(dt) {
   stepShip(dt);
   const dr = driving && G.trains.find(x => x.id === driving);
   if (dr) {
-    const e = placeVehicles(dr)[0]; camOn(e.x, e.y);
+    VIEW.ride(dr);
     if (dr.v > .1 && performance.now() - (dr.chuff || 0) > 600 / dr.v) { dr.chuff = performance.now(); SFX.chuff(); }
     const stopped = !(dr.throttle > 0) && dr.v < .05, b = $('#drive [data-drive="slower"], #drive [data-drive="back"]');
     if (b && (b.dataset.drive === 'back') !== stopped) renderDrive();
@@ -2179,6 +2037,7 @@ function payday() {
 }
 function frame(now) {
   requestAnimationFrame(frame);
+  chooseView();
   const dt = Math.min(.05, (now - (last || now)) / 1000); last = now;
   const running = screen === 'play' && G && !cardOpen() && $('#help').hidden;
   if (running) { try { step(dt); } catch (e) { console.error(e); } }
@@ -2187,22 +2046,21 @@ function frame(now) {
   for (const f of L.fx) f.t += dt;
   L.fx = L.fx.filter(f => f.t < 1.4);
   if (!$('#msg').hidden && now > msgUntil) $('#msg').hidden = true;
-  try { draw(now, dt); } catch (e) { console.error(e); }
+  try { VIEW.draw(now, dt); } catch (e) { console.error(e); }
 }
 
 // ---------- Input ----------
 // Zoo Doom's: a drag looks around and a tap acts when the finger comes up,
 // except with Track and Take up, where a drag lays or lifts track as it goes
 // and the view slides along near the edges. Two fingers pinch to zoom.
-const tileAt = e => { const r = cv.getBoundingClientRect(); return { fx: (e.clientX - r.left) / r.width * VW + cam.x / T, fy: (e.clientY - r.top) / r.height * VH + cam.y / T }; };
 let painting = null, drag = null, pinch = null;
 const fingers = new Map();
-const spread = () => { const [a, b] = [...fingers.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+const spread = () => { const [a, b] = [...fingers.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, a: Math.atan2(b.y - a.y, b.x - a.x), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
 cv.addEventListener('pointerdown', e => {
   if (cardOpen() || screen !== 'play') return;
   if (e.pointerType === 'touch') fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (fingers.size >= 2) { drag = null; painting = null; pinch = { d0: spread().d, z0: S.zoom || 1 }; return; }
-  const { fx, fy } = tileAt(e), x = Math.floor(fx), y = Math.floor(fy);
+  if (fingers.size >= 2) { drag = null; painting = null; pinch = { d0: spread().d, z0: S.zoom || 1, twist: VIEW.twist && VIEW.twist(spread().a) }; return; }
+  const { fx, fy } = VIEW.pick(e.clientX, e.clientY, true), x = Math.floor(fx), y = Math.floor(fy);
   cur.on = false; cur.lay = false; cv.focus({ preventScroll: true });
   try { cv.setPointerCapture(e.pointerId); } catch (err) { }
   if (!driving && (tool === 'track' || tool === 'up') && inMap(x, y)) {
@@ -2210,23 +2068,23 @@ cv.addEventListener('pointerdown', e => {
     if (tool === 'up') { takeUp(idx(x, y)); painting.moved = true; }
     return;
   }
-  drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y, moved: false };
+  drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, to: VIEW.grab(e.clientX, e.clientY), moved: false };
 });
 cv.addEventListener('pointermove', e => {
   if (cardOpen()) { painting = null; drag = null; return; }
   if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (pinch && fingers.size >= 2) { const p = spread(); setZoom(pinch.z0 * p.d / pinch.d0, p.x, p.y); return; }
-  const { fx, fy } = tileAt(e), x = Math.floor(fx), y = Math.floor(fy);
+  if (pinch && fingers.size >= 2) { const p = spread(); setZoom(pinch.z0 * p.d / pinch.d0, p.x, p.y); if (pinch.twist) pinch.twist(p.a, p.x, p.y); return; }
+  const { fx, fy } = VIEW.pick(e.clientX, e.clientY, true), x = Math.floor(fx), y = Math.floor(fy);
   if (e.pointerType === 'mouse') hover = inMap(x, y) ? { x, y } : null;
   if (drag && drag.id === e.pointerId) {
-    const k = cv.width / cv.clientWidth, dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+    const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
     if (Math.hypot(dx, dy) > 8) drag.moved = true;
-    if (drag.moved && !driving) { cam.x = drag.cx - dx * k; cam.y = drag.cy - dy * k; camClamp(); }
+    if (drag.moved && !driving) drag.to(e.clientX, e.clientY);
     return;
   }
   if (painting && painting.id === e.pointerId && inMap(x, y)) {
     const r = cv.getBoundingClientRect(), ex = (e.clientX - r.left) / r.width, ey = (e.clientY - r.top) / r.height, s = 3;
-    if (ex < .06) cam.x -= s; if (ex > .94) cam.x += s; if (ey < .06) cam.y -= s; if (ey > .94) cam.y += s; camClamp();
+    VIEW.slide((ex > .94 ? s : 0) - (ex < .06 ? s : 0), (ey > .94 ? s : 0) - (ey < .06 ? s : 0));
     const i = idx(x, y); if (i === painting.at) return;
     painting.moved = true;
     if (tool === 'track') { const got = layTo(painting.at, i); painting.at = got; if (got !== i) painting = null; }
@@ -2244,13 +2102,15 @@ cv.addEventListener('pointerup', e => {
   if (!drag || drag.id !== e.pointerId) return;
   const d = drag; drag = null;
   if (d.moved || cardOpen()) return;
-  const { fx, fy } = tileAt(e); tapMap(fx, fy);
+  const { fx, fy, train } = VIEW.pick(e.clientX, e.clientY, tool !== 'look' && tool !== 'trains' && tool !== 'crew'); tapMap(fx, fy, train);
 });
 cv.addEventListener('pointercancel', e => { fingers.delete(e.pointerId); drag = null; painting = null; pinch = null; });
 cv.addEventListener('pointerleave', () => { hover = null; });
-cv.addEventListener('wheel', e => { if (screen !== 'play' && screen !== 'maker') return; e.preventDefault(); if (e.ctrlKey) { setZoom((S.zoom || 1) * Math.exp(-e.deltaY / 100), e.clientX, e.clientY); return; } if (driving) return; cam.x += e.deltaX || (e.shiftKey ? e.deltaY : 0); cam.y += e.shiftKey ? 0 : e.deltaY; camClamp(); }, { passive: false });
+cv.addEventListener('wheel', e => { if (screen !== 'play' && screen !== 'maker') return; e.preventDefault(); if (e.ctrlKey) { setZoom((S.zoom || 1) * Math.exp(-e.deltaY / 100), e.clientX, e.clientY); return; } if (driving) return; VIEW.slide(e.deltaX || (e.shiftKey ? e.deltaY : 0), e.shiftKey ? 0 : e.deltaY); }, { passive: false });
 $('#zoomIn').addEventListener('click', () => zoomStep(1));
 $('#zoomOut').addEventListener('click', () => zoomStep(-1));
+$('#turnL').addEventListener('click', () => VIEW.turn(-1));   // only the 3D's map turns
+$('#turnR').addEventListener('click', () => VIEW.turn(1));
 addEventListener('keydown', e => {
   if (cardOpen() || e.target.closest?.('input')) return;
   const k = e.key;
@@ -2259,6 +2119,7 @@ addEventListener('keydown', e => {
   if (!$('#help').hidden) { if (k === 'Escape') toggleHelp(false); return; }
   if (k === '+' || k === '=') { zoomStep(1); return; }
   if (k === '-' || k === '_') { zoomStep(-1); return; }
+  if ((k === 'q' || k === 'e' || k === 'Q' || k === 'E') && VIEW.turn) { VIEW.turn(k.toLowerCase() === 'q' ? -1 : 1); return; }
   const onMap = document.activeElement === cv || document.activeElement === document.body || !!driving;
   if (driving) {
     const dr = G.trains.find(x => x.id === driving), stopped = dr && !(dr.throttle > 0) && dr.v < .05;
@@ -2266,20 +2127,20 @@ addEventListener('keydown', e => {
     if (act && (onMap || k === 'Escape' || k.startsWith('Arrow'))) { e.preventDefault(); driveAct(act); }
     return;
   }
-  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
+  let d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
   if (d && onMap) {
-    e.preventDefault();
+    e.preventDefault(); if (VIEW.arrow) d = VIEW.arrow(d);
     if (cur.on) {
       const was = idx(cur.x, cur.y); cur.x = clamp(cur.x + d[0], 0, W - 1); cur.y = clamp(cur.y + d[1], 0, H - 1);
       const now = idx(cur.x, cur.y);
       if (cur.lay && tool === 'track' && now !== was && !layStep(was, now)) cur.lay = false;
       if (cur.lay && tool === 'up') takeUp(now);
-    } else { cur.x = clamp(Math.floor(cam.x / T + (VW - IN.r / T) / 2), 0, W - 1); cur.y = clamp(Math.floor(cam.y / T + VH / 2), 0, H - 1); }
-    cur.on = true; camKeep(cur.x, cur.y); return;
+    } else { const m = VIEW.middle(); cur.x = clamp(m.x, 0, W - 1); cur.y = clamp(m.y, 0, H - 1); }
+    cur.on = true; VIEW.keep(cur.x, cur.y); return;
   }
   if ((k === ' ' || k === 'Enter') && onMap) {
     e.preventDefault();
-    if (!cur.on) { cur.on = true; cur.x = clamp(Math.floor(cam.x / T + (VW - IN.r / T) / 2), 0, W - 1); cur.y = clamp(Math.floor(cam.y / T + VH / 2), 0, H - 1); return; }
+    if (!cur.on) { cur.on = true; const m = VIEW.middle(); cur.x = clamp(m.x, 0, W - 1); cur.y = clamp(m.y, 0, H - 1); return; }
     const i = idx(cur.x, cur.y);
     if (tool === 'track') { if (!cur.lay && conns(maskAt(i)).length === 3) { flipSwitch(i); return; } cur.lay = !cur.lay; if (!cur.lay) save(); return; }
     if (tool === 'up') { cur.lay = !cur.lay; if (cur.lay) takeUp(i); else save(); return; }
@@ -2296,6 +2157,3 @@ RDG.pad({ a: ' ', b: 'Escape', x: 't', y: 'h', select: 'h', start: 'Enter' });
 addEventListener('pagehide', save);
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
-// ---------- Start ----------
-useMap(null); hud(); resize(); titleScreen();
-requestAnimationFrame(frame);

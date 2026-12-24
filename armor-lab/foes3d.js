@@ -8,7 +8,7 @@
 // that bend, feet that stay flat, and a gun arm that comes up to aim. Each
 // limb is made once for each colour and shared.
 import * as T from 'three';
-import { bag, metal } from './metal3d.js';
+import { bag, metal } from '../shared/metal3d.js';
 
 const D = AL_DATA, Q = Math.PI / 2, TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 const EYE = { walker: 0x6dff9a, flyer: 0xffd34a, tank: 0xff6a3a, runner: 0x4fe3ff, digger: 0xffb02e, shadow: 0xff3b5c };

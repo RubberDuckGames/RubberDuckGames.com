@@ -1,4 +1,5 @@
-// Metalwork for Armor Lab's robots (23 Dec; Randi picked "Realistic bad
+// Metalwork, first for Armor Lab's robots, and shared since Steam Line's
+// trains needed it the same day (23 Dec; Randi picked "Realistic bad
 // guys" after the zombies): plates with cut edges, turned parts, pistons,
 // cables and bolts, melted into one mesh a limb so a robot of fifty pieces
 // draws as cheaply as six.
@@ -20,15 +21,15 @@ const scuffs = (() => {
   const m = g.getImageData(0, 0, N, N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = (y * N + x) * 4, chip = soft(x / 16, y / 16, 16, 1) * .5 + soft(x / 6.4, y / 6.4, 40, 2) * .32 + soft(x / 3.2, y / 3.2, 80, 3) * .18, grime = soft(x / 32, y / 64, 8, 4) * .5 + soft(x / 5.12, y / 32, 50, 5) * .3 + soft(x / 8, y / 8, 32, 6) * .2; m.data[i + 1] = m.data[i]; m.data[i] = chip * 255; m.data[i + 2] = grime * 255; } g.putImageData(m, 0, 0);
   const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; return t;
 })();
-export function metal() {
+export function metal({ grime = .5 } = {}) {
   const m = new T.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1, side: T.DoubleSide }); m.customProgramCacheKey = () => 'metal3d';
   m.onBeforeCompile = s => {
-    s.uniforms.scuffs = { value: scuffs };
+    s.uniforms.scuffs = { value: scuffs }; s.uniforms.dull = { value: grime };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 what; attribute vec2 place; varying vec4 vWhat; varying vec2 vPlace;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWhat = what; vPlace = place;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D scuffs; varying vec4 vWhat; varying vec2 vPlace;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D scuffs; uniform float dull; varying vec4 vWhat; varying vec2 vPlace;')
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec4 sc = texture2D(scuffs, vPlace); float bare = clamp(smoothstep(.98, 1.04, sc.r + vWhat.z * .52) + smoothstep(.79, .83, sc.r) + sc.g * .75, 0., 1.) * vWhat.w;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36, .37, .385), bare); float grime = smoothstep(.42, .78, sc.b); diffuseColor.rgb *= mix(1., .5, grime * (1. - bare * .6));`)
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36, .37, .385), bare); float grime = smoothstep(.42, .78, sc.b); diffuseColor.rgb *= mix(1., dull, grime * (1. - bare * .6));`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(mix(vWhat.y, .38, bare) + grime * .22 + (sc.r - .5) * .16, .08, 1.);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(vWhat.x, .95, bare);');
   };
@@ -39,12 +40,15 @@ const STUFF = { c: [null, .22, .42, 1], k: ['#444a52', .82, .44, 0], s: ['#aeb5b
 const M4 = new T.Matrix4(), QU = new T.Quaternion(), EU = new T.Euler(), V = (x, y, z) => new T.Vector3(x, y, z), UP = V(0, 1, 0);
 
 // a bag of pieces for one limb. at: where, rot: turned how
-export function bag(paint, seed = 0) {
+// extra: more things to be made of, as STUFF has them (23 Dec, Steam Line's own
+// colours, which chip less than a robot's)
+export function bag(paint, seed = 0, extra = null) {
+  const KIND = extra ? { ...STUFF, ...extra } : STUFF;
   const P = [], NN = [], K = [], W = [], U = [], col = {}, me = {};
-  for (const k in STUFF) col[k] = new T.Color(STUFF[k][0] || paint);
+  for (const k in KIND) col[k] = new T.Color(KIND[k][0] || paint);
   // edge(normal, i): 0 to 1, how much the corner is on an edge
   function put(m, g, at = [0, 0, 0], rot = [0, 0, 0], edge = () => 0) {
-    const f = g.index ? g.toNonIndexed() : g, p = f.attributes.position, n = f.attributes.normal, e = f.attributes.edge, S = STUFF[m], c = col[m], el = []; for (let i = 0; i < p.count; i++) el.push(e ? e.getX(i) : edge(n.getX(i), n.getY(i), n.getZ(i)));
+    const f = g.index ? g.toNonIndexed() : g, p = f.attributes.position, n = f.attributes.normal, e = f.attributes.edge, S = KIND[m], c = col[m], el = []; for (let i = 0; i < p.count; i++) el.push(e ? e.getX(i) : edge(n.getX(i), n.getY(i), n.getZ(i)));
     M4.compose(V(...at), QU.setFromEuler(EU.set(...rot)), V(1, 1, 1)); p.applyMatrix4(M4); n.applyMatrix4(new T.Matrix4().extractRotation(M4));
     for (let i = 0; i < p.count; i += 3) {
       const ax = Math.abs(n.getX(i) + n.getX(i + 1) + n.getX(i + 2)), ay = Math.abs(n.getY(i) + n.getY(i + 1) + n.getY(i + 2)), az = Math.abs(n.getZ(i) + n.getZ(i + 1) + n.getZ(i + 2));
@@ -91,6 +95,7 @@ export function bag(paint, seed = 0) {
   me.joint = (r, w, at, m = 'k') => { me.cyl(m, r, w, at, [0, 0, Math.PI / 2]); for (const s of [-1, 1]) { const x = at[0] + s * w / 2; me.cyl('s', r * .62, .02, [x, at[1], at[2]], [0, 0, Math.PI / 2]); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; me.bolt([x + s * .004, at[1] + Math.cos(a) * r * .8, at[2] + Math.sin(a) * r * .8], [0, 0, Math.PI / 2], r * .11); } } return me; };
   // cooling slots
   me.vents = (n, w, gap, at, rot = [0, 0, 0]) => { for (let i = 0; i < n; i++) me.box('r', w, gap * .5, .02, [at[0], at[1] + (i - (n - 1) / 2) * gap, at[2]], rot, .005, .003); return me; };
+  me.put = put;
   me.done = () => { const g = new T.BufferGeometry(); for (const [k, a, n] of [['position', P, 3], ['normal', NN, 3], ['color', K, 3], ['what', W, 4], ['place', U, 2]]) g.setAttribute(k, new T.Float32BufferAttribute(a, n)); g.computeBoundingSphere(); return g; };
   return me;
 }

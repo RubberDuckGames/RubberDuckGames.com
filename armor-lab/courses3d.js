@@ -7,7 +7,7 @@
 // Everything made of one thing is melted into one mesh, so a whole castle is
 // a dozen draws.
 import * as T from 'three';
-import { real, ground, planOf, buildSky, leaves, bothSides, fbm, rnd, step } from './stuff3d.js';
+import { real, ground, planOf, buildSky, leaves, bothSides, fbm, rnd, step } from '../shared/stuff3d.js';
 
 const C = COURSES, S = 18, TOP = 14, Q = Math.PI / 2, TAU = Math.PI * 2, TEAM = ['#2a5fbd', '#c23326', '#e8b81c'], coarse = matchMedia('(pointer: coarse)').matches;
 // a box with its corners taken off

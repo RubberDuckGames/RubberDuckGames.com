@@ -19,10 +19,21 @@
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;800&family=Press+Start+2P&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../shared/base.css">
-<link rel="stylesheet" href="game.css">
+<link rel="stylesheet" href="game.css?v=20261224a">
 <script src="../shared/no-menu.js"></script>
 <script src="../shared/menu.js"></script>
 <script src="../shared/kit.js?v=2026122318"></script>
+<!-- three.js 0.187.0, saved in shared/three: the 3D's modules import the bare name "three", which only an import map resolves (the one inline exception, decided 9 Dec). Change the date when any of them changes -->
+<script type="importmap">{ "imports": { "three": "../shared/three/three.module.js",
+  "../shared/metal3d.js": "../shared/metal3d.js?v=20261224a",
+  "../shared/stuff3d.js": "../shared/stuff3d.js?v=20261224a",
+  "../shared/env3d.js": "../shared/env3d.js?v=20261224a",
+  "./view3d.js": "./view3d.js?v=20261224a",
+  "./place3d.js": "./place3d.js?v=20261224a",
+  "./land3d.js": "./land3d.js?v=20261224a",
+  "./track3d.js": "./track3d.js?v=20261224a",
+  "./trains3d.js": "./trains3d.js?v=20261224a",
+  "./bigboy3d.js": "./bigboy3d.js?v=20261224a" } }</script>
 </head>
 <body>
 <div class="bar">
@@ -35,8 +46,9 @@
   <button class="pill" id="helpBtn" type="button" hidden aria-expanded="false" aria-controls="help">?</button>
   <button class="pill" id="soundBtn" type="button">🔔</button>
 </div>
+<canvas id="gl" hidden></canvas>
 <canvas id="cv" tabindex="0" data-hold></canvas>
-<div class="zoom under-card" id="zoom" hidden><button class="pill" id="zoomIn" type="button">+</button><button class="pill" id="zoomOut" type="button">−</button></div>
+<div class="zoom under-card" id="zoom" hidden><button class="pill" id="zoomIn" type="button">+</button><button class="pill" id="zoomOut" type="button">−</button><button class="pill" id="turnL" type="button" hidden>↺</button><button class="pill" id="turnR" type="button" hidden>↻</button></div>
 <aside class="help" id="help" hidden>
   <div class="helpTop"><h2 id="helpTitle"></h2><button class="pill" id="helpClose" type="button">✕</button></div>
   <button class="btn" id="helpBook" type="button"></button>
@@ -50,10 +62,15 @@
 </div>
 <div class="cover" id="cover" hidden><div class="card" id="card" role="dialog" aria-modal="true" aria-labelledby="cardTitle"></div></div>
 <script src="../shared/files.js"></script>
-<script src="game.js"></script>
-<script src="rival.js"></script>
-<script src="trials.js"></script>
-<script src="maker.js"></script>
-<script src="book.js"></script>
+<script src="line.js?v=20261224a"></script>
+<script src="lie.js?v=20261224a"></script>
+<script src="game.js?v=20261224a"></script>
+<script src="view2d.js?v=20261224a"></script>
+<script src="rival.js?v=20261224a"></script>
+<script src="trials.js?v=20261224a"></script>
+<script src="maker.js?v=20261224a"></script>
+<script src="book.js?v=20261224a"></script>
+<script src="labels.js?v=20261224a"></script>
+<script src="view.js?v=20261224a"></script>
 </body>
 </html>
