@@ -10,7 +10,7 @@
 .opts .pill[aria-pressed="true"]{background:var(--glow);border-color:var(--glow);color:#06202b}
 .lab{margin:.6rem 0 .3rem;font-weight:700;font-size:.9rem;color:var(--soft)}
 .way{border-top:2px solid var(--line);margin-top:.8rem}.way h3{margin:.6rem 0 .3rem}
-.net{position:fixed;right:.7rem;top:3.8rem;z-index:8;margin:0;padding:.55rem .7rem;max-width:15rem;background:rgba(6,14,24,.8);border:1px solid var(--glow);border-radius:.7rem;font-size:.85rem;font-weight:700;white-space:pre-line;text-align:right;color:var(--ink);font-family:inherit;min-height:2.75rem;min-width:2.75rem}
+.net{position:fixed;right:max(.7rem,var(--sr));top:calc(3.8rem + var(--st));z-index:8;margin:0;padding:.55rem .7rem;max-width:15rem;background:rgba(6,14,24,.8);border:1px solid var(--glow);border-radius:.7rem;font-size:.85rem;font-weight:700;white-space:pre-line;text-align:right;color:var(--ink);font-family:inherit;min-height:2.75rem;min-width:2.75rem}
 .net b{font-size:1.05rem}
 .suitpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(6.5rem,1fr));gap:.5rem;margin:.6rem 0}
 .suitpick button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;min-height:3.4rem;padding:.4rem;font-size:.85rem;font-weight:700;color:var(--ink);background:#0b131e;border:2px solid var(--line);border-radius:.7rem}
@@ -22,5 +22,19 @@
 .codeRow{display:flex;gap:.5rem}.codeRow .linkbox{flex:1;font-size:1.3rem;letter-spacing:.12em;text-transform:uppercase}
 @media (max-width:40rem){.suitpick{grid-template-columns:repeat(3,1fr)}}
 @media (max-width:40rem){.hud.duel{width:9.5rem;right:auto;grid-template-columns:1fr}.hud.duel .side b{font-size:.8rem}}
-@media (max-height:26rem){.net{top:3.8rem}}
+@media (max-height:26rem){.net{top:calc(3.8rem + var(--st))}}
 .goal b{font-size:1rem;color:var(--ink)}
+/* upright, the score is a column as tall as the game has players, so a message
+   goes above the stick instead */
+@media (max-width:40rem){.hud.duel:not([hidden])~.msg{top:auto;bottom:12.4rem}}
+/* a small phone hasn't the height for that: the message sits beside the score */
+@media (max-width:40rem) and (max-height:38rem){.hud.duel:not([hidden])~.msg{top:calc(9rem + var(--st));bottom:auto;left:10.6rem;right:.6rem;transform:none;max-width:none;width:auto}}
+/* sideways, the score lies flat: the stick needs the corner */
+@media (max-height:30rem) and (min-width:40rem){
+  .hud.duel{width:21rem;grid-template-columns:1fr}
+  .hud.duel #board{display:flex;flex-wrap:wrap;gap:.1rem .4rem;align-items:center;justify-content:space-between}
+  .hud.duel .side{display:flex;margin:0;gap:.2rem}.hud.duel .side b{font-size:.72rem}.hud.duel .pts{font-size:.9rem}
+  .hud.duel .goal{flex-basis:100%;margin:0;font-size:.72rem}
+  .hud.duel .foe{flex:1;margin:0;gap:.25rem}
+  .hud.duel .dot{width:1.1rem;height:1.1rem;font-size:.65rem}
+}

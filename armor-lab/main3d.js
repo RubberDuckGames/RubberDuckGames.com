@@ -191,9 +191,14 @@ function start() {
     }
     let floatT = 0, litP = 1, footY = 0;
 
+    // (a small phone cut the top off his helmet: the camera backs off till he fits)
+    let free = 1;
     function offset() {
+      const BAR = Math.max(54, document.querySelector('.bar').getBoundingClientRect().height - 8);   // taller under a clock
       const p = document.getElementById('panel'), r = p && !p.hidden ? p.getBoundingClientRect() : null;
-      const x = r && r.left > W * .45 ? (W - r.left) / 2 : 0, y = r && r.top > H * .3 && r.width > W * .8 ? (H - r.top) / 2 : 0;
+      const x = r && r.left > W * .45 ? (W - r.left) / 2 : 0, under = r && r.top > H * .3 && r.width > W * .8, y = under ? (H - r.top - BAR) / 2 : 0;
+      // what the panel and the bar leave him, of the whole height
+      free = under ? (r.top - BAR) / H : 1;
       if (x || y) cam.setViewOffset(W, H, x, y, W, H); else cam.clearViewOffset();
     }
     return {
@@ -235,7 +240,7 @@ function start() {
         target.lerp(targetTo, 1 - Math.exp(-4 * dt));
         // apart, the suit needs more room: the camera backs off with it
         near += (nearTo - near) * (1 - Math.exp(-5 * dt)); if (Math.abs(nearTo - near) < .002) near = nearTo;
-        const d0 = tt.dist; tt.dist = d0 * (near ? 1 - (1 - near) * Math.min(1, near / (nearTo || 1)) : 1) * (1 + .55 * explodeK) * (W < H ? Math.min(1.9, H / W * .85) : 1);   // upright, a narrow screen needs more room across
+        const d0 = tt.dist; tt.dist = d0 * (near ? 1 - (1 - near) * Math.min(1, near / (nearTo || 1)) : 1) * (1 + .55 * explodeK) * (W < H ? Math.max(Math.min(1.9, H / W * .85), .84 / free) : 1);   // upright, a narrow screen needs more room across
         tt.place(cam, target); tt.dist = d0;
         offset();
         explodeK += (explodeTo - explodeK) * Math.min(1, dt * 5);

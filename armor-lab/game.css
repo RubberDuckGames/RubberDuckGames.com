@@ -1,30 +1,35 @@
 /* Armor Lab. Starts from shared/base.css; this adds the lab's look: a dark
    workshop with cyan hologram panels. The 3D fills the window; the bar, the
    panel and the test hall's readout float on top (full screen, 12 Dec). */
-:root{--bg:#060a12;--ink:#e8f6ff;--soft:#8fb3c8;--panel:rgba(10,20,34,.86);--line:#2a6f8a;--glow:#4fe3ff;--gold:#f0c419;--warn:#ff6a4a;--ok:#55ff7a;--btn-a:#1f8a5a;--btn-b:#b8402e;--btn-x:#2f5fb8}
+:root{--bg:#060a12;--ink:#e8f6ff;--soft:#8fb3c8;--panel:rgba(10,20,34,.86);--line:#2a6f8a;--glow:#4fe3ff;--gold:#f0c419;--warn:#ff6a4a;--ok:#55ff7a;--btn-a:#1f8a5a;--btn-b:#b8402e;--btn-x:#2f5fb8;
+  /* the camera cutout and the round corners: whatever stands at an edge keeps
+     this far in (sideways on an iPhone it covered the test hall's readout). --st
+     is the clock's height where the page runs under it; Safari says 0 */
+  --st:env(safe-area-inset-top,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--pw:15rem}
 html,body{margin:0;background:var(--bg);color:var(--ink);min-height:100%}
 body{font-size:1.0625rem;line-height:1.4;overflow:hidden;user-select:none;-webkit-user-select:none}
 html{touch-action:manipulation}
 button:focus-visible,a:focus-visible,#cv:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 
-.bar{position:fixed;top:0;left:0;right:0;z-index:30;display:flex;align-items:center;gap:.5rem;padding:.55rem .8rem;pointer-events:none}
+.bar{position:fixed;top:0;left:0;right:0;z-index:30;display:flex;align-items:center;gap:.5rem;padding:calc(.55rem + var(--st)) max(.8rem,var(--sr)) .55rem max(.8rem,var(--sl));pointer-events:none}
 .bar>*{pointer-events:auto}
 .bar .grow{flex:1}
 .pill{background:var(--panel);border:2px solid var(--line);color:var(--ink);padding:.4rem .85rem;min-height:2.75rem;min-width:2.75rem;font-weight:700;font-size:.9rem;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:.4rem;border-radius:.6rem;backdrop-filter:blur(4px)}
 .pill:hover{border-color:var(--glow)}
 
 .stage{position:fixed;inset:0}
+.rdg-cover{padding-top:calc(3.6rem + var(--st))}
 #cv{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 #cv:active{cursor:grabbing}
 
 /* zoom: bottom left */
-.zoom{position:fixed;z-index:9;left:.8rem;bottom:.8rem;display:flex;flex-direction:column;gap:.4rem}
+.zoom{position:fixed;z-index:9;left:max(.8rem,var(--sl));bottom:.8rem;display:flex;flex-direction:column;gap:.4rem}
 .zoom .pill{font-size:1.2rem;padding:0}
 .zoom .pill:disabled{opacity:.45;border-style:dashed;cursor:default}
 
 /* ---------- The panel: a column on the right, a sheet at the bottom of a phone held upright ---------- */
 .panel:not(.one):not(.fpanel){width:15rem;justify-content:space-between}
-.panel{position:fixed;z-index:10;right:.7rem;top:3.8rem;bottom:.7rem;width:21rem;display:flex;flex-direction:column;gap:.55rem;overflow:auto;padding:.7rem;background:var(--panel);border:2px solid var(--line);border-radius:.9rem;box-shadow:0 0 1.5rem rgba(79,227,255,.12) inset;backdrop-filter:blur(6px);overscroll-behavior:contain}
+.panel{position:fixed;z-index:10;right:max(.7rem,var(--sr));top:calc(3.8rem + var(--st));bottom:.7rem;width:21rem;display:flex;flex-direction:column;gap:.55rem;overflow:auto;padding:.7rem;background:var(--panel);border:2px solid var(--line);border-radius:.9rem;box-shadow:0 0 1.5rem rgba(79,227,255,.12) inset;backdrop-filter:blur(6px);overscroll-behavior:contain}
 .panel.busy{opacity:.6;pointer-events:none}
 /* every row keeps its height: in a short panel the scrolling row of body
    parts shrank to nothing (found at 375 x 812) */
@@ -76,15 +81,15 @@ button:focus-visible,a:focus-visible,#cv:focus-visible{outline:3px solid var(--g
 .bar2.warn .bt i{background:linear-gradient(90deg,#b8402e,var(--warn))}
 .bar2.warn .bv{color:var(--warn)}
 .bar2.warn .bv::before{content:"⚠ "}
-.acts{display:grid;grid-template-columns:1fr 1fr;gap:.4rem;margin-top:auto}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:.4rem;margin-top:auto;position:sticky;bottom:0;z-index:1}
 
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}
 /* outline icons (round 2): the suit's parts and the creator's tools */
 .ic{width:1.5rem;height:1.5rem;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
 
 /* ---------- The part creator (round 2) ---------- */
-.ftools{position:fixed;z-index:10;left:.7rem;top:4rem;display:flex;flex-direction:column;gap:.35rem}
-.ftop{position:fixed;z-index:31;top:.55rem;left:50%;transform:translateX(-50%);display:flex;gap:.35rem}
+.ftools{position:fixed;z-index:10;left:max(.7rem,var(--sl));top:calc(4rem + var(--st));display:flex;flex-direction:column;gap:.35rem}
+.ftop{position:fixed;z-index:31;top:calc(.55rem + var(--st));left:50%;transform:translateX(-50%);display:flex;gap:.35rem}
 .tool{width:3rem;height:3rem;display:inline-flex;align-items:center;justify-content:center;background:var(--panel);border:2px solid var(--line);border-radius:.7rem;color:var(--ink)}
 .tool:hover:not(:disabled){border-color:var(--glow)}
 .tool[aria-pressed="true"]{background:var(--glow);border-color:var(--glow);color:#04121a}
@@ -140,7 +145,7 @@ button:focus-visible,a:focus-visible,#cv:focus-visible{outline:3px solid var(--g
 }
 
 /* help: over the 3D, left of the panel */
-.help{position:fixed;left:.6rem;right:22.5rem;top:3.8rem;z-index:15;background:#0c1828;border:2px solid var(--glow);border-radius:.9rem;padding:.7rem 1rem;max-height:calc(100% - 4.6rem);overflow:auto}
+.help{position:fixed;left:max(.6rem,var(--sl));right:22.5rem;top:calc(3.8rem + var(--st));z-index:15;background:#0c1828;border:2px solid var(--glow);border-radius:.9rem;padding:.7rem 1rem;max-height:calc(100% - 4.6rem - var(--st));overflow:auto}
 .helpTop{display:flex;gap:.75rem;align-items:flex-start}
 .help h2{margin:0 0 .4rem;font-size:1.1rem;flex:1;color:var(--glow)}
 .help ul{margin:.5rem 0;padding-left:1.1rem}
@@ -148,6 +153,9 @@ button:focus-visible,a:focus-visible,#cv:focus-visible{outline:3px solid var(--g
 
 /* the message line, with Undo */
 .msg{position:fixed;left:50%;bottom:1rem;transform:translateX(calc(-50% - 11rem));z-index:12;margin:0;display:flex;align-items:center;gap:.6rem;background:#0c1828;border:2px solid var(--glow);border-radius:.7rem;padding:.35rem .5rem .35rem .9rem;font-weight:700}
+/* in play there's no panel to stand beside: in the middle, between the stick
+   and the buttons */
+.hud:not([hidden])~.msg{transform:translateX(-50%);max-width:calc(100vw - 24rem)}
 
 /* ---------- The exploded view's labels ---------- */
 .labels{position:fixed;inset:0;z-index:5;pointer-events:none}
@@ -157,7 +165,7 @@ button:focus-visible,a:focus-visible,#cv:focus-visible{outline:3px solid var(--g
 .tag.picked button{background:var(--glow);color:#04121a}
 
 /* ---------- The test hall ---------- */
-.hud{position:fixed;left:.7rem;top:3.8rem;z-index:8;display:grid;gap:.3rem;width:13rem;padding:.55rem .7rem;background:rgba(6,14,24,.84);border:1px solid var(--glow);border-radius:.7rem;font-size:.8rem;font-weight:700;box-shadow:0 0 1rem rgba(79,227,255,.2) inset}
+.hud{position:fixed;left:max(.7rem,var(--sl));top:calc(3.8rem + var(--st));z-index:8;display:grid;gap:.3rem;width:13rem;padding:.55rem .7rem;background:rgba(6,14,24,.84);border:1px solid var(--glow);border-radius:.7rem;font-size:.8rem;font-weight:700;box-shadow:0 0 1rem rgba(79,227,255,.2) inset}
 .hud .meter{display:grid;gap:.1rem}
 .hud .track{display:block;height:.45rem;background:#0b131e;border-radius:.25rem;overflow:hidden}
 .hud .track i{display:block;height:100%;background:var(--glow)}
@@ -178,7 +186,7 @@ button:focus-visible,a:focus-visible,#cv:focus-visible{outline:3px solid var(--g
 /* ---------- A phone held upright: the panel is a sheet along the bottom ---------- */
 @media (max-width:40rem){
   .panel,.panel:not(.one):not(.fpanel){left:.4rem;right:.4rem;top:auto;bottom:.4rem;width:auto;max-height:42vh;padding:.5rem}
-  .areas{grid-template-columns:repeat(5,1fr);gap:.35rem}
+  .areas{grid-template-columns:repeat(5,minmax(0,1fr));gap:.35rem}
   .area{aspect-ratio:1.15}
   .bars{grid-template-columns:1fr 1fr;gap:.25rem .8rem}
   .shapes{grid-template-columns:repeat(5,1fr)}
@@ -187,18 +195,28 @@ button:focus-visible,a:focus-visible,#cv:focus-visible{outline:3px solid var(--g
   .fpanel .slide{min-height:2.4rem}
   .tab{width:3.2rem;height:3.2rem}
   .acts{grid-template-columns:repeat(6,1fr)}
-  .zoom{bottom:auto;top:4rem;left:auto;right:.6rem}
+  .zoom{bottom:auto;top:calc(4rem + var(--st));left:auto;right:.6rem}
   .ftools{left:.5rem;gap:.3rem}
   .ftools .tool,.ftop .tool{width:2.75rem;height:2.75rem}
   .ftop{left:auto;right:.6rem;top:auto;bottom:calc(34vh + .8rem);transform:none;z-index:10}
   .help{right:.6rem}
-  .msg{transform:translateX(-50%);bottom:auto;top:3.8rem}
+  .msg{transform:translateX(-50%);bottom:auto;top:calc(3.8rem + var(--st))}
   .hud{width:auto;right:.7rem;grid-template-columns:1fr 1fr 1fr;font-size:.7rem}
   .hud .tally{grid-column:1/-1}
+  /* a message goes under the bars, not over them */
+  .hud:not([hidden])~.msg{top:calc(9rem + var(--st));max-width:calc(100vw - 1.4rem)}
+}
+/* a small phone held upright: the suit needs the room more than the buttons */
+@media (max-width:40rem) and (max-height:38rem){
+  .area{aspect-ratio:1.5}.area .ic{width:2.3rem;height:2.3rem}
+  .panel:not(.fpanel){gap:.35rem;max-height:46vh}
+  .bars{padding:.25rem 0}
+  /* the seventh shaping tool was behind the panel: it starts a second column */
+  .ftools{flex-wrap:wrap;height:18rem;align-content:flex-start}
 }
 /* a phone held sideways: a narrower panel, the tools in two columns */
 @media (max-height:30rem) and (min-width:40rem){
-  .panel,.panel:not(.one):not(.fpanel){width:15rem;top:3.8rem;justify-content:flex-start}
+  .panel,.panel:not(.one):not(.fpanel){width:var(--pw);top:calc(3.8rem + var(--st));justify-content:flex-start}
   .areas{grid-template-columns:repeat(5,minmax(0,1fr));gap:.25rem}
   .area{aspect-ratio:auto;height:2.75rem;border-radius:.5rem}.area .ic{width:2rem;height:2rem}
   .bars{grid-template-columns:1fr;gap:.1rem}
@@ -207,8 +225,11 @@ button:focus-visible,a:focus-visible,#cv:focus-visible{outline:3px solid var(--g
   .btn.act{min-height:2.6rem;padding:.25rem}
   .ftools{flex-direction:column;flex-wrap:wrap;height:13rem;align-content:flex-start}
   .ftools .tool{width:2.75rem;height:2.75rem}
-  .zoom{left:auto;right:16.4rem}
-  .help{right:16.4rem}
+  .zoom{left:auto;right:calc(var(--pw) + .7rem + max(.7rem,var(--sr)))}
+  .help{right:calc(var(--pw) + .7rem + max(.7rem,var(--sr)))}
+  /* the readout is low and wide, so the stick has the corner to itself */
+  .hud{width:18rem;grid-template-columns:repeat(3,1fr);gap:.15rem .5rem;padding:.35rem .6rem;font-size:.7rem}
+  .hud .tally{grid-column:1/-1;margin:0;font-size:.85rem}
 }
 
 /* picking a bad guy: the picture, then what can be changed */
@@ -249,6 +270,17 @@ button:focus-visible,a:focus-visible,#cv:focus-visible{outline:3px solid var(--g
   .report .repBody{max-height:9.5rem}
   .report p{margin:.2rem 0}
   .report~.row{margin-top:.3rem}
+}
+
+/* Safari's own bars leave a sideways phone 310 to 335 px (found on an iPhone,
+   23 Dec): Play, Build and the swords were below the panel, with nothing to
+   say so. Now it all fits, and if it ever doesn't, those stay in sight */
+@media (max-height:22rem) and (min-width:40rem){
+  :root{--pw:17rem}
+  .panel:not(.fpanel):not(.one){top:calc(3.5rem + var(--st));bottom:.4rem;gap:.2rem;padding:.25rem .5rem}
+  .panel:not(.one) .area{height:2.6rem}
+  .panel:not(.one) .bars{grid-template-columns:1fr 1fr;gap:.1rem .6rem;padding:.2rem 0}
+  .panel:not(.one) .bar2{grid-template-columns:1.1rem 1fr auto;gap:.25rem;font-size:.68rem}
 }
 
 /* a course to pick, as a little map from above */
