@@ -28,21 +28,34 @@ const STR = {
   pickFile: 'Pick a file', fileSum: 'Day {day} · ${pocket}', cancel: 'Cancel', close: 'Close', done: 'Done', back: 'Back', keepPlaying: 'Keep playing',
   shop: 'The shop', stick: 'Walking stick', helpBtn: 'Help', closeHelp: 'Close help', soundBtn: 'Sounds on or off', zoomIn: 'Zoom in', zoomOut: 'Zoom out',
   // How to play, the picture book
-  howBtn: 'How to play', gPage: 'Page {n} of {of}', gNext: 'Next', startNow: 'Start playing',
+  howBtn: 'How to play',
   lookTitle: 'Your shopkeeper', lookText: 'Pick how you look. You can change it any time in the ? help.', lookBtn: 'Your look',
   lookRows: { kid: 'Boy or girl', skin: 'Skin', hair: 'Hair', shirt: 'Shirt', cap: 'Cap' }, lookKid: { boy: 'Boy', girl: 'Girl' },
   skinNames: ['Lightest', 'Light', 'Medium', 'Tan', 'Brown', 'Dark'], hairNames: ['Black', 'Brown', 'Light brown', 'Blonde', 'Red', 'Grey'],
   colorNames: ['Green', 'Red', 'Blue', 'Purple', 'Orange', 'Pink', 'Teal', 'Black'],
-  welcomeT: 'Your own little shop', welcome: 'Want a quick look at how it works first? It\'s {n} short pages, and How to play is in the ? help any time.',
-  gWorth: 'Worth ${n}', gPool: 'RENT POOL', gPocket: 'POCKET',
-  g_walk_t: 'Walking about', g_walk: 'Walk with the arrow keys or the stick, or tap where to go. Space or the Use button uses what\'s next to you.',
-  g_sale_t: 'Yard sales', g_sale: 'Each morning the front door takes you out to buy. Walk up to a table to see what\'s for sale.',
-  g_tell_t: 'Real or copy?', g_tell: 'Some finds are copies. Look closely before you buy: this copy\'s glass is cracked.',
-  g_desk_t: 'The desk', g_desk: 'Back at the shop, the camera on the desk shows what a find is really worth. Then give it a price tag.',
-  g_table_t: 'Put it out', g_table: 'Put tagged finds out on the tables. Then open the shop at the front door.',
-  g_buy_t: 'Buyers', g_buy: 'Buyers look around, then wait at the register with a $ over them. Walk over and ring them up.',
-  g_rent_t: 'The rent', g_rent: 'Each sale puts what you paid into the Rent Pool. Only the profit goes in your pocket. Rent is due every week.',
-  g_more_t: 'And lots more', g_more: 'Swap meets, the dump, old cars, a workbench and bigger shops come as you go. The ? help has the rest.',
+  // How to play, the picture book (book.js, 23 Dec). Each line names the
+  // button by its word, as the Use button and the cards show it.
+  book: {
+    labels: { title: 'How to play', page: 'Page {n} of {of}', next: 'Next', back: 'Back', done: 'Done', close: 'Close' },
+    pool: 'RENT POOL', pocket: 'POCKET', worthQ: '?', gasLow: 'Gas {n}% low',
+    pages: {
+      walk: { title: 'Walk', text: 'Push the stick to walk. The round button says what\'s near.' },
+      out: { title: 'Go out', text: 'At the door, tap Door. Then tap Go into town.' },
+      town: { title: 'Town', text: 'Walk the streets. The little map lights up where a sale is.' },
+      buy: { title: 'Buy', text: 'At a table, tap Look. Tap Buy to take it home.' },
+      haggle: { title: 'Ask for less', text: 'Tap Ask for less. Stop the line in the green.' },
+      thrift: { title: 'Thrift store', text: 'The sign says which tag colour is cheaper today.' },
+      gas: { title: 'Gas and food', text: 'Low on gas? Tap Gas at the pump. Eat fills your energy.' },
+      snap: { title: 'Snap a photo', text: 'At the desk, tap Snap a photo. Now you know its worth.' },
+      tag: { title: 'Price tag', text: 'Tap + $5 to set the price. Then tap Put it out.' },
+      open: { title: 'Open the shop', text: 'Tap Door, then Open the shop. Buyers come in.' },
+      sell: { title: 'Sell', text: 'Tap Register. Sell for their offer, Ask for more, or No sale.' },
+      rent: { title: 'Rent Pool', text: 'What you paid goes in the Rent Pool. It pays the rent.' },
+      dump: { title: 'The dump', text: 'Tap Sweep three times. Junk, or a free find!' },
+      bench: { title: 'Workbench', text: 'Tap Bench, then Clean or Fix. It works while you\'re open.' },
+      quick: { title: 'Quick sell', text: 'Need cash now? Quick sell pays part of what it\'s worth.' },
+    },
+  },
   help: [
     '<b>Walk:</b> arrow keys, WASD, the stick, or tap where to go.',
     '<b>Buying:</b> each morning the front door leads out into town. Today\'s two yard sales have SALE signs out, and Main Street, the car lot, the swap meet and the dump are round the streets too; the map in the corner shows where. Walk up to a place to see what it is. A place lit up on the map at the top has something to buy; once you\'ve been, it packs up for the day, but you can still look in anywhere. Judge each find by eye: look for the tells.',
@@ -803,7 +816,7 @@ let W = 20, VW = W, VH = H, camX = 0;   // W: the place's width in tiles (the sw
 // so only there does the view scroll up and down too (`camY`).
 let LH = H, camY = 0;
 const lo = document.createElement('canvas'); lo.width = W * T; lo.height = H * T;
-// a `let` so How to play can draw its pictures with the same helpers (`guideDraw`)
+// a `let` so How to play (book.js) can draw its pictures with the same helpers
 let cx = lo.getContext('2d'); cx.imageSmoothingEnabled = false;
 const cv = $('#cv'), out = cv.getContext('2d');
 // Full screen with zoom (12 Dec, Randi: games are full screen, with zoom).
@@ -1577,12 +1590,6 @@ $('#card').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const a = b.dataset.act, f = cardFind;
   if (a === 'close') closeCard();
-  // How to play
-  else if (a === 'guide') guideCard(0, 'welcome');
-  else if (a === 'gNext') guideAt === GUIDE.length - 1 ? guideDone() : guideCard(guideAt + 1);
-  else if (a === 'gBack') guideCard(guideAt - 1);
-  else if (a === 'gDone') guideDone();
-  else if (a === 'gSkip') { closeCard(); say(t('morning', { n: S.day })); }
   else if (a === 'toTitle') titleScreen();
   // the door
   else if (a === 'go') goBuying(b.dataset.sale);
@@ -1683,7 +1690,7 @@ function shutShop() {
 // top of Pick a file, which was the first card.
 function titleScreen() {
   shutShop();
-  RDG.title(CARD, { name: t('title'), text: t('titleText'), onPlay: fileCard, onHowto: () => guideCard(0, 'title'), labels: { play: t('play'), howto: t('howBtn'), home: t('allGames') } });
+  RDG.title(CARD, { name: t('title'), text: t('titleText'), onPlay: fileCard, onHowto: () => openBook('title'), labels: { play: t('play'), howto: t('howBtn'), home: t('allGames') } });
 }
 // Pick a file; the file pill in the bar comes back to it, and Back or Escape
 // goes to the title screen
@@ -3463,121 +3470,26 @@ $('#helpBtn').addEventListener('click', () => toggleHelp());
 $('#helpClose').addEventListener('click', () => toggleHelp(false));
 
 // ---------- How to play ----------
-// Decided 28 Nov (Randi): the first time on a device the ? help opened by
-// itself, a list of 29 rules to get past before playing. Now it asks first,
-// and How to play is a picture book like Conquest's: eight pages, each a
-// little moving scene drawn with the game's own sprites and one short line.
-// The help list stays behind the ? for looking things up. The drawing
-// helpers all draw on `cx`, so a page swaps it for its own canvas while it
-// draws (`guideDraw`). The numbers in the pictures are an example of the
-// rule, not prices from the game.
-const GW = 10, GH = 6;
-const GFIND = { lantern: { uid: 0, kind: 'lantern', good: true }, copy: { uid: 0, kind: 'lantern', good: false }, camera: { uid: 0, kind: 'camera', good: true }, robot: { uid: 0, kind: 'robot', good: true } };
-const span = (k, a, b) => clamp((k - a) / (b - a), 0, 1);
-function gMan(rows, col, x, y, walking, face, k) {
-  const img = spr(walking && Math.floor(k * 8) % 2 ? rows.b : rows.a, col, face < 0);
-  put(img, x - img.width / 2, y - img.height + 1);
+// The picture book is book.js (RDG.book, on the How to play standard,
+// shared/DESIGN-howto.md, 23 Dec). The first one (28 Nov) was the game's own
+// card of eight little scenes of what happens; this one shows the stick, the
+// Use button and the cards' buttons being pressed. Built the first time it
+// opens, since book.js loads after this file. Closing goes back where it was
+// opened from: the title screen, or the game.
+let book = null, bookFrom = 'help';
+function openBook(from) {
+  bookFrom = from;
+  if (!$('#help').hidden) toggleHelp(false);
+  if (!book) book = RDG.book({ w: 200, h: 120, scale: 2, pages: FLIPBOOK.pages(), labels: STR.book.labels, onClose: closeBook });
+  openCard('<div id="book"></div>'); book.show($('#book'), 0);
 }
-function gTable(x, y, w) { px(x + 1, y + 10, 3, 5, '#4e2f1a'); px(x + w - 4, y + 10, 3, 5, '#4e2f1a'); px(x, y, w, 12, '#8a5a30'); px(x, y, w, 2, '#c99460'); px(x, y + 10, w, 2, '#5e3a1c'); }
-function gBubble(s, x, y) { const w = RDG.textWidth(s) + 6; px(x - w / 2, y, w, 10, '#ffffff'); px(x - w / 2, y + 9, w, 1, '#2a1a10'); text(s, x - w / 2 + 3, y + 3, '#2a1a10'); }
-function gFloor() { for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) put(floorTile((i * 7 + j * 3) % 4), i * T, j * T); px(0, 0, GW * T, 14, '#e8d8b0'); px(0, 14, GW * T, 4, '#6b4426'); }
-function gGrass() { for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) put(grassTile((i * 5 + j * 3) % 4), i * T, j * T); }
-function gJar(x, y, fill) { px(x, y, 12, 14, '#bfe4f4'); px(x, y, 12, 1, '#5e626c'); px(x + 1, y + 13 - Math.round(12 * fill), 10, Math.round(12 * fill), '#3b6ea8'); }
-const GUIDE = [
-  { key: 'walk', loop: 4, draw(k, now) {
-    gFloor();
-    const go = k < 2 ? k / 2 : 1 - (k - 2) / 2;
-    gMan(meRows(), meCol(), 30 + go * 100, 70, true, k < 2 ? 1 : -1, k);
-  } },
-  { key: 'sale', loop: 5, draw(k, now) {
-    gGrass();
-    gMan(CUST, LOOKS[1], 112, 44, false, -1, k);
-    gTable(70, 50, 60);
-    if (k < 2.6) { drawItemAt(GFIND.lantern, 86, 50, now); drawTag(8, 86, 62); }
-    drawItemAt(GFIND.camera, 114, 51, now); drawTag(12, 114, 62);
-    gMan(meRows(), meCol(), 20 + span(k, .4, 2.2) * 66, 92, k > .4 && k < 2.2, 1, k);
-    if (k > 2.6) { gBubble('$8', 112, 22); drawItemAt(GFIND.lantern, 86, 64, now); }
-  } },
-  { key: 'tell', loop: 4.4, draw(k, now) {
-    gGrass(); gTable(30, 46, 100);
-    const a = itemImg(GFIND.lantern), b = itemImg(GFIND.copy);
-    cx.drawImage(a, 41, 10, a.width * 3, a.height * 3); cx.drawImage(b, 89, 10, b.width * 3, b.height * 3);
-    if (k > 1.4) { textC('REAL', 56, 64, '#ffffff'); textC('COPY', 104, 64, '#ffffff'); }
-    if (k > 2.2) corners({ x: 95 / T, y: 24 / T, w: 18 / T, h: 16 / T }, now);
-  } },
-  { key: 'desk', loop: 4.4, draw(k, now) {
-    gFloor();
-    px(20, 30, 80, 26, '#6b4426'); px(20, 30, 80, 3, '#8a5a30'); px(20, 54, 80, 2, '#3a2616');
-    px(28, 26, 16, 12, '#2a2a2a'); px(32, 29, 8, 6, '#5aa6e4'); px(33, 30, 2, 2, '#d7f1ff');
-    drawItemAt(GFIND.camera, 66, 36, now);
-    if (k > 1 && k < 1.25) { cx.globalAlpha = .7; px(0, 0, GW * T, GH * T, '#ffffff'); cx.globalAlpha = 1; }
-    if (k > 1.3) gBubble(t('gWorth', { n: 60 }), 66, 10);
-    if (k > 2.4) drawTag(55, 66, 44);
-    gMan(meRows(), meCol(), 120, 90, false, -1, k);
-  } },
-  { key: 'table', loop: 4.6, draw(k, now) {
-    gFloor(); gTable(100, 46, 40);
-    const go = span(k, .3, 2.3), x = 24 + go * 96, down = k > 2.6;
-    gMan(meRows(), meCol(), x, 88, k > .3 && k < 2.3, 1, k);
-    if (down) { drawItemAt(GFIND.robot, 120, 44, now); drawTag(30, 120, 58); }
-    else drawItemAt(GFIND.robot, x, 62, now);
-  } },
-  { key: 'buy', loop: 5.4, draw(k, now) {
-    gFloor(); gTable(16, 46, 36);
-    // the register counter at the right
-    gMan(meRows(), meCol(), 128, 58, false, -1, k);
-    px(100, 56, 56, 16, '#6b4426'); px(100, 56, 56, 3, '#8a5a30'); px(140, 48, 14, 10, '#5e626c'); px(142, 50, 10, 3, '#2a2a2a');
-    const lead = span(k, 1.6, 3.2), holding = k > 1.3;
-    if (!holding) drawItemAt(GFIND.robot, 34, 44, now);
-    const cxp = k < 1.3 ? 14 + span(k, 0, 1.1) * 20 : 34 + lead * 80, cy = k < 1.3 ? 80 : 80 + lead * 12;
-    gMan(CUST, LOOKS[2], cxp, cy, (k < 1.1) || (k > 1.6 && k < 3.2), 1, k);
-    if (holding) drawItemAt(GFIND.robot, cxp, cy - 22, now);
-    if (k > 3.3 && k < 4.6) gBubble('$', cxp, cy - 40);
-    if (k > 4.6) gBubble('$30', 128, 24);
-  } },
-  { key: 'rent', loop: 4.6, draw(k, now) {
-    gFloor();
-    drawTag(40, 80, 30);
-    const s = span(k, 1, 2.4);
-    gJar(30, 56, .2 + (k > 2.4 ? .3 : 0));
-    textC(t('gPool'), 36, 74, '#2a1a10');
-    px(118, 60, 20, 12, '#7a4a2a'); px(118, 60, 20, 3, '#9a6a3a');
-    textC(t('gPocket'), 128, 74, '#2a1a10');
-    if (k > .8 && k < 2.4) { text('$10', 72 - s * 40, 42 + s * 12, '#2a1a10'); text('$30', 86 + s * 32, 42 + s * 14, '#1f5a34'); }
-  } },
-  { key: 'more', loop: 3, draw(k, now) {
-    gGrass();
-    ['robot', 'computer', 'tincar', 'typewriter', 'toolbox'].forEach((kind, i) => {
-      const hop = Math.max(0, Math.sin((k / 3 + i / 5) * Math.PI * 2)) * 6;
-      drawItemAt({ uid: 0, kind, good: true }, 24 + i * 28, 52 - hop, now);
-    });
-  } },
-];
-let guideAt = 0, guideFrom = 'help', guideT0 = 0;
-function guideCard(i = 0, from = guideFrom) {
-  guideAt = clamp(i, 0, GUIDE.length - 1); guideFrom = from; guideT0 = performance.now();
-  const pg = GUIDE[guideAt], last = guideAt === GUIDE.length - 1;
-  openCard(`${h2(t('howBtn'))}<p class="gstep">${t('gPage', { n: guideAt + 1, of: GUIDE.length })} · ${t('g_' + pg.key + '_t')}</p>
-    <canvas class="gpic" id="gpic" width="${GW * T}" height="${GH * T}" aria-hidden="true"></canvas>
-    <p class="gtext">${t('g_' + pg.key)}</p>
-    <div class="gdots" aria-hidden="true">${GUIDE.map((_, j) => `<i class="${j === guideAt ? 'on' : ''}"></i>`).join('')}</div>
-    <div class="row">${btn('gDone', t('close'))}${guideAt ? btn('gBack', t('back')) : ''}${btn('gNext', last ? t('done') : t('gNext'), true)}</div>`, '#card [data-act="gNext"]', 'gDone');
+function closeBook() {
+  if (bookFrom === 'title') titleScreen();
+  else if (mode !== 'play') fileCard();
+  else closeCard();
 }
-// Close or Done goes back to where How to play was opened from
-function guideDone() {
-  if (guideFrom === 'title') return titleScreen();
-  closeCard();
-  if (guideFrom === 'welcome') say(S.phase === 'open' ? t('openMsg') : t('morning', { n: S.day }));
-}
-function guideDraw(now) {
-  const g = $('#gpic'); if (!g || $('#cover').hidden) return;
-  const keep = cx; cx = g.getContext('2d'); cx.imageSmoothingEnabled = false;
-  try { cx.clearRect(0, 0, g.width, g.height); tags = []; GUIDE[guideAt].draw(((now - guideT0) / 1000) % GUIDE[guideAt].loop, now); } finally { cx = keep; }
-}
-function welcomeCard() {
-  openCard(`${h2(t('welcomeT'))}<p>${t('welcome', { n: GUIDE.length })}</p><div class="row">${btn('gSkip', t('startNow'))}${btn('guide', t('howBtn'), true)}</div>`, null, 'gSkip');
-}
-$('#helpHow').addEventListener('click', () => { toggleHelp(false); guideCard(0, 'help'); });
+RDG.howto(() => openBook('help'));
+$('#helpHow').addEventListener('click', () => openBook('help'));
 $('#soundBtn').addEventListener('click', () => { S.sound = !S.sound; save(); $('#soundBtn').textContent = S.sound ? '🔔' : '🔕'; });
 
 // ---------- Drawing ----------
@@ -3923,8 +3835,9 @@ function startPlay() {
   if (S.phase === 'closed') S.phase = 'open';
   save();
   $('#ctrl').hidden = false; $('#zoom').hidden = false; zoomer.update(); showBar(); resize();
-  // the first time on this device it offers How to play, and doesn't make you read anything
-  const go = () => { if (!S.seenHelp) { S.seenHelp = true; save(); welcomeCard(); } else say(S.phase === 'open' ? t('openMsg') : t('morning', { n: S.day })); };
+  // The first-time card offering How to play went on 23 Dec (Randi, as in
+  // Bread, Zoo Doom and Steam Line): the title screen has How to play now.
+  const go = () => say(S.phase === 'open' ? t('openMsg') : t('morning', { n: S.day }));
   // a file picks its look the first time it plays
   if (!S.look) meCard(go); else go();
 }
@@ -3949,6 +3862,6 @@ function frame(now) {
   // asked for first, so one bad frame can't stop the game (Mission Directive, 16 Nov)
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (now - last) / 1000); last = now;
-  try { if ($('#cover').hidden && !RDG.menuOpen()) step(dt, now); draw(now); guideDraw(now); stepMsg(now); } catch (e) { console.error(e); }
+  try { if ($('#cover').hidden && !RDG.menuOpen()) step(dt, now); draw(now); stepMsg(now); } catch (e) { console.error(e); }
 }
 requestAnimationFrame(frame);

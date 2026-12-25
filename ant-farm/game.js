@@ -121,11 +121,11 @@ const PAGES = [
 // Decided 26 Nov: three save files, like Bread (shared/files.js). A file is
 // the notebook, the kind last played and every kind's farm (`farms`, each the
 // farm's JSON as it used to sit under "ant-farm:farm:<kind>"), so Copy and
-// Erase take the farms with it. Sound and the help and guide already seen
-// are this computer's.
+// Erase take the farms with it. Sound and the help already seen are this
+// computer's.
 const KEY = 'ant-farm';
 const DEF = { pages: [], kind: 'harvester', farms: {} };
-const DEV = { sound: true, helpSeen: false, guideSeen: false };
+const DEV = { sound: true, helpSeen: false };
 // Before files, each farm had a key of its own. The first time, they go into
 // File 1 beside the notebook that SaveFiles.list copies there; the old keys
 // are left in place.
@@ -413,7 +413,7 @@ const BTNS = RDG.buttons({ host: '#btns', a: 'Pick up', b: 'Room' });
 BTNS.el.querySelector('[data-btn="a"]').id = 'actBtn'; BTNS.el.querySelector('[data-btn="b"]').id = 'roomBtn';
 $('#bookBtn').onclick = () => { if (screen === 'play') openBook(); };
 $('#helpBtn').onclick = () => toggleHelp();
-$('#howHelp').onclick = () => { if (screen === 'play') openGuide(0); };
+$('#howHelp').onclick = () => { if (screen === 'play') openHow(); };
 $('#soundBtn').onclick = () => { S.sound = !S.sound; persist(); hud(); };
 RDG.noZoom(playing, ['#pad', '#actBtn', '#roomBtn']);
 // A controller, on the controls standard: A acts, B is Room, Select is the ?
@@ -846,38 +846,9 @@ function openBook(go) {
   if (found.length > 1) { $('#bback').onclick = () => { bookAt--; openBook(1); $('#bback').focus(); }; $('#bnext').onclick = () => { bookAt++; openBook(1); $('#bnext').focus(); }; }
 }
 // ---------- How ants live ----------
-// Decided 22 Nov: the oldest kid tester didn't know what an ant colony needs,
-// or how it works and why, and the game only told him what to do next ("Make
-// a nursery"). This picture book says how a colony works before you start:
-// it opens by itself the first time a farm starts, then from the start card
-// and the ? help. Its pictures are the game's own sprites and room signs, so
-// what it shows is what you'll see on the farm.
-const GUIDE = [
-  { pics: ['queen'], t: 'The queen lays the eggs. The whole colony works to keep her and her eggs safe and fed.' },
-  { pics: ['egg', 'larva', 'pupa', 'ant'], steps: true, t: 'An ant grows in four stages: egg, larva, pupa, then ant.' },
-  { pics: ['seed', 'larva'], t: 'Larvae can\'t find food. Workers bring it in from outside, and nurses feed them.' },
-  { pics: ['ant', 'trail', 'seed'], t: 'An ant that finds food leaves a scent trail on the way home. Other ants follow it to the food.' },
-  { pics: ['crown', 'egg', 'seed', 'bin'], t: 'Ants dig rooms with jobs: the queen\'s room deep down, a nursery for the brood, a pantry for food, and a trash room. These signs show which is which.' },
-  { pics: ['bin', 'egg'], apart: true, t: 'The trash room goes far from the nursery, so germs from the trash don\'t reach the brood.' },
-  { pics: ['you'], t: 'You\'re one of the workers. Dig, find food and make the rooms, and the colony will grow.' },
-];
-// each picture at a whole-pixel scale that makes it about the same size (the
-// first try used the notebook's square pictures, and the queen came out tiny)
-function guidePic(n) {
-  const sp = n === 'you' ? sprite('ant', { map: kind.ant, glow: true }) : n === 'ant' || n === 'queen' ? sprite(n, { map: kind.ant }) : sprite(n);
-  const k = Math.max(4, Math.min(10, Math.round(56 / Math.max(sp.width, sp.height))));
-  return `<img class="gpic" src="${sp.toDataURL()}" width="${sp.width * k}" height="${sp.height * k}" alt="">`;
-}
-function openGuide(i = 0, done = closeCard) {
-  const g = GUIDE[i], last = i === GUIDE.length - 1;
-  const pics = g.pics.map(guidePic).join(g.steps ? '<span class="to" aria-hidden="true">▶</span>' : g.apart ? '<span class="gap" aria-hidden="true">· · · · ·</span>' : '');
-  card(`<h2>How ants live</h2><div class="guide">${pics}</div><p>${g.t}</p>
-    <p class="soft">Page ${i + 1} of ${GUIDE.length}</p>
-    <div class="row">${i ? '<button class="btn" id="gback">Back</button>' : ''}<button class="btn go" id="gnext">${last ? (screen === 'play' ? 'Play' : 'Done') : 'Next'}</button></div>`);
-  if (i) $('#gback').onclick = () => openGuide(i - 1, done);
-  $('#gnext').onclick = () => last ? done() : openGuide(i + 1, done);
-  S.guideSeen = true; persist();
-}
+// The picture book is book.js (23 Dec, the How to play standard): the
+// what-to-press pages first, then the seven pages of how a colony works that
+// were the game's own cards here from 22 Nov (GUIDE, openGuide), word for word.
 
 // ---------- What the colony needs ----------
 // In the ? help, each need with why it matters, and Done or Needed in words.
@@ -956,7 +927,7 @@ const TITLE = {
 function titleScreen() {
   card(`<div class="rdg-title"><h2>${TITLE.name}</h2><img class="rdg-title-art" src="card.png" alt=""><p class="rdg-title-text">${TITLE.text}</p>
     <div class="row"><a class="btn rdg-title-home" href="../">${TITLE.allGames}</a><button class="btn" type="button" id="tHow">${TITLE.howto}</button><button class="btn go" type="button" id="tPlay">${TITLE.play}</button></div></div>`);
-  $('#tHow').onclick = () => openGuide(0, titleScreen);
+  $('#tHow').onclick = () => openHow();
   $('#tPlay').onclick = showWho;
   setTimeout(() => $('#tPlay')?.focus(), 0);   // card() focuses the first button; Play is the way in
 }
@@ -987,7 +958,7 @@ function showKinds() {
     <div class="row"><button class="btn" id="whoBack">Pick a file</button><button class="btn" id="howBtn">How ants live</button></div>`);
   $('#whoBack').onclick = showWho;   // on a phone the card covers the file pill
   $('#card').querySelectorAll('[data-kind]').forEach(b => b.onclick = () => chooseKind(b.dataset.kind));
-  $('#howBtn').onclick = () => openGuide(0, showKinds);
+  $('#howBtn').onclick = () => openHow();
 }
 function chooseKind(k) {
   if (!S.farms[k]) return play(k, null);
@@ -1006,9 +977,12 @@ function play(k, saved) {
   screen = 'play'; closeCard(); goalShown = null;
   ['#hAnts', '#hFood', '#bookBtn', '#helpBtn', '#ctrl'].forEach(s => $(s).hidden = false);
   unlock('workers');
-  if (!S.helpSeen) toggleHelp(true);
+  // the ? help opened by itself the first time until 23 Dec; the How to play
+  // standard says nothing opens by itself, and the book is on the title screen
   checkGoals(); hud(); resize();
-  if (!S.guideSeen) openGuide(0);
+  // How ants live opened by itself the first time a farm started (S.guideSeen)
+  // until 23 Dec; with it on the title screen, the ? help and Menu, the
+  // How to play standard has nothing open by itself.
 }
 
 // ---------- Drawing ----------

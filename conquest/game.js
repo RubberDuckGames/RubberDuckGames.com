@@ -44,24 +44,9 @@ const STR = {
   titleText: 'A war game you play in turns, like chess. Move your soldiers, tanks and big guns, take the cities to earn money, and win the whole map. Designed by our oldest kid tester, who drew every unit.',
   play: 'Play', backBtn: 'Back',
   howBtn: 'How to play',
-  gCured: 'Cured', gFallout: 'Fallout', gTurns: 'Turns left: {n}', gStandoff: 'Standoff', gTreaty: 'Treaty', gRunway: 'Runway: {n} of {of}',
   gBack: 'Back', gNext: 'Next', gClose: 'Close', gPage: '{n} of {of}',
-  g_move_t: 'Move', g_move: 'Tap one of your units, then tap a light square to move there.',
-  g_drag: 'Drag the map to look around. Pinch, or tap + and −, to zoom.',
   zoomIn: 'Zoom in', zoomOut: 'Zoom out',
-  g_fire_t: 'Fire', g_fire: 'Then tap a unit in a red box to fire at it.',
-  g_marks_t: 'What each unit has left', g_marks: 'Filled square: it can still move. Empty square: it moved, and can still fire. Greyed out: it’s done. When you’re done, press End turn.',
-  g_city_t: 'Cities and money', g_city: 'Every city you own pays you each turn: 1 money, or 3 for your home city. Tap your city to buy units there. On this level you start with {m} money.',
-  g_air_t: 'Planes', g_air: 'Planes and helicopters fly over anything. A plane carries 10 fuel: land it in one of your cities or on one of your runways to fill up, or it crashes. A runway holds {n}: a jet takes 2, a bomber 4. Tap it, then Take off. Whoever takes the city next to it gets the runway and the planes on it.',
-  g_bomb_t: 'Bombers', g_bomb: 'Bombers can only bomb ground units from 1 square away.',
-  g_build_t: 'Build guns', g_build: 'Tap an empty square next to one of your units to build a defense gun or AA gun there.',
-  g_carry_t: 'Transports', g_carry: 'A transport chopper, transport jet or trade ship carries your ground units and guns. Walk onto a trade ship from the shore. Fly it onto one of your units to pick it up, then pick the transport, tap Drop off, and tap a green square. The jet only loads and drops off in a city.',
-  g_aa_t: 'AA guns', g_aa: 'AA guns fire on their own at aircraft from teams that don’t like you, as soon as they fly in range.',
-  g_teams_t: 'Teams', g_teams: 'Every team starts in the middle. Firing on a team makes it like you less. Giving it 4 money (in Teams) makes it like you more. At +1 you’re allies. At −2 it’s your enemy, and it won’t make peace on its own. Gifts can bring an enemy back to neutral, but never to allies.',
-  g_ally_t: 'Make an ally', g_ally: 'Tap Teams, then give a team 4 money, twice. At +1 you’re allies: you can’t fire on each other or take each other’s cities, and you win together. Allies share a trade route worth 1 money a turn each. If an ally has a virus, it can come down the route: tap Lock down to close it. A team won’t become your ally if it and one of your allies don’t get along.',
-  g_level_t: 'Your level: {name}', g_level: 'You start with {m} money. The computer teams get {pay} of their city money, buy units in {buy} each turn, and start buying aircraft after turn {air}.',
   frac_half: 'half', frac_most: 'three quarters', frac_all: 'all',
-  buy_half: 'half their cities', buy_most: 'three out of four of their cities', buy_all: 'every city',
   intro: 'Take every city, or be the last army on the map with only your allies left.',
   how9: 'There are five teams, and every team starts neutral. Firing on a team or taking its cities makes it like you less. Giving it 4 money (in Teams) makes it like you more. At +1 you are allies. At −2 it is your enemy. Gifts can bring an enemy back to neutral, but you can never be allies again.',
   start: 'Start',
@@ -143,12 +128,6 @@ const STR = {
   dSetHow: 'Pick what each district is. You can change them on your turn.',
   dMaxIndustry: 'This city already has {max} industrial districts.',
   healed: '+{n}',
-  g_districts_t: 'City districts', g_districts: 'Every city has 4 districts. Tap your city to set them. The first district is free, then each costs 1. Hospital heals your units next to it and cures viruses, Quarantine keeps viruses out, and Industrial adds 0.5 money a turn (up to 2 in a city).',
-  g_nuke_t: 'Nuclear bomber', g_nuke: 'It drops one big bomb on a ground target 1 square away: 15 there, and {m} to everything on the squares around it, yours too. A city in the blast gets fallout for {n} turns: half money, and units there lose health. Then land it to load another bomb.',
-  g_silo_t: 'Launch silos', g_silo: 'Once you have a nuclear bomber, you can build a launch silo next to your units. Load it with a missile, then launch it at anything up to 40 squares away. It takes 2 to 5 turns to get there, so others can shoot it down. Closer to the middle, the blast hurts more.',
-  g_treaty_t: 'Nuclear threats', g_treaty: 'The computer teams won\'t attack a team that has nukes, so nukes are mostly a threat: two teams with nukes stand off. Using one starts an arms race. In Teams you can sign a treaty to build no more. Break it and every other team gangs up on you.',
-  g_reactor_t: 'Nuclear reactors', g_reactor: 'A reactor makes money each turn, from 1 to 5. Tap it to turn it up, but the higher it goes, the more likely it blows up.',
-  g_virus_t: 'Viruses', g_virus: 'A city can catch a virus. Then it makes half its money, and your ground units in it get sick and lose health each turn. Build a hospital there to cure it. Quarantine keeps viruses out. A virus can also come down a trade route from a sick ally.',
   passTitle: '{team} turn',
   passBody: 'Pass the device to the {team} player.',
   startTurn: 'Start turn',
@@ -228,7 +207,6 @@ const STR = {
   rwHow: 'Fly your planes onto it to land. It holds {n}: a jet takes 2, a bomber 4. They fill up with fuel each turn. Whoever takes the city next to it catches the planes parked here.',
   parked: '{a} landed on the runway.',
   takeOffBtn: 'Take off', onDeck: '{a} landed on the carrier.', tookOff: '{a} took off.',
-  g_ships_t: 'Ships', g_ships: 'Tap open water next to your units or cities to build a ship. Ships are 2 to 4 squares long. Planes can land on a carrier.',
   buildHere: 'Build a gun here, next to your unit:',
   tooClose: 'Another team can fire on this square, so no gun can go here.',
   artyCity: 'Artillery guns can only be built in cities.',
@@ -2242,7 +2220,7 @@ function setupCard(sure = false) {
   const keep = () => { const card = $('#card'); PREFS.creative = !!$('#creative')?.checked; PREFS.where = card.querySelector('input[name=where]:checked')?.value || 'here'; for (const s of TEAMS) { const v = card.querySelector(`input[name=ctrl-${s}]:checked`)?.value; if (v) PREFS.ctrl[s] = v; } const r = card.querySelector('input[name=lvl]:checked'); if (r) PREFS.level = r.value; savePrefs(); };
   $('#card').querySelectorAll('input').forEach(i => i.onchange = keep);
   $('#card').querySelectorAll('input[name=map]').forEach(i => i.onchange = () => { keep(); pickMap(i.value); setupCard(sure); });
-  $('#how').onclick = () => { keep(); guideCard(0, () => setupCard(sure)); };
+  $('#how').onclick = () => { keep(); openBook(() => setupCard(sure)); };
   $('#yes').onclick = () => {
     const card = $('#card'), ctrl = {};
     for (const s of TEAMS) ctrl[s] = card.querySelector(`input[name=ctrl-${s}]:checked`)?.value || PREFS.ctrl[s] || 'cpu';
@@ -2286,277 +2264,9 @@ function teamsCard() {
   });
 }
 // ---------- How to play ----------
-// Decided 6 Nov: the rules were an 11-line list on the start card that nobody
-// read. Now How to play is a button you choose (on the start card, the setup
-// card, and the ? in the top bar, so it's there in the middle of a game too).
-// It's a little picture book: each page is a moving picture made from the
-// game's own map and unit art, with one short line under it. The money line
-// and the last page follow the level picked (the level in play, mid-game).
-const GW = 5, GH = 3;                        // each picture is 5 by 3 squares
-const ease = k => k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k);
-const span = (k, a, b) => ease((k - a) / (b - a));   // 0 before a, 1 after b
-const gUnit = (type, side, x, y, more = {}) => ({ type, side, px: x, py: y, hp: UNITS[type].hp, fuel: FUEL, moved: false, acted: false, ang: side === 'green' ? Math.PI / 2 : -Math.PI / 2, ...more });
-function gTap(c, x, y, k) {                  // a finger tap: a ring that grows and fades
-  if (k <= 0 || k >= 1) return;
-  c.strokeStyle = `rgba(242,232,200,${1 - k})`; c.lineWidth = 4;
-  c.beginPath(); c.arc(x * TS + TS / 2, y * TS + TS / 2, 8 + k * 16, 0, 7); c.stroke();
-}
-function gNum(c, text, x, y, k) {
-  if (k <= 0 || k >= 1) return;
-  c.font = '12px "Press Start 2P", monospace'; c.textAlign = 'center';
-  c.fillStyle = '#1b1a15'; c.fillText(text, x * TS + TS / 2 + 2, y * TS + 12 - k * 16 + 2);
-  c.fillStyle = '#f2d98a'; c.fillText(text, x * TS + TS / 2, y * TS + 12 - k * 16);
-}
-function gShot(c, x0, y0, x1, y1, k) {
-  if (k <= 0 || k >= 1) return;
-  const a = Math.min(1, k * 2), b = Math.max(0, k * 2 - 1), X0 = x0 * TS + TS / 2, Y0 = y0 * TS + TS / 2, X1 = x1 * TS + TS / 2, Y1 = y1 * TS + TS / 2;
-  c.strokeStyle = '#f2d98a'; c.lineWidth = 3; c.beginPath();
-  c.moveTo(X0 + (X1 - X0) * b, Y0 + (Y1 - Y0) * b); c.lineTo(X0 + (X1 - X0) * a, Y0 + (Y1 - Y0) * a); c.stroke();
-}
-function gBoom(c, x, y, k) {
-  if (k <= 0 || k >= 1) return;
-  const cx = x * TS + TS / 2, cy = y * TS + TS / 2, r = 6 + k * 22;
-  for (let i = 0; i < 10; i++) { const an = i * .63, d = r * (.4 + (i % 3) * .3); c.fillStyle = i % 2 ? '#e0a040' : '#5a5040'; c.fillRect(cx + Math.cos(an) * d - 3, cy + Math.sin(an) * d - 3, 6, 6); }
-}
-function gSquares(c, list) { for (const [x, y] of list) { c.fillStyle = 'rgba(232,223,200,.22)'; c.fillRect(x * TS + 3, y * TS + 3, TS - 6, TS - 6); c.fillStyle = 'rgba(232,223,200,.7)'; c.fillRect(x * TS + TS / 2 - 2, y * TS + TS / 2 - 2, 4, 4); } }
-function gLabel(c, text, x, y, col = '#e8dfc8') {   // a little label on a dark box, x and y in pixels
-  c.font = '10px "Press Start 2P", monospace'; c.textAlign = 'left';
-  const w = c.measureText(text).width + 12;
-  c.fillStyle = '#1b1a15'; c.fillRect(x, y, w, 20); c.fillStyle = col; c.fillText(text, x + 6, y + 14);
-  return w;
-}
-const near2 = (x, y, skip = []) => { const out = []; for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const d = Math.abs(i - x) + Math.abs(j - y); if (d && d <= 2 && !skip.some(([a, b]) => a === i && b === j)) out.push([i, j]); } return out; };
-const GUIDE = [
-  { key: 'move', map: ['pppfp', 'ppppp', 'pfppp'], loop: 4.2, draw(c, k, now) {
-    const go = span(k, 2, 2.8), u = gUnit('tank', 'green', 1 + go * 2, 1, { moved: k > 2 });
-    if (k > .6 && k < 2) { gSquares(c, near2(1, 1)); brackets(1, 1, '#e8c35a', 2, 10, 3, c); }
-    if (k > 1.6 && k < 2.3) brackets(3, 1, '#e8c35a', 2, 10, 3, c);
-    drawUnit(c, u, now, true);
-    gTap(c, 1, 1, (k - .6) / .5); gTap(c, 3, 1, (k - 1.6) / .5);
-  } },
-  { key: 'fire', map: ['ppppp', 'ppppp', 'ppfpp'], loop: 4.2, draw(c, k, now) {
-    const me = gUnit('tank', 'green', 1, 1, { moved: true, acted: k > 2.2 }), foe = gUnit('tank', 'red', 3, 1, { hp: k > 2 ? 1 : 2 });
-    if (k > .4 && k < 2.2) { brackets(1, 1, '#e8c35a', 2, 10, 3, c); brackets(3, 1, '#e0553f', 1, 12, 4, c); }
-    drawUnit(c, foe, now, false); drawUnit(c, me, now, true);
-    gTap(c, 3, 1, (k - 1.2) / .5); gShot(c, 1, 1, 3, 1, (k - 1.6) / .35); gNum(c, '-1', 3, 1, (k - 2) / .9);
-  } },
-  { key: 'marks', map: ['ppppp', 'ppppp', 'ppppp'], loop: 5, draw(c, k, now) {
-    const fresh = k > 3.5;
-    drawUnit(c, gUnit('tank', 'green', .6, 1, { moved: false }), now, true);
-    drawUnit(c, gUnit('soldier', 'green', 2, 1, { moved: !fresh }), now, true);
-    drawUnit(c, gUnit('artillery', 'green', 3.4, 1, { moved: !fresh, acted: !fresh }), now, true);
-    c.font = '10px "Press Start 2P", monospace';
-    const w = c.measureText(t('endTurn')).width + 12, bx = GW * TS - w - 6, by = GH * TS - 26;
-    if (k > 2.4) gLabel(c, t('endTurn'), bx, by, k > 3.1 && k < 3.5 ? '#e8c35a' : '#e8dfc8');   // the End turn button, pressed
-    gTap(c, (bx + w / 2 - TS / 2) / TS, (by + 10 - TS / 2) / TS, (k - 3) / .5);
-  } },
-  { key: 'city', map: ['ppppp', 'pcppp', 'ppppp'], loop: 5, draw(c, k, now, L) {
-    drawFlag({ x: 1, y: 1, owner: 'green' }, c);
-    const paid = (k > 1 ? 1 : 0) + (k > 2.2 ? 1 : 0), bought = k > 3.6, money = L.start + paid * CITY_MONEY - (bought ? UNITS.tank.cost : 0);
-    gLabel(c, t('money', { m: fmt(money) }), 6, 6);
-    gNum(c, '+1', 1, 1, (k - .5) / .9); gNum(c, '+1', 1, 1, (k - 1.7) / .9);
-    gTap(c, 1, 1, (k - 2.7) / .5);
-    if (k > 2.9 && k < 3.8) {                 // the shop, with a tank in it
-      const X = 2 * TS + 4, Y = TS / 2;
-      c.fillStyle = '#1b1a15'; c.fillRect(X, Y, TS * 2.4, TS * 1.4); c.fillStyle = '#3a3828'; c.fillRect(X + 3, Y + 3, TS * 2.4 - 6, TS * 1.4 - 6);
-      drawUnit(c, gUnit('tank', 'green', 2.15, .75), now, false); gLabel(c, '2', X + TS * 1.4, Y + TS * .5, '#e8c35a');
-      gTap(c, 2.3, .9, (k - 3.3) / .4);
-    }
-    if (bought) drawUnit(c, gUnit('tank', 'green', 1, 1), now, false);
-  } },
-  { key: 'districts', map: ['ppppp', 'ppcpp', 'ppppp'], loop: 6, draw(c, k, now) {
-    const d = [k > .6 ? 'industrial' : null, k > 1.4 ? 'industrial' : null, k > 2.2 ? 'hospital' : null, k > 3 ? 'quarantine' : null];
-    drawCity({ x: 2, y: 1, d }, now, c); drawFlag({ x: 2, y: 1, owner: 'green' }, c);
-    gTap(c, 2, 1, (k - .2) / .5);
-    gNum(c, '+' + fmt(INDUSTRY_MONEY * 2), 2, 1, (k - 3.6) / .9);
-    const healed = k > 4.4;
-    drawUnit(c, gUnit('soldier', 'green', 1, 1, { hp: healed ? 1 : .4 }), now, false);
-    gNum(c, '+' + fmt(HOSPITAL_HEAL), 1, 1, (k - 4.3) / .9);
-  } },
-  { key: 'virus', map: ['ppppp', 'ppcpp', 'ppppp'], loop: 6.4, draw(c, k, now) {
-    // a sick city makes half its money and makes the soldier at its gate sick; a hospital cures both
-    const cured = k > 3.6, d = [k > 3.2 ? 'hospital' : null, null, null, null];
-    drawCity({ x: 2, y: 1, d, sick: !cured }, now, c); drawFlag({ x: 2, y: 1, owner: 'green' }, c);
-    gNum(c, '+' + fmt(CITY_MONEY / 2), 2, 1, (k - .3) / 1);
-    const hurt = k > 1.5 && !cured;
-    drawUnit(c, gUnit('soldier', 'green', 1, 1, { sick: cured ? 0 : 1, hp: UNITS.soldier.hp - (hurt || cured ? VIRUS_HURT : 0) }), now, false);
-    gNum(c, '-' + fmt(VIRUS_HURT), 1, 1, (k - 1.4) / .9);
-    gTap(c, 2, 1, (k - 2.6) / .5);
-    if (cured) gLabel(c, t('gCured'), 2 * TS - 10, TS * 2.3, '#7fb069');
-  } },
-  { key: 'ships', map: ['ppwww', 'ppwww', 'ppwww'], loop: 5, draw(c, k, now) {
-    drawUnit(c, gUnit('soldier', 'green', 1, 1, { moved: true }), now, true);
-    if (k > .4 && k < 1.6) { c.fillStyle = 'rgba(232,223,200,.22)'; c.fillRect(2 * TS + 3, TS + 3, TS - 6, TS - 6); }
-    gTap(c, 2, 1, (k - .8) / .5);
-    const go = span(k, 2.4, 3.6);
-    if (k > 1.6 && k < 2.4) drawUnit(c, gUnit('destroyer', 'green', 2, 0, { ang: 0 }), now, false);          // built, bow up
-    if (k >= 2.4) drawUnit(c, gUnit('destroyer', 'green', 3 + go, 1, { ang: Math.PI / 2 }), now, false);   // then it sails off
-  } },
-  { key: 'air', map: ['ppmwp', 'cpmww', 'ppwwp'], loop: 7, draw(c, k, now) {
-    // out over the sea and back, then down onto the city's runway, where the fuel fills up
-    drawFlag({ x: 0, y: 1, owner: 'green' }, c);
-    drawRunway({ sq: [[0, 2], [1, 2]], cx: 0, cy: 1 }, c, 'green');
-    const out = span(k, .4, 2.4), back = span(k, 2.8, 4.4), down = span(k, 4.6, 5.2), x = 4 * out - 3 * back;
-    const fuel = k > 5.8 ? FUEL : Math.round(FUEL - 4 * out - 3 * back - down);
-    const ang = k < 2.6 ? Math.PI / 2 : k < 4.5 ? -Math.PI / 2 : Math.PI;
-    drawUnit(c, gUnit('interceptor', 'green', x, 1 + down, { fuel, ang }), now, false);
-    gLabel(c, `${fuel} / ${FUEL}`, 6, 6, fuel <= 4 ? '#e0a040' : '#9fb8c8');
-    if (k > 5.2) gLabel(c, t('gRunway', { n: 2, of: RUNWAY_HOLDS }), 6, 30);
-  } },
-  { key: 'bomb', map: ['ppppp', 'ppppp', 'pppfp'], loop: 5, draw(c, k, now) {
-    // 2 squares away: no bomb (a red X); 1 square away: the bomb drops
-    const step = span(k, 1.4, 2.1), foe = gUnit('tank', 'red', 3, 1, { hp: k > 2.8 ? UNITS.tank.hp - 1 : UNITS.tank.hp });
-    drawUnit(c, foe, now, false);
-    drawUnit(c, gUnit('bomber', 'green', 1 + step, 1), now, false);
-    if (k > .4 && k < 1.4) { c.strokeStyle = '#e0553f'; c.lineWidth = 4; const X = 2.5 * TS, Y = 1.5 * TS; c.beginPath(); c.moveTo(X - 9, Y - 9); c.lineTo(X + 9, Y + 9); c.moveTo(X + 9, Y - 9); c.lineTo(X - 9, Y + 9); c.stroke(); }
-    if (k > 2.1 && k < 2.6) brackets(3, 1, '#e0553f', 1, 12, 4, c);
-    gBoom(c, 3, 1, (k - 2.5) / .6);
-  } },
-  { key: 'nuke', map: ['ppppp', 'ppppp', 'ppppc'], loop: 6.4, draw(c, k, now) {
-    // flies in next to the tank, drops the bomb: 15 on the tank, 5 on everything round it (the green soldier too), fallout on the city
-    const boom = k > 1.8, hot = k > 2.2;
-    drawCity({ x: 4, y: 2, hot }, now, c); drawFlag({ x: 4, y: 2, owner: 'red' }, c);
-    if (!hot) { drawUnit(c, gUnit('tank', 'red', 3, 1, { ang: -Math.PI / 2 }), now, false); drawUnit(c, gUnit('soldier', 'red', 4, 0, { ang: -Math.PI / 2 }), now, false); drawUnit(c, gUnit('soldier', 'green', 2, 2), now, false); }
-    drawUnit(c, gUnit('nuclearBomber', 'green', span(k, .3, 1.3) * 2, 1, { spent: boom }), now, false);
-    gShot(c, 2, 1, 3, 1, (k - 1.4) / .4);
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) gBoom(c, 3 + dx, 1 + dy, (k - 1.8 - (dx || dy ? .15 : 0)) / .9);
-    gNum(c, '-15', 3, 1, (k - 1.9) / .9);
-    for (const [x, y] of [[4, 0], [2, 2]]) gNum(c, '-' + fmt(NUKE_SPLASH), x, y, (k - 2) / .9);
-    if (k > 3) gLabel(c, t('gFallout'), 6, TS * 2.3, '#e8c83a');
-  } },
-  { key: 'silo', map: ['ppppp', 'ppppp', 'ppppp'], loop: 6.4, draw(c, k, now) {
-    // the missile leaves the silo, crawls across in two hops (two turns), then the blast, biggest in the middle
-    drawUnit(c, gUnit('nuclearSilo', 'green', 0, 1, { ang: 0 }), now, false);
-    const hop = k < 1.2 ? 0 : k < 2.4 ? 1 : 2, x = [.4, 2, 3.6][hop] + (hop < 2 ? span(k % 1.2, 0, .5) * 0 : 0);
-    if (k < 3.2) { drawTargetX(c, 4, 1, 2 - hop || null); drawUnit(c, gUnit('nuclearMissile', 'green', Math.min(x, 3.6), 1), now, false); }
-    if (k > .4 && k < 3) gLabel(c, t('gTurns', { n: 2 - hop || 1 }), 6, 6);
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -2; dx <= 0; dx++) gBoom(c, 4 + dx, 1 + dy, (k - 3.2 - (Math.abs(dx) + Math.abs(dy)) * .12) / 1);
-    gNum(c, '-15', 4, 1, (k - 3.3) / .9); gNum(c, '-7.5', 3, 2, (k - 3.5) / .9); gNum(c, '-3.8', 2, 0, (k - 3.7) / .9);
-  } },
-  { key: 'treaty', map: ['ppppp', 'pcpcp', 'ppppp'], loop: 6, draw(c, k, now) {
-    // two teams with silos stand off; then they sign and stop building
-    drawFlag({ x: 1, y: 1, owner: 'green' }, c); drawFlag({ x: 3, y: 1, owner: 'red' }, c);
-    drawUnit(c, gUnit('nuclearSilo', 'green', 0, 2, { ang: 0 }), now, false); drawUnit(c, gUnit('nuclearSilo', 'red', 4, 2, { ang: 0 }), now, false);
-    if (k < 3) gLabel(c, t('gStandoff'), 2 * TS - 28, 6, '#e0a040');
-    else gLabel(c, t('gTreaty'), 2 * TS - 22, 6, '#7fb069');
-    gTap(c, 2, 0, (k - 2.7) / .5);
-  } },
-  { key: 'reactor', map: ['ppppp', 'ppppp', 'ppppp'], loop: 6, draw(c, k, now) {
-    // turned up from 1 to 5: more money each turn, and then it blows
-    const pw = Math.min(5, 1 + Math.floor(k / .9)), up = k < 4.6;
-    if (up) drawUnit(c, gUnit('nuclearReactor', 'green', 2, 1, { ang: 0 }), now, false);
-    if (up) { gNum(c, '+' + pw, 2, 1, (k % .9) / .9); gLabel(c, t('reactorLvl', { n: pw }), 6, 6); }
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) gBoom(c, 2 + dx, 1 + dy, (k - 4.6 - (dx || dy ? .15 : 0)) / 1);
-  } },
-  { key: 'build', map: ['ppppp', 'ppppp', 'ppfpp'], loop: 4.6, draw(c, k, now) {
-    drawUnit(c, gUnit('soldier', 'green', 1, 1, { moved: true }), now, true);
-    if (k > .4 && k < 2.6) gSquares(c, [[2, 1], [1, 0], [0, 1], [1, 2]]);
-    gTap(c, 2, 1, (k - 1) / .5);
-    if (k > 1.4 && k < 2.6) { const X = 2.6 * TS, Y = 2; c.fillStyle = '#1b1a15'; c.fillRect(X, Y, TS * 2.3, TS * 1.1); ['defenseGun', 'aaGun'].forEach((g, i) => drawUnit(c, gUnit(g, 'green', 2.65 + i * 1.1, .02, { ang: 0 }), now, false)); gTap(c, 2.65, 0, (k - 2) / .5); }
-    if (k > 2.6) drawUnit(c, gUnit('defenseGun', 'green', 2, 1, { ang: Math.PI / 2 }), now, false);
-  } },
-  { key: 'carry', map: ['ppwpp', 'ppwpp', 'ppwpp'], loop: 6, draw(c, k, now) {
-    const fly = span(k, 1.4, 2.8), x = .5 + fly * 2.5, held = k > 1.1 && k < 4.2;
-    if (k < 1.1) drawUnit(c, gUnit('soldier', 'green', 1, 1, { moved: false }), now, true);   // waiting for its ride
-    if (k > 4.2) drawUnit(c, gUnit('soldier', 'green', 4, 1, { moved: true, acted: true }), now, true);
-    drawUnit(c, gUnit('transportChopper', 'green', k < 1.1 ? .5 + span(k, .2, 1) * .5 : k < 2.8 ? 1 + fly * 2 : 3, 1, { cargo: held ? [{}] : [] }), now, false);
-    if (k > 3.2 && k < 4.2) { c.fillStyle = 'rgba(127,176,105,.35)'; c.fillRect(4 * TS + 3, TS + 3, TS - 6, TS - 6); }
-    gTap(c, 4, 1, (k - 3.7) / .5);
-  } },
-  { key: 'aa', map: ['ppppp', 'ppppp', 'ppppp'], loop: 4.6, draw(c, k, now) {
-    c.fillStyle = 'rgba(224,85,63,.18)';    // the squares it reaches (3)
-    for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) if (Math.abs(i) + Math.abs(j - 1) <= UNITS.aaGun.rng) c.fillRect(i * TS + 2, j * TS + 2, TS - 4, TS - 4);
-    const x = 4.6 - span(k, .3, 2) * 1.8, hit = k > 2.1;
-    drawUnit(c, gUnit('aaGun', 'green', 0, 1, { ang: Math.PI / 2 }), now, false);
-    if (k < 3.2) drawUnit(c, gUnit('attackJet', 'red', x, 1, { hp: hit ? 1.5 : 3.5, ang: -Math.PI / 2 }), now, false);
-    gShot(c, 0, 1, 2.8, 1, (k - 2) / .3); gNum(c, '-2', 2.8, 1, (k - 2.2) / .9);
-  } },
-  { key: 'teams', map: ['ppppp', 'ppppp', 'ppppp'], loop: 6.4, draw(c, k, now) {
-    // a score line from -2 to +1, with the green team's mark on it
-    const X0 = 24, X1 = GW * TS - 24, Y = GH * TS - 34, at = v => X0 + (v + 2) / 3 * (X1 - X0);
-    c.fillStyle = '#1b1a15'; c.fillRect(X0 - 4, Y - 6, X1 - X0 + 8, 12);
-    c.fillStyle = '#c0502e'; c.fillRect(X0, Y - 2, at(-1.5) - X0, 4); c.fillStyle = '#8a826c'; c.fillRect(at(-1.5), Y - 2, at(.5) - at(-1.5), 4); c.fillStyle = '#7fb069'; c.fillRect(at(.5), Y - 2, X1 - at(.5), 4);
-    c.font = '10px "Press Start 2P", monospace'; c.textAlign = 'center'; c.fillStyle = '#e8dfc8';
-    [[-2, '−2'], [0, '0'], [1, '+1']].forEach(([v, s]) => c.fillText(s, at(v), Y + 22));
-    const v = k < 1.4 ? 0 : k < 2.6 ? -.5 : k < 3.8 ? 0 : k < 5 ? .5 : 1;
-    flagShape('red', at(v) - 8, Y - 26, 16, 14, c); c.fillStyle = '#1b1a15'; c.fillRect(at(v) - 10, Y - 28, 3, 22);
-    drawUnit(c, gUnit('tank', 'green', .3, .2, { hp: 2 }), now, false); drawUnit(c, gUnit('tank', 'red', 3.7, .2, { hp: k > 1.2 && k < 2.6 ? 1 : 2 }), now, false);
-    gShot(c, .3, .2, 3.7, .2, (k - .9) / .35);
-    if (k > 2.6 && k < 5) { gNum(c, '+0.5', 2, .5, ((k - 2.6) % 1.2) / 1); gLabel(c, '4', 2 * TS + 8, TS * .2, '#e8c35a'); }
-    if (k > 5) gLabel(c, '+1', 2 * TS + 4, TS * .2, '#7fb069');
-  } },
-  { key: 'ally', map: ['ppppp', 'ppppp', 'ppppp'], loop: 7.4, draw(c, k, now) {
-    // tap Teams, give a team 4 money twice, and at +1 you're allies
-    const gifts = (k > 1.9 ? 1 : 0) + (k > 3.3 ? 1 : 0), score = gifts * STEP * 1, ally = gifts === 2;
-    c.font = '10px "Press Start 2P", monospace';
-    gLabel(c, t('money', { m: 8 - gifts * AID }), 6, 6);
-    const tw = c.measureText(t('teams')).width + 12; gLabel(c, t('teams'), GW * TS - tw - 6, 6, k > .5 && k < .9 ? '#e8c35a' : '#e8dfc8');
-    gTap(c, (GW * TS - tw / 2 - 6 - TS / 2) / TS, (16 - TS / 2) / TS, (k - .4) / .5);
-    if (k > .9 && k < 4.6) {                 // the Teams card, with the red team on it
-      const X = 14, Y = 32, W = GW * TS - 28, H = GH * TS - 42;
-      c.fillStyle = '#1b1a15'; c.fillRect(X, Y, W, H); c.fillStyle = '#3a3828'; c.fillRect(X + 3, Y + 3, W - 6, H - 6);
-      flagShape('red', X + 10, Y + 10, 12, 10, c);
-      c.textAlign = 'left'; c.fillStyle = '#e8dfc8'; c.fillText(`${tn('red')} · ${ally ? t('ally') : t('neutral')}`, X + 28, Y + 20);
-      c.fillStyle = ally ? '#7fb069' : '#e8dfc8'; c.fillText(t('score', { n: signed(score) }), X + 10, Y + 42);
-      const pressed = (k > 1.6 && k < 1.95) || (k > 3 && k < 3.35);
-      gLabel(c, t('give', { m: AID }), X + 10, Y + 54, pressed ? '#e8c35a' : '#e8dfc8');
-      gTap(c, (X + 70 - TS / 2) / TS, (Y + 64 - TS / 2) / TS, (k - 1.5) / .5); gTap(c, (X + 70 - TS / 2) / TS, (Y + 64 - TS / 2) / TS, (k - 2.9) / .5);
-    }
-    if (k > 4.6) {                           // allies side by side, no red box between them
-      drawUnit(c, gUnit('tank', 'green', 1.2, 1.2), now, false); drawUnit(c, gUnit('tank', 'red', 2.8, 1.2, { ang: -Math.PI / 2 }), now, false);
-      gLabel(c, t('ally'), 2 * TS + 4, TS * 2.35, '#7fb069');
-    }
-  } },
-  { key: 'level', map: ['ppppp', 'pcpcp', 'ppppp'], loop: 3.6, draw(c, k, now, L) {
-    drawFlag({ x: 1, y: 1, owner: 'green' }, c); drawFlag({ x: 3, y: 1, owner: 'red' }, c);
-    gNum(c, '+1', 1, 1, (k - .4) / 1); gNum(c, '+' + fmt(CITY_MONEY * L.pay), 3, 1, (k - .4) / 1);
-    gLabel(c, t('money', { m: fmt(L.start) }), 6, 6);
-  } },
-];
-let guideAt = 0, guideBack = null, guideT0 = 0, guideTiles = {}, guideLoop = false;
-function guideLevel() { const k = G ? G.level : ($('#card').querySelector('input[name=lvl]:checked')?.value || PREFS.level); return [k, LEVELS[k] || LEVELS.normal]; }
-function guideText(pg, L, name) {
-  const frac = v => t(v >= 1 ? 'frac_all' : v >= .75 ? 'frac_most' : 'frac_half');
-  const buy = v => t(v >= 1 ? 'buy_all' : v >= .75 ? 'buy_most' : 'buy_half');
-  if (pg.key === 'level') return t('g_level', { m: fmt(L.start), pay: frac(L.pay), buy: buy(L.buy), air: L.air });
-  if (pg.key === 'city') return t('g_city', { m: fmt(L.start) });
-  if (pg.key === 'move') return t('g_move') + ' ' + t('g_drag');
-  if (pg.key === 'nuke') return t('g_nuke', { m: NUKE_SPLASH, n: FALLOUT_TURNS });
-  if (pg.key === 'air') return t('g_air', { n: RUNWAY_HOLDS });
-  return t('g_' + pg.key);
-}
-function guideCard(i = 0, back = guideBack) {
-  const [lk, L] = guideLevel();
-  guideAt = Math.max(0, Math.min(GUIDE.length - 1, i)); guideBack = back; guideT0 = performance.now();
-  const pg = GUIDE[guideAt], last = guideAt === GUIDE.length - 1;
-  const title = pg.key === 'level' ? t('g_level_t', { name: t(lk) }) : t('g_' + pg.key + '_t');
-  cardShow(`<h2>${t('howBtn')}</h2><p class="gstep">${t('gPage', { n: guideAt + 1, of: GUIDE.length })} · ${title}</p>
-    <canvas class="gpic" id="gpic" width="${GW * TS}" height="${GH * TS}" aria-hidden="true"></canvas>
-    <p class="gtext">${guideText(pg, L, lk)}</p>
-    <div class="gdots" aria-hidden="true">${GUIDE.map((_, j) => `<i class="${j === guideAt ? 'on' : ''}"></i>`).join('')}</div>
-    <div class="row"><button class="btn quiet" id="gClose">${t('gClose')}</button>${guideAt ? `<button class="btn quiet" id="gBack">${t('gBack')}</button>` : ''}<button class="btn" id="gNext">${last ? t('done') : t('gNext')}</button></div>`);
-  $('#gClose').onclick = () => guideBack();
-  const bk = $('#gBack'); if (bk) bk.onclick = () => guideCard(guideAt - 1);
-  $('#gNext').onclick = () => last ? guideBack() : guideCard(guideAt + 1);
-  if (!guideLoop) { guideLoop = true; requestAnimationFrame(guideFrame); }   // one loop, however many pages are turned
-}
-function guideFrame(now) {
-  if (!guideDraw(now)) { guideLoop = false; return; }
-  requestAnimationFrame(guideFrame);
-}
-function guideDraw(now) {
-  const c = $('#gpic')?.getContext('2d'); if (!c || $('#cover').hidden) return false;
-  const pg = GUIDE[guideAt], [, L] = guideLevel();
-  const g = guideTiles[pg.key] || (guideTiles[pg.key] = paintTiles(pg.map, 11 + guideAt));
-  c.imageSmoothingEnabled = false; c.drawImage(g, 0, 0, GW * TS, GH * TS);
-  if (!['districts', 'virus', 'nuke', 'silo', 'reactor'].includes(pg.key)) pg.map.forEach((row, y) => [...row].forEach((ch, x) => ch === 'c' && drawCity({ x, y }, now, c)));
-  pg.draw(c, ((now - guideT0) / 1000) % pg.loop, now, L);
-  return true;
-}
-$('#card').addEventListener('keydown', e => {
-  if (!$('#gpic')) return;
-  if (e.key === 'ArrowRight') guideCard(guideAt + 1); else if (e.key === 'ArrowLeft') guideCard(guideAt - 1); else if (e.key === 'Escape') guideBack();
-});
+// The picture book is book.js (loaded after this file): openBook(back, page, keep).
+// The first one (6 Nov) lived here as GUIDE; it moved to the kit's RDG.book on
+// the How to play standard on 23 Dec.
 // Decided 14 Nov, from his report: there was no way back into an online game
 // without its link. Each device already remembers its team for every online
 // game it joined (`conquest-online:<id>`), so the start card lists those games
@@ -2589,9 +2299,10 @@ async function fillOnlineList() {
 // title screen and then asks for a file, because playing the map saves there.
 // This game's cards aren't on RDG.card, and RDG.title only calls open(), so
 // it's handed one that draws into the game's own card (23 Dec).
+let titleThen;   // the step after Play, kept so Menu's How to play can come back to the title screen
 function titleScreen(then) {
-  G = null; sel = null;
-  RDG.title({ open: html => cardShow(html) }, { name: t('title'), text: t('titleText'), onPlay: () => showWho(then), onHowto: () => guideCard(0, () => titleScreen(then)), labels: { play: t('play'), howto: t('howBtn'), home: t('back') } });
+  G = null; sel = null; titleThen = then;
+  RDG.title({ open: html => cardShow(html) }, { name: t('title'), text: t('titleText'), onPlay: () => showWho(then), onHowto: () => openBook(() => titleScreen(then)), labels: { play: t('play'), howto: t('howBtn'), home: t('back') } });
 }
 const fileLine = d => { const g = d.game; return g && g.v === SAVE_V && !g.over ? t('fileTurn', { n: g.turn, level: t(g.level in LEVELS ? g.level : 'normal') }) : t('fileNone'); };
 // Back and Escape go to the title screen; after it, Play comes back here
@@ -2620,7 +2331,7 @@ function titleCard() {
   $('#go').onclick = () => { if (saved) { cardHide(); resume(saved); } else setupCard(); };
   const f = $('#fresh');
   if (f) f.onclick = () => setupCard(true);
-  $('#how').onclick = () => guideCard(0, titleCard);
+  $('#how').onclick = () => openBook(titleCard);
   $('#card .row').insertAdjacentHTML('afterbegin', `<button class="btn quiet" id="maker">${t('makerBtn')}</button>`);
   $('#maker').onclick = makerCard;
   fillOnlineList();
@@ -2689,7 +2400,11 @@ cv.addEventListener('keydown', e => {
 });
 $('#endBtn').onclick = () => { if (myTurn()) { sel = null; nextTurn(); } else if (ONLINE && !busy) watchOnline(0); };
 $('#teamsBtn').onclick = teamsCard;
-$('#helpBtn').onclick = () => { if ($('#cover').hidden) guideCard(guideBack && G ? guideAt : 0, cardHide); };
+$('#helpBtn').onclick = () => { if ($('#cover').hidden) openBook(cardHide, G ? CQBOOK.last : 0, true); };
+// Menu's How to play opens the book itself (it pressed ? before, which does
+// nothing while a card is up). Close goes back to the game, or to the title
+// screen when there's no game yet.
+RDG.howto(() => G ? openBook(cardHide, CQBOOK.last, true) : openBook(() => titleScreen(titleThen)));
 $('#helpBtn').setAttribute('aria-label', t('howBtn')); $('#helpBtn').title = t('howBtn');
 $('#soundBtn').onclick = () => { PREFS.sound = !PREFS.sound; savePrefs(); hud(); };
 $('#backLink').textContent = t('back');

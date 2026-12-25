@@ -69,12 +69,15 @@ canvas{display:block;width:100%;min-width:46rem;height:auto;image-rendering:pixe
 .tm .col{display:flex;flex-direction:column;gap:.3rem;margin-left:auto;align-items:flex-end}
 .tm p{margin:.1rem 0;color:var(--soft);font-size:.95rem}
 .warn{color:#e3a07a}
-.gstep{font-family:"Press Start 2P",monospace;font-size:.6rem;color:var(--soft)}
-.gpic{display:block;width:100%;min-width:0;height:auto;image-rendering:pixelated;border:3px solid #1b1a15;margin:.4rem 0}
-.gtext{min-height:4.5em}
-.gdots{display:flex;gap:.35rem;justify-content:center;margin-top:.4rem}
-.gdots i{width:.5rem;height:.5rem;background:var(--line)}
-.gdots i.on{background:var(--accent)}
+/* How to play is the kit's RDG.book (book.js, 23 Dec), in a wider card so
+   its copy of the screen is big enough to read. Every canvas here has a
+   min-width for the map, which the book's picture must not take; and only
+   Next is .go, so Close and Back take the quiet look. */
+.card:has(.book){max-width:36rem}
+.book .book-pic{min-width:0;max-width:none;border-color:#1b1a15}
+.book .btn:not(.go){background:var(--panel);color:var(--ink);border:2px solid var(--line)}
+.book .book-step{font-family:"Press Start 2P",monospace;font-size:.6rem;color:var(--soft)}
+.book .book-dots i.on{background:var(--accent)}
 .row{display:flex;gap:.6rem;justify-content:flex-end;flex-wrap:wrap;margin-top:1rem}
 
 /* the map maker (maker.js): tool buttons wrap in rows; the share link fills the card */
