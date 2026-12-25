@@ -218,7 +218,9 @@ function record(ok, ms) {
 }
 
 // ---------- Game state ----------
-const cv = $('#cv'), cx = cv.getContext('2d');
+// let, not const: How to play (book.js) points these at its own small canvas
+// while it draws a page with the game's own draw(), drawTown() and drawPlayer()
+let cv = $('#cv'), cx = cv.getContext('2d');
 let T = 1;                 // tile size in canvas pixels
 let G = null;              // the running sector
 const keys = {};
@@ -1103,6 +1105,8 @@ function toast(m, ms = m.length > 40 ? 3500 : 1800) { const t = $('#toast'); t.t
 // ---------- Input ----------
 addEventListener('keydown', e => {
   if (TITLE.isOpen()) return;   // the title screen: nothing to fire or pause yet
+  // the Escape that closed the picture book (book.js) isn't also a pause
+  if (e.key === 'Escape' && e.defaultPrevented) return;
   const k = e.key.toLowerCase();
   if (!$('#reload').hidden) {
     if (['1', '2', '3'].includes(k) && $('#ra').value === '') { const b = $('#rc').children[+k - 1]; if (b) { e.preventDefault(); answerReload(b.dataset.v); } }
@@ -1153,7 +1157,10 @@ function drawLevels() { $('#levels').innerHTML = LEVELS.map(l => `<button class=
 $('#levels').onclick = e => { const b = e.target.closest('[data-n]'); if (b) { pick = +b.dataset.n; drawLevels(); } };
 $('#catBtn').onclick = () => { S.cat = !S.cat; persist(); $('#catBtn').textContent = `🐱 Cat-ear helmet: ${S.cat ? 'on' : 'off'}`; };
 $('#catBtn').textContent = `🐱 Cat-ear helmet: ${S.cat ? 'on' : 'off'}`;
-$('#go').onclick = () => { S.level = pick; persist(); $('#start').hidden = true; document.body.classList.add('playing'); resize(); firstTown(); if (!S.helpSeen) { S.helpSeen = true; persist(); help(true); } toast('The town is glitching. Find the warehouse where it started: look for the purple glow.', 5000); };
+$('#go').onclick = () => { S.level = pick; persist(); $('#start').hidden = true; document.body.classList.add('playing'); resize(); firstTown(); toast('The town is glitching. Find the warehouse where it started: look for the purple glow.', 5000); };
+// The help bar used to open by itself the first time each file started
+// (28 Oct). Since 23 Dec How to play is the picture book (shared/DESIGN-howto.md),
+// on the title screen and at the top of this bar, and nothing opens by itself.
 function help(open = $('#info').hidden) {
   $('#info').hidden = !open; $('#helpBtn').setAttribute('aria-expanded', open);
 }
@@ -1188,13 +1195,14 @@ $('#whoBtn').onclick = showWho;
 // The title screen (decided 23 Dec, #68): the game opens on its name, its
 // home card picture and line, then Play goes on to Pick a file. The line that
 // opened the start card ("The maze has been corrupted...") moved here as the
-// home card's. No picture book yet, so no How to play button.
+// home card's. How to play (book.js, 23 Dec) opens the picture book in this
+// same card and closes back to it.
 const TITLE = RDG.card({ cover: '#titleCover', card: '#titleCard' });
 function titleScreen() {
   if (G) G.running = false;
   document.body.classList.remove('playing'); resize();
   $('#start').hidden = true;
-  RDG.title(TITLE, { name: 'Math Force', text: 'The maze is glitching. Restore the Errors with your Debug Blaster and Wrench, and power every reload with quick math. Designed by one of our kid testers, for older kids.', onPlay: () => { TITLE.close(); showWho(); } });
+  RDG.title(TITLE, { name: 'Math Force', text: 'The maze is glitching. Restore the Errors with your Debug Blaster and Wrench, and power every reload with quick math. Designed by one of our kid testers, for older kids.', onPlay: () => { TITLE.close(); showWho(); }, onHowto: () => openBook('title') });
 }
 $('#toTitle').onclick = titleScreen;
 // Escape on Pick a file goes back to the title, like Back

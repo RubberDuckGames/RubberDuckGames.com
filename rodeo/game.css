@@ -1,4 +1,5 @@
-:root{--ink:#3b2a1a;--soft:#7a6450;--bg:#f3e3c3;--panel:#fffdf7;--line:#d8c096;--accent:#c0392b}
+/* --btn-a: How to play draws the round GO with RDG.book.pad, which takes its colour from it */
+:root{--btn-a:#c0392b;--ink:#3b2a1a;--soft:#7a6450;--bg:#f3e3c3;--panel:#fffdf7;--line:#d8c096;--accent:#c0392b}
 html,body{margin:0;background:var(--bg);color:var(--ink);min-height:100%;touch-action:manipulation}
 body{font-size:1.125rem;line-height:1.45;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overflow:hidden}
 button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}

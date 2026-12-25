@@ -78,6 +78,21 @@ const STR = {
   startNew: 'Open the barn', startGo: 'Keep looking', startOver: 'Start over',
   overTitle: 'Start over?', overLine: 'Everything in the barn goes back where it was, and Doc falls apart again. Rubber ducks you found stay found.',
   overGo: 'Start over', cancel: 'Cancel', close: 'Close',
+  // How to play (book.js): how to move only, never an answer (Randi, 26 Nov:
+  // it stays hard). Words for the buttons drawn in the pictures are above.
+  howto: 'How to play', bookPage: 'Page {n} of {of}', bookNext: 'Next', bookBack: 'Back', bookDone: 'Done',
+  bookPages: [
+    ['Look closer', 'Tap a thing to look closer.'],
+    ['Back', 'Tap Back to step out again.'],
+    ['Turn', 'Tap Turn to see its other side.'],
+    ['Pick up', 'Tap a loose thing. It goes in your pockets.'],
+    ['Use it', 'Tap it in your pockets, then tap where it goes.'],
+    ['Read', 'Tap a paper in your pockets to read it.'],
+    ['Ask Doc', 'Stuck? Tap Crank Doc. Tap again for a clearer hint.'],
+    ['Zoom', 'Pinch the picture to read small print.'],
+    ['Keys', 'No mouse? Keys and a controller work too.'],
+  ],
+  bookKeys: ['Pick', 'Press', 'Back', 'Turn', 'Hint'],
   // places and close-ups
   vBarn: 'The barn floor', vBench: 'The workbench', vTack: 'The tack room', vLoft: 'The hayloft',
   vFeed: 'The feed room', vCabinet: 'The cabinet of thin drawers', vEggs: 'The egg scale and the carton',
@@ -1830,13 +1845,13 @@ function resetView() {
   AN.tilt = Math.max(-1, Math.min(1, A.sack - panWeight())) * 10;
 }
 // The game opens on the kit's title screen (23 Dec): the home card's picture
-// and line, then Play goes on to Pick a file. There's no picture book yet, so
-// no How to play. This game's cards aren't on RDG.card, and RDG.title only
-// calls open(), so it's handed one that draws into the game's own card, which
-// Escape can't close.
+// and line, then Play goes on to Pick a file; How to play opens the picture
+// book (book.js, 23 Dec). This game's cards aren't on RDG.card, and RDG.title
+// only calls open(), so it's handed one that draws into the game's own card,
+// which Escape can't close.
 function titleScreen() {
   if (me) save();
-  RDG.title({ open: html => card(html, false) }, { name: STR.title, text: STR.titleText, onPlay: showWho, labels: { play: STR.play, home: STR.allGames } });
+  RDG.title({ open: html => card(html, false) }, { name: STR.title, text: STR.titleText, onPlay: showWho, onHowto: () => openBook('title'), labels: { play: STR.play, howto: STR.howto, home: STR.allGames } });
 }
 // Pick a file comes after the title screen on every load (Menu reloads the
 // page), before the barn's own start card. With a file open, the file pill in

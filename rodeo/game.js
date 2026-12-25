@@ -111,7 +111,8 @@ function showMenu() {
 // home card picture and what it's about). PRESS START stays as the way in and
 // the title screen comes after it; Play goes on to the events. It's the
 // kit's look (.rdg-title) on Rodeo's own card, since Rodeo's cards aren't on
-// RDG.card yet. No How to play: Rodeo has no picture book yet.
+// RDG.card yet. How to play (book.js, 23 Dec) sets the card aside and puts it
+// back on Close, so it comes back here.
 const TITLE_STR = {
   text: 'Race the barrels, weave the poles and rope a steer against the clock. Best on a phone, turned sideways. Tested by real barrel racers.',
   allGames: '← All games', play: 'Play', back: 'Back',
@@ -119,12 +120,12 @@ const TITLE_STR = {
 function titleScreen() {
   G.state = 'menu'; document.documentElement.classList.remove('title');   // 'menu': keys go to the card's buttons, not the horse
   $('#card').innerHTML = `<div class="rdg-title"><h2>Rodeo</h2><img class="rdg-title-art" src="card.png" alt=""><p class="rdg-title-text">${TITLE_STR.text}</p>
-    <div class="row"><a class="btn rdg-title-home" href="../">${TITLE_STR.allGames}</a><button class="btn go" type="button" id="titlePlay">${TITLE_STR.play}</button></div></div>`;
+    <div class="row"><a class="btn rdg-title-home" href="../">${TITLE_STR.allGames}</a><button class="btn" type="button" id="titleBook">${HOWTO.WORDS.open}</button><button class="btn go" type="button" id="titlePlay">${TITLE_STR.play}</button></div></div>`;
   $('#cover').hidden = false;
-  $('#titlePlay').onclick = showMenu; $('#titlePlay').focus({ preventScroll: true });
+  $('#titleBook').onclick = openBook; $('#titlePlay').onclick = showMenu; $('#titlePlay').focus({ preventScroll: true });
 }
 function urge() {
-  if (!G || G.state === 'menu') return;
+  if (!G || G.state === 'menu' || bookUp()) return;
   if (G.state === 'title') return pressStart();
   if (G.state === 'done') return again();
   if (G.state === 'ready') { G.state = C.rope ? 'clock' : 'run'; sfx.bell(); }
@@ -492,6 +493,10 @@ function drawMeter() {
 // ---------- Input ----------
 const keys = {};
 addEventListener('keydown', e => {
+  // How to play (book.js) can open over a run from Menu and turns its pages
+  // with the arrows, and its Escape would also have sent the events card
+  // back to the title screen once the card came back
+  if (bookUp() || e.defaultPrevented) return;
   const k = e.key.toLowerCase();
   if (G?.state === 'title') {
     if (!e.metaKey && !e.ctrlKey && k !== 'tab' && !document.activeElement.closest?.('a,button')) { e.preventDefault(); pressStart(); }
@@ -506,7 +511,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys[k] = false; if (k === ' ' || k === 'x') release(); });
 addEventListener('blur', () => Object.keys(keys).forEach(k => keys[k] = false));
-document.addEventListener('pointerdown', e => { if (G?.state === 'title' && !e.target.closest('a,#soundBtn')) pressStart(); });
+document.addEventListener('pointerdown', e => { if (G?.state === 'title' && !bookUp() && !e.target.closest('a,#soundBtn')) pressStart(); });
 let goId = null;   // only this finger lets go of GO, not the one on the stick
 $('#goBtn').addEventListener('pointerdown', e => { e.preventDefault(); goId = e.pointerId; urge(); press(); });
 cv.addEventListener('pointerdown', e => { if (!matchMedia('(pointer:coarse)').matches) { goId = e.pointerId; urge(); press(); } });
@@ -541,7 +546,8 @@ function loop(t) {
   const dt = Math.min(.05, (t - last) / 1000 || 0); last = t;
   // the run and its clock stop while the Menu card is up (shared/menu.js): a
   // controller's Start opens it now, and the clock kept running behind it
-  if (!RDG.menuOpen()) step(dt);
+  // and while How to play is open over it (book.js)
+  if (!RDG.menuOpen() && !bookUp()) step(dt);
   draw(t);
   out.imageSmoothingEnabled = false;
   out.drawImage(lo, 0, 0, cv.width, cv.height);

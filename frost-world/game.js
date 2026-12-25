@@ -530,8 +530,9 @@ function titleCard() {
 }
 $('#whoBtn').addEventListener('click', () => { save(); titleCard(); });
 function startPlay() {
+  // no first-time card offering How to play any more: the title screen has
+  // it (Randi dropped those cards once every game opened on RDG.title, 23 Dec)
   closeCard(); go('area:base');
-  if (!S.seenBook) { S.seenBook = true; save(); openCard(`<h2 id="cardTitle">${t('book.welcomeT')}</h2><p>${t('book.welcome', { n: BOOK.length })}</p><div class="row"><button class="btn" type="button" data-act="close">${t('book.start')}</button><button class="btn go" type="button" data-act="book">${t('book.open')}</button></div>`, 'welcome'); }
 }
 function toggleHelp(open = $('#help').hidden) {
   $('#help').hidden = !open; $('#helpBtn').setAttribute('aria-expanded', open);
@@ -548,9 +549,12 @@ $('#pad').setAttribute('aria-label', t('ctrl.move')); $('#lookPad').setAttribute
 cv.setAttribute('aria-label', t('title'));
 
 let bookFrom = 'help';
-const book = RDG.book({ w: 160, h: 96, pages: BOOK_PAGES(), labels: STR.book.labels, onClose: () => { $('#card').classList.remove('book'); bookFrom === 'title' ? titleScreen() : closeCard(); } });
-const BOOK = STR.book.pages;
+// the pages are book.js's, drawn in 200 x 120 at twice the size (the How to
+// play standard, 23 Dec)
+const book = RDG.book({ w: 200, h: 120, scale: 2, pages: BOOK_PAGES(), labels: STR.book.labels, onClose: () => { $('#card').classList.remove('book'); bookFrom === 'title' ? titleScreen() : closeCard(); } });
 function openBook(from) { bookFrom = from; openCard('<div id="book"></div>', 'book'); book.show($('#book'), 0); }
+// Menu's How to play opens the book itself, not the ? list
+RDG.howto(() => openBook('help'));
 
 // ---------- Fitting the screen ----------
 // The view keeps 16:9 and fills what's left once the bar, the quick bar and
@@ -611,102 +615,3 @@ fit();
 VIEWS.top.enter('base', null);
 titleScreen();
 requestAnimationFrame(frame);
-
-// ---------- How to play: the picture book ----------
-// Six little scenes drawn with the game's own sprites and tiles (the 6 Dec
-// standard: every game explains itself with RDG.book).
-function BOOK_PAGES() {
-  const floor = (g, v = 'frost') => { for (let y = 0; y < 6; y++) for (let x = 0; x < 10; x++) g.drawImage(groundTile(y === 0 || x === 0 || x === 9 ? 'm' : 'b', v, 15), x * 16, y * 16); };
-  const me = (g, x, y, k, f = 'down', flip) => g.drawImage(spr('forager_' + f + (Math.floor(Math.max(0, k) * 5) % 2), { flip }), Math.round(x), Math.round(y));
-  const cr = (g, c, x, y) => { const img = crystalArt(c); g.drawImage(img, x, y - img.height); };
-  const pages = [
-    { loop: 4, draw: (g, k) => { floor(g); g.drawImage(PIX.bed(), 30, 34); me(g, 72 + Math.min(20, k * 10), 42, k < 2 ? 0 : k); [[20, 70], [120, 30], [140, 70]].forEach(([x, y], i) => cr(g, ['clear', 'pink', 'mint'][i], x, y)); g.fillStyle = 'rgba(20,26,42,.35)'; g.fillRect(0, 0, 160, 96); } },
-    { loop: 6, draw: (g, k) => {   // in the 3D tangle (2b): looking up into a gap of light, footprints on the floor
-      const up = Math.max(0, Math.sin(k / 6 * Math.PI * 2)) * 26, hz = 48 + up;   // the horizon drops as you look up
-      const tex = ch => { const t2 = wallTex(ch), c2 = document.createElement('canvas'); c2.width = t2.w; c2.height = t2.h; c2.getContext('2d').putImageData(new ImageData(t2.d, t2.w, t2.h), 0, 0); return c2; };
-      g.fillStyle = '#141e12'; g.fillRect(0, 0, 160, 96);
-      g.fillStyle = '#4b382c'; g.beginPath(); g.moveTo(0, 96); g.lineTo(64, hz); g.lineTo(96, hz); g.lineTo(160, 96); g.fill();
-      // the gap in the canopy, the sky through it and its shaft of light
-      g.fillStyle = '#d29678'; g.fillRect(70, hz - 44, 20, 10);
-      g.fillStyle = 'rgba(236,244,255,.25)'; g.beginPath(); g.moveTo(70, hz - 34); g.lineTo(90, hz - 34); g.lineTo(100, hz + 14); g.lineTo(60, hz + 14); g.fill();
-      g.drawImage(tex('m'), 0, hz - 60, 52, 120); g.drawImage(tex('k'), 108, hz - 60, 52, 120);
-      g.fillStyle = 'rgba(30,40,62,.85)'; g.fillRect(60, hz - 14, 40, 14);   // fog far down the way
-      // your footprints, bigger as they come nearer
-      const pr = PIX.print(); [[78, hz + 6, 1], [82, hz + 14, 1.4], [77, hz + 25, 2], [83, hz + 40, 2.8]].forEach(([x, y, sc]) => { g.globalAlpha = .85; g.drawImage(pr, x - pr.width * sc / 2, y, pr.width * sc, pr.height * sc); });
-      g.globalAlpha = 1;
-    } },
-    { loop: 6, draw: (g, k) => {   // the road: walk to the stones, Up goes in over them, Down comes out
-      g.fillStyle = '#2a3148'; g.fillRect(0, 0, 160, 96);
-      g.fillStyle = '#1e2030'; for (let i = 0; i < 8; i++) g.fillRect(i * 22 + 4, 4, 10, 30);
-      const shelf = (y, dim) => { for (let x = 0; x < 160; x += 16) { g.drawImage(groundTile('b', 'frost', 10), x, y + 8); g.drawImage(groundTile('m', 'frost', 10), 0, 0, 16, 10, x, y, 16, 10); } g.fillStyle = `rgba(30,40,62,${dim})`; g.fillRect(0, y, 160, 24); };
-      const inside = k >= 2.4 && k < 4.6;
-      shelf(34, inside ? 0 : .45); for (let i = 0; i < 6; i++) g.drawImage(rockArt(10, 7, i % 4), 8 + i * 27, 28);
-      shelf(72, inside ? .45 : 0);
-      [[88, 64, 22], [91, 56, 19], [94, 48, 16]].forEach(([x, y, w]) => { g.fillStyle = '#4c5462'; g.fillRect(x, y, w, 6); g.fillStyle = '#9aa3ae'; g.fillRect(x, y, w, 3); });
-      // on the path, over the stones, along the layer and back, and out again
-      const go = (a, b, f) => a + (b - a) * Math.max(0, Math.min(1, f));
-      const x = k < 1.8 ? go(30, 92, k / 1.8) : k < 2.4 ? 92 : k < 3.5 ? go(92, 120, k - 2.4) : k < 4.6 ? go(120, 92, k - 3.5) : k < 5.2 ? 92 : go(92, 70, (k - 5.2) / .8);
-      const y = k < 1.8 ? 60 : k < 2.4 ? go(60, 22, (k - 1.8) / .6) : k < 4.6 ? 22 : go(22, 60, (k - 4.6) / .6);
-      me(g, Math.round(x), Math.round(y), k, 'side');
-    } },
-    { loop: 6, draw: (g, k) => {   // speed mode: walking, then running, the energy going down faster
-      const run = k > 2.6, x = run ? 52 + (k - 2.6) * 34 : k * 20, e = run ? 40 - (k - 2.6) * 7 : 42 - k * .8;
-      g.fillStyle = '#2a3148'; g.fillRect(0, 0, 160, 96);
-      g.fillStyle = '#1e2030'; for (let i = 0; i < 8; i++) g.fillRect(i * 22 + 4, 14, 10, 50);
-      for (let i = 0; i < 10; i++) { g.drawImage(groundTile('m', 'frost', 10), i * 16, 64); g.drawImage(groundTile('b', 'frost', 10), i * 16, 80); }
-      me(g, x, 52, run ? k * 1.7 : k, 'side');
-      if (run) { g.fillStyle = '#cfe3ee'; for (let i = 0; i < 3; i++) g.fillRect(Math.round(x - 8 - i * 7), 55 + i * 4, 5, 1); }
-      g.fillStyle = '#0a0f18'; g.fillRect(56, 6, 46, 8); g.fillStyle = '#5f9a3a'; g.fillRect(58, 8, Math.round(e), 4);
-    } },
-    { loop: 6, draw: (g, k) => {   // a rune on the road, and its twin mark in the tangle with a cache under it
-      g.fillStyle = '#20283a'; g.fillRect(0, 0, 160, 96);
-      const big = (c, x, y, n) => g.drawImage(c, x, y, c.width * n, c.height * n);
-      if (k < 3) { for (let x = 0; x < 160; x += 16) g.drawImage(groundTile('m', 'frost', 10), x, 72); big(PIX.rune(1), 56, 24, 4); me(g, 112, 62, 0, 'side', true); }
-      else { g.fillStyle = '#4b382c'; g.fillRect(0, 50, 160, 46); for (let x = 0; x < 160; x += 16) g.drawImage(groundTile('b', 'frost', 15), x, 60); big(PIX.mark(1), 56, 34, 4); if (k > 4.2) { const c = crystalArt('lilac'); g.drawImage(c, 64, 44); g.drawImage(c, 76, 44); g.drawImage(c, 70, 40); } }
-    } },
-    { loop: 5, draw: (g, k) => {
-      floor(g); const p = Math.min(1, k / 4);
-      [[24, 30, 'clear'], [70, 50, 'sky'], [120, 40, 'pink'], [100, 80, 'clear']].forEach(([x, y, c]) => { const f = (1 - x / 160) * .55 + (y / 96) * .45; if (f < p * .8) g.drawImage(PIX.dew(), x, y - 6); else cr(g, c, x, y); });
-      g.fillStyle = 'rgba(255,190,110,.25)'; g.beginPath(); g.moveTo(160, 0); g.lineTo(160 - p * 200, 0); g.lineTo(160, p * 120); g.fill();
-      me(g, 40 + k * 4, 52, k, 'side');
-    } },
-    { loop: 4, draw: (g, k) => { floor(g); g.drawImage(PIX.bench(), 60, 30); me(g, 66, 50, 0, 'up'); ['res_bark_chip', 'res_lichen_thread'].forEach((n, i) => g.drawImage(PIX[n](), 30 + i * 90, 70)); cr(g, 'clear', 80, 84); if (k > 2) { const pk = PIX.pick(); g.drawImage(pk, 74, 8, 24, 24); } } },
-    { loop: 6, draw: (g, k) => {
-      floor(g); const freed = k > 4.5, bx = 100, by = 46;
-      if (!freed) { g.fillStyle = 'rgba(170,230,255,.15)'; g.beginPath(); g.moveTo(bx, by); g.arc(bx, by, 60, Math.PI - .44, Math.PI + .44); g.fill(); }
-      g.drawImage(spr(freed ? 'beetle' : 'beetle_frost', { flip: true }), bx - 6, by - 6);
-      const mx = Math.min(116, 20 + k * 30); me(g, mx, mx > 100 ? 40 : 70, k, 'side', mx > 112);
-      if (k > 3.2 && !freed) { g.strokeStyle = '#f4fbff'; g.lineWidth = 2; g.beginPath(); g.arc(bx, by - 12, 5, -1.57, -1.57 + (k - 3.2) / 1.3 * 6.28); g.stroke(); }
-    } },
-    { loop: 6, draw: (g, k) => {   // a page on the ground, picked up, and big
-      floor(g); if (k < 2) g.drawImage(PIX.page(), 104, 56);
-      me(g, 40 + Math.min(1, k / 1.8) * 52, 50, k < 1.8 ? k : 0, 'side');
-      if (k > 2) { g.fillStyle = '#efe0ba'; g.fillRect(26, 8, 78, 46); g.fillStyle = '#c9b283'; g.fillRect(26, 52, 78, 2); g.drawImage(spr('sorrel_side0'), 40, 18); g.drawImage(spr('beetle_side'), 60, 21); g.fillStyle = '#5a4433'; g.fillRect(36, 36, 58, 2); g.fillRect(36, 42, 44, 2); }
-    } },
-    { loop: 8, draw: (g, k) => {   // run and the moth comes; stand still and it settles
-      g.fillStyle = '#2a3148'; g.fillRect(0, 0, 160, 96);
-      g.fillStyle = '#1e2030'; for (let i = 0; i < 8; i++) g.fillRect(i * 22 + 4, 14, 10, 50);
-      for (let i = 0; i < 10; i++) { g.drawImage(groundTile('m', 'frost', 10), i * 16, 64); g.drawImage(groundTile('b', 'frost', 10), i * 16, 80); }
-      const running = k < 2.5, x = running ? 16 + k * 24 : 76, l = Math.max(0, Math.min(1, (k - 3) / 1.5)), free = k > 7;
-      me(g, x, 52, running ? k * 1.7 : 0, 'side');
-      const mx = running ? 150 - k * 14 : 115 - l * 21, my = running ? 20 + k * 6 : 35 + l * 21;
-      g.drawImage(spr((free ? 'moth_' : 'moth_frost_') + (Math.floor(k * (l < 1 ? 9 : 2)) % 2 ? 'b' : 'a'), { flip: true }), Math.round(mx), Math.round(my));
-      if (k > 4.8 && !free) { g.strokeStyle = '#f4fbff'; g.lineWidth = 2; g.beginPath(); g.arc(mx + 7, my - 7, 5, -1.57, -1.57 + (k - 4.8) / 2.2 * 6.28); g.stroke(); }
-    } },
-    { loop: 7, draw: (g, k) => {   // looking up at the spider: its eyes shut, you pass; then its thread is cut
-      g.fillStyle = '#20283a'; g.fillRect(0, 0, 160, 96); for (let i = 0; i < 10; i++) { g.drawImage(groundTile('m', 'frost', 15), i * 16, 0); g.drawImage(groundTile('b', 'frost', 15), i * 16, 80); }
-      const cut = k > 4.5, y = cut ? Math.min(68, 26 + (k - 4.5) * 120) : 26, seen = k > 1.2 && !cut;
-      if (!cut) { g.fillStyle = '#dff2ff'; g.fillRect(85, 14, 1, 14); }
-      g.drawImage(spr(seen ? 'spider_frost_shut' : 'spider_frost'), 79, Math.round(y));
-      me(g, k < 1 ? 20 + k * 20 : k < 2 ? 40 : 40 + Math.min(1, (k - 2) / 2) * 76, 66, k > 1 && k < 2 || k > 4 ? 0 : k, 'side', false);
-      if (k > 1 && k < 2) { g.fillStyle = 'rgba(236,244,255,.7)'; for (let i = 0; i < 4; i++) g.fillRect(52 + i * 7, 62 - i * 8, 2, 2); }
-    } },
-    { loop: 5, draw: (g, k) => {
-      floor(g, k < 3 ? 'lit' : 'frost'); g.drawImage(PIX.bed(), 60, 34);
-      if (k < 3) { g.fillStyle = 'rgba(255,190,110,.3)'; g.fillRect(0, 0, 160, 96); g.fillStyle = '#ffd86b'; g.fillRect(140, 4, 12, 12); RDG.text(g, 'Z', 96, 26 - (k * 4) % 10, '#f2fbff'); }
-      else [[24, 30, 'lilac'], [120, 70, 'clear'], [30, 80, 'mint']].forEach(([x, y, c]) => cr(g, c, x, y));
-      g.drawImage(spr('forager_up0'), 72, 34);
-    } },
-  ];
-  return pages.map((p, i) => ({ title: STR.book.pages[i][0], text: STR.book.pages[i][1], loop: p.loop, draw: p.draw }));
-}

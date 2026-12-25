@@ -41,12 +41,22 @@ const STR = {
   tableTop: 'Top score: {best} {i}',
   tableNone: 'No scores yet.',
   howH: 'How to play',
-  howKeys: 'Flippers: ← and →, or Z and /. Plunger: hold Space or ↓, let go to shoot. Nudge the table: ↑ or X.',
-  howTouch: 'Flippers: tap the left or right side of the screen. Plunger: hold the right side, let go to shoot. Nudge the table: swipe up.',
-  howPad: 'Controller: L and R flip, hold A to pull the plunger, X or Y nudges.',
+  // Pick a table's one line of keys (23 Dec: the rules list it had went
+  // into the picture book, book.js; the keys are listed nowhere else)
+  howKeys: 'Keys: ← → flip, hold Space to shoot, ↑ nudges. Controller: L R flip, A shoots, X nudges.',
   howBalls: 'You get 3 balls.',
-  howMissions: 'Missions light up on the score screen: do what it says before the time runs out for big points. Each one done pays more, and doing all six in one game pays a bonus.',
-  howTilt: 'A nudge bumps the ball. Nudge too much and you get a tilt warning; after two, the table tilts: the flippers stop and that ball is lost, with no bonus.',
+  // the picture book (book.js): a title and a line a page
+  bkPage: 'Page {n} of {of}', bkNext: 'Next', bkDone: 'Done', bkClose: 'Close',
+  bkShootT: 'Shoot', bkShoot: 'Hold the right side, then let go. Or hold Space.',
+  bkFlipT: 'Flip', bkFlip: 'Tap the left or right side to flip. Keys ← →, controller L R.',
+  bkRampT: 'Ramp', bkRamp: 'Shoot up the fence ramp. Again soon pays more.',
+  bkBarnT: 'Barn', bkBarn: 'Shoot into the barn. The ball finds a lost shoe or sock.',
+  bkMissionT: 'Missions', bkMission: 'NEW MISSION on the score screen: do it before time runs out.',
+  bkNudgeT: 'Nudge', bkNudge: 'Swipe up fast to nudge the table. Keys ↑, controller X.',
+  bkTiltT: 'Tilt', bkTilt: 'Nudge too much and the table tilts. The flippers stop.',
+  bkRocketT: 'Rocket', bkRocket: 'Zombies table: light all three portholes, then shoot the hatch.',
+  bkMultiT: 'Multiball', bkMulti: 'Zombies table: shoot the crate three times. Three balls at once!',
+  bkHighT: 'High score', bkHigh: 'A top-ten score? Tap ▲ and ▼ for your initials, then Save.',
   play: 'Play {table}',
   again: 'Play again',
   changeTable: 'Change table',
@@ -526,6 +536,8 @@ function buildLayout(id) {
 // 'ramp' on the wire, 'hole' sitting in a hole, 'tunnel' under the yard,
 // 'rocket' riding Ship Seven.
 let state = 'menu', G = null, B = null, BALLS = [];
+// the picture book is up (book.js): a game under it stands still and takes no keys
+let bookOn = false;
 const LANES = [false, false, false];
 function newGame() {
   RK = null; SMOKE.length = 0; MISSIONS = TB.missions;
@@ -1120,7 +1132,7 @@ function frame(dt) {
   // the Menu dialog (shared/menu.js) stops the table while it asks
   const asking = $('#menuDlg') && $('#menuDlg').open;
   if (asking) letGoAll();
-  const running = state === 'play' && G && !asking;
+  const running = state === 'play' && G && !asking && !bookOn;
   if (running) {
     acc = Math.min(acc + dt, TUNE.maxFrame);
     while (acc >= TUNE.step) { step(TUNE.step); acc -= TUNE.step; }
@@ -1171,7 +1183,7 @@ function frame(dt) {
 // it, so letting go of one of two doesn't drop it.
 const holds = { left: new Set(), right: new Set(), plunger: new Set() };
 function press(what, src) {
-  if (state !== 'play') return;
+  if (state !== 'play' || bookOn) return;
   const h = holds[what];
   if (h.has(src)) return;
   const was = h.size > 0;
@@ -1200,7 +1212,7 @@ function letGoAll() {
 // except the one waiting on the plunger. Too many too fast is a warning,
 // and past the last warning, the tilt.
 function nudge() {
-  if (state !== 'play' || !G || G.tilted || G.nudgeT > 0) return;
+  if (state !== 'play' || bookOn || !G || G.tilted || G.nudgeT > 0) return;
   G.nudgeT = TUNE.nudgeGap; G.shakeT = .12; sfx.nudge();
   const waiting = onPlunger();
   for (const b of BALLS) {
@@ -1240,7 +1252,7 @@ const KEYS = {
 const keyOf = e => (e.key === 'Shift' ? e.code : e.key);
 addEventListener('keydown', e => {
   const what = KEYS[keyOf(e)];
-  if (!what || state !== 'play' || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!what || state !== 'play' || bookOn || e.metaKey || e.ctrlKey || e.altKey) return;
   e.preventDefault();
   if (what === 'nudge') { if (!e.repeat) nudge(); return; }
   press(what, 'k' + keyOf(e));
@@ -1594,19 +1606,15 @@ function showCard(html, which = '') {
 }
 const home = () => `<p class="home"><a href="../">${STR.allGames}</a></p>`;
 const tableName = id => TABLES[id].str.name;
-function how() {
-  const touch = matchMedia('(pointer:coarse)').matches;
-  return `<h3 class="sr">${STR.howH}</h3><ul><li>${touch ? STR.howTouch : STR.howKeys}</li><li>${STR.howPad}</li><li>${STR.howBalls}</li><li>${STR.howMissions}</li><li>${STR.howTilt}</li></ul>`;
-}
 // The title screen (decided 23 Dec, #68): the game opens on its name, its
 // home card picture and line, then Play goes on to Pick a table. Pinball's
 // cards aren't on RDG.card, so this is RDG.title's markup in the game's own
-// card (the same classes, so base.css lays it out the same). No picture book
-// yet, so no How to play button.
+// card (the same classes, so base.css lays it out the same). How to play
+// (23 Dec) opens the picture book, book.js, over the card.
 function showTitle() {
   menuState();
   showCard(`<div class="rdg-title"><h2 id="cardTitle">${STR.title}</h2><img class="rdg-title-art" src="card.png" alt=""><p class="rdg-title-text">${STR.titleText}</p>
-    <div class="row"><a class="btn rdg-title-home" href="../">${STR.allGames}</a><button class="btn go" type="button" data-do="tables">${STR.titlePlay}</button></div></div>`, 'title');
+    <div class="row"><a class="btn rdg-title-home" href="../">${STR.allGames}</a><button class="btn" type="button" data-do="howto">${STR.howH}</button><button class="btn go" type="button" data-do="tables">${STR.titlePlay}</button></div></div>`, 'title');
 }
 const menuState = () => { state = 'menu'; G = null; B = null; BALLS = []; RK = null; SMOKE.length = 0; letGoAll(); };
 // Pick a table, after the title: each is a big button with its name, a few
@@ -1619,15 +1627,17 @@ function showTables() {
   }).join('');
   // Few words (Randi, 18 Dec: "so many words on that screen"): it had an
   // intro line, four lines about each table and the whole rules list. The
-  // rules are behind How to play, as on the game over card.
+  // rules are behind How to play, as on the game over card. Since 23 Dec
+  // How to play is the picture book, and the keys are one line under it.
   showCard(`<h2 id="cardTitle">${STR.pickTable}</h2><div class="tables">${btns}</div>
     <details><summary>${STR.hsH}</summary>${Object.keys(TABLES).map(id => `<h3>${tableName(id)}</h3>${hsList(id, 0)}`).join('')}</details>
-    <details><summary>${STR.howH}</summary>${how()}</details>
-    <div class="row"><button class="btn" type="button" data-do="title">${STR.back}</button></div>`, 'tables');
+    <p class="soft keys">${STR.howKeys}</p>
+    <div class="row"><button class="btn" type="button" data-do="title">${STR.back}</button><button class="btn" type="button" data-do="howto">${STR.howH}</button></div>`, 'tables');
 }
 // Escape on Pick a table goes back to the title, like Back
 addEventListener('keydown', e => {
-  if (e.key === 'Escape' && !cover.hidden && onCard === 'tables' && !document.querySelector('dialog[open]')) { e.preventDefault(); showTitle(); }
+  // (not the Escape that closed the picture book over it, which the book stops)
+  if (e.key === 'Escape' && !e.defaultPrevented && !bookOn && !cover.hidden && onCard === 'tables' && !document.querySelector('dialog[open]')) { e.preventDefault(); showTitle(); }
 });
 // three letter wheels: ▲ and ▼ under each (a controller's cross pad moves
 // between the buttons and A presses), or type the letters; Backspace goes
@@ -1690,6 +1700,7 @@ card.addEventListener('click', e => {
   if (d === 'tables') showTables();
   if (d === 'title') showTitle();
   if (d === 'play') startGame(el.dataset.table);
+  if (d === 'howto') openBook();
 });
 function startGame(id) {
   useTable(id); S = { ...DEF };
