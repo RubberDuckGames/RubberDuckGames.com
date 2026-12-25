@@ -128,6 +128,7 @@ const AL_DATA = (() => {
     { id: 'dvest', shapes: ['none', 'dplate', 'dflak', 'dtrooper', 'dcore', 'dfoam'] },
     { id: 'dboots', shapes: ['none', 'dpaws', 'djets'] },
     { id: 'dback', shapes: ['none', 'dcape', 'djetpack', 'dwings', 'dradio'] },
+    { id: 'dgun', shapes: ['none'] },   // its own weapon, always a made one (24 Dec)
   ];
   const DOG_FLIES = ['djets', 'djetpack', 'dwings'];
 

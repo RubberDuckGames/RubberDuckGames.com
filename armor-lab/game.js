@@ -37,7 +37,7 @@ const SFX = {
   whoosh: () => tone(300, .3, 'triangle', 0, .05, 900),
   snap: () => tone(900, .25, 'triangle', 0, .05, 200),
   jump: () => tone(300, .12, 'square', 0, .04, 600),
-  fire: () => tone(880, .08, 'square', 0, .03, 300),
+  fire: () => tone(880, .08, 'square', 0, .03, 300), pet: () => tone(1250, .06, 'square', 0, .018, 620),
   swing: () => tone(200, .12, 'triangle', 0, .05, 500),
   block: () => { tone(1500, .12, 'square'); tone(2200, .1, 'square', .04); },
   hit: () => tone(110, .2, 'sawtooth', 0, .05, 60),
@@ -96,6 +96,7 @@ function blueprints() { const s = suit(); return BUILD_ORDER.filter(id => isOn(i
 const LABELS = (() => { const o = {}; ALL_IDS().forEach(id => { o[id] = t('pieces.' + id); }); return o; })();
 
 function changed(rebuild = true) {
+  AL.match(suit());
   stats = AL.stats(suit());
   if (rebuild && window.AL3D?.ok) AL3D.lab.setSuit(suit(), stats, new Set(blueprints()), LABELS);
   renderPanel();
@@ -120,7 +121,7 @@ function renderPanel() {
   // The whole suit: outlines of its parts and what it adds up to. One part:
   // its pieces, their shapes and finishes, and nothing else (round 2; one
   // panel with all of it at once hid that the parts could be switched)
-  $('#panel').classList.toggle('one', zoomed);
+  $('#panel').classList.toggle('one', zoomed); $('#panel').classList.toggle('who', zoomed && area === 'corgi');
   $('#backBtn').hidden = !zoomed; $('#suitBtn').hidden = zoomed; $('#zoom').hidden = false;
   for (const q of ['#areas', '#bars', '#acts']) $(q).hidden = zoomed;
   for (const q of ['#tabs', '#shapes', '#finish']) $(q).hidden = !zoomed;
@@ -163,6 +164,7 @@ function tabPic(id) {
   const s = suit(); let src = '', on = isOn(id);
   if (id === 'who') src = AL3D.dogThumb(s.buddy === 'none' ? 'corgi' : s.buddy, null, 'none', PLAIN);
   else if ((isDog(id) || id.startsWith('w-')) && on && slot(id).shape === 'custom') src = AL3D.madePic(id, slot(id), withRev(slot(id)).rev);
+  else if (id === 'dgun') src = AL3D.madePic(id, { ...PLAIN, custom: FORGE.preset('blaster', id) }, 'p-blaster');
   else if (isDog(id)) src = AL3D.dogThumb(s.buddy, id, on ? s.dog[id] : D.DOG.find(p => p.id === id).shapes[1], s.pieces.chest);
   else if (id.startsWith('w-')) { const h = id.slice(2); src = thumbOf(id, { ...s.pieces.chest, shape: on ? s.weapons[h] : D.WEAPONS.find(w => w.hands.includes(h)).id }); }
   else { const pc = s.pieces[id]; src = thumbOf(id, on ? withRev(pc) : { ...PLAIN, shape: D.piece(id).shapes[1].id }); }
@@ -179,7 +181,7 @@ function renderDog() {
       const src = k !== 'none' && window.AL3D?.ok ? AL3D.dogThumb(k, null, 'none', PLAIN) : '';
       return `<button class="shape" type="button" data-buddy="${k}" aria-pressed="${k === s.buddy}" aria-label="${esc(t('buddies.' + k))}" title="${esc(t('buddies.' + k))}">${src ? `<img src="${src}" alt="">` : '<b aria-hidden="true">✕</b>'}</button>`;
     }).join('');
-    $('#finish').innerHTML = ''; return;
+    const same = AL.matches(s); $('#finish').innerHTML = s.buddy === 'none' ? '' : `<button class="btn match" type="button" data-match="1" aria-pressed="${same}">${ICON('suit')}<span>${t('matchSuit')}</span></button>`; return;
   }
   const now = s.dog[piece];
   $('#pickName').textContent = `${t('buddies.' + s.buddy)} · ${t('pieces.' + piece)} · ${t('dogShapes.' + now)}`;
@@ -233,15 +235,16 @@ $('#backBtn').addEventListener('click', () => { if (!busy) wholeSuit(); });
 // belts, emblems) keep their list of shapes. Its tabs go between them.
 const touched = new Set();   // pieces changed since he left the whole suit
 function openCreator() {
+  if (isDog(piece)) AL.unfit(suit(), piece);
   const pid = piece, pc = slot(pid), fin = () => ({ mat: pc.mat, paint: pc.paint, wear: pc.wear, light: pc.light, beat: pc.beat });
   if (CREATOR.isOpen()) shutCreator();
   mode = 'creator'; AL3D.mode = 'creator'; $('#panel').hidden = true; $('#suitBtn').hidden = true; $('#backBtn').hidden = false; $('#zoom').hidden = false; labelsEl.hidden = true;
   CREATOR.open(pid, pc, {
     power: () => { const st = AL.stats(suit()); return st.supply ? Math.max(.35, st.power) : .35; },   // enough to see the lights by
-    save: () => { settle(pid); save(); }, close: wholeSuit, tabs: () => { const h = tabRow(); return h ? `<div class="tabs" role="tablist">${h}</div>` : ''; }, piece: goPiece,
+    save: () => { settle(pid); AL.keep(suit(), pid); AL.match(suit()); save(); }, close: wholeSuit, tabs: () => { const h = tabRow(); return h ? `<div class="tabs" role="tablist">${h}</div>` : ''; }, piece: goPiece,
     pic: k => D.piece(pid) ? AL3D.presetPic(pid, k, fin()) : AL3D.madePic(pid, { ...fin(), custom: FORGE.preset(k, pid) }, 'p-' + k), kitPic: AL3D.kitPic,
-    none: () => { pc.shape = 'none'; settle(pid); touched.add(pid); if (isDog(pid)) goPiece('who'); else wholeSuit(); },
-    all: f => { for (const p of D.PIECES) { const x = suit().pieces[p.id]; if (x.shape === 'none' || p.id === 'body' || p.id === 'hood') continue; Object.assign(x, { mat: f.mat, paint: p.id === 'emblem' ? x.paint : f.paint, wear: f.wear, light: f.light, beat: f.beat || 'steady' }); touched.add(p.id); } for (const m of Object.values(suit().made || {})) Object.assign(m, { mat: f.mat, paint: f.paint, wear: f.wear, light: f.light, beat: f.beat || 'steady' }); save(); },
+    none: () => { pc.shape = 'none'; settle(pid); AL.keep(suit(), pid); touched.add(pid); if (isDog(pid)) goPiece('who'); else wholeSuit(); },
+    all: f => { for (const p of D.PIECES) { const x = suit().pieces[p.id]; if (x.shape === 'none' || p.id === 'body' || p.id === 'hood') continue; Object.assign(x, { mat: f.mat, paint: p.id === 'emblem' ? x.paint : f.paint, wear: f.wear, light: f.light, beat: f.beat || 'steady' }); touched.add(p.id); } for (const m of Object.values(suit().made || {})) Object.assign(m, { mat: f.mat, paint: f.paint, wear: f.wear, light: f.light, beat: f.beat || 'steady' }); AL.match(suit()); save(); },
   });
 }
 function shutCreator() {
@@ -278,7 +281,9 @@ $('#panel').addEventListener('click', e => {
   const s = suit(), d = b.dataset;
   if (d.area) { SFX.pick(); openArea(d.area); return; }
   if (d.piece) return goPiece(d.piece);
-  if (d.dog) { s.dog[piece] = d.dog; d.dog === 'none' ? SFX.none() : buddySound(); AL3D.lab.dogHop(); changed(); return; }
+  // on or off: off, what it wears now is his to change
+  if (d.match) { if (AL.matches(s)) for (const p of D.DOG) AL.keep(s, p.id); else AL.rematch(s); buddySound(); AL3D.lab.dogHop(); changed(); return; }
+  if (d.dog) { AL.keep(s, piece); s.dog[piece] = d.dog; d.dog === 'none' ? SFX.none() : buddySound(); AL3D.lab.dogHop(); changed(); return; }
   if (d.buddy) { s.buddy = d.buddy; d.buddy === 'none' ? SFX.none() : buddySound(); changed(); AL3D.lab.dogHop(); return; }
   if (d.shape) {
     if (piece.startsWith('w-')) s.weapons[piece.slice(2)] = d.shape;
@@ -508,7 +513,7 @@ function useFile(n, m) {
   S.at = Math.min(S.at, S.suits.length - 1);
   for (const x of S.suits) { x.made = x.made || {}; for (const [k, m] of Object.entries(x.made)) if (m.custom && !(m.custom = FORGE.clean(m.custom))) { delete x.made[k]; if (k.startsWith('w-')) { if (x.weapons[k.slice(2)] === 'custom') x.weapons[k.slice(2)] = 'none'; } else if (x.dog?.[k] === 'custom') x.dog[k] = 'none'; } }
   for (const x of S.suits) for (const pc of Object.values(x.pieces)) if (pc.shape === 'custom' && !(pc.custom = FORGE.clean(pc.custom))) pc.shape = 'none';
-  for (const x of S.suits) { x.dog = { dhelm: 'none', dvest: 'none', dboots: 'none', dback: 'none', ...(x.dog || {}) }; x.buddy = x.buddy || 'corgi'; }
+  for (const x of S.suits) { x.dog = { dhelm: 'none', dvest: 'none', dboots: 'none', dback: 'none', dgun: 'none', ...(x.dog || {}) }; x.buddy = x.buddy || 'corgi'; AL.match(x); }
   SaveFiles.badge($('#whoBtn'), n, m);
   save();
 }
@@ -624,6 +629,7 @@ function goHall() {
   if (!plain) { const p = course.spots[0]; Object.assign(H.body, { x: p[0], z: p[1], yaw: COURSES.facing(p) }); AL3D.hall.behind(H.body); Object.assign(H.dog, { x: p[0] - 1, z: p[1] + .5 }); Object.assign(H.duck, { y: H.duck.r }); }
   // what each made weapon can do, worked out once for the test
   H.made = {}; for (const h of D.HANDS) { const m = suit().weapons[h] === 'custom' && suit().made['w-' + h]; if (m) { const a = FORGE.arm(m.custom); H.made[h] = { ...a, c: m.custom, cd: a.guns.map(() => 0), every: .32 + FORGE.weigh(m.custom, m, D.mat).kg * .05 }; } }
+  H.pet = AL.petArm(suit());
   const all = Object.values(H.made), guns = all.flatMap(a => a.guns), r = suit().weapons.right;
   const w = D.weapon(r) || D.weapon(suit().weapons.mount) || (guns.length ? guns.every(g => g.gun.gas) ? { kind: 'gas' } : { kind: 'shot' } : null);
   btns.label('a', stats.canFly ? t('btnFly') : t('btnJump'));
@@ -872,8 +878,8 @@ function stepHall(dt, now) {
     }
     if (s.dead) continue;
     if (s.from === 'me') {
-      for (const rb of H.robots) if (touchBot(rb, s)) { s.dead = true; if (!s.bounced) H.log.landed++; hitBot(rb, s.dmg, { x: s.vx / 30, z: s.vz / 30 }); break; }
-      if (!s.dead) for (const tg of H.targets) if (!tg.down && Math.hypot(s.x - tg.x, s.y - (tg.h - .03), s.z - tg.z) < .55) { s.dead = true; if (!s.bounced) H.log.landed++; hitTarget(tg); break; }
+      for (const rb of H.robots) if (touchBot(rb, s)) { s.dead = true; if (!s.bounced && !s.pet) H.log.landed++; hitBot(rb, s.dmg, { x: s.vx / 30, z: s.vz / 30 }); break; }
+      if (!s.dead) for (const tg of H.targets) if (!tg.down && Math.hypot(s.x - tg.x, s.y - (tg.h - .03), s.z - tg.z) < .55) { s.dead = true; if (!s.bounced && !s.pet) H.log.landed++; hitTarget(tg); break; }
       if (!s.dead && Math.hypot(s.x - H.duck.x, s.y - H.duck.y, s.z - H.duck.z) < .4) { s.dead = true; findDuck({ x: s.vx / 30, z: s.vz / 30 }); }
     } else if (AL.touches(s, b.x, b.y, b.z, .45, 1.85)) {
       const r = AL.whereHit(b, s, { x: s.vx, z: s.vz }), was = b.hp, whole = s.dmg; s.dmg *= H.regions[r].take;
@@ -916,7 +922,9 @@ function foeSound(f, r) {
 // The corgi keeps beside the suit, a little behind on its right. With
 // jets it flies up alongside; without, it waits underneath and barks.
 function stepDog(dt) {
-  const b = H.body, d = H.dog; AL.follow(d, b, H.dogFlies, dt, WORLD);
+  const b = H.body, d = H.dog, v = AL.petFire(H.pet, d, H.robots.filter(r => !hid(r)).map(r => ({ x: r.x, y: midOf(r), z: r.z })), WORLD.boxes, dt);
+  if (v) { for (const g of v.gas) gasCloud(g.x, g.z, g.r, g.dmg); if (v.shots.length) { H.shots.push(...v.shots); SFX.pet(); d.kick = 1; } }
+  d.kick = Math.max(0, (d.kick || 0) - dt * 6); AL.follow(d, b, H.dogFlies, dt, WORLD);
   d.barkT -= dt;
   if (d.barkT <= 0) {
     d.barkT = 3 + Math.random() * 4;

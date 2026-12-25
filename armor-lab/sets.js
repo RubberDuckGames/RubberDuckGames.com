@@ -34,6 +34,8 @@ const MAKE = (() => {
     dboots: { pos: [0, 0, 0], fit: .5, dist: .9, like: 'shin' },
     dback: { pos: [0, .115, -.05], rot: FORWARD, fit: .62, dist: 1.2, neck: -90, fuel: true, like: 'back' },
   });
+  // its weapon stands on a post over its back, clear of its ears; it can't swing one
+  MAKE.dgun = { ...W, pos: [0, 0, 0], fit: .55, ids: ['blaster', 'pistol', 'rifle', 'gatling', 'ball', 'mortar', 'horn', 'plain', 'plainball'] };
   for (const k of ['dboots', 'dback']) MAKE[k].base = MAKE[MAKE[k].like].base;
   const IDS = ['scout', 'hoplite', 'knight', 'dragon', 'ace', 'field', 'box', 'blank'];
   const copy = o => JSON.parse(JSON.stringify(o));
@@ -173,7 +175,7 @@ const MAKE = (() => {
   };
   const GUNS = ['pistol', 'rifle', 'blaster', 'ball', 'gatling', 'mortar', 'horn'], BLADES = ['sword', 'axe', 'spear', 'hammer'], SHIELDS = ['round', 'kite', 'tower'];
   MAKE['w-right'].ids = [...GUNS, ...BLADES, 'plain', 'plainball', 'plainshield']; MAKE['w-left'].ids = [...SHIELDS, 'pistol', 'blaster', 'ball', ...BLADES.slice(0, 2), 'plainshield', 'plain', 'plainball']; MAKE['w-mount'].ids = ['gatling', 'blaster', 'mortar', 'horn', 'ball', 'rifle', 'pistol', 'plain', 'plainball'];
-  for (const h of ['w-right', 'w-left', 'w-mount']) F.SETS[h] = id => { const c = arms[id](); c.base.u = [c.base.w, c.base.h, c.base.d]; return c; };   // u: its usual size, for the sliders
+  for (const h of ['w-right', 'w-left', 'w-mount', 'dgun']) F.SETS[h] = id => { const c = arms[id](); c.base.u = [c.base.w, c.base.h, c.base.d]; return c; };   // u: its usual size, for the sliders
   // a version 1 weapon opens as its nearest
   const OLD_ARMS = { sword: 'sword', axe: 'axe', spear: 'spear', kite: 'kite', round: 'round', rifle: 'rifle', grenade: 'mortar', shovel: 'axe', riot: 'tower', blaster: 'blaster', longblaster: 'blaster', energy: 'round', darts: 'gatling', cannon: 'mortar', toot: 'horn', armshield: 'tower', none: 'plain' };
   const OLD_BUDDY = { dknight: 'knight', dsteel: 'field', ddome: 'scout', dpower: 'ace', dplate: 'knight', dflak: 'field', dtrooper: 'scout', dcore: 'ace', dfoam: 'box', dpaws: 'knight', djets: 'ace', dcape: 'knight', djetpack: 'ace', dwings: 'dragon', dradio: 'field' };
@@ -200,11 +202,11 @@ const MAKE = (() => {
   const span = c => Math.max(0, ...(c.parts || []).map(p => p.k === 'aero' ? .55 * p.t : p.k === 'tail' ? .3 * p.s[1] : 0));
   const far = (pid, c) => !MAKE[pid].weapon ? Math.max(MAKE[pid].dist, span(c) * 3.1) : F.isTube(c.base) ? F.clamp(c.base.h * 4.4, .85, 2.6) : F.isSlab(c.base) ? 1.5 : 1;
   // what an old, listed shape opens as in the creator
-  const opensAs = (pid, shape, style) => MAKE[pid].weapon ? shape === 'none' && pid === 'w-left' ? 'plainshield' : OLD_ARMS[shape] || 'plain' : pid === 'helmet' ? F.FROM_OLD[shape] || 'blank' : OLD_BUDDY[shape] || BY_STYLE[style] || 'blank';
+  const opensAs = (pid, shape, style) => MAKE[pid].weapon ? shape === 'none' && pid === 'dgun' ? 'blaster' : shape === 'none' && pid === 'w-left' ? 'plainshield' : OLD_ARMS[shape] || 'plain' : pid === 'helmet' ? F.FROM_OLD[shape] || 'blank' : OLD_BUDDY[shape] || BY_STYLE[style] || 'blank';
   // a weapon's place in the body's own space (x his left, y up, z ahead),
   // from its own; and where each hand holds it
   const ahead = (c, v) => F.isTube(c.base) ? [-v[0], v[2], v[1]] : v;
-  const HOLD = { right: [-.34, 1.12, .4], left: [.34, 1.12, .4], mount: [-.24, 1.6, .05] };
+  const HOLD = { right: [-.34, 1.12, .4], left: [.34, 1.12, .4], mount: [-.24, 1.6, .05], dgun: [0, .6, .1] };
   return Object.assign(MAKE, { IDS, opensAs, ahead, HOLD, lie, far, ids: pid => MAKE[pid].ids || IDS, BY_STYLE, has: pid => !!MAKE[pid]?.pos });
 })();
 if (typeof module === 'object') module.exports = MAKE;

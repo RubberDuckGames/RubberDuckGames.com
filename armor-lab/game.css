@@ -109,6 +109,7 @@ button:focus-visible,a:focus-visible,#cv:focus-visible{outline:3px solid var(--g
 .btn{background:#13233a;border:2px solid var(--line);color:var(--ink);padding:.5rem .9rem;min-height:2.75rem;font-weight:700;border-radius:.6rem;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:.35rem}
 .act{padding:.5rem}.btn.act .ic{width:1.7rem;height:1.7rem}.act.go .ic{fill:currentColor}
 .btn:hover:not(:disabled){border-color:var(--glow)}
+.match{gap:.5rem;align-items:center}.match .ic{width:1.6rem;height:1.6rem}.match[aria-pressed="true"]{border-color:var(--glow);box-shadow:0 0 .6rem rgba(79,227,255,.5)}.match[aria-pressed="true"] span::before{content:"✓ ";color:var(--glow)}
 .btn.go{background:var(--glow);border-color:var(--glow);color:#04121a}
 .btn.build:not(:disabled){border-color:var(--gold);color:var(--gold)}
 .btn:disabled{opacity:.45;border-style:dashed;cursor:default}
@@ -279,6 +280,8 @@ button:focus-visible,a:focus-visible,#cv:focus-visible{outline:3px solid var(--g
   :root{--pw:17rem}
   .panel:not(.fpanel):not(.one){top:calc(3.5rem + var(--st));bottom:.4rem;gap:.2rem;padding:.25rem .5rem}
   .panel:not(.one) .area{height:2.6rem}
+  /* the buddy's: its pieces, who it is and Match my suit, all in sight */
+  .panel.who{gap:.3rem;padding:.45rem}.panel.who .tabs{gap:.3rem;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}.panel.who .shapes{gap:.3rem;grid-template-columns:repeat(5,minmax(0,1fr))}.panel.who .tab,.panel.who .shape{width:auto;height:2.75rem;min-height:0;aspect-ratio:auto}
   .panel:not(.one) .bars{grid-template-columns:1fr 1fr;gap:.1rem .6rem;padding:.2rem 0}
   .panel:not(.one) .bar2{grid-template-columns:1.1rem 1fr auto;gap:.25rem;font-size:.68rem}
 }

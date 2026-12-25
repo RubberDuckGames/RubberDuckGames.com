@@ -129,6 +129,7 @@ const CREATOR = (() => {
   let began = null;
   function numbers() {
     const w = F.weigh(c, pc, D.mat); if (!arms()) return { armor: w.armor, kg: w.kg };
+    if (pid === 'dgun') return { ...AL.petTally(c), kg: w.kg };
     const s = F.tally(c, w.kg); if (s.shield) return { armor: s.shield, kg: w.kg }; const o = { power: s.power, rate: s.rate }; if (s.reach) o.reach = s.reach; if (s.kick > .5) o.kick = s.kick; o.kg = w.kg; return o;
   }
   const FULL = { power: 24, rate: 24, reach: 4, kick: 80, kg: 12 }, PICT = { armor: 'armor', kg: 'kg', power: 'power', rate: 'fast', reach: 'wide', kick: 'push' };

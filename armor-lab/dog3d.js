@@ -136,6 +136,12 @@ export function buildBuddy(kind, suit, power = 1) {
   worn('dhelm', hg); worn('dvest', bg, h => { if (kind === 'duck') h.scale.multiply(new T.Vector3(.95, .9, .76)); });   // a duck is an egg: a full-length tube stood off it like a barrel
   worn('dback', bg);
   for (const l of R.legs) worn('dboots', l, h => { const len = l.userData.len, w = l.userData.r / .032 * .5; h.position.y = -len * .55; h.scale.set(w, Math.min(.5, len * .42 / .155), w); });
+  // its weapon, on a post over its back and clear of its head
+  if (dg.dgun === 'custom' && suit.made?.dgun) {
+    const q = suit.made.dgun, f = wornForge(q.custom, q, power, glow, .26), top = R.head.position.y + .2 * R.hs, foot = .09 * R.bs[0], h = new T.Group(), z = -.03;
+    h.position.set(0, top, z); h.scale.setScalar(MAKE.dgun.fit); f.group.rotation.set(...MAKE.lie('dgun', q.custom)); h.add(f.group); R.body.add(h); lights.push(...f.lights); jets.push(...f.jets); R.gun = h;
+    mesh(R.body, G.cyl(.012, .016, top - foot), m('d'), [0, (top + foot) / 2, z]); mesh(R.body, G.cyl(.035, .042, .02, 14), m('m'), [0, foot + .01, z]);
+  }
   switch (dg.dhelm) {
     case 'dknight': mesh(hg, G.cyl(.1, .1, .14, 18), m('m'), [0, .02, .01]); mesh(hg, G.box(.12, .012, .02), m('d'), [0, .03, .105]); break;
     case 'dsteel': mesh(hg, G.ball(.105, 18, 10, 0, Math.PI / 2), m('m'), [0, .03, 0], 0, [1, .8, 1.05]); mesh(hg, G.cyl(.14, .14, .01, 20), m('m'), [0, .03, 0]); break;
@@ -165,7 +171,8 @@ export function buildBuddy(kind, suit, power = 1) {
 }
 
 // sit, stand, run, fly. t: seconds
-export function buddyPose(d, how, t) {
+export function buddyPose(d, how, t, kick = 0) {
+  if (d.gun) d.gun.position.z = -.03 - kick * .035;
   const sit = how === 'sit';
   d.tail.rotation.y = Math.sin(t * (sit ? (d.kind === 'cat' ? 2 : 9) : 14)) * (d.kind === 'dino' ? .25 : .5);
   d.head.rotation.z = sit ? Math.sin(t * .7) * .12 : 0;

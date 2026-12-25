@@ -276,8 +276,8 @@ const FORGE = (() => {
   // on a weapon only: these too, and first
   const NOT_W = ['vent', 'hose', 'eye', 'antenna', 'strap'];
   // the buddy's armor is worn where the suit's is
-  const kindOf = pid => pid.startsWith('w-') ? 'w' : pid === 'dhelm' ? 'h' : pid === 'dback' ? 'b' : pid === 'dvest' || pid === 'dboots' ? 'l' : pid === 'helmet' ? 'h' : pid === 'chest' ? 'c' : pid === 'back' ? 'b' : ['upper', 'forearm', 'thigh', 'shin'].includes(pid) ? 'l' : 's';
-  const kitsFor = pid => { const w = kindOf(pid), l = Object.keys(KIT).filter(k => KIT_ON[k] ? KIT_ON[k].includes(w) : w !== 'w' || !NOT_W.includes(k)); return w === 'w' ? l.sort((a, b) => (KIT_ON[a] === 'w' ? 0 : 1) - (KIT_ON[b] === 'w' ? 0 : 1)) : l; };
+  const kindOf = pid => pid.startsWith('w-') || pid === 'dgun' ? 'w' : pid === 'dhelm' ? 'h' : pid === 'dback' ? 'b' : pid === 'dvest' || pid === 'dboots' ? 'l' : pid === 'helmet' ? 'h' : pid === 'chest' ? 'c' : pid === 'back' ? 'b' : ['upper', 'forearm', 'thigh', 'shin'].includes(pid) ? 'l' : 's';
+  const kitsFor = pid => { const w = kindOf(pid), l = Object.keys(KIT).filter(k => KIT_ON[k] ? KIT_ON[k].includes(w) : w !== 'w' || !NOT_W.includes(k)).filter(k => pid !== 'dgun' || !(KIT[k].hits || k === 'guard')); return w === 'w' ? l.sort((a, b) => (KIT_ON[a] === 'w' ? 0 : 1) - (KIT_ON[b] === 'w' ? 0 : 1)) : l; };
   const KIT_AT = { vent: [45, -28], fin: [0, 78], horn: [62, 42], spike: [30, 60], crest: [0, 90], brim: [0, 18], lamp: [0, 45], eye: [22, 8], pod: [90, 0], rivet: [50, 35], strap: [90, -30], hose: [40, -35], antenna: [100, 35], ear: [38, 58], bill: [0, -12] };
   // off the helmet a part starts where it can be seen: up front on the
   // chest and pack, on the outside of an arm or leg, and smaller there

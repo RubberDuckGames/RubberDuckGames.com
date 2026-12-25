@@ -26,7 +26,7 @@ const AL = (() => {
   function newSuit(n = 1) {
     const pieces = {};
     D.PIECES.forEach(p => { pieces[p.id] = PIECE_DEF(); });
-    return { n, pieces, weapons: { right: 'none', left: 'none', mount: 'none' }, built: {}, made: {}, buddy: 'corgi', dog: { dhelm: 'none', dvest: 'none', dboots: 'none', dback: 'none' } };
+    return { n, pieces, weapons: { right: 'none', left: 'none', mount: 'none' }, built: {}, made: {}, buddy: 'corgi', dog: { dhelm: 'none', dvest: 'none', dboots: 'none', dback: 'none', dgun: 'none' }, own: {} };
   }
   function styleSuit(style, n = 1) {
     const s = newSuit(n), st = D.STYLES[style];
@@ -46,9 +46,8 @@ const AL = (() => {
     // and made weapons, and the buddy in the same set
     const fin = o => ({ shape: 'custom', mat: st.mat === 'foam' ? 'foam' : st.mat, paint: st.paint, wear: 'shiny', light: st.light, ...o });
     if (st.arms) for (const h in st.arms) { s.weapons[h] = 'custom'; s.made['w-' + h] = fin({ custom: F.preset(st.arms[h], 'w-' + h) }); }
-    if (st.set) for (const p of D.DOG) { s.dog[p.id] = 'custom'; s.made[p.id] = fin({ custom: F.preset(st.set, p.id) }); }
     if (st.set) s.pieces.crest.shape = s.pieces.belt.shape = 'none';
-    return s;
+    return match(s);
   }
   // A suit from another browser (the arena, a sent suit), built up again from
   // only what a suit can have: known shapes and paints, sizes a suit could
@@ -74,7 +73,76 @@ const AL = (() => {
     }
     s.buddy = has([...D.BUDDIES, 'none'], raw.buddy, 'corgi');
     for (const p of D.DOG) { const v = own(raw.dog, p.id), m = v === 'custom' && made(p.id); if (m) { s.dog[p.id] = 'custom'; s.made[p.id] = m; } else s.dog[p.id] = has(p.shapes, v, 'none'); }
-    return s;
+    s.own = raw.own && typeof raw.own === 'object' ? Object.fromEntries(Object.keys(LIKE).filter(k => own(raw.own, k) === true).map(k => [k, true])) : ownsNow(s);
+    return match(s);
+  }
+  // ---------- The buddy matches ----------
+  // Its armor is the suit's own, made over to fit (24 Dec, from a play-test:
+  // "take on the look and feel of the armor that they have automatically").
+  // suit.own says which pieces he has changed himself; those stay his. What's
+  // made over isn't saved or sent, since the suit it comes from is.
+  const LIKE = { dhelm: 'helmet', dvest: 'chest', dboots: 'shin', dback: 'back' }, readyMade = new Map(), over = new WeakMap();
+  const FIN = ['mat', 'paint', 'wear', 'light', 'beat'];
+  function fitted(pid, src) {
+    const c = JSON.parse(JSON.stringify(src));
+    // the rest are the same shells as the suit's; a chest goes round its body,
+    // half the size, with the front of it along its back
+    if (pid === 'dvest') {
+      const k = .5; c.base = { ...JSON.parse(JSON.stringify(M.dvest.base)), ...(src.base.p >= 6 ? { p: src.base.p } : {}) };
+      c.parts = c.parts.filter(p => p.k !== 'skirt'); if (c.clay) c.clay = c.clay.map(v => Math.round(v * k));
+      for (const p of c.parts) { p.s = p.s.map(v => v * k); p.t *= F.isDrawn(p) ? .7 : k; p.lift = (p.lift || 0) * k; }
+    }
+    c.rev = src.rev || 0; Object.defineProperty(c, 'toJSON', { value: () => undefined, configurable: true }); return c;
+  }
+  function match(suit) {
+    suit.own = suit.own || ownsNow(suit); suit.made = suit.made || {};
+    for (const pid in LIKE) {
+      if (suit.own[pid]) continue; const id = LIKE[pid], pc = suit.pieces[id];
+      if (!pc || pc.shape === 'none') { suit.dog[pid] = 'none'; delete suit.made[pid]; continue; }
+      let src = pc.shape === 'custom' && pc.custom;
+      if (!src) { const set = M.opensAs(id, pc.shape, D.shape(id, pc.shape).style), key = id + set; if (!readyMade.has(key)) readyMade.set(key, F.preset(set, id)); src = readyMade.get(key); }
+      let q = over.get(src); if (!q) over.set(src, q = {}); const key = (src.rev || 0) + '|' + src.parts.length;
+      if (q[pid]?.key !== key || q[pid].c.rev !== (src.rev || 0) || !q[pid].c.toJSON) q[pid] = { key, c: fitted(pid, src) };
+      suit.dog[pid] = 'custom'; suit.made[pid] = { shape: 'custom', custom: q[pid].c }; for (const k of FIN) if (pc[k] !== undefined) suit.made[pid][k] = pc[k];
+    }
+    return suit;
+  }
+  // he's about to change one: it's a design of its own from here
+  function unfit(suit, pid) { const m = suit.made?.[pid]; if (m?.custom?.toJSON) { m.custom = JSON.parse(JSON.stringify({ ...m.custom })); } return m; }
+  const keep = (suit, pid) => { if (LIKE[pid]) { unfit(suit, pid); (suit.own = suit.own || {})[pid] = true; } };
+  const rematch = suit => { suit.own = {}; return match(suit); }, matches = suit => !Object.keys(LIKE).some(k => suit.own?.[k]);
+  // A suit from before this: ready-made buddy pieces nobody touched follow the
+  // suit now, and anything changed, picked or taken off stays as it is.
+  function ownsNow(suit) {
+    const same = (m, f) => ['mat', 'paint', 'light'].every(k => m[k] === f[k]), own = {};
+    for (const pid in LIKE) { const m = suit.made?.[pid]; if (suit.dog?.[pid] === 'custom' && m?.custom && !m.custom.rev && ([suit.pieces.chest, suit.pieces[LIKE[pid]], ...Object.values(D.STYLES)].some(f => f && same(m, f)))) continue; own[pid] = true; }
+    return own;
+  }
+
+  // ---------- The buddy helps ----------
+  // Its weapon fires by itself at whoever's nearest, slower and softer than
+  // his own: at most PET.most barrels, PET.slow times as long between shots and
+  // PET.even seconds a shot however many it has, never more than 1 a hit. It
+  // can't be hurt.
+  const PET = { reach: 11, close: 3.6, slow: 2.4, even: 1.2, most: 4 };
+  function petArm(suit) {
+    const m = suit.buddy !== 'none' && suit.dog?.dgun === 'custom' && suit.made?.dgun; if (!m?.custom) return null;
+    const c = m.custom, front = g => M.ahead(c, g.dir)[2], guns = F.arm(c).guns.sort((a, b) => front(b) - front(a)).slice(0, PET.most);
+    return guns.length ? { guns, c, cd: guns.map((g, i) => .6 + i * PET.even) } : null;
+  }
+  // what the weapon bench says about it: the buddy's own pace
+  function petTally(c) { const m = petArm({ buddy: 'corgi', dog: { dgun: 'custom' }, made: { dgun: { custom: c } } }), n = m ? m.guns.length : 0, rate = m ? m.guns.reduce((q, g) => q + 1 / Math.max(g.gun.every * PET.slow, n * PET.even), 0) : 0; return { power: rate, rate }; }
+  // list: [{ x, y, z }], the middles of what it may shoot at. Returns volley's
+  // shots and clouds, or null.
+  function petFire(m, d, list, boxes, dt, rnd = Math.random) {
+    d.face = undefined; if (!m) return null; m.cd = m.cd.map(k => Math.max(0, k - dt));
+    const gas = m.guns.every(g => g.gun.gas); let best = gas ? PET.close : PET.reach, aim = null; const eye = { x: d.x, y: d.y + .75, z: d.z };
+    for (const p of list) { const r = Math.hypot(p.x - d.x, p.z - d.z); if (r < best && r > .4 && !(boxes?.length && C.cut(eye, p, boxes) !== null)) { best = r; aim = p; } }
+    if (!aim) return null; d.face = Math.atan2(aim.x - d.x, aim.z - d.z);
+    if (Math.cos(d.face - d.yaw) < .93 || m.cd.every(k => k > 0)) return null;
+    const was = m.cd.slice(), v = volley(m, 'dgun', { x: d.x, y: d.y, z: d.z, yaw: d.yaw, vx: 0, vy: 0, vz: 0, ground: true }, { kg: 60 }, aim, rnd);
+    m.cd = m.cd.map((k, i) => was[i] > 0 ? k : Math.max(k * PET.slow, m.guns.length * PET.even));
+    for (const s of v.shots) { s.dmg = 1; s.big *= .7; s.pet = true; } for (const g of v.gas) { g.r *= .75; g.dmg = 1; } return v;
   }
   const canAdd = suits => suits.length < 6;
   // A skin repaints every piece that's on and adds its own few; nothing he
@@ -204,7 +272,7 @@ const AL = (() => {
   function follow(d, b, flies, dt, world) {
     const f = facing(b.yaw), gx = b.x - f.x * 1.1 - f.z * .9, gz = b.z - f.z * 1.1 + f.x * .9, dx = gx - d.x, dz = gz - d.z, dist = Math.hypot(dx, dz), sp = Math.min(dist * 3, 7);
     if (dist > .05) { d.x += dx / dist * sp * dt; d.z += dz / dist * sp * dt; }
-    let q = (dist > .3 ? Math.atan2(dx, dz) : b.yaw) - d.yaw; q = Math.atan2(Math.sin(q), Math.cos(q)); d.yaw += q * Math.min(1, dt * 8);
+    let q = (d.face ?? (dist > .3 ? Math.atan2(dx, dz) : b.yaw)) - d.yaw; q = Math.atan2(Math.sin(q), Math.cos(q)); d.yaw += q * Math.min(1, dt * 8);
     d.y += ((flies || b.ground ? Math.max(0, b.y) : 0) - d.y) * Math.min(1, dt * (flies ? 3 : 7));
     d.how = d.y > .2 && flies && !b.ground ? 'fly' : dist > .3 ? 'run' : 'stand';
     // round the cover; left behind it, it finds its own way back to him
@@ -381,6 +449,6 @@ const AL = (() => {
     return out;
   }
 
-  return { G, BODY, HIT, ROBOT_PARTS, newSuit, styleSuit, cleanSuit, canAdd, skin, dogFlies, stats, newBody, stepBody, follow, loose, stepLoose, shot, stepShot, touches, hitSuit, robot, stepRobot, hitRobot, melee, kick, volley, aimAt, facing, clamp, regions, whereHit, REGION };
+  return { G, BODY, HIT, ROBOT_PARTS, newSuit, styleSuit, cleanSuit, match, rematch, matches, keep, unfit, petArm, petFire, petTally, PET, canAdd, skin, dogFlies, stats, newBody, stepBody, follow, loose, stepLoose, shot, stepShot, touches, hitSuit, robot, stepRobot, hitRobot, melee, kick, volley, aimAt, facing, clamp, regions, whereHit, REGION };
 })();
 if (typeof module === 'object') module.exports = AL;

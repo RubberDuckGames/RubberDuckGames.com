@@ -39,6 +39,7 @@ const SFX = {
   thud: () => tone(70, .3, 'sawtooth', 0, .07, 40), jump: () => tone(300, .12, 'square', 0, .04, 600), join: () => [523, 659, 784].forEach((f, i) => tone(f, .12, 'square', i * .09)), down: () => [784, 659, 523, 392].forEach((f, i) => tone(f, .14, 'square', i * .1)),
   flag: () => [659, 880].forEach((f, i) => tone(f, .14, 'square', i * .12)), score: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .13, 'square', i * .1)), win: () => [523, 523, 659, 784, 784, 1047].forEach((f, i) => tone(f, .16, 'square', i * .13)),
   groan: d => { const f = 85 + Math.random() * 50, v = .07 / (1 + d * .12); tone(f, .35, 'sawtooth', 0, v, f * 1.25); tone(f * 1.25, .6, 'sawtooth', .32, v, f * .7); }, wave: () => { tone(110, .5, 'sawtooth', 0, .06, 116); tone(82, .9, 'sawtooth', .45, .07, 78); }, rise: () => tone(90, .5, 'sawtooth', 0, .05, 45), crunch: () => { tone(180, .12, 'sawtooth'); tone(90, .2, 'square', .06); },
+  pet: () => tone(1250, .06, 'square', 0, .018, 620),
   fart: () => { for (let i = 0; i < 8; i++) tone(70 + Math.random() * 45, .08, 'sawtooth', i * .055, .07, 50); },
 };
 const showSound = () => { $('#soundBtn').textContent = sound ? '🔔' : '🔕'; $('#soundBtn').setAttribute('aria-label', sound ? 'Sound: on' : 'Sound: off'); };
@@ -117,7 +118,7 @@ document.addEventListener('visibilitychange', () => {
 });
 function enter(suit) {
   const stats = AL.stats(suit); AL3D.mode = 'hall'; AL3D.hall.reset(); AL3D.hall.setSuit(suit, stats);
-  H = { stats, body: AL.newBody(stats), shots: [], loose: [], z: null, help: 0, night: false, news: [], nid: 0, made: {}, cd: {}, swing: -1, aimT: 0, shield: false, down: 0, lostTo: 0, kos: [], by: null, byT: 0, course: '', safe: 0, n: -1, seated: false, mT: 0, flies: AL.dogFlies(suit) }; H.dog = dogOf(H.body);
+  H = { stats, body: AL.newBody(stats), shots: [], loose: [], z: null, help: 0, night: false, news: [], nid: 0, made: {}, cd: {}, swing: -1, aimT: 0, shield: false, down: 0, lostTo: 0, kos: [], by: null, byT: 0, course: '', safe: 0, n: -1, seated: false, mT: 0, flies: AL.dogFlies(suit), pet: AL.petArm(suit) }; H.dog = dogOf(H.body);
   for (const h of D.HANDS) { const m = suit.weapons[h] === 'custom' && suit.made['w-' + h]; if (m) { const a = FORGE.arm(m.custom); H.made[h] = { ...a, c: m.custom, cd: a.guns.map(() => 0), every: .32 + FORGE.weigh(m.custom, m, D.mat).kg * .05 }; H.cd[h] = 0; } }
   const g = Object.values(H.made).flatMap(m => m.guns);
   btns.label('a', w_(stats.canFly ? 'fly' : 'jump')); btns.label('b', w_(!g.length ? 'swing' : g.every(x => x.gun.gas) ? 'fart' : 'fire')); btns.label('x', stats.shield ? w_('shield') : '');
@@ -232,10 +233,12 @@ function runHorde(all, dt) {
   for (const [f, x, z] of o.fx) { if (f === 'over') { G.over = 0; G.t = 0; did('e', 'over', h.wave); announce('over', h.wave); } else { did('f', f, r2(x), r2(z)); hordeFx(f, x, z); } }
   for (const q of o.bumps) if (q.to === ME()) blow(q); else did('b', q.to, q.dmg, r2(q.x), r2(q.z), q.up);
 }
+// whoever there is to shoot at
+const targets = () => H.z ? H.z.list.filter(r => !HORDE.hidden(r)).map(r => ({ x: r.x, y: HORDE.mid(r), z: r.z })) : [...foes.values()].filter(o => o.seen && !o.body.down && !off(o) && !MATCH.mates(G, ME(), o.id)).map(o => ({ x: o.body.x, y: o.body.y + 1.2, z: o.body.z }));
 function fire(hand) {
   const m = H.made[hand]; if (!m) return; const b = H.body; H.safe = 0;
   if (m.dmg && H.cd[hand] <= 0) { H.cd[hand] = m.every; if (hand !== 'left') H.swing = 0; SFX.swing(); did('w', r2(m.reach), m.dmg); flash('fire'); if (H.z) AL.melee(b, m, H.z.list.map(r => ({ x: r.x, y: r.y, z: r.z, r: r.wide }))).forEach(i => strike(H.z.list[i], m.dmg, AL.facing(b.yaw))); }
-  const v = AL.volley(m, hand, b, H.stats, AL.aimAt(b, H.z ? H.z.list.filter(r => !HORDE.hidden(r)).map(r => ({ x: r.x, y: HORDE.mid(r), z: r.z })) : [...foes.values()].filter(o => o.seen && !o.body.down && !off(o) && !MATCH.mates(G, ME(), o.id)).map(o => ({ x: o.body.x, y: o.body.y + 1.2, z: o.body.z })), WORLD.boxes));
+  const v = AL.volley(m, hand, b, H.stats, AL.aimAt(b, targets(), WORLD.boxes));
   for (const g of v.gas) { cloud(g.x, g.z); did('g', r2(g.x), r2(g.z), r2(g.r), g.dmg); swatZ(g.x, g.z, g.r, g.dmg); }
   if (v.shots.length) { sendShots(v.shots); H.shots.push(...v.shots); SFX.fire(); flash('fire'); H.aimT = .25; }
 }
@@ -258,7 +261,10 @@ function step(dt, now) {
   H.shield = !H.down && key('c') && H.stats.shield > 0; if (!H.down && key('x') && !H.shield) for (const h of ['right', 'mount', 'left']) fire(h);
   for (const h in H.made) { H.cd[h] = Math.max(0, H.cd[h] - dt); H.made[h].cd = H.made[h].cd.map(k => Math.max(0, k - dt)); }
   if (H.swing >= 0 && (H.swing += dt / .35) >= 1) H.swing = -1; H.aimT = Math.max(0, H.aimT - dt); if (H.byT > 0 && (H.byT -= dt) <= 0) H.by = null;
-  AL.follow(H.dog, b, H.flies, dt, WORLD);
+  // the buddy helps, while he's playing; lying down, only against the zombies
+  const pv = away() || G.over >= 0 || (H.down && !H.z) ? (H.dog.face = undefined, null) : AL.petFire(H.pet, H.dog, targets(), WORLD.boxes, dt);
+  if (pv) { for (const g of pv.gas) { cloud(g.x, g.z); did('g', r2(g.x), r2(g.z), r2(g.r), g.dmg); swatZ(g.x, g.z, g.r, g.dmg); } if (pv.shots.length) { sendShots(pv.shots); H.shots.push(...pv.shots); SFX.pet(); H.dog.kick = 1; } }
+  H.dog.kick = Math.max(0, (H.dog.kick || 0) - dt * 6); AL.follow(H.dog, b, H.flies, dt, WORLD);
   // the others, where they were a moment ago
   for (const o of foes.values()) {
     const s = o.track.at(now); if (!s) continue; const B = o.body;

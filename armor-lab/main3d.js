@@ -403,7 +403,7 @@ function start() {
     }
     const rivals = new Map();
     function showDog(dog, g, d, now) {
-      g.position.set(d.x, d.y, d.z); g.rotation.y = d.yaw; buddyPose(dog, d.how, now / 1000); tick(dog.L, dog.lights, d.y, dog.power, now);
+      g.position.set(d.x, d.y, d.z); g.rotation.y = d.yaw; buddyPose(dog, d.how, now / 1000, d.kick || 0); tick(dog.L, dog.lights, d.y, dog.power, now);
       for (const s of dog.jets) { s.material.opacity = d.how === 'fly' ? 1 : .2; s.scale.setScalar(s.userData.glow * (d.how === 'fly' ? 2 + Math.random() : 1)); }
     }
     // the arena's marks: a ring in his team's colour under each player with
