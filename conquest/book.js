@@ -30,11 +30,13 @@ Object.assign(STR, {
   b_bomb_t: 'Bombers', b_bomb: 'Fly next to a ground unit, then tap it to bomb.',
   b_carry_t: 'Transports', b_carry: 'Move a unit under it. Tap Drop off, then a green square.',
   b_teams_t: 'Teams', b_teams: 'Fire on a team and it likes you less. At −2 it’s your enemy.',
-  b_ally_t: 'Make an ally', b_ally: 'Tap Teams, then Give 4 money twice. At +1 you’re allies.',
-  b_mend_t: 'Mend an enemy', b_mend: 'Gifts bring an enemy back to neutral, never to allies.',
+  // Make an ally and Mend an enemy were two pages until 27 Dec (Randi: trim
+  // the ally and nuclear pages); both are the same move, Give 4 money
+  b_ally_t: 'Make an ally', b_ally: 'Tap Teams, then Give 4 money twice. Enemies only mend to neutral.',
   b_lock_t: 'Lock down', b_lock: 'A sick ally can pass a virus down the trade route. Tap Lock down.',
-  b_nuke_t: 'Nuclear bomber', b_nuke: 'One big bomb, 1 square away. It hits all around. Land to reload.',
-  b_silo_t: 'Launch silo', b_silo: 'Tap your silo, then Launch, then a target. It takes turns to land.',
+  // the nuclear bomber had its own page until 27 Dec; it bombs like the
+  // Bombers page shows, and a silo needs one first
+  b_silo_t: 'Nukes', b_silo: 'After a nuclear bomber, build a silo. Tap Launch, then a target.',
   b_treaty_t: 'Nuke treaty', b_treaty: 'In Teams, tap Sign nuke treaty. Break it, and all turn on you.',
   b_reactor_t: 'Reactor', b_reactor: 'Tap your reactor, then a Power. More pays more, but may blow up.',
   b_creative_t: 'Creative mode', b_creative: 'In creative mode, tap an empty square to put any unit there.',
@@ -518,19 +520,6 @@ const CQBOOK = (() => {
           if (in_(k, .7, 3.4)) teamsCardOf(g, h, { rel: t(ally ? 'ally' : 'neutral'), score: signed(gifts * STEP), scoreC: ally ? GREEN : SOFT, btns: [{ word: t('give', { m: AID }) }, { word: t('treatyBtn') }] });
         } };
     })(),
-    // Mend an enemy: four gifts take Red from −2 back to 0, and no further
-    (() => {
-      const GIVE = mid(TBTN(0)), TP = mid(TEAMSR);
-      return { key: 'mend', loop: 6,
-        way: [[0, ...PARK], [.5, ...TP], ...tap(.6, ...TP), [1.2, ...GIVE], ...tap(1.4, ...GIVE), ...tap(1.9, ...GIVE), ...tap(2.4, ...GIVE), ...tap(2.9, ...GIVE), [3.6, ...PARK], [6, ...PARK]],
-        draw(g, k, now, h) {
-          const gifts = [1.4, 1.9, 2.4, 2.9].filter(s => k > s).length, v = FOE + gifts * STEP;
-          map(g, LAND, now, g => { drawUnit(g, U('tank', 'green', 1, 1), now, false); drawUnit(g, U('tank', 'red', 3, 1), now, false); });
-          money(g, 16 - gifts * AID); teamsPill(g, h);
-          sideHint(g, tn('green'), t('pickHint'));
-          if (k > .7) teamsCardOf(g, h, { rel: t(v <= FOE ? 'foe' : v < 0 ? 'unfriendly' : 'exFoe'), score: signed(v), scoreC: v <= FOE ? RED : SOFT, btns: [{ word: t('give', { m: AID }), off: v >= 0 }] });
-        } };
-    })(),
     // Lock down: an ally with a virus; the germ comes down the route until
     // Lock down shuts it
     (() => {
@@ -548,26 +537,6 @@ const CQBOOK = (() => {
           teamsPill(g, h);
           sideHint(g, tn('green'), t(shut ? 'routeShut' : 'routeOpen', { m: ROUTE_MONEY }));
           if (in_(k, 1.7, 3.5)) teamsCardOf(g, h, { rel: t('ally'), score: signed(1), scoreC: GREEN, lines: [{ s: t(shut ? 'routeShut' : 'routeRisk', { team: tn('red'), m: ROUTE_MONEY }), c: shut ? SOFT : WARN }], btns: [{ word: t(shut ? 'routeOpenBtn' : 'routeShutBtn') }, { word: t('treatyBtn') }, { word: t('give', { m: AID }) }] });
-        } };
-    })(),
-    // Nuclear bomber: next to the tank, one bomb: 15 there, 5 all round, fallout
-    (() => {
-      const A = tc(2, 1), F = tc(3, 1);
-      return { key: 'nuke', loop: 6.5,
-        way: [[0, ...PARK], [.5, ...A], ...tap(.6, ...A), [1.3, ...F], ...tap(1.5, ...F), [2.2, ...PARK], [6.5, ...PARK]],
-        draw(g, k, now, h) {
-          const boomed = k > 1.6, hotC = k > 2;
-          map(g, LAND, now, g => {
-            city(g, 4, 2, 'red', now, { hot: hotC });
-            if (!hotC) { drawUnit(g, U('tank', 'red', 3, 1), now, false); drawUnit(g, U('soldier', 'red', 4, 0), now, false); drawUnit(g, U('soldier', 'green', 2, 2), now, false); }
-            if (in_(k, .6, 1.5)) { picked(g, 2, 1); redBox(g, 3, 1); }
-            drawUnit(g, U('nuclearBomber', 'green', 2, 1, { spent: boomed, moved: true, acted: boomed }), now, true);
-            for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) boom(g, 3 + dx, 1 + dy, (k - 1.6 - (dx || dy ? .15 : 0)) / .9);
-            num(g, '-15', 3, 1, (k - 1.7) / .9);
-            for (const [x, y] of [[4, 0], [2, 2]]) num(g, '-' + fmt(NUKE_SPLASH), x, y, (k - 1.8) / .9);
-            if (k > 2.8) tag(g, t('bFallout'), 3.2 * TS, 3.4 * TS, '#e8c83a');
-          });
-          sideHint(g, `${UNITS.nuclearBomber.name} · ${t('yours')}`, boomed ? t('nukeSpent') : t('nukeOne', { m: NUKE_SPLASH }));
         } };
     })(),
     // Launch silo: tap it, Launch, a target far off; the missile takes turns
