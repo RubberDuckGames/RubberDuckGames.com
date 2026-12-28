@@ -38,15 +38,15 @@ Object.assign(T, {
     lock: { title: 'The van', text: 'Tap Lock. Nobody can roll a window down.' },
     rest: { title: 'Restroom', text: 'Shart alert! Steer to the restroom at the back.' },
     wed: { title: 'The wedding', text: 'Hold it in. Tap Fart when the strip is yellow.' },
-    talk: { title: 'The movies', text: 'Stand behind a talker. Tap Fart.' },
-    shush: { title: 'Shush', text: 'Next to a talker? Tap Shush.' },
+    // Shush and Dock door had pages of their own until 27 Dec (Randi: trim
+    // Feed the Fart's book); each is one line on the page beside it now
+    talk: { title: 'The movies', text: 'Stand behind a talker. Tap Fart. Or tap Shush.' },
     usher: { title: 'The usher', text: 'Wait for the flashlight to pass. Then fart.' },
     heat: { title: 'Date night', text: 'Tap Fridge. Then tap Put in at the oven.' },
     serve: { title: 'Serve', text: 'At the ding, tap Take out. Tap Serve at the table.' },
     back: { title: 'Back door', text: 'Open the back door. Fart out of it.' },
     work: { title: 'On the job', text: 'Tap Work fast. Every tap fills the fart bar.' },
-    pipe: { title: 'The pipe', text: 'Fart into a pipe. The foreman finds it later.' },
-    dock: { title: 'Dock door', text: 'Open the dock door. Fart out of it.' },
+    pipe: { title: 'The pipe', text: 'Fart into a pipe, or out the open dock door.' },
   },
 });
 
@@ -416,16 +416,6 @@ const FARTBOOK = (() => {
           if (k > 2.1 && k < 3.6) bubble(g, T.bookUgh, 112, 24);
           pad(g, h, { a: T.shush });
         } }),
-      page('shush', { loop: 5, way: [[0, 150, 119], [.7, A[0], A[1]], [.9, A[0], A[1], 1], [1.15, A[0], A[1]], [1.8, 150, 119], [5, 150, 119]],
-        draw(g, k, now, h) {
-          const quiet = k > .95 && k < 4.4;
-          zoomed(g, () => {
-            theaterRoom(g, k, [{ x: 22, y: 24, hair: '#3a2414', shirt: '#3f8f5a' }, { x: 50, y: 24, hair: '#e8c35a', shirt: '#c2304a', talking: !quiet }, { x: 78, y: 24, hair: '#6a6a6a', shirt: '#3a6ea5' }]);
-            topDown(g, 'left', 0, 64, 36);
-          });
-          if (quiet && k < 3) bubble(g, T.bookShh, 118, 50);
-          pad(g, h, { a: T.shush });
-        } }),
       // the usher's flashlight sweeps; the hand waits for it to pass, then farts
       page('usher', { loop: 6.5, way: [[0, 150, 119], [.6, B[0] - 8, B[1] - 8], [2.7, B[0] - 8, B[1] - 8], [2.9, B[0], B[1]], [3, B[0], B[1], 1], [3.25, B[0], B[1]], [3.9, 150, 119], [6.5, 150, 119]],
         draw(g, k, now, h) {
@@ -542,17 +532,6 @@ const FARTBOOK = (() => {
           if (blorp && k < 6.2) bubble(g, T.bookBlorp, 82, 18);
           pad(g, h, { a: T.useWork });
         } }),
-      // Door: the dock door opens; Fart: it goes out into the night
-      page('dock', { loop: 5.5, way: [[0, 150, 119], ...tap(.8, A), [1.2, 150, 116], [1.6, B[0], B[1]], [1.8, B[0], B[1], 1], [2.05, B[0], B[1]], [2.6, 150, 119], [5.5, 150, 119]],
-        draw(g, k, now, h) {
-          const open = k > .8;
-          zoomed(g, () => {
-            store(g, k, { back: true, dock: open });
-            topDown(g, 'left', 0, 90, 36);
-            if (k > 1.8) puff(g, lerp(98, 116, (k - 1.8) / 1.4), 28, (k - 1.8) / 1.4, TYPES.sbd.color, 3, 9);
-          });
-          pad(g, h, { a: T.useDock });
-        } }),
     ];
   }
   return { pages };
@@ -563,7 +542,7 @@ const FARTBOOK = (() => {
 // the title it goes back to the title, otherwise it closes where it was.
 // Opened from the ? help or Menu inside a place, it opens at that place's
 // first page, since that's the one being asked about.
-const FARTBOOK_AT = { dinner: 2, house: 4, car: 7, rest: 8, wed: 9, movie: 10, date: 13, job: 16 };
+const FARTBOOK_AT = { dinner: 2, house: 4, car: 7, rest: 8, wed: 9, movie: 10, date: 12, job: 15 };
 let fartBook = null, fartBookFrom = 'help';
 function openBook(from) {
   fartBookFrom = from;

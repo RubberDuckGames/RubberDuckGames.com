@@ -22,7 +22,6 @@ Object.assign(STR, {
     coaster: ['Coaster', 'Tap Rides, then Coaster. Tap the grass for the station.'],
     track: ['Track', 'Drag from the station, round, and back in.'],
     hills: ['Hills', 'Tap Hills. Draw the ups and downs with a finger.'],
-    loop: ['Loop', 'Tap Loop, then the track. A loop!'],
     test: ['Test', 'Tap Test. The little car makes it? Tap Done.'],
     stuck: ['Stuck', 'Stuck on a hill? Drag the hill down.'],
     path: ['Path', 'Tap Path. Drag a path from the gate to the door.'],
@@ -30,8 +29,9 @@ Object.assign(STR, {
     food: ['Food', 'Tap Food, then Snacks. Put it by the path.'],
     open: ['Open', 'Tap Open. People pay and ride.'],
     trouble: ['Trouble', 'Something goes wrong! Tap 👆, then tap the trouble.'],
-    silly: ['Silly fix', 'Or tap the red one. Keep it silly!'],
-    own: ['Your own fix', 'Make your own: pick who, and with what.'],
+    // Loop and Your own fix had pages of their own until 27 Dec (Randi: trim
+    // the Coasters book); Loop is a button in Hills, own fix a line here
+    silly: ['Silly fix', 'Or tap the red one. Or make your own fix.'],
     helpers: ['Helpers', 'Tap Helpers and hire one. A mechanic fixes things.'],
     rent: ['Goals, rent', 'Goals 🎯 pay you. Pay the rent when it comes.'],
     ride: ['Ride it', 'Tap your coaster, then Ride it. Hold on!'],
@@ -272,18 +272,6 @@ const CCBOOK = (() => {
       } };
   }
 
-  // Loop: tap Loop, then the track at the bottom of a drop
-  {
-    const LB = at_(HL, 'loop'), X0 = 96, SPOT = [hx(9, X0), hy(HILLS[9])];
-    P.loop = { loop: 5.5, way: [pt(0, PARK), pt(.5, LB), ...tap(.7, LB), pt(1.4, SPOT), ...tap(1.6, SPOT), pt(2.2, PARK), pt(5.5, PARK)],
-      draw(g, k, now, h) {
-        const r = ride('loopy', 16); r.loops = k >= 1.6 ? [9] : []; r._pts = null;
-        hills(g, r, X0);
-        if (k >= 1.6 && k < 2.8) floatText(g, '-$' + TUNE.loop, SPOT[0] + 10, 52 - (k - 1.6) * 4, '#f2c14e');
-        panel(g, 'hills', h, k >= .7 ? 'loop' : 'draw');
-      } };
-  }
-
   // Test: tap Test, the little car goes round, the flag turns green, Done
   {
     const TB = at_(ED, 'test'), DONE = mid(ACT), S0 = 1, SP = 2;
@@ -454,33 +442,6 @@ const CCBOOK = (() => {
       if (k < 1.1) mishap(g, h);
     } };
 
-  // Make your own fix: who, with what, Do it!
-  {
-    const OC = [22, 4, 156, 112];
-    const whoR = i => [OC[0] + 6 + i * 36.5, OC[1] + 22, 34, 20], whatR = i => [OC[0] + 6 + i * 36.5, OC[1] + 56, 34, 20];
-    const GO = [OC[0] + OC[2] - 34, OC[1] + 94, 28, 13], BACK = [GO[0] - 32, GO[1], 28, 13];
-    const WHO = Object.keys(OWN_WHO), WHAT = Object.keys(OWN_WHAT);
-    P.own = { loop: 7, way: [pt(0, PARK), pt(.6, mid(fixR(3))), ...tap(.9, mid(fixR(3))), pt(1.6, mid(whoR(1))), ...tap(1.8, mid(whoR(1))), pt(2.5, mid(whatR(1))), ...tap(2.7, mid(whatR(1))), pt(3.4, mid(GO)), ...tap(3.6, mid(GO)), pt(4.2, PARK), pt(7, PARK)],
-      draw(g, k, now, h) {
-        const done = k >= 3.8, F = frames('goat', goatRide());
-        goatTrain(g, now, done ? PARKED + ((k - 3.8) * 2) % (runTime(F) - PARKED) : PARKED, true, done);
-        panel(g, 'day', h, .3);
-        if (done) return msg(g, `${OWN_WHO.goat} + ${OWN_WHAT.party} = ${STR.ownSays.party}`);
-        if (k < 1.1) return mishap(g, h);
-        const who = k >= 1.8 ? 'goat' : null, what = k >= 2.7 ? 'party' : null;
-        card(g, OC, '🎲 ' + STR.mish.own);
-        say(g, STR.mish.who, OC[0] + 6, OC[1] + 18, { size: 4, weight: 800 });
-        WHO.forEach((w, i) => pick(g, whoR(i), OWN_WHO[w], STR.ownWho[w], { on: who === w }));
-        say(g, STR.mish.what, OC[0] + 6, OC[1] + 52, { size: 4, weight: 800 });
-        WHAT.forEach((w, i) => pick(g, whatR(i), OWN_WHAT[w], STR.ownWhat[w], { on: what === w }));
-        if (who && what) say(g, `${OWN_WHO[who]} + ${OWN_WHAT[what]} = ${STR.ownSays[what]}`, OC[0] + 6, OC[1] + 86, { size: 4.4, weight: 800 });
-        btn(g, BACK, t('back'), { size: 2.6 });
-        // Do it! waits, greyed and dashed in the game, until both are picked
-        if (who && what) btn(g, GO, STR.mish.go, { go: true, size: 2.6, down: hot(h, GO) });
-        else btn(g, GO, STR.mish.go, { size: 2.6, flat: true, dim: true });
-      } };
-  }
-
   // Helpers: Helpers, hire a mechanic, Close; the mechanic fixes the ride
   {
     const HB = mid(toolR(4)), HC = [30, 8, 140, 104], row = i => [HC[0] + 6, HC[1] + 16 + i * 19, HC[2] - 12, 16];
@@ -579,7 +540,7 @@ const CCBOOK = (() => {
       } };
   }
 
-  const ORDER = ['coaster', 'track', 'hills', 'loop', 'test', 'stuck', 'path', 'train', 'food', 'open', 'trouble', 'silly', 'own', 'helpers', 'rent', 'ride'];
+  const ORDER = ['coaster', 'track', 'hills', 'test', 'stuck', 'path', 'train', 'food', 'open', 'trouble', 'silly', 'helpers', 'rent', 'ride'];
   return ORDER.map(id => ({ ...P[id], title: STR.bookP[id][0], text: STR.bookP[id][1] }));
 })();
 
